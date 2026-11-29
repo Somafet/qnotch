@@ -146,7 +146,11 @@ final class PanelView: NSView {
                 previous.layer?.removeAllAnimations()
             }
         } else {
-            previous.removeFromSuperview()
+            // Instant: every other tab view goes now, including one still leaving from an earlier switch.
+            for view in host.subviews where view !== content {
+                view.layer?.removeAllAnimations()
+                view.removeFromSuperview()
+            }
         }
     }
 }
