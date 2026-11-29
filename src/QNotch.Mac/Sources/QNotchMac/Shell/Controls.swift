@@ -332,7 +332,7 @@ final class TabBar: FillView {
         buttons.forEach(addSubview)
         setAccessibilityElement(true)
         setAccessibilityRole(.tabGroup)
-        setAccessibilityLabel("Panel tabs")
+        setAccessibilityLabel(L.t("shell.panel-tabs"))
         select(selected, animated: false)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }

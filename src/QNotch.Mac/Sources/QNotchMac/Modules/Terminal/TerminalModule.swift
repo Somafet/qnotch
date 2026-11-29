@@ -1,23 +1,24 @@
 import AppKit
+import QNotchMacCore
 
 /// Module owns the shell; closing/switching panels only hides its view. Diagnostics always
 /// use deterministic bytes and a fake input sink, never start a shell or execute a command.
 final class TerminalModule: NotchModule {
     private(set) var session: TerminalSession?
     private(set) var screen = TerminalScreen()
-    private(set) var status = "Opens your login shell in your home folder"
+    private(set) var status = L.t("terminal.opens-your-login-shell-in-your")
     private(set) var demoInput = Data()
     private weak var view: TerminalTabView?
     private var visible = false
 
     func initialize(_ context: ModuleContext) {
-        context.registries.tabs.register(ViewContribution(id: "terminal", title: "Terminal", order: 95, symbol: "terminal") { [unowned self] in
+        context.registries.tabs.register(ViewContribution(id: "terminal", title: L.t("terminal.name"), order: 95, symbol: "terminal") { [unowned self] in
             let view = TerminalTabView(module: self)
             self.view = view
             return view
         })
         if Runtime.diagnostics {
-            status = "Demo session · no commands run"
+            status = L.t("terminal.demo-session-no-commands-run")
             screen.feed(Data("\u{1B}[36mguest@mac\u{1B}[0m ~ % printf 'Hello from QNotch\\n'\r\nHello from QNotch\r\n\u{1B}[36mguest@mac\u{1B}[0m ~ % ".utf8))
         }
     }
@@ -43,14 +44,14 @@ final class TerminalModule: NotchModule {
             if self.visible { self.view?.refresh() }
         }
         session.ended = { [weak self] _ in
-            self?.status = "Session ended · turn Terminal off and on to start again"
+            self?.status = L.t("terminal.session-ended-turn-terminal-off-and")
             self?.view?.refresh()
         }
         do {
             try session.start(columns: screen.columns, rows: screen.rows)
-            status = "Login shell · session stays alive when the panel closes"
+            status = L.t("terminal.login-shell-session-stays-alive-when")
         } catch {
-            status = "Shell unavailable · turn Terminal off and on to retry"
+            status = L.t("terminal.shell-unavailable-turn-terminal-off-and")
         }
     }
 
@@ -70,7 +71,7 @@ final class TerminalTabView: NSView, PanelKeyboardContent {
     private let scroll = NSScrollView()
     let terminal: TerminalCanvas
     private let footer = line("", size: 10, color: Palette.textTertiary)
-    private let help = line("Quick commands · ⌘V paste · ⌘C copy selection · ⌘F search · ⌃⌥N close", size: 10, color: Palette.textTertiary)
+    private let help = line(L.t("terminal.quick-commands-paste-copy-selection-search"), size: 10, color: Palette.textTertiary)
     /// The terminal's container: the same card surface (fill, border, radius) other pages use,
     /// spanning the page's content edges. Hint and footer sit just outside it on those edges.
     private let card = FillView.panelCard()
@@ -133,8 +134,8 @@ final class TerminalCanvas: NSView, NSTextInputClient {
         identifier = NSUserInterfaceItemIdentifier("terminal-input")
         setAccessibilityElement(true)
         setAccessibilityRole(.textArea)
-        setAccessibilityLabel("Terminal input and output")
-        setAccessibilityHelp("Type commands. Control C interrupts. Control Option N closes the panel. Command C copies selected output.")
+        setAccessibilityLabel(L.t("terminal.terminal-input-and-output"))
+        setAccessibilityHelp(L.t("terminal.type-commands-control-c-interrupts-control"))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 

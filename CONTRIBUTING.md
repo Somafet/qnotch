@@ -15,7 +15,7 @@ Bug reports, fixes, documentation, and extensions are welcome. One repository ho
 - `src/QNotch.Mac/`: native Swift/AppKit shell, platform-local contracts, countdown module, and XCTest regressions.
 - `website/`: static Astro landing page and interactive Windows demo.
 - `scripts/`, `tests/repository/`, and `.github/`: cross-platform repository checks and publishing policy.
-- `locales/`: the interface text of both apps and its translations ([Interface language](spec/localization.md)). Corrections from native speakers are welcome as changes to this folder alone; `npm test` checks them.
+- `locales/`: the interface text of both apps and its translations ([Interface language](spec/localization.md)). Corrections from native speakers are welcome as changes to this folder alone; `npm test` checks them. The rules for naming a text in code are in [ARCHITECTURE.md](ARCHITECTURE.md#interface-text) for Windows and in the [macOS guide](docs/macos/README.md#interface-text) for the Mac.
 - `spec/` and `tests/fixtures/`: shared behavior and concrete compatibility examples. Avoid speculative shared runtime code.
 - `docs/windows/` and `docs/macos/`: platform guides. [ARCHITECTURE.md](ARCHITECTURE.md) retains the Windows module contract and existing anchors.
 

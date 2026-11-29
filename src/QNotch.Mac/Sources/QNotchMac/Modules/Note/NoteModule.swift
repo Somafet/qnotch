@@ -21,7 +21,7 @@ final class NoteModule: NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         url = context.settings.directory.appendingPathComponent("note.txt")
-        context.registries.cards.register(ViewContribution(id: "note", title: "Note", order: 45, symbol: "note.text") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "note", title: L.t("note.name"), order: 45, symbol: "note.text") { [unowned self] in
             let card = NoteCardView(module: self)
             self.card = card
             return card
@@ -29,7 +29,7 @@ final class NoteModule: NotchModule {
         context.registries.searchSources.register(SearchSource(id: "note", order: 30) { [weak self] query in
             guard let self else { return [] }
             return NoteText.matches(of: query, in: self.text).map { snippet in
-                SearchHit(title: snippet, detail: "Note · opens Home", symbol: "note.text") { [weak self] in
+                SearchHit(title: snippet, detail: L.t("note.note-opens-home"), symbol: "note.text") { [weak self] in
                     self?.context.shell?.selectTab("home")
                     self?.card?.focus()
                 }
@@ -123,8 +123,8 @@ private final class NoteCardView: NSView, NSTextViewDelegate {
         editor.autoresizingMask = .width
         editor.textContainer?.widthTracksTextView = true
         editor.delegate = self
-        editor.setAccessibilityLabel("Note")
-        editor.placeholder = "Jot something down"
+        editor.setAccessibilityLabel(L.t("note.name"))
+        editor.placeholder = L.t("note.jot-something-down")
         scroll.documentView = editor
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -160,11 +160,11 @@ private final class NoteCardView: NSView, NSTextViewDelegate {
         guard let module else { return }
         let words = NoteText.words(in: module.text)
         let date = module.modified.map { Self.date.string(from: $0) + " · " } ?? ""
-        footer.stringValue = date + (words == 1 ? "1 word" : "\(words) words")
+        footer.stringValue = date + L.p("note.words", words)
         let (name, color, label): (String, NSColor, String) = switch module.status {
-        case .saved: ("checkmark.circle.fill", .systemGreen, "Saved")
-        case .editing: ("pencil", Palette.textTertiary, "Editing")
-        case .failed: ("exclamationmark.triangle.fill", .systemRed, "Not saved")
+        case .saved: ("checkmark.circle.fill", .systemGreen, L.t("note.saved"))
+        case .editing: ("pencil", Palette.textTertiary, L.t("note.editing"))
+        case .failed: ("exclamationmark.triangle.fill", .systemRed, L.t("note.not-saved"))
         }
         state.image = NSImage(systemSymbolName: name, accessibilityDescription: label)?.withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
         state.contentTintColor = color
@@ -174,6 +174,7 @@ private final class NoteCardView: NSView, NSTextViewDelegate {
 
     private static let date: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = L.dateLocale
         formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
         return formatter
     }()

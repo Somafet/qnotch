@@ -50,7 +50,7 @@ final class TaildropModule: NotchModule {
         context.registries.searchSources.register(SearchSource(id: "taildrop", order: 25) { [weak self] query in
             guard let self, self.state.availability == .ready else { return [] }
             return self.state.targets.filter { $0.name.localizedCaseInsensitiveContains(query) }.map { target in
-                SearchHit(title: target.name, detail: "Taildrop · " + (target.online ? "send files" : "offline"), symbol: target.symbol) { [weak self] in
+                SearchHit(title: target.name, detail: target.online ? L.t("taildrop.taildrop-send-files") : L.t("taildrop.taildrop-offline"), symbol: target.symbol) { [weak self] in
                     self?.context.shell?.selectTab("taildrop")
                 }
             }
@@ -77,7 +77,7 @@ final class TaildropModule: NotchModule {
         }
         let foldersOnly = !files.isEmpty && files.allSatisfy(\.hasDirectoryPath)
         return state.targets.map { device in
-            let reason: String? = foldersOnly ? "Folders can't be sent" : sending ? "Busy sending" : device.online ? nil : "Offline"
+            let reason: String? = foldersOnly ? L.t("taildrop.folders-cant-be-sent") : sending ? L.t("taildrop.busy-sending") : device.online ? nil : L.t("taildrop.offline")
             return DropTarget(id: device.id, title: device.name, subtitle: reason ?? device.osLabel,
                               glyph: device.symbol,
                               enabled: reason == nil) { urls in send(device, urls) }
@@ -174,7 +174,7 @@ final class TaildropModule: NotchModule {
     private static func failed(_ previous: TaildropState, _ error: Error) -> TaildropState {
         var kept = previous
         if kept.availability == .checking { kept.availability = .ready }
-        kept.message = "Couldn't refresh: " + error.localizedDescription
+        kept.message = L.t("taildrop.couldnt-refresh", error.localizedDescription)
         return kept
     }
 
@@ -192,9 +192,9 @@ final class TaildropModule: NotchModule {
             let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
             files.append((url, size))
         }
-        guard !files.isEmpty else { return finish(folders > 0 ? .foldersOnly : TaildropResult(text: "Nothing to send", success: false), peek: false) }
+        guard !files.isEmpty else { return finish(folders > 0 ? .foldersOnly : TaildropResult(text: L.t("taildrop.nothing-to-send"), success: false), peek: false) }
         guard !Runtime.diagnostics, case .endpoint(let endpoint) = TaildropDiscovery.discover() else {
-            return finish(TaildropResult(text: Runtime.diagnostics ? "Demo: nothing was sent" : "Tailscale is not reachable", success: false), peek: false)
+            return finish(TaildropResult(text: Runtime.diagnostics ? L.t("taildrop.demo-nothing-was-sent") : L.t("taildrop.tailscale-is-not-reachable"), success: false), peek: false)
         }
         let total = max(1, files.reduce(Int64(0)) { $0 + $1.size })
         let cancel = TaildropCancellation()
@@ -224,7 +224,7 @@ final class TaildropModule: NotchModule {
                     done += file.size
                 } catch {
                     outcome = cancel.isCancelled
-                        ? TaildropResult(text: index == 0 ? "Sending cancelled" : "Cancelled after \(index) of \(files.count) files", success: false)
+                        ? TaildropResult(text: index == 0 ? L.t("taildrop.sending-cancelled") : L.t("taildrop.cancelled-after-of-files", index, files.count), success: false)
                         : .failed(name, to: target.name, sent: index, count: files.count, reason: error.localizedDescription)
                     break
                 }
@@ -248,8 +248,8 @@ final class TaildropModule: NotchModule {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        panel.prompt = "Send"
-        panel.message = "Choose files to send to \(target.name) with Taildrop."
+        panel.prompt = L.t("taildrop.send")
+        panel.message = L.t("taildrop.choose-files-to-send-to-with", target.name)
         NSApp.activate(ignoringOtherApps: true)
         panel.begin { [weak self] response in
             _ = hold
@@ -263,7 +263,7 @@ final class TaildropModule: NotchModule {
     func saveWaiting() {
         guard !saving, !state.waiting.isEmpty else { return }
         guard !Runtime.diagnostics, case .endpoint(let endpoint) = TaildropDiscovery.discover() else {
-            return finish(TaildropResult(text: Runtime.diagnostics ? "Demo: nothing was saved" : "Tailscale is not reachable", success: false), peek: false)
+            return finish(TaildropResult(text: Runtime.diagnostics ? L.t("taildrop.demo-nothing-was-saved") : L.t("taildrop.tailscale-is-not-reachable"), success: false), peek: false)
         }
         saving = true
         refreshViews()
@@ -274,7 +274,7 @@ final class TaildropModule: NotchModule {
             var failure: String?
             for file in waiting {
                 do { saved.append(try Self.save(file, client: client)) } catch {
-                    failure = "Couldn't save \(file.name): \(error.localizedDescription)"
+                    failure = L.t("taildrop.couldnt-save", file.name, error.localizedDescription)
                     break
                 }
             }
@@ -284,8 +284,8 @@ final class TaildropModule: NotchModule {
                 if let failure {
                     self.finish(TaildropResult(text: failure, success: false), peek: false)
                 } else {
-                    let what = saved.count == 1 ? saved[0].lastPathComponent : "\(saved.count) files"
-                    self.finish(TaildropResult(text: "Saved \(what) to Downloads", success: true, reveal: saved.last), peek: false)
+                    let text = saved.count == 1 ? L.t("taildrop.saved-to-downloads", saved[0].lastPathComponent) : L.p("taildrop.saved-files-to-downloads", saved.count)
+                    self.finish(TaildropResult(text: text, success: true, reveal: saved.last), peek: false)
                 }
                 self.refresh()
             }
@@ -293,12 +293,12 @@ final class TaildropModule: NotchModule {
     }
 
     private static func save(_ file: TaildropWaitingFile, client: TaildropClient) throws -> URL {
-        guard TaildropNames.isSafeInboxName(file.name) else { throw TaildropError.io("unsafe file name") }
+        guard TaildropNames.isSafeInboxName(file.name) else { throw TaildropError.io(L.t("taildrop.unsafe-file-name")) }
         let files = FileManager.default
         let downloads = try files.url(for: .downloadsDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let partial = downloads.appendingPathComponent(".qnotch-taildrop-\(UUID().uuidString).partial")
         guard files.createFile(atPath: partial.path, contents: nil), let handle = try? FileHandle(forWritingTo: partial) else {
-            throw TaildropError.io("Downloads can't be written")
+            throw TaildropError.io(L.t("taildrop.downloads-cant-be-written"))
         }
         do {
             try client.download("files/" + TaildropNames.pathEscape(file.name), into: handle, cancel: TaildropCancellation())
@@ -319,7 +319,7 @@ final class TaildropModule: NotchModule {
             } catch CocoaError.fileWriteFileExists { continue }
         }
         try? files.removeItem(at: partial)
-        throw TaildropError.io("no free name in Downloads")
+        throw TaildropError.io(L.t("taildrop.no-free-name-in-downloads"))
     }
 
     func reveal(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -337,7 +337,7 @@ final class TaildropModule: NotchModule {
         if peek {
             _ = context.shell?.peek(symbol: outcome.success ? "paperplane.fill" : "exclamationmark.triangle.fill",
                                     tint: outcome.success ? .systemGreen : .systemRed, leading: "Taildrop",
-                                    trailing: outcome.success ? outcome.text : "Send failed", seconds: 4)
+                                    trailing: outcome.success ? outcome.text : L.t("taildrop.send-failed"), seconds: 4)
         }
     }
 

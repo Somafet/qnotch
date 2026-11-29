@@ -98,7 +98,7 @@ final class GithubModule: NotchModule {
             let result: Result<[String: Any], GithubError>
             do {
                 result = .success(try GithubData.payload(status: (response as? HTTPURLResponse)?.statusCode, body: body, transportFailed: error != nil))
-            } catch let failure as GithubError { result = .failure(failure) } catch { result = .failure(.message("GitHub sent an unexpected response.", offline: false)) }
+            } catch let failure as GithubError { result = .failure(failure) } catch { result = .failure(.message(L.t("github.github-sent-an-unexpected-response"), offline: false)) }
             DispatchQueue.main.async { done(result) }
         }.resume()
     }
@@ -125,7 +125,7 @@ final class GithubModule: NotchModule {
                         DispatchQueue.global(qos: .utility).async { try? encoded.write(to: url, options: .atomic) }
                     }
                     self.schedule(after: 3600)
-                } catch { self.fail(.message("GitHub sent an unexpected response.", offline: false)) }
+                } catch { self.fail(.message(L.t("github.github-sent-an-unexpected-response"), offline: false)) }
             case .failure(let failure): self.fail(failure)
             }
             self.refreshViews()
@@ -135,7 +135,7 @@ final class GithubModule: NotchModule {
     private func fail(_ failure: GithubError) {
         if data != nil {
             stale = true
-            message = failure.offline ? "Offline, showing saved activity." : failure.text
+            message = failure.offline ? L.t("github.offline-showing-saved-activity") : failure.text
         } else {
             status = .error
             message = failure.text
@@ -146,8 +146,12 @@ final class GithubModule: NotchModule {
     var updatedText: String {
         guard let data else { return "" }
         let age = Date().timeIntervalSince(data.fetched)
-        let ago = age < 60 ? "just now" : age < 3600 ? "\(Int(age / 60)) min ago" : age < 86400 ? "\(Int(age / 3600)) h ago" : "\(Int(age / 86400)) d ago"
-        return (stale ? "Saved " : "Updated ") + ago
+        if stale {
+            return age < 60 ? L.t("github.saved-just-now") : age < 3600 ? L.t("github.saved-min-ago", Int(age / 60))
+                : age < 86400 ? L.t("github.saved-h-ago", Int(age / 3600)) : L.t("github.saved-d-ago", Int(age / 86400))
+        }
+        return age < 60 ? L.t("github.updated-just-now") : age < 3600 ? L.t("github.updated-min-ago", Int(age / 60))
+            : age < 86400 ? L.t("github.updated-h-ago", Int(age / 3600)) : L.t("github.updated-d-ago", Int(age / 86400))
     }
 
     func refreshViews() { views.allObjects.forEach { $0.reload() } }
@@ -155,10 +159,10 @@ final class GithubModule: NotchModule {
     // MARK: Token
 
     func test(_ candidate: String?, done: @escaping (Bool, String) -> Void) { Analytics.record("github", "test_connection");
-        guard let token = candidate.flatMap({ $0.isEmpty ? nil : $0 }) ?? self.token else { return done(false, "Enter a token first.") }
+        guard let token = candidate.flatMap({ $0.isEmpty ? nil : $0 }) ?? self.token else { return done(false, L.t("github.settings.enter-a-token-first")) }
         Self.login(token: token, session: session) { result in
             switch result {
-            case .success(let login): done(true, "Connected as @\(login).")
+            case .success(let login): done(true, L.t("github.connected-as", login))
             case .failure(let failure): done(false, failure.text)
             }
         }
@@ -201,12 +205,12 @@ final class GithubCardView: NSView, HomeCardSizing {
 
     init(module: GithubModule) {
         self.module = module
-        let refresh = HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: "Refresh") { [weak module] in Analytics.record("github", "refresh"); module?.refresh() }
-        legend = row([line("Less", size: 10, color: Palette.textTertiary)] + (0...4).map { level -> NSView in
+        let refresh = HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: L.t("github.refresh")) { [weak module] in Analytics.record("github", "refresh"); module?.refresh() }
+        legend = row([line(L.t("github.less"), size: 10, color: Palette.textTertiary)] + (0...4).map { level -> NSView in
             let cell = FillView(fill: ContributionGraph.color(level), radius: 2)
             size(cell, width: 8, height: 8)
             return cell
-        } + [line("More", size: 10, color: Palette.textTertiary)], spacing: 3)
+        } + [line(L.t("github.more"), size: 10, color: Palette.textTertiary)], spacing: 3)
         content = column([row([header, spacer(), refresh], spacing: 4), graph, row([footer, spacer(), legend], spacing: 6)], spacing: 6)
         super.init(frame: .zero)
         empty.orientation = .vertical
@@ -238,19 +242,21 @@ final class GithubCardView: NSView, HomeCardSizing {
         guard let data else {
             switch module.status {
             case .noToken:
-                empty.addArrangedSubview(label("Connect GitHub to see your contributions.", size: 13, color: Palette.textSecondary))
-                empty.addArrangedSubview(HoverButton("Add Token", style: .plain) { [weak module] in module?.contextShell?.openSettings(section: "github") })
+                empty.addArrangedSubview(label(L.t("github.connect-github-to-see-your-contributions"), size: 13, color: Palette.textSecondary))
+                empty.addArrangedSubview(HoverButton(L.t("github.add-token"), style: .plain) { [weak module] in module?.contextShell?.openSettings(section: "github") })
             case .loading:
-                empty.addArrangedSubview(line("Loading your contributions…", size: 13, color: Palette.textSecondary))
+                empty.addArrangedSubview(line(L.t("github.loading-your-contributions"), size: 13, color: Palette.textSecondary))
             default:
                 empty.addArrangedSubview(label(module.message, size: 12, color: Palette.textSecondary))
-                empty.addArrangedSubview(HoverButton("Retry", style: .plain) { [weak module] in Analytics.record("github", "refresh"); module?.refresh() })
+                empty.addArrangedSubview(HoverButton(L.t("github.retry"), style: .plain) { [weak module] in Analytics.record("github", "refresh"); module?.refresh() })
             }
             return
         }
-        header.stringValue = compact ? "\(data.total.formatted()) contributions" : "\(data.total.formatted()) contributions · \(data.streak) day streak"
+        let total = L.p("github.contributions", data.total, data.total.formatted())
+        let streak = L.p("github.day-streak", data.streak)
+        header.stringValue = compact ? total : "\(total) · \(streak)"
         footer.stringValue = module.message.isEmpty
-            ? (compact ? "\(data.streak) day streak · @\(data.login)" : "@\(data.login) · \(module.updatedText)") : module.message
+            ? (compact ? "\(streak) · @\(data.login)" : "@\(data.login) · \(module.updatedText)") : module.message
         footer.toolTip = "@\(data.login) · \(module.updatedText)"
         footer.textColor = module.stale ? .systemOrange : Palette.textTertiary
         graph.set(data)
@@ -278,7 +284,7 @@ final class ContributionGraph: NSView, NSViewToolTipOwner {
     func set(_ data: GithubData) {
         if let old = self.data, old.sameGraph(data), old.login == data.login { return }
         self.data = data
-        setAccessibilityLabel("GitHub contributions: \(data.total) in the last year")
+        setAccessibilityLabel(L.t("github.github-contributions-in-the-last-year", data.total))
         needsDisplay = true
     }
 
@@ -322,50 +328,50 @@ final class ContributionGraph: NSView, NSViewToolTipOwner {
         let column = Int((point.x - originX) / (cell + gap)), rowIndex = Int((bounds.height - point.y) / (cell + gap))
         let weeks = weeks
         guard weeks.indices.contains(column), (0..<7).contains(rowIndex), let day = weeks[column][rowIndex] else { return "" }
-        return "\(day.count == 1 ? "1 contribution" : "\(day.count) contributions") on \(day.date)"
+        return L.p("github.contributions-on", day.count, day.date)
     }
 }
 
 extension GithubModule {
     func makeSettings() -> NSView {
         let width = SettingsController.contentWidth
-        let status = hasToken ? (data.map { "Connected as @\($0.login). \(updatedText)." } ?? "Token saved.") : "Not connected."
+        let status = hasToken ? (data.map { L.t("github.settings.connected-as-with-status", $0.login, updatedText) } ?? L.t("github.settings.token-saved")) : L.t("github.settings.not-connected")
         let field = NSSecureTextField()
-        field.placeholderString = hasToken ? "Saved in your Keychain" : "ghp_…"
+        field.placeholderString = hasToken ? L.t("github.settings.saved-in-your-keychain") : "ghp_…"
         field.widthAnchor.constraint(equalToConstant: 180).isActive = true
-        field.setAccessibilityLabel("Personal access token")
+        field.setAccessibilityLabel(L.t("github.settings.personal-access-token"))
         let (noteRow, note) = settingsNote(message, width: width)
-        let save = actionButton("Save") { [weak self, weak field, weak note] in
+        let save = actionButton(L.t("github.settings.save")) { [weak self, weak field, weak note] in
             Analytics.record("github", "connect")
             guard let self, let field else { return }
-            note?.stringValue = self.save(field.stringValue) ? "Saved. Loading your contributions…" : "Enter a token first, or the Keychain refused it."
+            note?.stringValue = self.save(field.stringValue) ? L.t("github.settings.saved-loading-your-contributions") : L.t("github.settings.enter-a-token-first-or-the-keychain")
             field.stringValue = ""
         }
-        let test = actionButton("Test") { [weak self, weak field, weak note] in
-            note?.stringValue = "Testing…"
+        let test = actionButton(L.t("github.settings.test")) { [weak self, weak field, weak note] in
+            note?.stringValue = L.t("github.settings.testing")
             self?.test(field?.stringValue) { _, text in note?.stringValue = text }
         }
-        let remove = actionButton("Remove Token") { [weak self] in
+        let remove = actionButton(L.t("github.settings.remove-token")) { [weak self] in
             self?.removeToken()
             self?.contextShell?.openSettings(section: "github")
         }
         remove.isEnabled = hasToken
-        let refresh = actionButton("Refresh Now") { [weak self] in Analytics.record("github", "refresh"); self?.refresh() }
+        let refresh = actionButton(L.t("github.settings.refresh-now")) { [weak self] in Analytics.record("github", "refresh"); self?.refresh() }
         refresh.isEnabled = hasToken
         var signIn: [NSView] = []
         if GithubOAuth.available {
             let view = GithubSignInView(look: .settings) { [weak self] token in self?.save(token) ?? false }
             let flow = NSView()
             embed(view, in: flow, inset: NSEdgeInsets(top: 0, left: 14, bottom: 10, right: 14), fill: true)
-            signIn = [settingsRow("Sign in with GitHub", detail: "Approve QNotch on github.com in your browser. Only read:user is requested.", width: width), flow]
+            signIn = [settingsRow(L.t("github.settings.sign-in-with-github"), detail: L.t("github.settings.sign-in-with-github.hint"), width: width), flow]
         }
-        return settingsGroup([settingsRow("Status", detail: status, width: width)] + signIn + [
-            settingsRow(GithubOAuth.available ? "Or use a personal access token" : "Personal access token",
-                        detail: "A classic token with read:user; add repo to count private activity.", control: row([field, save], spacing: 6), width: width),
-            settingsRow("Connection", detail: "Test checks the token in the box, or the saved one.", control: row([test, remove], spacing: 6), width: width),
+        return settingsGroup([settingsRow(L.t("github.settings.status"), detail: status, width: width)] + signIn + [
+            settingsRow(GithubOAuth.available ? L.t("github.settings.or-use-a-personal-access-token") : L.t("github.settings.personal-access-token"),
+                        detail: L.t("github.settings.personal-access-token.hint"), control: row([field, save], spacing: 6), width: width),
+            settingsRow(L.t("github.settings.connection"), detail: L.t("github.settings.connection.hint"), control: row([test, remove], spacing: 6), width: width),
             noteRow,
-            settingsRow("Activity", detail: "Refreshes every hour.", control: refresh, width: width)
-        ], footer: "The token is stored in your Keychain, never in a file, and sent only to api.github.com." +
-            (GithubOAuth.available ? " Signing in talks to github.com only until you approve or cancel." : ""), width: width)
+            settingsRow(L.t("github.settings.activity"), detail: L.t("github.settings.activity.hint"), control: refresh, width: width)
+        ], footer: GithubOAuth.available ? L.t("github.settings.the-token-is-stored-in-your-keychain-signing-in")
+            : L.t("github.settings.the-token-is-stored-in-your-keychain"), width: width)
     }
 }

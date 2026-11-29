@@ -54,6 +54,9 @@ public struct GeneralSettings: Codable, Equatable {
     /// The welcome tour ended (finished, skipped or closed). Nil: never recorded, as in settings
     /// from before the tour. A local preference, never part of setup codes.
     public var onboardingDone: Bool?
+    /// Interface language (spec/localization.md): "" for System default, else a code. Applies after a restart.
+    /// A local preference, never part of setup codes.
+    public var language = ""
     public init() {}
 
     public func isEnabled(_ module: String) -> Bool {
@@ -91,7 +94,7 @@ public struct GeneralSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case shareUsageData, displayID, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, onboardingDone
+        case shareUsageData, displayID, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -119,6 +122,8 @@ public struct GeneralSettings: Codable, Equatable {
         pillOffsets = c.value(.pillOffsets, [:])
         betaUpdates = c.value(.betaUpdates, false)
         onboardingDone = c.value(.onboardingDone, Bool?.none)
+        // A value that is not text counts as System default; an unknown code is resolved the same way at startup.
+        language = c.value(.language, "")
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -144,6 +149,7 @@ public struct GeneralSettings: Codable, Equatable {
         try c.encode(pillOffsets, forKey: .pillOffsets)
         try c.encode(betaUpdates, forKey: .betaUpdates)
         try c.encodeIfPresent(onboardingDone, forKey: .onboardingDone)
+        try c.encode(language, forKey: .language)
     }
 }
 

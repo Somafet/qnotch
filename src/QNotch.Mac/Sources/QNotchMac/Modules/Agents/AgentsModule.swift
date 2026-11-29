@@ -129,8 +129,8 @@ final class AgentsModule: NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("agents", default: AgentsSettings())
-        context.sounds.add("agents.needsyou", title: "Agent needs you", hint: "An agent waits for your answer.", defaultName: "Tink", order: 20)
-        context.sounds.add("agents.done", title: "Agent finished", hint: "An agent finished its turn.", defaultName: "Hero", order: 21)
+        context.sounds.add("agents.needsyou", title: L.t("agents.agent-needs-you"), hint: L.t("agents.an-agent-waits-for-your-answer"), defaultName: "Tink", order: 20)
+        context.sounds.add("agents.done", title: L.t("agents.agent-finished"), hint: L.t("agents.an-agent-finished-its-turn"), defaultName: "Hero", order: 21)
         if !Runtime.diagnostics {
             consumerIdentity = try? ConsumerIdentity(directory: context.settings.directory)
             context.registries.consumers.capture["agents"] = { [weak self] request in
@@ -139,16 +139,16 @@ final class AgentsModule: NotchModule {
             }
         }
         let registry = context.registries
-        registry.tabs.register(ViewContribution(id: "agents", title: "Agents", order: 35, symbol: "sparkles") { [unowned self] in
+        registry.tabs.register(ViewContribution(id: "agents", title: L.t("agents.name"), order: 35, symbol: "sparkles") { [unowned self] in
             let view = AgentsTabView(module: self)
             self.views.add(view)
             view.reload()
             return view
         })
-        registry.segments.register(SegmentContribution(id: "agents.pill", order: 6, slot: .trailing, destination: .tab("agents"), destinationLabel: "Open agents") { [weak self] in
+        registry.segments.register(SegmentContribution(id: "agents.pill", order: 6, slot: .trailing, destination: .tab("agents"), destinationLabel: L.t("agents.open-agents")) { [weak self] in
             let view = AgentPillView()
             self?.pills.add(view)
-            view.update(text: self?.board.pillText, needsYou: self?.board.needsYou ?? false)
+            view.update(text: self?.board.pillDisplayText, needsYou: self?.board.needsYou ?? false)
             return view
         })
         registry.searchSources.register(SearchSource(id: "agents", order: 45) { [weak self] query in
@@ -157,7 +157,7 @@ final class AgentsModule: NotchModule {
                 SearchHit(title: session.displayTitle, detail: Self.meta(session), symbol: "sparkles") { [weak self] in self?.context.shell?.selectTab("agents") }
             }
         })
-        registry.settingsSections.register(ViewContribution(id: "agents", title: "Agents", order: 45, symbol: "sparkles", tint: .systemOrange) { [weak self] in
+        registry.settingsSections.register(ViewContribution(id: "agents", title: L.t("agents.name"), order: 45, symbol: "sparkles", tint: .systemOrange) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         DispatchQueue.main.async { [weak self] in
@@ -231,9 +231,9 @@ final class AgentsModule: NotchModule {
     private func handle(_ alert: AgentBoard.Alert?) {
         switch alert {
         case .needsYou(let session)?:
-            announce(session, what: "Needs you", symbol: "exclamationmark.bubble.fill", tint: .systemOrange, sound: settings.soundNeedsYou ? "agents.needsyou" : nil)
+            announce(session, what: L.t("agents.status.needs-you"), symbol: "exclamationmark.bubble.fill", tint: .systemOrange, sound: settings.soundNeedsYou ? "agents.needsyou" : nil)
         case .done(let session)?:
-            announce(session, what: "Done", symbol: "checkmark.circle.fill", tint: .systemGreen, sound: settings.soundDone ? "agents.done" : nil)
+            announce(session, what: L.t("agents.status.done"), symbol: "checkmark.circle.fill", tint: .systemGreen, sound: settings.soundDone ? "agents.done" : nil)
         case nil:
             // Answered in the terminal (or gone): the peek about it goes at once.
             if let id = peekFor, board.sessions.first(where: { $0.id == id })?.status != .needsYou { peek?.end(); peekFor = nil }
@@ -396,7 +396,7 @@ final class AgentsModule: NotchModule {
     }
 
     private func changed() {
-        let text = board.pillText, needsYou = board.needsYou
+        let text = board.pillDisplayText, needsYou = board.needsYou
         pills.allObjects.forEach { $0.update(text: text, needsYou: needsYou) }
         context.shell?.segmentsChanged()
         refresh()
@@ -406,13 +406,13 @@ final class AgentsModule: NotchModule {
 
     static func meta(_ session: AgentSession, now: Date = Date()) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(session.since) / 60))
-        let age = minutes == 0 ? "just now" : minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
+        let age = minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m" // not shown in the first minute
         let agent = session.agent == "codex" ? "Codex · " : ""
         switch session.status {
-        case .needsYou: return agent + (session.message.isEmpty ? "Needs you" : session.message)
-        case .working: return agent + (minutes == 0 ? "Working" : "Working for \(age)")
-        case .done: return agent + (minutes == 0 ? "Done just now" : "Done \(age) ago")
-        case .ready: return agent + "Ready"
+        case .needsYou: return agent + (session.message.isEmpty ? L.t("agents.status.needs-you") : session.message)
+        case .working: return agent + (minutes == 0 ? L.t("agents.working") : L.t("agents.working-for", age))
+        case .done: return agent + (minutes == 0 ? L.t("agents.done-just-now") : L.t("agents.done-ago", age))
+        case .ready: return agent + L.t("agents.ready")
         }
     }
 

@@ -146,7 +146,7 @@ final class GithubSignInView: NSStackView {
                 self.state = .waiting(flow)
                 self.schedulePoll()
             } catch {
-                self.state = .failed((error as? GithubError)?.text ?? "GitHub sent an unexpected response.")
+                self.state = .failed((error as? GithubError)?.text ?? L.t("github.github-sent-an-unexpected-response"))
             }
         }
     }
@@ -216,7 +216,7 @@ final class GithubSignInView: NSStackView {
 
     private func complete(_ token: String) {
         stop()
-        guard save(token) else { return fail("The Keychain refused the token.") }
+        guard save(token) else { return fail(L.t("github.the-keychain-refused-the-token")) }
         let current = generation
         state = .checking
         GithubModule.login(token: token) { [weak self] result in
@@ -252,24 +252,24 @@ final class GithubSignInView: NSStackView {
         code.isHidden = true
         switch state {
         case .idle:
-            actions = [button("Sign in with GitHub", primary: true) { [weak self] in self?.begin() }] + extras
+            actions = [button(L.t("github.sign-in-with-github"), primary: true) { [weak self] in self?.begin() }] + extras
         case .requesting:
-            text = "Asking GitHub for a code…"
-            actions = [button("Cancel") { [weak self] in self?.cancel() }]
+            text = L.t("github.asking-github-for-a-code")
+            actions = [button(L.t("github.cancel")) { [weak self] in self?.cancel() }]
         case .waiting(let flow):
             code.stringValue = flow.userCode
-            code.setAccessibilityLabel("Code " + flow.userCode.map { String($0) }.joined(separator: " "))
+            code.setAccessibilityLabel(L.t("github.code", flow.userCode.map { String($0) }.joined(separator: " ")))
             code.isHidden = false
-            text = "Waiting for you to approve QNotch on GitHub…"
-            actions = [button("Copy code and open GitHub", primary: true) { [weak self] in self?.copyAndOpen() },
-                       button("Cancel") { [weak self] in self?.cancel() }]
+            text = L.t("github.waiting-for-you-to-approve-qnotch")
+            actions = [button(L.t("github.copy-code-and-open-github"), primary: true) { [weak self] in self?.copyAndOpen() },
+                       button(L.t("github.cancel")) { [weak self] in self?.cancel() }]
         case .checking:
-            text = "Signed in. Checking your account…"
+            text = L.t("github.signed-in-checking-your-account")
         case .failed(let failure):
             text = failure
-            actions = [button("Try again", primary: true) { [weak self] in self?.begin() }] + extras
+            actions = [button(L.t("github.try-again"), primary: true) { [weak self] in self?.begin() }] + extras
         case .connected(let login):
-            text = "Connected as @\(login)."
+            text = L.t("github.connected-as", login)
         }
         let isWaiting: Bool
         if case .waiting = state { isWaiting = true } else { isWaiting = false }
@@ -304,7 +304,7 @@ extension GithubModule {
 /// alone while there is no OAuth client ID).
 final class GithubSetupView: NSStackView {
     private let context: ModuleSetupContext
-    private let status = setupStatus("Not connected.")
+    private let status = setupStatus(L.t("github.setup.not-connected"))
     private var signIn: GithubSignInView?
     private let field = NSSecureTextField()
     private let note = setupStatus("")
@@ -324,10 +324,10 @@ final class GithubSetupView: NSStackView {
         alignment = .leading
         spacing = 8
         field.placeholderString = "ghp_…"
-        field.setAccessibilityLabel("Personal access token")
+        field.setAccessibilityLabel(L.t("github.setup.personal-access-token"))
         field.widthAnchor.constraint(equalToConstant: 220).isActive = true
         field.onAction { [weak self] in self?.saveToken() }
-        let save = HoverButton("Save Token", style: .plain) { [weak self] in self?.saveToken() }
+        let save = HoverButton(L.t("github.setup.save-token"), style: .plain) { [weak self] in self?.saveToken() }
         save.pressScale = 0.97
         tokenBox = row([field, save], spacing: 8)
         // The contribution grid sits at the right; the rows keep clear of it.
@@ -340,7 +340,7 @@ final class GithubSetupView: NSStackView {
         if GithubOAuth.isAvailable(clientId: clientId) {
             let signIn = GithubSignInView(look: .notch, clientId: clientId) { [weak self] token in self?.store(token) ?? false }
             signIn.connected = { [weak self] login in self?.show(login: login) }
-            signIn.extras = [HoverButton("Use a token instead", style: .chip) { [weak self] in
+            signIn.extras = [HoverButton(L.t("github.setup.use-a-token-instead"), style: .chip) { [weak self] in
                 self?.tokenBox.isHidden = false
                 self?.window?.makeFirstResponder(self?.field)
             }]
@@ -381,13 +381,13 @@ final class GithubSetupView: NSStackView {
     private func saveToken() { Analytics.record("github", "connect");
         let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         note.isHidden = false
-        guard !value.isEmpty else { note.stringValue = "Enter a token first."; return }
-        guard store(value) else { note.stringValue = "The Keychain refused the token."; return }
+        guard !value.isEmpty else { note.stringValue = L.t("github.setup.enter-a-token-first"); return }
+        guard store(value) else { note.stringValue = L.t("github.the-keychain-refused-the-token"); return }
         field.stringValue = ""
         Motion.crossfade(status)
-        status.stringValue = "Token saved."
+        status.stringValue = L.t("github.setup.token-saved")
         guard !Runtime.diagnostics else { note.isHidden = true; return }
-        note.stringValue = "Checking the token…"
+        note.stringValue = L.t("github.setup.checking-the-token")
         GithubModule.login(token: value) { [weak self] result in
             switch result {
             case .success(let login): self?.show(login: login)
@@ -399,7 +399,7 @@ final class GithubSetupView: NSStackView {
     /// Connected: the status crossfades to green, the check pops and the grid fills again.
     private func show(login: String?) {
         Motion.crossfade(status)
-        status.stringValue = login.map { $0.isEmpty ? "Connected." : "Connected as @\($0)." } ?? "Token saved."
+        status.stringValue = login.map { $0.isEmpty ? L.t("github.setup.connected-sentence") : L.t("github.setup.connected-as", $0) } ?? L.t("github.setup.token-saved")
         status.textColor = .systemGreen
         signIn?.isHidden = true
         tokenBox.isHidden = true

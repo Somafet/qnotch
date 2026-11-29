@@ -29,7 +29,7 @@ public enum FileTrayList {
     }
 
     public static func countText(_ count: Int, missing: Int) -> String {
-        let files = count == 1 ? "1 file" : "\(count) files"
-        return missing > 0 ? "\(files) · \(missing) missing" : files
+        let files = L.p("filetray.files", count)
+        return missing > 0 ? files + " · " + L.p("filetray.missing-count", missing) : files
     }
 }

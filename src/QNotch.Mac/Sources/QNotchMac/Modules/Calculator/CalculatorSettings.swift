@@ -1,5 +1,6 @@
 import AppKit
 import CalculatorEngine
+import QNotchMacCore
 
 /// The Calculator page in Settings (Windows CalculatorSurface.Settings). Built from the workspace's current
 /// preferences and rates; every control commits through the workspace, which recalculates the sheet in front. Opening
@@ -74,7 +75,7 @@ final class CalculatorSettingsView: NSView {
     }
 
     private static func unavailable() -> NSView {
-        let note = label("Calculator unavailable. Your sheets were not changed.", size: 12, color: .secondaryLabelColor)
+        let note = label(L.t("calculator.calculator-unavailable-your-sheets-were"), size: 12, color: .secondaryLabelColor)
         note.preferredMaxLayoutWidth = SettingsController.contentWidth
         return note
     }

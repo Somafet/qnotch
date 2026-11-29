@@ -1,11 +1,12 @@
 import Foundation
+import QNotchMacCore
 
 /// The Calculator's interface strings, from the Windows catalog (src/QNotch.Calculator.Engine/Assets/UiStrings.json) in the
 /// interface language (`language`); texts the catalog does not have, or that name Mac shortcuts, stay in English.
 /// Results, errors and calculation steps come from the engine and are not part of it.
 enum CalculatorText {
-    /// The tab and Settings section name, like every QNotch module name, stays in English (Windows registers "Calculator").
-    static let title = "Calculator"
+    /// The tab, Settings section and drop group name: QNotch's own text, in the interface language like every module name.
+    static var title: String { L.t("calculator.name") }
     static var sheets: String { ui("sheets") }
     static var newSheet: String { ui("newSheet") }
     static let newSheetTip = "New sheet (⌘T)"

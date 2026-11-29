@@ -65,16 +65,16 @@ public enum SetupCode {
 
     public static func read(_ code: String, current: Snapshot, modules: [String]) throws -> Plan {
         let text = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.lowercased().hasPrefix(prefix) else { throw Failure(message: "This is not a QNotch setup code.") }
-        guard text.count <= maxCode else { throw Failure(message: "This code is too long.") }
+        guard text.lowercased().hasPrefix(prefix) else { throw Failure(message: L.t("settings.general.setup-code.this-is-not-a-qnotch-setup")) }
+        guard text.count <= maxCode else { throw Failure(message: L.t("settings.general.setup-code.this-code-is-too-long")) }
         guard let packed = unbase64url(String(text.dropFirst(prefix.count))), let json = inflate(packed, limit: maxJSON + 1) else {
-            throw Failure(message: "This code is damaged or incomplete. Copy it again.")
+            throw Failure(message: L.t("settings.general.setup-code.this-code-is-damaged-or-incomplete"))
         }
-        guard json.count <= maxJSON else { throw Failure(message: "This code is too long.") }
+        guard json.count <= maxJSON else { throw Failure(message: L.t("settings.general.setup-code.this-code-is-too-long")) }
         guard let root = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any] else {
-            throw Failure(message: "This code is damaged or incomplete. Copy it again.")
+            throw Failure(message: L.t("settings.general.setup-code.this-code-is-damaged-or-incomplete"))
         }
-        guard fits(root) else { throw Failure(message: "This code has a value QNotch cannot use.") }
+        guard fits(root) else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch-cannot")) }
         var s = current
         var titles: [String] = []
         func section(_ id: String, _ title: String, _ apply: ([String: Any]) throws -> Void) throws {
@@ -87,27 +87,27 @@ public enum SetupCode {
         func isJSONBool(_ value: Any) -> Bool { (value as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } ?? false }
         func int(_ value: Any?, _ range: ClosedRange<Int>, _ title: String) throws -> Int? {
             guard let value else { return nil }
-            guard let number = value as? NSNumber, !isJSONBool(value), range.contains(number.intValue) else { throw Failure(message: "This code has a value QNotch cannot use (\(title)).") }
+            guard let number = value as? NSNumber, !isJSONBool(value), range.contains(number.intValue) else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", title)) }
             return number.intValue
         }
         func bool(_ value: Any?, _ title: String) throws -> Bool? {
             guard let value else { return nil }
-            guard isJSONBool(value), let flag = value as? Bool else { throw Failure(message: "This code has a value QNotch cannot use (\(title)).") }
+            guard isJSONBool(value), let flag = value as? Bool else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", title)) }
             return flag
         }
         func strings(_ value: Any?, _ title: String) throws -> [String]? {
             guard let value else { return nil }
-            guard let list = value as? [String] else { throw Failure(message: "This code has a value QNotch cannot use (\(title)).") }
+            guard let list = value as? [String] else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", title)) }
             return list
         }
 
-        try section("general", "Appearance and features") { f in
-            let t = "Appearance and features"
+        try section("general", L.t("settings.general.setup-code.appearance-and-features")) { f in
+            let t = L.t("settings.general.setup-code.appearance-and-features")
             if let v = try int(f["HoverDwellMs"], GeneralSettings.hoverRange, t) { s.general.hoverDelayMs = v }
             if let v = try int(f["LeaveDelayMs"], GeneralSettings.closeRange, t) { s.general.closeDelayMs = v }
             if let value = f["OpenOn"] {
                 // Windows reads enum names case-insensitively.
-                guard let text = (value as? String)?.lowercased(), ["hover", "click"].contains(text) else { throw Failure(message: "This code has a value QNotch cannot use (\(t)).") }
+                guard let text = (value as? String)?.lowercased(), ["hover", "click"].contains(text) else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", t)) }
                 s.general.openOnClick = text == "click"
             }
             if let v = try bool(f["ReduceMotion"], t) { s.general.reduceMotion = v }
@@ -116,51 +116,55 @@ public enum SetupCode {
             if let v = try strings(f["TabOrder"], t) { s.general.tabOrder = v }
             if let accent = f["AccentColor"] as? String { s.general.accent = GeneralSettings.accents.first { $0.caseInsensitiveCompare(accent) == .orderedSame } }
             if let visible = f["CardVisible"] {
-                guard let map = visible as? [String: Bool] else { throw Failure(message: "This code has a value QNotch cannot use (\(t)).") }
+                guard let map = visible as? [String: Bool] else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", t)) }
                 s.general.hiddenCards = map.filter { !$0.value }.map(\.key).sorted()
             }
         }
-        try section("gamemode", "Game mode") { f in
-            if let v = try bool(f["AutoDetect"], "Game mode") { s.gameMode.autoDetect = v }
+        try section("gamemode", L.t("settings.general.setup-code.game-mode")) { f in
+            let t = L.t("settings.general.setup-code.game-mode")
+            if let v = try bool(f["AutoDetect"], t) { s.gameMode.autoDetect = v }
             if let value = f["Opacity"] {
-                guard let number = value as? Double, (0.3...1).contains(number) else { throw Failure(message: "This code has a value QNotch cannot use (Game mode).") }
+                guard let number = value as? Double, (0.3...1).contains(number) else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", t)) }
                 s.gameMode.opacity = Int((number * 100).rounded())
             }
         }
-        try section("timer", "Timer") { f in if let v = try int(f["Minutes"], 1...180, "Timer") { s.timer.minutes = v } }
-        try section("weather", "Weather") { f in
+        try section("timer", L.t("timer.module.title")) { f in if let v = try int(f["Minutes"], 1...180, L.t("timer.module.title")) { s.timer.minutes = v } }
+        try section("weather", L.t("weather.module.title")) { f in
+            let t = L.t("weather.module.title")
             if let units = f["Units"] {
-                guard let text = units as? String, ["Metric", "Imperial"].contains(text) else { throw Failure(message: "This code has a value QNotch cannot use (Weather).") }
+                guard let text = units as? String, ["Metric", "Imperial"].contains(text) else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-a-value-qnotch", t)) }
                 s.weather.units = text == "Metric" ? .metric : .imperial
             }
-            if let v = try bool(f["ShowInPill"], "Weather") { s.weather.showInPill = v }
+            if let v = try bool(f["ShowInPill"], t) { s.weather.showInPill = v }
         }
-        try section("notifications", "Notifications") { f in
-            let t = "Notifications"
+        try section("notifications", L.t("notifications.module.title")) { f in
+            let t = L.t("notifications.module.title")
             if let v = try int(f["ToastSeconds"], 0...60, t) { s.notifications.toastSeconds = v }
             if let v = try int(f["RetentionDays"], 1...30, t) { s.notifications.retentionDays = v }
             if let v = try bool(f["OpenOnError"], t) { s.notifications.openOnError = v }
             if let v = try bool(f["Sound"], t) { s.notifications.sound = v }
             if let v = try bool(f["QuietDuringCalls"], t) { s.notifications.quietDuringCalls = v }
         }
-        try section("ai", "AI apps and usage") { f in if let v = try int(f["RefreshMinutes"], 5...60, "AI apps and usage") { s.ai.refreshMinutes = v } }
-        try section("agents", "Agents") { f in
-            if let v = try bool(f["SoundNeedsYou"], "Agents") { s.agents.soundNeedsYou = v }
-            if let v = try bool(f["SoundDone"], "Agents") { s.agents.soundDone = v }
+        try section("ai", L.t("ai.module.title")) { f in if let v = try int(f["RefreshMinutes"], 5...60, L.t("ai.module.title")) { s.ai.refreshMinutes = v } }
+        try section("agents", L.t("agents.module.title")) { f in
+            let t = L.t("agents.module.title")
+            if let v = try bool(f["SoundNeedsYou"], t) { s.agents.soundNeedsYou = v }
+            if let v = try bool(f["SoundDone"], t) { s.agents.soundDone = v }
         }
         if let mac = root["mac"] as? [String: Any] {
-            if mac["hiddenTabs"] != nil || mac["hiddenNotchModules"] != nil { titles.append("Mac visibility") }
-            if let hidden = try strings(mac["hiddenTabs"], "Mac visibility") { s.general.hiddenTabs = hidden }
-            if let hidden = try strings(mac["hiddenNotchModules"], "Mac visibility") { s.general.hiddenNotchModules = hidden }
+            let visibility = L.t("settings.general.setup-code.mac-visibility")
+            if mac["hiddenTabs"] != nil || mac["hiddenNotchModules"] != nil { titles.append(visibility) }
+            if let hidden = try strings(mac["hiddenTabs"], visibility) { s.general.hiddenTabs = hidden }
+            if let hidden = try strings(mac["hiddenNotchModules"], visibility) { s.general.hiddenNotchModules = hidden }
             if let accent = mac["accent"] as? String { s.general.accent = accent == "auto" ? nil : GeneralSettings.accents.first { $0 == accent } }
             if let any = mac["anyFullScreen"] as? Bool { s.gameMode.anyFullScreen = any }
             if let hidden = mac["hiddenGameModules"] as? [String] { s.gameMode.hiddenModules = hidden }
             if let show = mac["agentsShowCost"] as? Bool { s.agents.showCost = show }
-            if let enabled = try strings(mac["enabledOptionalModules"], "Mac features") {
+            if let enabled = try strings(mac["enabledOptionalModules"], L.t("settings.general.setup-code.mac-features")) {
                 s.general.enabledOptionalModules = enabled.filter { GeneralSettings.defaultOffModules.contains($0) }
             }
         }
-        guard !titles.isEmpty else { throw Failure(message: "This code has no settings this version of QNotch knows.") }
+        guard !titles.isEmpty else { throw Failure(message: L.t("settings.general.setup-code.this-code-has-no-settings-this")) }
         let turnsOn = modules.filter { !current.general.isEnabled($0) && s.general.isEnabled($0) }
         return Plan(result: s, titles: titles, turnsOn: turnsOn)
     }

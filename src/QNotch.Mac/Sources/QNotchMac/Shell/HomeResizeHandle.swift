@@ -24,8 +24,8 @@ final class HomeResizeHandle: NSView {
         ])
         setAccessibilityElement(true)
         setAccessibilityRole(.slider)
-        setAccessibilityLabel("Resize \(title), \(direction < 0 ? "left" : "right") edge")
-        toolTip = "Drag to resize. Arrow keys also change the width."
+        setAccessibilityLabel(direction < 0 ? L.t("shell.resize-left-edge", title) : L.t("shell.resize-right-edge", title))
+        toolTip = L.t("shell.drag-to-resize-arrow-keys-also.tip")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override var acceptsFirstResponder: Bool { true }

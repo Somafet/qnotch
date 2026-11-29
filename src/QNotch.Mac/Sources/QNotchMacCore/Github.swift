@@ -37,7 +37,7 @@ public struct GithubData: Codable, Equatable {
     public static func parse(_ data: [String: Any], fetched: Date) throws -> GithubData {
         guard let viewer = data["viewer"] as? [String: Any],
               let calendar = ((viewer["contributionsCollection"] as? [String: Any])?["contributionCalendar"]) as? [String: Any],
-              let weeks = calendar["weeks"] as? [[String: Any]] else { throw GithubError.message("GitHub sent an unexpected response.", offline: false) }
+              let weeks = calendar["weeks"] as? [[String: Any]] else { throw GithubError.message(L.t("github.github-sent-an-unexpected-response"), offline: false) }
         let levels = ["FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4]
         let days = weeks.flatMap { ($0["contributionDays"] as? [[String: Any]]) ?? [] }.compactMap { day -> Day? in
             guard let date = day["date"] as? String else { return nil }
@@ -48,20 +48,20 @@ public struct GithubData: Codable, Equatable {
 
     /// The `data` object of a GraphQL response, or the error to show.
     public static func payload(status: Int?, body: Data?, transportFailed: Bool) throws -> [String: Any] {
-        if transportFailed { throw GithubError.message("No connection to GitHub.", offline: true) }
+        if transportFailed { throw GithubError.message(L.t("github.no-connection-to-github"), offline: true) }
         switch status ?? 0 {
-        case 401: throw GithubError.message("GitHub rejected the token. Check it in Settings.", offline: false)
-        case 403, 429: throw GithubError.message("GitHub refused the request (rate limit or missing permission).", offline: false)
+        case 401: throw GithubError.message(L.t("github.github-rejected-the-token-check-it"), offline: false)
+        case 403, 429: throw GithubError.message(L.t("github.github-refused-the-request-rate-limit"), offline: false)
         case 200..<300: break
-        default: throw GithubError.message("GitHub returned \(status ?? 0).", offline: false)
+        default: throw GithubError.message(L.t("github.github-returned", status ?? 0), offline: false)
         }
         guard let body, let root = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
-            throw GithubError.message("GitHub sent an unexpected response.", offline: false)
+            throw GithubError.message(L.t("github.github-sent-an-unexpected-response"), offline: false)
         }
         if let errors = root["errors"] as? [[String: Any]], let first = errors.first {
-            throw GithubError.message(first["message"] as? String ?? "GitHub returned an error.", offline: false)
+            throw GithubError.message(first["message"] as? String ?? L.t("github.github-returned-an-error"), offline: false)
         }
-        guard let data = root["data"] as? [String: Any] else { throw GithubError.message("GitHub sent an unexpected response.", offline: false) }
+        guard let data = root["data"] as? [String: Any] else { throw GithubError.message(L.t("github.github-sent-an-unexpected-response"), offline: false) }
         return data
     }
 

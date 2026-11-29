@@ -19,9 +19,9 @@ public struct CaptureState: Equatable {
         var parts: [String] = []
         if microphone {
             let apps = Array(NSOrderedSet(array: microphoneApps).array as! [String]).sorted()
-            parts.append(apps.isEmpty ? "Microphone in use." : "Microphone: \(apps.joined(separator: ", ")).")
+            parts.append(apps.isEmpty ? L.t("capture.microphone-in-use") : L.t("capture.microphone", apps.joined(separator: ", ")))
         }
-        if camera { parts.append("Camera in use.") }
+        if camera { parts.append(L.t("capture.camera-in-use")) }
         return parts.joined(separator: " ")
     }
 }

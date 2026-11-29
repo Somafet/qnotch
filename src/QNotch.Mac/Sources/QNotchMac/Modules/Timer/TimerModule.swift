@@ -26,15 +26,15 @@ final class TimerModule: NotchModule {
         preferences = context.settings.load("timer", default: TimerSettings())
         preferences.minutes = min(180, max(1, preferences.minutes))
         countdown = Countdown(duration: TimeInterval(preferences.minutes * 60))
-        context.sounds.add("timer.done", title: "Timer is up", hint: "A countdown reached zero.", defaultName: "Glass", order: 30)
+        context.sounds.add("timer.done", title: L.t("timer.timer-is-up"), hint: L.t("timer.a-countdown-reached-zero"), defaultName: "Glass", order: 30)
         let registry = context.registries
-        registry.cards.register(ViewContribution(id: "timer", title: "Timer", order: 26, symbol: "timer") { [unowned self] in
+        registry.cards.register(ViewContribution(id: "timer", title: L.t("timer.name"), order: 26, symbol: "timer") { [unowned self] in
             self.track(TimerCardView(module: self))
         })
-        registry.tabs.register(ViewContribution(id: "timer", title: "Timer", order: 10, symbol: "timer") { [unowned self] in
+        registry.tabs.register(ViewContribution(id: "timer", title: L.t("timer.name"), order: 10, symbol: "timer") { [unowned self] in
             self.track(TimerTabView(module: self))
         })
-        registry.segments.register(SegmentContribution(id: "timer.ring", order: 7, slot: .leading, destination: .tab("timer"), destinationLabel: "Open timer") { [weak self] in
+        registry.segments.register(SegmentContribution(id: "timer.ring", order: 7, slot: .leading, destination: .tab("timer"), destinationLabel: L.t("timer.open-timer")) { [weak self] in
             let ring = ProgressRing(lineWidth: 2.5)
             size(ring, width: 15, height: 15)
             ring.setAccessibilityElement(false)
@@ -42,7 +42,7 @@ final class TimerModule: NotchModule {
             self?.refreshSegments(notify: false)
             return ring
         })
-        registry.segments.register(SegmentContribution(id: "timer.pill", order: 7, slot: .trailing, destination: .tab("timer"), destinationLabel: "Open timer") { [weak self] in
+        registry.segments.register(SegmentContribution(id: "timer.pill", order: 7, slot: .trailing, destination: .tab("timer"), destinationLabel: L.t("timer.open-timer")) { [weak self] in
             let text = line("", size: 13, weight: .semibold, color: Palette.textPrimary)
             text.font = .rounded(13, weight: .semibold, monospacedDigits: true)
             text.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -53,11 +53,11 @@ final class TimerModule: NotchModule {
         })
         registry.searchSources.register(SearchSource(id: "timer", order: 10) { [weak self] query in
             guard let self, "timer countdown focus pomodoro".localizedCaseInsensitiveContains(query) else { return [] }
-            return [SearchHit(title: "Timer", detail: self.countdown.isRunning ? "Running · open the timer" : "Start a focus countdown", symbol: "timer") { [weak self] in
+            return [SearchHit(title: L.t("timer.name"), detail: self.countdown.isRunning ? L.t("timer.running-open-the-timer") : L.t("timer.start-a-focus-countdown"), symbol: "timer") { [weak self] in
                 self?.context.shell?.selectTab("timer")
             }]
         })
-        registry.settingsSections.register(ViewContribution(id: "timer", title: "Countdown", order: 30, symbol: "timer", tint: .systemOrange) { [weak self] in
+        registry.settingsSections.register(ViewContribution(id: "timer", title: L.t("timer.countdown"), order: 30, symbol: "timer", tint: .systemOrange) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
     }
@@ -134,13 +134,13 @@ final class TimerModule: NotchModule {
     private func refreshSegments(notify: Bool = true) {
         let now = Date()
         let shown = countdown.isRunning || isPaused || completionUnseen
-        let text = completionUnseen || countdown.finished ? "Done" : countdown.isRunning ? countdown.shortText(at: now) : countdown.text(at: now)
+        let text = completionUnseen || countdown.finished ? L.t("timer.done") : countdown.isRunning ? countdown.shortText(at: now) : countdown.text(at: now)
         let color = completionUnseen ? Palette.accent : isPaused ? Palette.textSecondary : Palette.textPrimary
         for label in texts.allObjects {
             if label.stringValue != text { label.stringValue = text }
             label.textColor = color
             label.isHidden = !shown
-            label.setAccessibilityLabel(shown ? "Timer \(text)" : nil)
+            label.setAccessibilityLabel(shown ? L.t("timer.timer-value", text) : nil)
         }
         for ring in rings.allObjects {
             ring.color = isPaused ? Palette.textTertiary : Palette.accent
@@ -155,31 +155,31 @@ final class TimerModule: NotchModule {
 
     private func makeSettings() -> NSView {
         let width = SettingsController.contentWidth
-        let sound = ActionSwitch("Play a sound when time is up", value: preferences.playSound) { [weak self] value in
+        let sound = ActionSwitch(L.t("timer.settings.play-a-sound-when-time-is-up"), value: preferences.playSound) { [weak self] value in
             guard let self else { return }
             Analytics.setting("timer_sound", enabled: value); self.preferences.playSound = value
             self.context.settings.save("timer", self.preferences)
         }
-        var titles = Self.presets.map { "\($0) minutes" }
+        var titles = Self.presets.map { L.p("timer.minutes", $0) }
         var values = Self.presets
-        if !values.contains(preferences.minutes) { titles.append("\(preferences.minutes) minutes"); values.append(preferences.minutes) }
-        let length = ActionPopUp("Default length", items: titles, selected: values.firstIndex(of: preferences.minutes) ?? 0) { [weak self] index in
+        if !values.contains(preferences.minutes) { titles.append(L.p("timer.minutes", preferences.minutes)); values.append(preferences.minutes) }
+        let length = ActionPopUp(L.t("timer.settings.default-length"), items: titles, selected: values.firstIndex(of: preferences.minutes) ?? 0) { [weak self] index in
             self?.choose(minutes: values[index])
         }
-        let open = ActionSwitch("Open the panel when time is up", value: preferences.openWhenDone) { [weak self] value in
+        let open = ActionSwitch(L.t("timer.settings.open-the-panel-when-time-is-up"), value: preferences.openWhenDone) { [weak self] value in
             guard let self else { return }
             Analytics.setting("timer_open_when_done", enabled: value); self.preferences.openWhenDone = value
             self.context.settings.save("timer", self.preferences)
         }
         return settingsGroup([
-            settingsRow("Open the panel when time is up", detail: "Shows Home for five seconds without taking the keyboard. Off: the notch shows Done until you open the panel.", control: open, width: width),
-            settingsRow("Play a sound", detail: "When the countdown finishes. Pick the sound in Settings, Sounds. QNotch never takes focus.", control: sound, width: width),
-            settingsRow("Length", detail: "Also set from the presets in the panel, or scroll over the Home card.", control: length, width: width)
-        ], footer: "After a 25 or 50 minute block, a 5 minute break is lined up; after a break, 25 minutes. The length is saved on this Mac. A running timer keeps going through sleep and stops when QNotch quits.", width: width)
+            settingsRow(L.t("timer.settings.open-the-panel-when-time-is-up"), detail: L.t("timer.settings.open-the-panel-when-time-is-up.hint"), control: open, width: width),
+            settingsRow(L.t("timer.settings.play-a-sound"), detail: L.t("timer.settings.play-a-sound.hint"), control: sound, width: width),
+            settingsRow(L.t("timer.settings.length"), detail: L.t("timer.settings.length.hint"), control: length, width: width)
+        ], footer: L.t("timer.settings.after-a-25-or-50-minute"), width: width)
     }
 
     func status(at now: Date) -> String {
-        countdown.finished ? "Time is up" : countdown.isRunning ? "Focusing" : isPaused ? "Paused" : "Ready"
+        countdown.finished ? L.t("timer.time-is-up") : countdown.isRunning ? L.t("timer.focusing") : isPaused ? L.t("timer.paused") : L.t("timer.ready")
     }
 }
 
@@ -187,7 +187,7 @@ final class TimerModule: NotchModule {
 
 private final class TimerCardView: NSView, TimerDisplay {
     private let time = line("25:00", size: 30, weight: .semibold, color: Palette.textPrimary)
-    private let status = line("Ready", size: 12, color: Palette.textTertiary)
+    private let status = line(L.t("timer.ready"), size: 12, color: Palette.textTertiary)
     private let start: HoverButton
     private let resetButton: HoverButton
     private let progress = ProgressBar()
@@ -197,9 +197,9 @@ private final class TimerCardView: NSView, TimerDisplay {
 
     init(module: TimerModule) {
         self.module = module
-        start = HoverButton(symbol: "play.fill", style: .icon, symbolSize: 15, label: "Start countdown") { [weak module] in module?.toggle() }
-        resetButton = HoverButton(symbol: "arrow.counterclockwise", style: .icon, symbolSize: 14, label: "Reset countdown") { [weak module] in module?.reset() }
-        presets = ChipPicker(values: TimerModule.presets, format: { "\($0)" }, label: { "\($0) minutes" }) { [weak module] in module?.choose(minutes: $0) }
+        start = HoverButton(symbol: "play.fill", style: .icon, symbolSize: 15, label: L.t("timer.start-countdown")) { [weak module] in module?.toggle() }
+        resetButton = HoverButton(symbol: "arrow.counterclockwise", style: .icon, symbolSize: 14, label: L.t("timer.reset-countdown")) { [weak module] in module?.reset() }
+        presets = ChipPicker(values: TimerModule.presets, format: { "\($0)" }, label: { L.p("timer.minutes-tip", $0) }) { [weak module] in module?.choose(minutes: $0) }
         super.init(frame: .zero)
         time.font = .rounded(24, weight: .semibold, monospacedDigits: true)
         time.setAccessibilityIdentifier("timer-remaining")
@@ -212,7 +212,7 @@ private final class TimerCardView: NSView, TimerDisplay {
         stack.setCustomSpacing(10, after: progress)
         embed(stack, in: self, inset: 0)
         for view in [top, progress] { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
-        toolTip = "Scroll to change the length"
+        toolTip = L.t("timer.scroll-to-change-the-length.tip")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -222,7 +222,7 @@ private final class TimerCardView: NSView, TimerDisplay {
         status.stringValue = module?.status(at: now) ?? ""
         status.textColor = countdown.finished ? Palette.accent : Palette.textTertiary
         let running = countdown.isRunning
-        start.setSymbol(running ? "pause.fill" : "play.fill", size: 15, label: running ? "Pause countdown" : "Start countdown")
+        start.setSymbol(running ? "pause.fill" : "play.fill", size: 15, label: running ? L.t("timer.pause-countdown") : L.t("timer.start-countdown"))
         progress.set(progress: countdown.progress(at: now), animated: animated)
         presets.select(TimerModule.presets.contains(Int(countdown.duration / 60)) && countdown.duration.truncatingRemainder(dividingBy: 60) == 0 ? Int(countdown.duration / 60) : nil)
     }
@@ -242,8 +242,8 @@ private final class TimerCardView: NSView, TimerDisplay {
 private final class TimerTabView: NSView, TimerDisplay {
     private let ring = ProgressRing(lineWidth: 6)
     private let time = line("25:00", size: 30, weight: .semibold, color: Palette.textPrimary)
-    private let status = line("Ready", size: 12, color: Palette.textSecondary)
-    private let headline = line("Focus timer", size: 15, weight: .semibold, color: Palette.textPrimary)
+    private let status = line(L.t("timer.ready"), size: 12, color: Palette.textSecondary)
+    private let headline = line(L.t("timer.focus-timer"), size: 15, weight: .semibold, color: Palette.textPrimary)
     private let detail = line("", size: 12, color: Palette.textTertiary)
     private let start: HoverButton
     private let presets: ChipPicker
@@ -251,14 +251,14 @@ private final class TimerTabView: NSView, TimerDisplay {
 
     init(module: TimerModule) {
         self.module = module
-        start = HoverButton(symbol: "play.fill", style: .accentCircle, symbolSize: 17, label: "Start countdown") { [weak module] in module?.toggle() }
-        presets = ChipPicker(values: TimerModule.presets, format: { "\($0) min" }, label: { "\($0) minutes" }) { [weak module] in module?.choose(minutes: $0) }
+        start = HoverButton(symbol: "play.fill", style: .accentCircle, symbolSize: 17, label: L.t("timer.start-countdown")) { [weak module] in module?.toggle() }
+        presets = ChipPicker(values: TimerModule.presets, format: { "\($0) min" }, label: { L.p("timer.minutes-tip", $0) }) { [weak module] in module?.choose(minutes: $0) }
         super.init(frame: .zero)
         time.font = .rounded(30, weight: .semibold, monospacedDigits: true)
         time.alignment = .center
         time.setAccessibilityIdentifier("timer-remaining")
         start.setAccessibilityIdentifier("timer-toggle")
-        let reset = HoverButton(symbol: "arrow.counterclockwise", style: .plain, symbolSize: 14, label: "Reset countdown") { [weak module] in module?.reset() }
+        let reset = HoverButton(symbol: "arrow.counterclockwise", style: .plain, symbolSize: 14, label: L.t("timer.reset-countdown")) { [weak module] in module?.reset() }
         size(reset, width: 44, height: 44)
         reset.layer?.cornerRadius = 22
         reset.layer?.cornerCurve = .circular
@@ -296,10 +296,10 @@ private final class TimerTabView: NSView, TimerDisplay {
         ring.color = module?.isPaused == true ? Palette.textTertiary : Palette.accent
         ring.set(progress: countdown.finished ? 0 : countdown.progress(at: now), animated: animated)
         let minutes = Int(countdown.duration / 60)
-        detail.stringValue = countdown.isRunning ? "Ends at \(Self.clock.string(from: now.addingTimeInterval(countdown.secondsLeft(at: now))))"
-            : countdown.finished ? "Nice work. Pick a length to go again." : "\(minutes)-minute session"
+        detail.stringValue = countdown.isRunning ? L.t("timer.ends-at", Self.clock.string(from: now.addingTimeInterval(countdown.secondsLeft(at: now))))
+            : countdown.finished ? L.t("timer.nice-work-pick-a-length-to") : L.p("timer.minute-session", minutes)
         let running = countdown.isRunning
-        start.setSymbol(running ? "pause.fill" : "play.fill", size: 17, label: running ? "Pause countdown" : "Start countdown")
+        start.setSymbol(running ? "pause.fill" : "play.fill", size: 17, label: running ? L.t("timer.pause-countdown") : L.t("timer.start-countdown"))
         presets.select(TimerModule.presets.contains(minutes) && countdown.duration.truncatingRemainder(dividingBy: 60) == 0 ? minutes : nil)
     }
 

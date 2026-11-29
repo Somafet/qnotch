@@ -68,10 +68,12 @@ final class GameModeController {
 
     var status: String {
         switch (override, active) {
-        case (.on, _): return "On (forced)"
-        case (.off, _): return "Off (forced)"
-        case (.auto, true): return "On: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "an app") is full screen"
-        case (.auto, false): return settings.anyFullScreen ? "Off: no full-screen app in front" : "Off: no full-screen game in front"
+        case (.on, _): return L.t("settings.gamemode.status-on-forced")
+        case (.off, _): return L.t("settings.gamemode.status-off-forced")
+        case (.auto, true):
+            guard let name = NSWorkspace.shared.frontmostApplication?.localizedName else { return L.t("settings.gamemode.status-on-an-app-is-full-screen") }
+            return L.t("settings.gamemode.status-on-is-full-screen", name)
+        case (.auto, false): return settings.anyFullScreen ? L.t("settings.gamemode.status-off-no-full-screen-app") : L.t("settings.gamemode.status-off-no-full-screen-game")
         }
     }
 }

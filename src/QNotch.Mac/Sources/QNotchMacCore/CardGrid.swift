@@ -3,7 +3,7 @@ import Foundation
 /// Mac Home sizes keep the same row height; Small always occupies exactly one column.
 public enum HomeCardSize: Int, CaseIterable {
     case small = 1, medium = 2
-    public var title: String { self == .small ? "Small" : "Medium" }
+    public var title: String { self == .small ? L.t("shell.small") : L.t("shell.medium") }
 
     public static func supported(defaultSpan: Int) -> [HomeCardSize] {
         defaultSpan == 2 ? [.small, .medium] : [.small]

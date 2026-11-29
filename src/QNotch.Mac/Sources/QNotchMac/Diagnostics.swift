@@ -72,7 +72,7 @@ enum NativeSmokeTest {
                         if let error { return finish(error) }
                         exerciseOnboarding(run) { error in
                             if let error { return finish(error) }
-                            guard shell.registries.searchSources.items.contains(where: { $0.find("updates").contains { $0.title == "About" } }) else {
+                            guard shell.registries.searchSources.items.contains(where: { $0.find("updates").contains { $0.title == L.t("settings.about.title") } }) else {
                                 return finish(Failure("settings-search", "Search does not find the About page"))
                             }
                             run.pass("settings-search")

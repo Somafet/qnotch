@@ -92,7 +92,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         window = OnboardingWindow(contentRect: NSRect(origin: .zero, size: Self.windowSize),
                                   styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
-        window.title = "Welcome to QNotch"
+        window.title = L.t("tour.welcome-to-qnotch")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
@@ -340,8 +340,8 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     /// The Settings, Hotkeys wording for a key another app or QNotch shortcut already uses.
     private func conflict() -> String {
         guard let shortcut = shell.shortcuts.shortcut("toggle") else { return "" }
-        if let owner = shortcut.usedBy { return "Used by \(owner)." }
-        return shortcut.taken ? "Taken by another app. Pick another shortcut." : ""
+        if let owner = shortcut.usedBy { return L.t("tour.used-by", owner) }
+        return shortcut.taken ? L.t("tour.taken-by-another-app-pick-another") : ""
     }
 
     // MARK: Layout
@@ -350,9 +350,9 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         let root = FillView(fill: Palette.surface, radius: Self.cornerRadius)
         root.layer?.masksToBounds = true
         let footer = NSView()
-        back = HoverButton("Back", style: .plain) { [weak self] in self?.goBack() }
-        skip = HoverButton("Skip", style: .chip) { [weak self] in self?.skipTour() }
-        primary = HoverButton("Continue", style: .accent) { [weak self] in self?.advance() }
+        back = HoverButton(L.t("tour.back"), style: .plain) { [weak self] in self?.goBack() }
+        skip = HoverButton(L.t("tour.skip"), style: .chip) { [weak self] in self?.skipTour() }
+        primary = HoverButton(L.t("tour.continue"), style: .accent) { [weak self] in self?.advance() }
         primary.padding = NSSize(width: 18, height: 7)
         for button in [back, skip, primary] { button?.pressScale = 0.97 }
         back.identifier = NSUserInterfaceItemIdentifier("onboarding-back")
@@ -431,13 +431,13 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     private func refreshFooter() {
         dots.set(count: steps.count, index: index)
         back.isHidden = index == 0
-        let skipText = step == .welcome ? "Skip setup" : "Skip"
+        let skipText = step == .welcome ? L.t("tour.skip-setup") : L.t("tour.skip")
         if skip.text != skipText {
             Motion.crossfade(skip)
             skip.text = skipText
             skip.setAccessibilityLabel(skipText)
         }
-        let primaryText = step == .welcome ? "Get started" : step == .finish ? "Open QNotch" : "Continue"
+        let primaryText = step == .welcome ? L.t("tour.get-started") : step == .finish ? L.t("tour.open-qnotch") : L.t("tour.continue")
         if primary.text != primaryText {
             Motion.crossfade(primary)
             primary.text = primaryText
@@ -455,30 +455,30 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         var content: NSView?
         switch step {
         case .welcome:
-            title = "Welcome to QNotch"
-            subtitle = "Everything you glance at, in the notch at the top of your screen."
+            title = L.t("tour.welcome-to-qnotch")
+            subtitle = L.t("tour.everything-you-glance-at-in-the")
             hero = welcomeHero()
-            content = line("It takes about a minute. Everything here is also in Settings.", size: 12, color: Palette.textTertiary)
+            content = line(L.t("tour.it-takes-about-a-minute-everything"), size: 12, color: Palette.textTertiary)
         case .open:
-            title = "Open it from anywhere"
-            subtitle = "Hover the notch, or press your shortcut."
+            title = L.t("tour.open-it-from-anywhere")
+            subtitle = L.t("tour.hover-the-notch-or-press-your")
             hero = openHero()
             content = openControls()
         case .features:
-            title = "Pick your features"
-            subtitle = "You can change these any time in Settings, Features."
+            title = L.t("tour.pick-your-features")
+            subtitle = L.t("tour.you-can-change-these-any-time")
             hero = featuresHero()
             let count = line("", size: 12, color: Palette.textTertiary)
             featureCount = count
             content = count
             refreshFeatures()
         case .connect:
-            title = "Connect your accounts"
-            subtitle = "Optional. Everything else works without them."
+            title = L.t("tour.connect-your-accounts")
+            subtitle = L.t("tour.optional-everything-else-works-without-them")
             hero = connectHero()
         case .finish:
-            title = "Final touches"
-            subtitle = "Start the way you like. You can change these in Settings."
+            title = L.t("tour.final-touches")
+            subtitle = L.t("tour.start-the-way-you-like-you")
             hero = finishHero()
             content = finishControls()
         }
@@ -590,7 +590,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         let art = column([pill, panel], spacing: 12, alignment: .centerX)
         art.setAccessibilityElement(true)
         art.setAccessibilityRole(.image)
-        art.setAccessibilityLabel("The notch shows the time, the weather and what is playing; the panel opens below it.")
+        art.setAccessibilityLabel(L.t("tour.the-notch-shows-the-time-the"))
         // The notch drops in from the bezel, its segments appear one by one, then the panel
         // unfolds downward and its cards follow.
         moments.append {
@@ -623,9 +623,9 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         let tabs = row(["house.fill", "magnifyingglass", "timer", "sparkles"].enumerated().map { index, name in
             symbol(name, size: 12, weight: .medium, color: index == 0 ? Palette.accent : Palette.textTertiary)
         }, spacing: 14)
-        let header = row([line("Good morning", size: 13, weight: .semibold, color: Palette.textPrimary), spacer(), tabs], spacing: 8)
-        let cards = [miniCard("timer", tint: .systemOrange, big: "25:00", small: "Focus"),
-                     miniCard("cloud.sun.fill", tint: .systemCyan, big: "18°", small: "Partly cloudy"),
+        let header = row([line(L.t("tour.good-morning"), size: 13, weight: .semibold, color: Palette.textPrimary), spacer(), tabs], spacing: 8)
+        let cards = [miniCard("timer", tint: .systemOrange, big: "25:00", small: L.t("tour.card.focus")),
+                     miniCard("cloud.sun.fill", tint: .systemCyan, big: "18°", small: L.t("tour.card.partly-cloudy")),
                      miniCard("music.note", tint: .systemPink, big: "Midnight City", small: "M83")]
         let cardRow = row(cards, spacing: 10)
         cardRow.distribution = .fillEqually
@@ -651,7 +651,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     private func openHero() -> NSView {
         let (pill, _) = miniPill()
         let pointer = symbol("cursorarrow", size: 24, weight: .regular, color: Palette.textPrimary)
-        let or = line("or press", size: 12, weight: .medium, color: Palette.textTertiary)
+        let or = line(L.t("tour.or-press"), size: 12, weight: .medium, color: Palette.textTertiary)
         let caps = KeyCapsView(combo: toggleCombo, size: 46)
         heroCaps = caps
         let art = column([pill, pointer, or, caps], spacing: 12, alignment: .centerX)
@@ -659,7 +659,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         art.setCustomSpacing(16, after: pointer)
         art.setAccessibilityElement(true)
         art.setAccessibilityRole(.image)
-        art.setAccessibilityLabel("Hover the notch, or press \(KeyCapsView.spoken(toggleCombo)).")
+        art.setAccessibilityLabel(L.t("tour.hover-the-notch-or-press", KeyCapsView.spoken(toggleCombo)))
         // The hover glow is the settled state; the moment brings it in after the cursor arrives.
         pill.layer?.shadowColor = Palette.accent.cgColor
         pill.layer?.shadowRadius = 14
@@ -680,7 +680,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         contentCaps = caps
         let recorder = ShortcutRecorder(registry: shell.shortcuts, id: "toggle")
         recorder.isHidden = true
-        let change = HoverButton("Change", style: .plain, label: "Change the shortcut") {}
+        let change = HoverButton(L.t("tour.change"), style: .plain, label: L.t("tour.change-the-shortcut")) {}
         change.pressScale = 0.97
         change.handler = { [weak self, weak recorder, weak caps, weak change] in
             caps?.isHidden = true
@@ -708,7 +708,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         tryStatus = status
         if triedGesture { showTried(status, animated: false) } else {
             check.isHidden = true
-            tried.stringValue = toggleCombo == nil ? "The shortcut is off. Change sets one." : "Try it now: press it."
+            tried.stringValue = toggleCombo == nil ? L.t("tour.the-shortcut-is-off-change-sets") : L.t("tour.try-it-now-press-it")
         }
         var lines: [NSView] = [row([caps, recorder, change, status], spacing: 12)]
         if !shortcutNote.isEmpty { lines.append(line(shortcutNote, size: 12, color: .systemOrange)) }
@@ -721,10 +721,10 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         let text = status.arrangedSubviews.last as? NSTextField
         if animated, let text { Motion.crossfade(text) }
         check?.isHidden = false
-        text?.stringValue = "That's it"
+        text?.stringValue = L.t("tour.thats-it")
         text?.textColor = Palette.textPrimary
         status.setAccessibilityElement(true)
-        status.setAccessibilityLabel("That's it. The shortcut works.")
+        status.setAccessibilityLabel(L.t("tour.thats-it-the-shortcut-works"))
         if animated, let check {
             status.layoutSubtreeIfNeeded()
             Motion.pop(check, delay: 0.12)
@@ -739,7 +739,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         var tiles: [NSView] = []
         var headers: [NSView] = []
         for group in Onboarding.groups(available: available) {
-            let toggle = HoverButton("Turn all off", style: .chip) {}
+            let toggle = HoverButton(L.t("tour.turn-all-off"), style: .chip) {}
             toggle.pressScale = 0.97
             toggle.handler = { [weak self] in self?.toggleGroup(group) }
             groupButtons.append((group, toggle))
@@ -832,15 +832,15 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         for (id, toggle) in featureSwitches { toggle.state = general.isEnabled(id) ? .on : .off }
         for item in groupButtons {
             let all = Onboarding.allEnabled(item.group, in: general)
-            let text = all ? "Turn all off" : "Turn all on"
+            let text = all ? L.t("tour.turn-all-off") : L.t("tour.turn-all-on")
             if item.button.text != text {
                 Motion.crossfade(item.button)
                 item.button.text = text
             }
-            item.button.setAccessibilityLabel("\(text): \(item.group.title)")
+            item.button.setAccessibilityLabel(all ? L.t("tour.turn-all-off-group", item.group.title) : L.t("tour.turn-all-on-group", item.group.title))
         }
         let ids = ModuleList.all.map(\.id)
-        featureCount?.stringValue = "\(ids.filter(general.isEnabled).count) of \(ids.count) features on. A feature that is off uses no resources."
+        featureCount?.stringValue = L.t("tour.of-features-on-a-feature-that", ids.filter(general.isEnabled).count, ids.count)
         if back != nil {
             computeSteps()
             refreshFooter()
@@ -879,25 +879,25 @@ final class OnboardingController: NSObject, NSWindowDelegate {
             // The first-run tour defers modules, so use the saved gesture before Search exists.
             let saved = shell.store.load("hotkeys", default: ShortcutSettings())
             let search = shell.shortcuts.shortcut("search")?.combo ?? KeyCombo(saved.keys["search"] ?? "ctrl+opt+f")
-            tips.append(tipCard("magnifyingglass", tint: .systemBlue, title: "Search everything",
-                                detail: search.map { "Press \($0.display) from any app." } ?? "Click the notch and start typing."))
+            tips.append(tipCard("magnifyingglass", tint: .systemBlue, title: L.t("tour.search-everything"),
+                                detail: search.map { L.t("tour.press-from-any-app", $0.display) } ?? L.t("tour.click-the-notch-and-start-typing")))
         }
-        tips.append(tipCard("menubar.rectangle", tint: .systemGray, title: "Settings",
-                            detail: "Use the menu-bar item, or the gear in the panel."))
+        tips.append(tipCard("menubar.rectangle", tint: .systemGray, title: L.t("tour.settings"),
+                            detail: L.t("tour.use-the-menu-bar-item-or")))
         if shell.general.isEnabled("filetray") {
-            tips.append(tipCard("tray.and.arrow.down.fill", tint: .systemBlue, title: "Keep files close",
-                                detail: "Drag files onto the notch."))
+            tips.append(tipCard("tray.and.arrow.down.fill", tint: .systemBlue, title: L.t("tour.keep-files-close"),
+                                detail: L.t("tour.drag-files-onto-the-notch")))
         }
         let cards = row(tips, spacing: 12)
         cards.distribution = .fillEqually
         cards.widthAnchor.constraint(equalToConstant: CGFloat(tips.count) * 212 - 12).isActive = true
         let check = CheckMarkView(side: 18)
         let ready = FillView(fill: NSColor.systemGreen.withAlphaComponent(0.14), stroke: NSColor.systemGreen.withAlphaComponent(0.32), radius: 15)
-        embed(row([check, line("QNotch is ready", size: 13, weight: .semibold, color: Palette.textPrimary)], spacing: 8), in: ready,
+        embed(row([check, line(L.t("tour.qnotch-is-ready"), size: 13, weight: .semibold, color: Palette.textPrimary)], spacing: 8), in: ready,
               inset: NSEdgeInsets(top: 6, left: 7, bottom: 6, right: 14), fill: true)
         ready.setAccessibilityElement(true)
         ready.setAccessibilityRole(.staticText)
-        ready.setAccessibilityLabel("QNotch is ready")
+        ready.setAccessibilityLabel(L.t("tour.qnotch-is-ready"))
         let art = column([ready, cards], spacing: 18, alignment: .centerX)
         // The chip pops, its check draws, then the tips follow.
         moments.append {
@@ -921,17 +921,17 @@ final class OnboardingController: NSObject, NSWindowDelegate {
 
     private func finishControls() -> NSView {
         let updatesAvailable = shell.updater != nil
-        let updates = ActionSwitch("Check for updates automatically", value: updatesAvailable && updatesChoice) { [weak self] value in
+        let updates = ActionSwitch(L.t("tour.check-for-updates-automatically"), value: updatesAvailable && updatesChoice) { [weak self] value in
             guard let self else { return }
             Analytics.withSurface("onboarding") { Analytics.setting("automatic_updates", enabled: value) }; self.updatesChoice = value
             if !self.firstRun, !Runtime.diagnostics { self.shell.updater?.checksAutomatically = value }
         }
         updates.isEnabled = updatesAvailable
-        let login = ActionSwitch("Open at login", value: loginChoice) { [weak self] value in self?.setLogin(value) }
-        let updatesText = updatesAvailable ? "Check for updates automatically" : "Updates are not available in this build"
+        let login = ActionSwitch(L.t("tour.start-with-windows"), value: loginChoice) { [weak self] value in self?.setLogin(value) }
+        let updatesText = updatesAvailable ? L.t("tour.check-for-updates-automatically") : L.t("tour.updates-are-not-available-in-this")
         return row([updates, line(updatesText, size: 13, color: updatesAvailable ? Palette.textPrimary : Palette.textTertiary),
                     spacerView(width: 24),
-                    login, line("Open at login", size: 13, color: Palette.textPrimary)], spacing: 8)
+                    login, line(L.t("tour.start-with-windows"), size: 13, color: Palette.textPrimary)], spacing: 8)
     }
 
     private func setLogin(_ value: Bool) { Analytics.record("onboarding", "change_login", target: "login", enabled: value);
@@ -942,8 +942,8 @@ final class OnboardingController: NSObject, NSWindowDelegate {
             if value { try service.register() } else { try service.unregister() }
         } catch {
             let alert = NSAlert()
-            alert.messageText = value ? "QNotch could not be added to your login items." : "QNotch could not be removed from your login items."
-            alert.informativeText = "You can manage login items in System Settings, General, Login Items."
+            alert.messageText = value ? L.t("tour.qnotch-could-not-be-added-to") : L.t("tour.qnotch-could-not-be-removed-from")
+            alert.informativeText = L.t("tour.you-can-manage-login-items-in")
             alert.beginSheetModal(for: window)
         }
     }
@@ -1080,12 +1080,12 @@ final class KeyCapsView: NSStackView {
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel("Shortcut: " + Self.spoken(combo))
+        setAccessibilityLabel(L.t("tour.shortcut", Self.spoken(combo)))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     static func parts(_ combo: KeyCombo?) -> [String] {
-        guard let combo else { return ["Off"] }
+        guard let combo else { return [L.t("tour.shortcut-off")] }
         var parts: [String] = []
         var rest = Substring(combo.display)
         while let first = rest.first, "⌃⌥⇧⌘".contains(first) {
@@ -1097,7 +1097,7 @@ final class KeyCapsView: NSStackView {
     }
 
     static func spoken(_ combo: KeyCombo?) -> String {
-        let names: [String: String] = ["⌃": "Control", "⌥": "Option", "⇧": "Shift", "⌘": "Command"]
+        let names: [String: String] = ["⌃": L.t("tour.key.control"), "⌥": L.t("tour.key.option"), "⇧": L.t("tour.key.shift"), "⌘": L.t("tour.key.command")]
         return parts(combo).map { names[$0] ?? $0 }.joined(separator: " ")
     }
 }

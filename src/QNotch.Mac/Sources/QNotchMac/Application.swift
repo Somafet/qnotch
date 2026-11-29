@@ -26,7 +26,11 @@ private final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         let options = DiagnosticOptions(arguments: args)
         var isolated = options.dataDirectory
         if options.mode != nil {
-            if let problem = options.problem {
+            var problem = options.problem
+            if problem == nil, let code = options.language, L.known(code) == nil {
+                problem = "--language takes one of: " + L.languages.map(\.code).joined(separator: ", ")
+            }
+            if let problem {
                 fputs(problem + "\n", stderr)
                 exit(2)
             }
@@ -64,6 +68,8 @@ private final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         let store = SettingsStore(directory: dataDirectory)
         let generalExists = FileManager.default.fileExists(atPath: dataDirectory.appendingPathComponent("general.json").path)
         var general = store.load("general", default: GeneralSettings())
+        // The interface language, before any text is built. Diagnostic runs render English, or --language.
+        L.start(saved: general.language, forced: options.mode == nil ? nil : (options.language ?? "en"))
         let tour = Onboarding.atLaunch(settingsExist: generalExists, readable: store.problem == nil,
                                        done: general.onboardingDone, diagnostics: Runtime.diagnostics || debugControl)
         if tour == .markDone {
@@ -139,19 +145,19 @@ private final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         let main = NSMenu()
         let appItem = NSMenuItem()
         let app = NSMenu()
-        app.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        if shell.updater != nil { app.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self }
+        app.addItem(withTitle: L.t("tray.settings"), action: #selector(openSettings), keyEquivalent: ",").target = self
+        if shell.updater != nil { app.addItem(withTitle: L.t("tray.check-for-updates"), action: #selector(checkForUpdates), keyEquivalent: "").target = self }
         app.addItem(.separator())
-        app.addItem(withTitle: "Quit QNotch", action: #selector(quit), keyEquivalent: "q").target = self
+        app.addItem(withTitle: L.t("tray.quit-qnotch"), action: #selector(quit), keyEquivalent: "q").target = self
         appItem.submenu = app
         main.addItem(appItem)
-        let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
-        let edit = NSMenu(title: "Edit")
-        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let editItem = NSMenuItem(title: L.t("tray.edit"), action: nil, keyEquivalent: "")
+        let edit = NSMenu(title: L.t("tray.edit"))
+        edit.addItem(withTitle: L.t("tray.undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: L.t("tray.cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L.t("tray.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L.t("tray.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L.t("tray.select-all"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
         NSApp.mainMenu = main

@@ -115,7 +115,7 @@ final class DebugCommands {
                 return ["path": url.path]
             })
         case "press":
-            try press(try args.required("id", for: command), button: try args.string("button"), off: try args.bool("off"))
+            try press(try args.required("id", for: command), button: try args.string("button"), off: try args.bool("off"), item: try args.number("item").map { Int($0) })
             return Step()
         case "type":
             try type(try args.required("text", for: command), into: try args.string("id"))
@@ -271,7 +271,7 @@ final class DebugCommands {
         return true
     }
 
-    private func press(_ id: String, button: String? = nil, off: Bool = false) throws {
+    private func press(_ id: String, button: String? = nil, off: Bool = false, item: Int? = nil) throws {
         if let button {
             guard button == "middle" else { throw Failure("button must be middle") }
             guard let target = try find(id) as? MiddleClickTarget else { throw Failure("the control with id \(id) has no middle-click action") }
@@ -287,8 +287,12 @@ final class DebugCommands {
         let view = try find(id)
         if let control = view as? NSControl, !control.isEnabled { throw Failure("the control with id \(id) is disabled") }
         switch view {
-        case is NSPopUpButton:
-            throw Failure("press cannot choose a pop-up item (id \(id))")
+        case let popUp as NSPopUpButton:
+            // A pop-up's menu would block; `item` chooses by position without opening it.
+            guard let item else { throw Failure("press cannot open a pop-up (id \(id)); choose with --item <index>") }
+            guard item >= 0, item < popUp.numberOfItems else { throw Failure("the pop-up with id \(id) has \(popUp.numberOfItems) items") }
+            popUp.selectItem(at: item)
+            popUp.sendAction(popUp.action, to: popUp.target)
         case let toggle as NSSwitch:
             toggle.state = toggle.state == .on ? .off : .on
             toggle.sendAction(toggle.action, to: toggle.target)

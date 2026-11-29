@@ -74,7 +74,7 @@ final class WeatherCardView: NSView, HomeCardSizing {
         days.orientation = .horizontal
         days.distribution = .fillEqually
         days.spacing = 4
-        let open = HoverButton(symbol: "arrow.up.right.square", style: .icon, symbolSize: 12, label: "Open on yr.no") { [weak module] in module?.openYr() }
+        let open = HoverButton(symbol: "arrow.up.right.square", style: .icon, symbolSize: 12, label: L.t("weather.open-on-yr-no.tip")) { [weak module] in module?.openYr() }
         let top = row([readout, spacer(), days], spacing: 12)
         top.alignment = .top
         content = column([top, row([status, spacer(), open], spacing: 4)], spacing: 6)
@@ -106,13 +106,13 @@ final class WeatherCardView: NSView, HomeCardSizing {
         guard let view, let place = module.settings.place else {
             switch module.status {
             case .noPlace:
-                empty.addArrangedSubview(label("Pick a place for the forecast.", size: 13, color: Palette.textSecondary))
-                empty.addArrangedSubview(HoverButton("Choose a Place", style: .plain) { [weak module] in module?.contextShell?.openSettings(section: "weather") })
+                empty.addArrangedSubview(label(L.t("weather.pick-a-place-for-the-forecast"), size: 13, color: Palette.textSecondary))
+                empty.addArrangedSubview(HoverButton(L.t("weather.choose-a-place"), style: .plain) { [weak module] in module?.contextShell?.openSettings(section: "weather") })
             case .loading:
-                empty.addArrangedSubview(line("Loading the forecast for \(module.settings.place?.name ?? "")…", size: 13, color: Palette.textSecondary))
+                empty.addArrangedSubview(line(L.t("weather.loading-the-forecast-for", module.settings.place?.name ?? ""), size: 13, color: Palette.textSecondary))
             default:
                 empty.addArrangedSubview(label(module.message, size: 12, color: Palette.textSecondary))
-                empty.addArrangedSubview(HoverButton("Retry", style: .plain) { [weak module] in Analytics.record("weather", "refresh"); module?.refresh() })
+                empty.addArrangedSubview(HoverButton(L.t("weather.retry"), style: .plain) { [weak module] in Analytics.record("weather", "refresh"); module?.refresh() })
             }
             return
         }
@@ -135,7 +135,7 @@ final class WeatherCardView: NSView, HomeCardSizing {
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Weather in \(place.name): \(view.condition), \(view.temp)")
+        setAccessibilityLabel(L.t("weather.weather-in", place.name, view.condition, view.temp))
     }
 }
 
@@ -143,10 +143,10 @@ extension WeatherModule {
     func makeSettings() -> NSView {
         let width = SettingsController.contentWidth
         let field = NSSearchField()
-        field.placeholderString = "City or place"
+        field.placeholderString = L.t("weather.settings.city-or-place")
         field.sendsSearchStringImmediately = false
         field.widthAnchor.constraint(equalToConstant: 200).isActive = true
-        field.setAccessibilityLabel("Find a place")
+        field.setAccessibilityLabel(L.t("weather.settings.find-a-place"))
         let results = NSStackView()
         results.orientation = .vertical
         results.alignment = .leading
@@ -160,13 +160,13 @@ extension WeatherModule {
             // A new search drops the old results, so they never sit under the new message.
             results?.arrangedSubviews.forEach { $0.removeFromSuperview() }
             searchBox?.isHidden = true
-            guard let self, let field, field.stringValue.trimmingCharacters(in: .whitespaces).count >= 2 else { note?.stringValue = "Type at least two letters."; return }
-            note?.stringValue = "Searching…"
+            guard let self, let field, field.stringValue.trimmingCharacters(in: .whitespaces).count >= 2 else { note?.stringValue = L.t("weather.settings.type-at-least-two-letters"); return }
+            note?.stringValue = L.t("weather.settings.searching")
             self.search(field.stringValue) { result in
                 results?.arrangedSubviews.forEach { $0.removeFromSuperview() }
                 switch result {
                 case .success(let places):
-                    note?.stringValue = places.isEmpty ? "No places found." : ""
+                    note?.stringValue = places.isEmpty ? L.t("weather.settings.no-places-found") : ""
                     for place in places {
                         let button = actionButton(place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)", size: .regular, bezel: .inline) { [weak self] in
                             self?.choose(place); self?.contextShell?.openSettings(section: "weather")
@@ -178,21 +178,21 @@ extension WeatherModule {
                 searchBox?.isHidden = results?.arrangedSubviews.isEmpty ?? true
             }
         }
-        let units = ActionPopUp("Units", items: ["°C, m/s", "°F, mph"], selected: settings.units == .metric ? 0 : 1) { [weak self] index in
+        let units = ActionPopUp(L.t("weather.settings.units"), items: ["°C, m/s", "°F, mph"], selected: settings.units == .metric ? 0 : 1) { [weak self] index in
             Analytics.setting("weather_units"); self?.set { $0.units = index == 0 ? .metric : .imperial }
         }
-        let pill = ActionSwitch("Show in the notch", value: settings.showInPill) { [weak self] value in Analytics.setting("weather_show_in_pill", enabled: value); self?.set { $0.showInPill = value } }
-        let refreshButton = actionButton("Refresh Now") { [weak self] in Analytics.record("weather", "refresh"); self?.refresh() }
-        let place = settings.place.map { $0.detail.isEmpty ? $0.name : "\($0.name), \($0.detail)" } ?? "No place yet"
+        let pill = ActionSwitch(L.t("weather.settings.show-in-the-pill"), value: settings.showInPill) { [weak self] value in Analytics.setting("weather_show_in_pill", enabled: value); self?.set { $0.showInPill = value } }
+        let refreshButton = actionButton(L.t("weather.settings.refresh-now")) { [weak self] in Analytics.record("weather", "refresh"); self?.refresh() }
+        let place = settings.place.map { $0.detail.isEmpty ? $0.name : "\($0.name), \($0.detail)" } ?? L.t("weather.settings.no-place-yet")
         return settingsGroup([
-            settingsRow("Place", detail: place, width: width),
-            settingsRow("Find a place", detail: "Search the yr.no places, then pick one. QNotch never asks for your location.", control: field, width: width),
+            settingsRow(L.t("weather.settings.place"), detail: place, width: width),
+            settingsRow(L.t("weather.settings.find-a-place"), detail: L.t("weather.settings.find-a-place.hint"), control: field, width: width),
             noteRow,
             searchBox,
-            settingsRow("Units", control: units, width: width),
-            settingsRow("Show in the notch", detail: "The current temperature beside the notch.", control: pill, width: width),
-            settingsRow("Forecast", detail: updatedText.isEmpty ? "Refreshes when MET Norway publishes new data, about every 30 minutes." : "\(updatedText). Refreshes when MET Norway publishes new data.", control: refreshButton, width: width)
-        ], footer: "Weather data from MET Norway (api.met.no), place search from yr.no (MET Norway and NRK), CC BY 4.0; symbols by yr.no under MIT. The only data sent is the place's coordinates.", width: width)
+            settingsRow(L.t("weather.settings.units"), control: units, width: width),
+            settingsRow(L.t("weather.settings.show-in-the-pill"), detail: L.t("weather.settings.show-in-the-pill.hint"), control: pill, width: width),
+            settingsRow(L.t("weather.settings.forecast"), detail: updatedText.isEmpty ? L.t("weather.settings.forecast.hint") : L.t("weather.settings.forecast-updated.hint", updatedText), control: refreshButton, width: width)
+        ], footer: L.t("weather.settings.weather-data-from-met-norway"), width: width)
     }
 
     /// The welcome tour's Connect row: the place search from Settings, Weather.
@@ -214,10 +214,10 @@ final class WeatherSetupView: NSStackView {
         orientation = .vertical
         alignment = .leading
         spacing = 6
-        field.placeholderString = "City or place"
+        field.placeholderString = L.t("weather.setup.city-or-place")
         field.sendsSearchStringImmediately = false
         field.sendsWholeSearchString = true
-        field.setAccessibilityLabel("Find a place")
+        field.setAccessibilityLabel(L.t("weather.setup.find-a-place"))
         field.widthAnchor.constraint(equalToConstant: 220).isActive = true
         field.onAction { [weak self] in self?.find() }
         results.orientation = .vertical
@@ -240,24 +240,24 @@ final class WeatherSetupView: NSStackView {
 
     private func refreshStatus() {
         Motion.crossfade(status)
-        status.stringValue = place.map { $0.detail.isEmpty ? $0.name : "\($0.name), \($0.detail)" } ?? "No place yet. QNotch never asks for your location."
+        status.stringValue = place.map { $0.detail.isEmpty ? $0.name : "\($0.name), \($0.detail)" } ?? L.t("weather.setup.no-place-yet")
     }
 
     private func find() { Analytics.withSurface("onboarding") { Analytics.record("weather", "search") };
         let query = field.stringValue.trimmingCharacters(in: .whitespaces)
         note.isHidden = false
-        guard query.count >= 2 else { note.stringValue = "Type at least two letters."; return }
-        note.stringValue = "Searching…"
+        guard query.count >= 2 else { note.stringValue = L.t("weather.setup.type-at-least-two-letters"); return }
+        note.stringValue = L.t("weather.setup.searching")
         WeatherModule.search(query) { [weak self] result in
             guard let self else { return }
             self.results.arrangedSubviews.forEach { $0.removeFromSuperview() }
             switch result {
             case .success(let places):
-                self.note.stringValue = places.isEmpty ? "No places found." : ""
+                self.note.stringValue = places.isEmpty ? L.t("weather.setup.no-places-found") : ""
                 self.note.isHidden = !places.isEmpty
                 for (offset, place) in places.prefix(5).enumerated() {
                     let title = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
-                    let result = HoverButton(title, style: .row, label: "Use \(title)") { [weak self] in self?.choose(place) }
+                    let result = HoverButton(title, style: .row, label: L.t("weather.setup.use", title)) { [weak self] in self?.choose(place) }
                     self.results.addArrangedSubview(result)
                     self.results.layoutSubtreeIfNeeded()
                     Motion.enter(result, delay: 0.03 * Double(offset), duration: 0.2, up: 4)

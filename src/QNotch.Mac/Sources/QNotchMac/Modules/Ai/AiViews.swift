@@ -19,7 +19,7 @@ private final class UsageBar: FillView {
         heightAnchor.constraint(equalToConstant: 5).isActive = true
         setAccessibilityElement(true)
         setAccessibilityRole(.levelIndicator)
-        setAccessibilityValue("\(Int(self.percent.rounded())) percent used")
+        setAccessibilityValue(L.t("ai.percent-used", Int(self.percent.rounded())))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -60,8 +60,8 @@ private final class AccountPicker: NSButton {
         setContentHuggingPriority(.required, for: .horizontal)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         lineBreakMode = .byTruncatingTail
-        setAccessibilityLabel("Claude account: \(names[selected])")
-        toolTip = "Account"
+        setAccessibilityLabel(L.t("ai.claude-account", names[selected]))
+        toolTip = L.t("ai.account.tip")
         refresh()
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -113,7 +113,7 @@ private extension AiModule {
     func accountPicker(for provider: Provider, prefix: String, size: CGFloat) -> NSView? {
         guard provider.id == "claude", accounts.count > 1, let shown = shownAccount else { return nil }
         let list = accounts
-        return AccountPicker(prefix: prefix, names: list.map(name(of:)), selected: list.firstIndex(of: shown) ?? 0, size: size, shell: contextShell) { [weak self] index in
+        return AccountPicker(prefix: prefix, names: list.map(displayName(of:)), selected: list.firstIndex(of: shown) ?? 0, size: size, shell: contextShell) { [weak self] index in
             self?.showAccount(list[index])
         }
     }
@@ -124,7 +124,7 @@ private extension AiModule {
 final class AiUsageCardView: NSView, AiDisplay, NSGestureRecognizerDelegate {
     private weak var module: AiModule?
     private let list = NSStackView()
-    private let empty = label("No usage providers enabled.\nTurn them on in Settings.", size: 11, color: Palette.textTertiary)
+    private let empty = label(L.t("ai.no-usage-providers-enabled-sentence") + "\n" + L.t("ai.turn-them-on-in-settings"), size: 11, color: Palette.textTertiary)
 
     init(module: AiModule) {
         self.module = module
@@ -183,9 +183,9 @@ final class AiUsageCardView: NSView, AiDisplay, NSGestureRecognizerDelegate {
         views.forEach { $0.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
         stack.toolTip = {
             switch provider.result {
-            case .ok(_, _, let asOf, _)?: return "Updated " + AiTabView.when(asOf)
+            case .ok(_, _, let asOf, _)?: return L.t("ai.updated", AiTabView.when(asOf))
             case .unavailable(let reason)?: return reason
-            case nil: return "Waiting for the first reading"
+            case nil: return L.t("ai.waiting-for-the-first-reading")
             }
         }()
         return stack
@@ -197,7 +197,7 @@ final class AiAppsView: NSView, AiDisplay {
     private weak var module: AiModule?
     private let compact: Bool
     private let tiles = NSStackView()
-    private let empty = line("No AI apps found. Add one in Settings, AI.", size: 12, color: Palette.textTertiary)
+    private let empty = line(L.t("ai.no-ai-apps-found-add-your"), size: 12, color: Palette.textTertiary)
 
     init(module: AiModule, compact: Bool) {
         self.module = module
@@ -248,7 +248,7 @@ private final class AppTile: FillView {
         toolTip = app.name + hotkey
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Open \(app.name)\(hotkey)")
+        setAccessibilityLabel(slot.map { L.t("ai.open-app-shortcut", app.name, $0) } ?? L.t("ai.open-app", app.name))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { action() } }
@@ -276,7 +276,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
     /// "14:05" today, "Mon 14:05" on another day (Windows AiFormat.When).
     static func when(_ date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.locale = .current
+        formatter.locale = L.dateLocale
         formatter.setLocalizedDateFormatFromTemplate(Calendar.current.isDateInToday(date) ? "jmm" : "EEEjmm")
         return formatter.string(from: date)
     }
@@ -284,17 +284,17 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
     init(module: AiModule) {
         self.module = module
         apps = AiAppsView(module: module, compact: false)
-        refreshButton = HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: "Refresh now") { [weak module] in Analytics.record("ai", "refresh"); module?.refresh() }
+        refreshButton = HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: L.t("ai.refresh-now.tip")) { [weak module] in Analytics.record("ai", "refresh"); module?.refresh() }
         super.init(frame: .zero)
         usage.orientation = .vertical
         usage.alignment = .leading
         usage.spacing = 10
-        let settings = HoverButton(symbol: "gearshape", style: .icon, symbolSize: 12, label: "AI settings") { [weak module] in module?.contextShell?.openSettings(section: "ai") }
+        let settings = HoverButton(symbol: "gearshape", style: .icon, symbolSize: 12, label: L.t("ai.ai-settings.tip")) { [weak module] in module?.contextShell?.openSettings(section: "ai") }
         tabHeaderActions = row([refreshButton, settings], spacing: 4)
-        let header = row([line("Usage", size: 14, weight: .semibold, color: Palette.textPrimary), spacer(), status], spacing: 8)
-        let appsHeader = row([line("Apps", size: 14, weight: .semibold, color: Palette.textPrimary), spacer(),
-                              line("Numbered apps open with ⌃⌥1 to ⌃⌥6 (Settings, Hotkeys)", size: 11, color: Palette.textTertiary),
-                              HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: "Scan for AI apps") { [weak module] in Analytics.record("ai", "scan"); module?.scan() }], spacing: 8)
+        let header = row([line(L.t("ai.usage"), size: 14, weight: .semibold, color: Palette.textPrimary), spacer(), status], spacing: 8)
+        let appsHeader = row([line(L.t("ai.apps"), size: 14, weight: .semibold, color: Palette.textPrimary), spacer(),
+                              line(L.t("ai.numbered-apps-launch-with-a-hotkey"), size: 11, color: Palette.textTertiary),
+                              HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: L.t("ai.scan-for-ai-apps.tip")) { [weak module] in Analytics.record("ai", "scan"); module?.scan() }], spacing: 8)
         let stack = column([header, usage, appsHeader, apps], spacing: 8)
         stack.setCustomSpacing(16, after: usage)
         // Several windows per provider can outgrow the panel: the tab scrolls.
@@ -319,14 +319,14 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
 
     func reload() {
         guard let module else { return }
-        status.stringValue = module.refreshing ? "Checking…" : module.checked.map { "Checked " + Self.when($0) } ?? ""
+        status.stringValue = module.refreshing ? L.t("ai.checking-progress") : module.checked.map { L.t("ai.checked", Self.when($0)) } ?? ""
         refreshButton.isEnabled = !module.refreshing
         usage.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let providers = module.providers
         if providers.isEmpty {
-            let open = HoverButton("Open Settings", style: .plain) { [weak module] in module?.contextShell?.openSettings(section: "ai") }
-            let empty = column([line("No usage providers enabled", size: 14, weight: .semibold, color: Palette.textPrimary),
-                                line("Turn on Claude Code or Codex in the AI settings.", size: 11, color: Palette.textTertiary), open], spacing: 6, alignment: .centerX)
+            let open = HoverButton(L.t("ai.open-settings"), style: .plain) { [weak module] in module?.contextShell?.openSettings(section: "ai") }
+            let empty = column([line(L.t("ai.no-usage-providers-enabled"), size: 14, weight: .semibold, color: Palette.textPrimary),
+                                line(L.t("ai.turn-on-claude-code-or-codex"), size: 11, color: Palette.textTertiary), open], spacing: 6, alignment: .centerX)
             empty.setCustomSpacing(10, after: empty.arrangedSubviews[1])
             usage.addArrangedSubview(empty)
             empty.widthAnchor.constraint(equalTo: usage.widthAnchor).isActive = true
@@ -352,7 +352,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
         var rows: [NSView] = []
         switch provider.result {
         case .ok(let windows, let plan, let asOf, let banked)?:
-            let updated = line("Updated " + Self.when(asOf), size: 11, color: Palette.textTertiary)
+            let updated = line(L.t("ai.updated", Self.when(asOf)), size: 11, color: Palette.textTertiary)
             updated.lineBreakMode = .byTruncatingTail
             updated.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             header.append(updated)
@@ -361,7 +361,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
             for window in windows { rows.append(Self.window(window)) }
             if let banked {
                 let text = line(banked.text(), size: 11, color: Palette.textTertiary)
-                let expiry = banked.expiresAt.map { "Expires " + DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short) } ?? "Does not expire"
+                let expiry = banked.expiresAt.map { L.t("ai.expires", Self.expiry($0)) } ?? L.t("ai.does-not-expire")
                 text.toolTip = banked.label.map { $0.isEmpty ? expiry : "\($0)\n\(expiry)" } ?? expiry
                 rows.append(text)
             }
@@ -370,13 +370,13 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
             let icon = symbol("exclamationmark.triangle.fill", size: 13, weight: .medium, color: .systemOrange)
             let detail = label(reason, size: 11, color: Palette.textSecondary)
             detail.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            let text = column([line("Unavailable", size: 13, weight: .semibold, color: Palette.textPrimary), detail], spacing: 2)
+            let text = column([line(L.t("ai.unavailable"), size: 13, weight: .semibold, color: Palette.textPrimary), detail], spacing: 2)
             let block = row([icon, text], spacing: 8)
             block.alignment = .top
             rows.append(block)
         case nil:
             header.append(spacer())
-            rows.append(line("Checking…", size: 11, color: Palette.textTertiary))
+            rows.append(line(L.t("ai.checking-progress"), size: 11, color: Palette.textTertiary))
         }
         let top = row(header, spacing: 8)
         let stack = column([top] + rows, spacing: 10)
@@ -392,13 +392,13 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
 
     /// "5-hour   Resets in 2h 5m" on the left, "38% used   62% left" on the right, the bar below.
     private static func window(_ window: UsageWindow) -> NSView {
-        let left = NSMutableAttributedString(string: window.label, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: Palette.textPrimary])
+        let left = NSMutableAttributedString(string: window.displayLabel, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: Palette.textPrimary])
         let reset = window.resetText()
         if !reset.isEmpty {
             left.append(NSAttributedString(string: "   " + reset, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textTertiary]))
         }
         let right = NSMutableAttributedString(string: window.usedText, attributes: [.font: NSFont.rounded(13, weight: .semibold, monospacedDigits: true), .foregroundColor: Palette.textPrimary])
-        right.append(NSAttributedString(string: " used", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textTertiary]))
+        right.append(NSAttributedString(string: " " + L.t("ai.used"), attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textTertiary]))
         right.append(NSAttributedString(string: "   " + window.leftText, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textSecondary]))
         let leftField = NSTextField(labelWithAttributedString: left)
         leftField.lineBreakMode = .byTruncatingTail
@@ -410,8 +410,17 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
         let bar = UsageBar(percent: window.usedPercent)
         let block = column([top, bar], spacing: 6)
         [top, bar].forEach { $0.widthAnchor.constraint(equalTo: block.widthAnchor).isActive = true }
-        if let at = window.resetsAt { block.toolTip = "Resets " + when(at) }
+        if let at = window.resetsAt { block.toolTip = L.t("ai.resets", when(at)) }
         return block
+    }
+
+    /// When banked resets expire: medium date and short time, with month names in the interface language.
+    private static func expiry(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = L.dateLocale
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
     }
 
     /// The plan in an accent chip ("Max 20x").
@@ -430,56 +439,58 @@ extension AiModule {
         let width = SettingsController.contentWidth
         let claudeSwitch = ActionSwitch("Claude Code", value: settings.claude) { [weak self] value in Analytics.setting("ai_claude", enabled: value); self?.set { $0.claude = value } }
         let codexSwitch = ActionSwitch("Codex", value: settings.codex) { [weak self] value in Analytics.setting("ai_codex", enabled: value); self?.set { $0.codex = value } }
-        let every = ActionPopUp("Refresh every", items: AiSettings.refreshChoices.map { "\($0) minutes" },
+        let every = ActionPopUp(L.t("ai.settings.refresh-every"), items: AiSettings.refreshChoices.map { L.p("ai.settings.minutes", $0) },
                                 selected: AiSettings.refreshChoices.firstIndex(of: settings.refreshMinutes) ?? 1) { [weak self] index in
             Analytics.setting("ai_refresh_minutes"); self?.set { $0.refreshMinutes = AiSettings.refreshChoices[index] }
         }
         var usageRows = [
-            settingsRow("Claude Code", detail: "Asks Claude Code's own command line tool for your plan usage, as T3 Code does. For banked resets, QNotch reads Claude Code's sign-in the way Claude Code does (no macOS prompt) and sends it only to Anthropic. Every signed-in ~/.claude-* folder is an account; pick one on the usage row.", control: claudeSwitch, width: width),
-            settingsRow("Codex", detail: "Reads the rate limits Codex writes to its session files. Nothing is sent anywhere.", control: codexSwitch, width: width),
-            settingsRow("Refresh every", control: every, width: width)
+            settingsRow("Claude Code", detail: L.t("ai.settings.asks-claude-codes-own-command-line"), control: claudeSwitch, width: width),
+            settingsRow("Codex", detail: L.t("ai.settings.reads-the-newest-rate-limit-reading"), control: codexSwitch, width: width),
+            settingsRow(L.t("ai.settings.refresh-every"), control: every, width: width)
         ]
         // With several Claude Code accounts, each can be given a name for the usage row's picker.
         if accounts.count > 1 {
             let rows = accounts.map { account -> NSView in
-                let field = NSTextField(string: name(of: account))
-                field.placeholderString = account.folderName
+                let field = NSTextField(string: displayName(of: account))
+                field.placeholderString = account.displayFolderName
                 field.widthAnchor.constraint(equalToConstant: 170).isActive = true
                 field.cell?.sendsActionOnEndEditing = true
-                field.setAccessibilityLabel("Name of the Claude account in \(account.path)")
+                field.setAccessibilityLabel(L.t("ai.settings.name-of-the-claude-account-in", account.path))
                 field.onAction { [weak self, weak field] in
                     guard let self, let field else { return }
-                    self.renameAccount(account, to: field.stringValue)
-                    field.stringValue = self.name(of: account)
+                    // The folder's own name, as shown, is not a name the user gave.
+                    let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                    self.renameAccount(account, to: typed == account.displayFolderName ? "" : typed)
+                    field.stringValue = self.displayName(of: account)
                 }
-                return settingsRow("Claude account name", detail: account.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), control: field, width: width)
+                return settingsRow(L.t("ai.settings.claude-account-name"), detail: account.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), control: field, width: width)
             }
             usageRows.insert(contentsOf: rows, at: 1)
         }
-        let choices: [(String?, String)] = [(nil, "None")] + apps.map { ($0.id, $0.name) }
+        let choices: [(String?, String)] = [(nil, L.t("ai.settings.none"))] + apps.map { ($0.id, $0.name) }
         let slotRows = (1...6).map { slot -> NSView in
-            let picker = ActionPopUp("Slot \(slot)", items: choices.map(\.1), selected: choices.firstIndex { $0.0 == settings.slots[slot - 1] } ?? 0) { [weak self] index in
+            let picker = ActionPopUp(L.t("ai.settings.slot", slot), items: choices.map(\.1), selected: choices.firstIndex { $0.0 == settings.slots[slot - 1] } ?? 0) { [weak self] index in
                 self?.setSlot(slot, choices[index].0)
             }
             return settingsRow("⌃⌥\(slot)", control: picker, width: width)
         }
-        let add = actionButton("Add App…", size: .regular) { [weak self] in
+        let add = actionButton(L.t("ai.settings.add-app"), size: .regular) { [weak self] in
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.application]
             panel.directoryURL = URL(fileURLWithPath: "/Applications")
-            panel.message = "Choose an app to add"
+            panel.message = L.t("ai.settings.choose-an-app-to-add")
             if panel.runModal() == .OK, let url = panel.url { self?.addCustom(url) }
             self?.contextShell?.openSettings(section: "ai")
         }
         var customRows: [NSView] = apps.filter(\.custom).map { app in
-            let remove = actionButton("Remove") { [weak self] in self?.removeCustom(app); self?.contextShell?.openSettings(section: "ai") }
+            let remove = actionButton(L.t("ai.settings.remove")) { [weak self] in self?.removeCustom(app); self?.contextShell?.openSettings(section: "ai") }
             return settingsRow(app.name, detail: app.url.path, control: remove, width: width)
         }
-        customRows.append(settingsRow("Other apps", detail: "Found: ChatGPT, Claude, Codex, Cursor and Antigravity when installed. Add any other app here.", control: add, width: width))
+        customRows.append(settingsRow(L.t("ai.settings.other-apps"), detail: L.t("ai.settings.other-apps.hint"), control: add, width: width))
         return column([
-            settingsGroup(usageRows, header: "Usage", width: width),
-            settingsGroup(slotRows, header: "App shortcuts", footer: "Change the keys in Settings, Hotkeys.", width: width),
-            settingsGroup(customRows, header: "Apps", width: width)
+            settingsGroup(usageRows, header: L.t("ai.settings.usage"), width: width),
+            settingsGroup(slotRows, header: L.t("ai.settings.app-shortcuts"), footer: L.t("ai.settings.change-the-keys-in-settings-hotkeys"), width: width),
+            settingsGroup(customRows, header: L.t("ai.settings.apps"), width: width)
         ], spacing: 22)
     }
 }

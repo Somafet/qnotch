@@ -27,13 +27,13 @@ final class MediaModule: NotchModule {
 
     func initialize(_ context: ModuleContext) {
         self.context = context
-        context.registries.cards.register(ViewContribution(id: "media", title: "Now playing", order: 20, symbol: "music.note", span: 2) { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "media", title: L.t("media.now-playing"), order: 20, symbol: "music.note", span: 2) { [unowned self] in
             self.track(MediaView(module: self, large: false))
         })
-        context.registries.tabs.register(ViewContribution(id: "media", title: "Media", order: 10, symbol: "music.note") { [unowned self] in
+        context.registries.tabs.register(ViewContribution(id: "media", title: L.t("media.name"), order: 10, symbol: "music.note") { [unowned self] in
             self.track(MediaView(module: self, large: true))
         })
-        context.registries.segments.register(SegmentContribution(id: "media.pill", order: 5, slot: .leading, destination: .tab("media"), destinationLabel: "Open media") { [weak self] in
+        context.registries.segments.register(SegmentContribution(id: "media.pill", order: 5, slot: .leading, destination: .tab("media"), destinationLabel: L.t("media.open-media")) { [weak self] in
             let view = MediaPillView()
             self?.pills.add(view)
             view.update(self?.current, artwork: self?.current.flatMap { self?.artwork[$0.source] })
@@ -134,7 +134,7 @@ final class MediaModule: NotchModule {
             let result = NSAppleScript(source: script)?.executeAndReturnError(&error)
             DispatchQueue.main.async {
                 if let code = error?[NSAppleScript.errorNumber] as? Int, code == -1743 {
-                    self?.message = "QNotch may not control \(source.name). Allow it in System Settings, Privacy & Security, Automation."
+                    self?.message = L.t("media.qnotch-may-not-control", source.name)
                     self?.changed()
                 } else if error == nil, self?.message.isEmpty == false {
                     self?.message = ""
@@ -255,7 +255,7 @@ final class MediaPillView: NSStackView {
         guard let session else { return }
         art.image = artwork ?? playerIcon(session.source)
         title.stringValue = session.title
-        setAccessibilityLabel("Now playing: \(session.title), \(session.subtitle)")
+        setAccessibilityLabel(L.t("media.now-playing-title", session.title, session.subtitle))
     }
 }
 
@@ -270,7 +270,7 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
     private let album = line("", size: 12, color: Palette.textTertiary)
     private let elapsed = line("", size: 10, color: Palette.textTertiary)
     private let total = line("", size: 10, color: Palette.textTertiary)
-    private let seek = LevelSlider(label: "Position")
+    private let seek = LevelSlider(label: L.t("media.position"))
     private let chips = NSStackView()
     private let play: HoverButton
     private let content: NSView
@@ -283,16 +283,16 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
         self.large = large
         title = line("", size: large ? 22 : 15, weight: .semibold, color: Palette.textPrimary)
         artist = line("", size: large ? 14 : 12, color: Palette.textSecondary)
-        play = HoverButton(symbol: "play.fill", style: large ? .accentCircle : .icon, symbolSize: large ? 17 : 15, label: "Play") { [weak module] in module?.playPause() }
+        play = HoverButton(symbol: "play.fill", style: large ? .accentCircle : .icon, symbolSize: large ? 17 : 15, label: L.t("media.play")) { [weak module] in module?.playPause() }
         emptyDetail = label(Self.emptyHint(large: large), size: 12, color: Palette.textTertiary)
         emptyDetail.alignment = .center
         emptyDetail.preferredMaxLayoutWidth = 300
         let glyph = symbol("music.note", size: large ? 26 : 22, weight: .light, color: Palette.textTertiary)
-        empty = column([glyph, line("Nothing playing", size: large ? 15 : 14, weight: .semibold, color: Palette.textPrimary), emptyDetail],
+        empty = column([glyph, line(L.t("media.nothing-playing"), size: large ? 15 : 14, weight: .semibold, color: Palette.textPrimary), emptyDetail],
                        spacing: 4, alignment: .centerX)
         empty.setCustomSpacing(8, after: glyph)
-        let previous = HoverButton(symbol: "backward.fill", style: .icon, symbolSize: 13, label: "Previous") { [weak module] in module?.previous() }
-        let next = HoverButton(symbol: "forward.fill", style: .icon, symbolSize: 13, label: "Next") { [weak module] in module?.next() }
+        let previous = HoverButton(symbol: "backward.fill", style: .icon, symbolSize: 13, label: L.t("media.previous.tip")) { [weak module] in module?.previous() }
+        let next = HoverButton(symbol: "forward.fill", style: .icon, symbolSize: 13, label: L.t("media.next.tip")) { [weak module] in module?.next() }
         let side: CGFloat = large ? 200 : 74
         size(art, width: side, height: side)
         art.imageScaling = .scaleProportionallyUpOrDown
@@ -341,7 +341,7 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
     }
 
     private static func emptyHint(large: Bool) -> String {
-        large ? "Play something in Music or Spotify and it shows up here." : "Play something in Music or Spotify."
+        large ? L.t("media.play-something-in-music-or-spotify-and") : L.t("media.play-something-in-music-or-spotify")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -355,8 +355,8 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
         art.image = module.artwork[session.source] ?? playerIcon(session.source)
         title.stringValue = session.title
         artist.stringValue = session.subtitle
-        album.stringValue = session.playing ? session.album : [session.album, "Paused"].filter { !$0.isEmpty }.joined(separator: " · ")
-        play.setSymbol(session.playing ? "pause.fill" : "play.fill", size: large ? 17 : 14, label: session.playing ? "Pause" : "Play")
+        album.stringValue = session.playing ? session.album : [session.album, L.t("media.paused")].filter { !$0.isEmpty }.joined(separator: " · ")
+        play.setSymbol(session.playing ? "pause.fill" : "play.fill", size: large ? 17 : 14, label: session.playing ? L.t("media.pause") : L.t("media.play"))
         chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if module.sessions.count > 1 {
             for source in NowPlaying.Source.allCases where module.sessions[source] != nil {

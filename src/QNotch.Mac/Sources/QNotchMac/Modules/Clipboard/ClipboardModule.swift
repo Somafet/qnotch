@@ -32,22 +32,22 @@ final class ClipboardModule: NotchModule {
         self.context = context
         settings = context.settings.load("clipboard", default: ClipboardSettings())
         if settings.keepHistory { loadHistory() }
-        context.registries.cards.register(ViewContribution(id: "clipboard", title: "Clipboard", order: 30, symbol: "doc.on.clipboard") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "clipboard", title: L.t("clipboard.name"), order: 30, symbol: "doc.on.clipboard") { [unowned self] in
             self.track(ClipboardCardView(module: self))
         })
-        context.registries.tabs.register(ViewContribution(id: "clipboard", title: "Clipboard", order: 20, symbol: "doc.on.clipboard") { [unowned self] in
+        context.registries.tabs.register(ViewContribution(id: "clipboard", title: L.t("clipboard.name"), order: 20, symbol: "doc.on.clipboard") { [unowned self] in
             self.track(ClipboardTabView(module: self))
         })
         context.registries.searchSources.register(SearchSource(id: "clipboard", order: 10) { [weak self] query in
             guard let self else { return [] }
             return self.history.search(query).map { entry in
-                SearchHit(title: entry.line, detail: "\(entry.meta) · copies it", symbol: Self.symbol(entry.kind)) { [weak self] in
+                SearchHit(title: entry.line, detail: L.t("clipboard.copies-it", entry.meta), symbol: Self.symbol(entry.kind)) { [weak self] in
                     self?.copyAgain(entry)
                     self?.context.shell?.closePanel()
                 }
             }
         })
-        context.registries.settingsSections.register(ViewContribution(id: "clipboard", title: "Clipboard", order: 30, symbol: "doc.on.clipboard", tint: .systemIndigo) { [weak self] in
+        context.registries.settingsSections.register(ViewContribution(id: "clipboard", title: L.t("clipboard.name"), order: 30, symbol: "doc.on.clipboard", tint: .systemIndigo) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         startWatching()
@@ -132,8 +132,8 @@ final class ClipboardModule: NotchModule {
         guard let rep = NSBitmapImageRep(data: raw), let png = rep.representation(using: .png, properties: [:]),
               png.count <= 4 << 20 else { return nil }
         let key = SHA256.hash(data: png.prefix(1 << 20)).prefix(12).map { String(format: "%02x", $0) }.joined() + "-\(png.count)"
-        let meta = "Image · \(rep.pixelsWide)×\(rep.pixelsHigh) · \(ClipText.size(png.count))"
-        return ClipEntry(kind: .image, text: nil, png: png, key: key, preview: "", line: "Image \(rep.pixelsWide)×\(rep.pixelsHigh)", meta: meta, created: Date())
+        let meta = L.t("clipboard.image-size-and-bytes", rep.pixelsWide, rep.pixelsHigh, ClipText.size(png.count))
+        return ClipEntry(kind: .image, text: nil, png: png, key: key, preview: "", line: L.t("clipboard.image-size", rep.pixelsWide, rep.pixelsHigh), meta: meta, created: Date())
     }
 
     private func add(_ entry: ClipEntry) {
@@ -207,16 +207,16 @@ final class ClipboardModule: NotchModule {
 
     private func makeSettings() -> NSView {
         let width = SettingsController.contentWidth
-        let keep = ActionSwitch("Keep history between sessions", value: settings.keepHistory) { [weak self] value in self?.setKeepHistory(value) }
-        let clear = actionButton("Clear History", size: .regular) { [weak self] in self?.clear() }
+        let keep = ActionSwitch(L.t("clipboard.keep-history-between-sessions"), value: settings.keepHistory) { [weak self] value in self?.setKeepHistory(value) }
+        let clear = actionButton(L.t("clipboard.clear-history-button"), size: .regular) { [weak self] in self?.clear() }
         var rows = [
-            settingsRow("Keep history between sessions", detail: "Saves text entries and pins to clipboard.json on this Mac. Images are never saved. Turning this off deletes the file.", control: keep, width: width),
-            settingsRow("Clear history", detail: "Removes every entry except pinned ones. History holds the last 40 entries.", control: clear, width: width)
+            settingsRow(L.t("clipboard.keep-history-between-sessions"), detail: L.t("clipboard.saves-text-entries-and-pins-to.hint"), control: keep, width: width),
+            settingsRow(L.t("clipboard.clear-history"), detail: L.t("clipboard.clear-history.hint"), control: clear, width: width)
         ]
         if denied {
-            rows.append(settingsRow("Access denied", detail: "macOS denies QNotch access to the clipboard. Allow it in System Settings, Privacy & Security, Paste from Other Apps, then turn Clipboard history off and on.", width: width))
+            rows.append(settingsRow(L.t("clipboard.access-denied"), detail: L.t("clipboard.access-denied.hint"), width: width))
         }
-        return settingsGroup(rows, footer: "QNotch checks whether the clipboard changed once a second and reads it only after a change. Anything a password manager marks as concealed or transient, Finder file copies, and anything copied again from QNotch are never captured. macOS may ask once whether QNotch may read the clipboard.", width: width)
+        return settingsGroup(rows, footer: L.t("clipboard.qnotch-checks-whether-the-clipboard-changed"), width: width)
     }
 
     static func symbol(_ kind: ClipKind) -> String {

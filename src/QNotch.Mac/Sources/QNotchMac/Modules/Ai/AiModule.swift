@@ -59,10 +59,10 @@ final class AiModule: NotchModule {
             }
         }
         let registry = context.registries
-        registry.cards.register(ViewContribution(id: "ai.usage", title: "AI usage", order: 40, symbol: "gauge.with.dots.needle.33percent") { [unowned self] in
+        registry.cards.register(ViewContribution(id: "ai.usage", title: L.t("ai.ai-usage"), order: 40, symbol: "gauge.with.dots.needle.33percent") { [unowned self] in
             self.track(AiUsageCardView(module: self))
         })
-        registry.cards.register(ViewContribution(id: "ai.apps", title: "AI apps", order: 70, symbol: "square.grid.2x2") { [unowned self] in
+        registry.cards.register(ViewContribution(id: "ai.apps", title: L.t("ai.ai-apps"), order: 70, symbol: "square.grid.2x2") { [unowned self] in
             self.track(AiAppsView(module: self, compact: true))
         })
         registry.tabs.register(ViewContribution(id: "ai", title: "AI", order: 30, symbol: "gauge.with.dots.needle.33percent") { [unowned self] in
@@ -71,14 +71,14 @@ final class AiModule: NotchModule {
         registry.searchSources.register(SearchSource(id: "ai.apps", order: 60) { [weak self] query in
             guard let self else { return [] }
             return self.apps.filter { $0.name.localizedCaseInsensitiveContains(query) }.map { app in
-                SearchHit(title: app.name, detail: "AI app · opens it", symbol: "app") { [weak self] in self?.launch(app) }
+                SearchHit(title: app.name, detail: L.t("ai.ai-app-opens-it"), symbol: "app") { [weak self] in self?.launch(app) }
             }
         })
         registry.settingsSections.register(ViewContribution(id: "ai", title: "AI", order: 40, symbol: "gauge.with.dots.needle.33percent", tint: .systemPurple) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         for slot in 1...6 {
-            context.shortcuts.add("ai.slot\(slot)", title: "Open AI app \(slot)", hint: "Opens the app in slot \(slot) of Settings, AI.",
+            context.shortcuts.add("ai.slot\(slot)", title: L.t("ai.launch-ai-app", slot), hint: L.t("ai.opens-the-app-in-slot-of", slot),
                                   gesture: "ctrl+opt+\(slot)", order: 29 + slot, enabled: false) { [weak self] in self?.launch(slot: slot) }
         }
         scan()
@@ -201,6 +201,8 @@ final class AiModule: NotchModule {
     /// The account the Claude row shows.
     var shownAccount: ClaudeAccount? { settings.shown(in: accounts) }
     func name(of account: ClaudeAccount) -> String { settings.name(of: account) }
+    /// The account's name as the interface shows it; `name(of:)` is the English one `usage --json` sends.
+    func displayName(of account: ClaudeAccount) -> String { settings.displayName(of: account) }
 
     /// Shows another account's reading on the Claude row (no new request: every account is read on each refresh).
     func showAccount(_ account: ClaudeAccount) { Analytics.record("ai", "select_account");
@@ -289,8 +291,8 @@ final class AiModule: NotchModule {
     /// request to Anthropic itself. Blocking; call off the main thread.
     static func readClaude(_ account: ClaudeAccount) -> UsageResult {
         let login = ClaudeUsage.login(FileManager.default.contents(atPath: ClaudeUsage.accountFile(for: account, home: NSHomeDirectory())))
-        guard login.signedIn else { return .unavailable("Not signed in. Sign in to Claude Code to see usage.") }
-        guard let executable = claudeExecutable() else { return .unavailable("Claude Code's command line tool was not found.") }
+        guard login.signedIn else { return .unavailable(L.t("ai.not-signed-in-sign-in-to")) }
+        guard let executable = claudeExecutable() else { return .unavailable(L.t("ai.claude-codes-command-line-tool-was")) }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = ClaudeUsage.arguments
@@ -305,7 +307,7 @@ final class AiModule: NotchModule {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
-        guard (try? process.run()) != nil else { return .unavailable("Claude Code could not be started.") }
+        guard (try? process.run()) != nil else { return .unavailable(L.t("ai.claude-code-could-not-be-started")) }
         defer { if process.isRunning { process.terminate() } }
         // Reading blocks; stopping the process ends the read.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
@@ -326,7 +328,7 @@ final class AiModule: NotchModule {
                 }
             }
         }
-        return .unavailable("Claude Code did not answer. Open it once to check its sign-in.")
+        return .unavailable(L.t("ai.claude-code-did-not-answer-open"))
     }
 
     /// The banked resets of an account; nil on any failure, so the usage bars never depend on it.
@@ -381,9 +383,9 @@ final class AiModule: NotchModule {
     static func readCodex() -> UsageResult {
         let home = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
-        guard let auth = try? Data(contentsOf: home.appendingPathComponent("auth.json")) else { return .unavailable("Not signed in. Sign in to Codex to see usage.") }
+        guard let auth = try? Data(contentsOf: home.appendingPathComponent("auth.json")) else { return .unavailable(L.t("ai.not-signed-in-sign-in-to-codex")) }
         guard ((try? JSONSerialization.jsonObject(with: auth)) as? [String: Any])?["tokens"] is [String: Any] else {
-            return .unavailable("Signed in with an API key. Plan usage needs a ChatGPT login.")
+            return .unavailable(L.t("ai.signed-in-with-an-api-key"))
         }
         let sessions = home.appendingPathComponent("sessions")
         func children(_ url: URL) -> [URL] {
@@ -392,7 +394,7 @@ final class AiModule: NotchModule {
         var checked = 0
         for year in children(sessions) { for month in children(year) { for day in children(month) {
             for file in children(day) where file.lastPathComponent.hasPrefix("rollout-") && file.pathExtension == "jsonl" {
-                guard checked < 8 else { return .unavailable("No recent rate limit reading. Run a Codex task to refresh it.") }
+                guard checked < 8 else { return .unavailable(L.t("ai.no-recent-rate-limit-reading-run")) }
                 checked += 1
                 guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
                 let end = (try? handle.seekToEnd()) ?? 0
@@ -404,7 +406,7 @@ final class AiModule: NotchModule {
                 }
             }
         } } }
-        return checked == 0 ? .unavailable("No Codex sessions yet. Run a task to get a reading.") : .unavailable("No recent rate limit reading. Run a Codex task to refresh it.")
+        return checked == 0 ? .unavailable(L.t("ai.no-codex-sessions-yet-run-a")) : .unavailable(L.t("ai.no-recent-rate-limit-reading-run"))
     }
 
     /// Banked resets come only from `codex app-server` (15-second cap, then it is stopped).

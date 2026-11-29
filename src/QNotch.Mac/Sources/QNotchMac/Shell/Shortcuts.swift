@@ -106,7 +106,7 @@ final class ShortcutRegistry {
                 existing.order = order
                 existing.enabled = tab.shown
             } else {
-                let shortcut = Shortcut(id: id, title: "Open \(tab.title)", hint: "", defaultCombo: nil, order: order,
+                let shortcut = Shortcut(id: id, title: L.t("shell.open", tab.title), hint: "", defaultCombo: nil, order: order,
                                         enabled: tab.shown, owner: nil) { action(tab.id) }
                 nextNumber += 1
                 shortcut.number = nextNumber
@@ -278,8 +278,8 @@ final class ShortcutRecorder: NSButton {
 
     private func refresh() {
         let shortcut = registry.shortcut(id)
-        title = recording ? "Type shortcut…" : shortcut?.combo?.display ?? "Off"
-        setAccessibilityLabel("\(shortcut?.title ?? "Shortcut"): \(title)")
-        toolTip = recording ? "Press the keys. Esc cancels, Delete turns it off." : "Click to change"
+        title = recording ? L.t("settings.hotkeys.press-shortcut") : shortcut?.combo?.display ?? L.t("settings.hotkeys.none")
+        setAccessibilityLabel(L.t("settings.hotkeys.shortcut-value", shortcut?.title ?? L.t("settings.hotkeys.shortcut"), title))
+        toolTip = recording ? L.t("settings.hotkeys.press-the-keys-esc-cancels-delete.tip") : L.t("settings.hotkeys.click-to-change.tip")
     }
 }

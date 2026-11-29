@@ -1,11 +1,20 @@
 import Foundation
 import CalculatorEngine
+import QNotchMacCore
 
 /// The texts of the saved-documents features (history, sync, sharing, import, help), read from the Windows catalog
 /// (UiStrings.json) in the interface language: the Language setting, otherwise the system's first supported language.
 extension CalculatorText {
     /// The interface language code in use ("en", "de"…). The workspace sets it from the preferences.
-    static var language = CalculatorInterfaceText.resolve(nil)
+    static var language = resolveLanguage(nil)
+
+    /// The Calculator's own Language preference wins. Its System language follows QNotch's interface language when the
+    /// user picked one there (spec/localization.md); with System default there it resolves the system's languages
+    /// against the Calculator's own list. A diagnostics run renders the language it forces, whatever is saved.
+    static func resolveLanguage(_ preference: String?) -> String {
+        guard let picked = L.explicit else { return CalculatorInterfaceText.resolve(preference) }
+        return CalculatorInterfaceText.resolve(Runtime.diagnostics ? nil : preference, preferred: [picked])
+    }
 
     /// A catalog text by key, with .NET placeholders `{0}`, `{1}` filled in. Mac shortcuts replace the Windows ones it names.
     static func ui(_ key: String, _ arguments: Any...) -> String {
@@ -77,7 +86,7 @@ extension CalculatorText {
     static func imported(_ count: Int) -> String { count == 1 ? ui("importedOne") : ui("importedMany", count) }
     static var importMenu: String { ui("importMenu") }
     /// The drop screen's tile (Windows CalculatorModule.ImportTargets).
-    static var importAsSheets: String { language == "en" ? "Import as sheets" : ui("importMenu").replacingOccurrences(of: "…", with: "") }
+    static var importAsSheets: String { L.t("calculator.import-as-sheets") }
 
     static var help: String { ui("help") }
     static var thirdPartyNotices: String { ui("thirdPartyNotices") }

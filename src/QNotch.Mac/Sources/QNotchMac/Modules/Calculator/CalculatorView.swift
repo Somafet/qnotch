@@ -1,5 +1,6 @@
 import AppKit
 import CalculatorEngine
+import QNotchMacCore
 
 /// Increase Contrast: stronger hairlines and no soft shadows. The Calculator's surfaces are already solid, so
 /// Reduce Transparency changes nothing here.
@@ -38,7 +39,7 @@ final class CalculatorHostView: NSView, PanelKeyboardContent {
             guard let self else { return }
             self.loading = false
             guard let workspace else {
-                let failed = placeholder(symbol: "plus.forwardslash.minus", title: "Calculator unavailable", detail: "Your sheets were not changed.")
+                let failed = placeholder(symbol: "plus.forwardslash.minus", title: L.t("calculator.calculator-unavailable"), detail: L.t("calculator.your-sheets-were-not-changed"))
                 embed(failed, in: self, inset: 0, fill: true)
                 return
             }

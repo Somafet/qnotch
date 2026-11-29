@@ -44,15 +44,15 @@ public enum ClipText {
         case .link:
             preview = cut(t, 150)
             let host = URL(string: t.lowercased().hasPrefix("www.") ? "https://" + t : t)?.host
-            meta = "Link" + (host.map { " · " + $0 } ?? "")
+            meta = host.map { L.t("clipboard.link-host", $0) } ?? L.t("clipboard.link")
         case .code:
             let lines = t.components(separatedBy: "\n")
             preview = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.count > 1 || !"{}();".contains($0) }
                 .prefix(2).map { cut($0, 80) }.joined(separator: "\n")
-            meta = "Code · \(lines.count) \(lines.count == 1 ? "line" : "lines")"
+            meta = L.p("clipboard.code-lines", lines.count)
         default:
             preview = cut(collapse(t), 150)
-            meta = "Text · \(t.count.formatted()) chars"
+            meta = L.t("clipboard.text-chars", t.count.formatted())
         }
         return ClipEntry(kind: kind, text: text, key: text, preview: preview, line: cut(preview.replacingOccurrences(of: "\n", with: " "), 60), meta: meta, created: date)
     }
@@ -100,10 +100,10 @@ public enum ClipText {
     /// "Just now", "5m", "3h", "2d" ago.
     public static func age(_ date: Date, now: Date = Date()) -> String {
         let seconds = max(0, now.timeIntervalSince(date))
-        if seconds < 60 { return "Just now" }
-        if seconds < 3600 { return "\(Int(seconds / 60))m ago" }
-        if seconds < 86400 { return "\(Int(seconds / 3600))h ago" }
-        return "\(Int(seconds / 86400))d ago"
+        if seconds < 60 { return L.t("clipboard.just-now") }
+        if seconds < 3600 { return L.t("clipboard.m-ago", Int(seconds / 60)) }
+        if seconds < 86400 { return L.t("clipboard.h-ago", Int(seconds / 3600)) }
+        return L.t("clipboard.d-ago", Int(seconds / 86400))
     }
 }
 

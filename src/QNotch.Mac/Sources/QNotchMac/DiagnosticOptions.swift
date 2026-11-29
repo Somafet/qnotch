@@ -1,7 +1,7 @@
 import AppKit
 
 /// The shared diagnostic modes and options (spec/diagnostics.md): `--snapshot`, `--smoke-test` or
-/// `--measure <dir>`, `--data-dir`, `--only` and `--appearance`.
+/// `--measure <dir>`, `--data-dir`, `--only`, `--appearance` and `--language`.
 struct DiagnosticOptions {
     enum Appearance: String { case light, dark }
     enum Mode: String, CaseIterable { case snapshot = "--snapshot", smoke = "--smoke-test", measure = "--measure" }
@@ -14,6 +14,9 @@ struct DiagnosticOptions {
     /// `--only` patterns; empty renders every view.
     var only: [String] = []
     var appearance: Appearance?
+    /// `--language <code>` (snapshot and smoke-test): the interface language to render instead of English.
+    /// The caller checks the code against the catalogs.
+    var language: String?
     /// Bad usage, for the caller to report and exit 2.
     var problem: String?
 
@@ -34,6 +37,8 @@ struct DiagnosticOptions {
             appearance = Appearance(rawValue: raw)
             if appearance == nil { problem = "--appearance takes light or dark" }
         }
+        language = value("--language")
+        if language != nil, mode == .measure { problem = "--language works with --snapshot and --smoke-test" }
     }
 
     /// Whether the view with this file name (with or without `.png`) is rendered under `--only`.

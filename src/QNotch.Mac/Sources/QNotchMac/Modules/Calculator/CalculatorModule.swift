@@ -82,7 +82,7 @@ final class CalculatorModule: NotchModule {
                 workspace.typingInBackground = true
                 workspace.rates = { [weak self] in self?.search.forget() }
                 workspace.documentsChanged = { [weak self] in self?.search.forget() }
-                CalculatorText.language = CalculatorInterfaceText.resolve(documents.preferences.language)
+                CalculatorText.language = CalculatorText.resolveLanguage(documents.preferences.language)
                 workspace.setVisible(self.showing)
                 self.workspace = workspace
                 self.search.forget()

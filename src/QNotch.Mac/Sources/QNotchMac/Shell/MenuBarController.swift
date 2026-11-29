@@ -29,19 +29,19 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         guard item == nil else { return }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item?.button?.image = NSImage(systemSymbolName: "circle.lefthalf.filled", accessibilityDescription: "QNotch")
-        item?.button?.setAccessibilityLabel("QNotch menu")
+        item?.button?.setAccessibilityLabel(L.t("tray.qnotch-menu"))
         let menu = NSMenu()
         menu.delegate = self
-        menu.addItem(withTitle: "Open Panel", action: #selector(openPanel), keyEquivalent: "o").target = self
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        if shell.updater != nil { menu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "").target = self }
+        menu.addItem(withTitle: L.t("tray.open-qnotch"), action: #selector(openPanel), keyEquivalent: "o").target = self
+        menu.addItem(withTitle: L.t("tray.settings"), action: #selector(openSettings), keyEquivalent: ",").target = self
+        if shell.updater != nil { menu.addItem(withTitle: L.t("tray.check-for-updates"), action: #selector(checkForUpdates), keyEquivalent: "").target = self }
         status = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         menu.addItem(status)
         menu.addItem(.separator())
-        let gameHeader = NSMenuItem(title: "Game Mode", action: nil, keyEquivalent: "")
+        let gameHeader = NSMenuItem(title: L.t("tray.game-mode"), action: nil, keyEquivalent: "")
         gameHeader.isEnabled = false
         menu.addItem(gameHeader)
-        for (title, mode) in [("Automatic", GameOverride.auto), ("On", .on), ("Off", .off)] {
+        for (title, mode) in [(L.t("tray.auto"), GameOverride.auto), (L.t("tray.on"), .on), (L.t("tray.off"), .off)] {
             let entry = NSMenuItem(title: title, action: #selector(setGameMode(_:)), keyEquivalent: "")
             entry.target = self
             entry.representedObject = mode.rawValue
@@ -50,7 +50,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             gameItems.append(entry)
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit QNotch", action: #selector(quit), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: L.t("tray.quit-qnotch"), action: #selector(quit), keyEquivalent: "q").target = self
         item?.menu = menu
     }
 
@@ -95,8 +95,8 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
             for entry in moduleActionItems { menu.insertItem(entry, at: menu.index(of: status)) }
         }
         let problem = [shell.displayMessage, shell.store.problem ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
-        let message = !problem.isEmpty ? problem : shell.updater == nil ? "Development build · Updates unavailable" : "QNotch \(version)"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L.t("settings.about.version-development")
+        let message = !problem.isEmpty ? problem : shell.updater == nil ? L.t("tray.development-build-updates-unavailable") : "QNotch \(version)"
         status.title = message
         status.isEnabled = false
     }

@@ -83,9 +83,9 @@ for (const [name, [files, expected]] of Object.entries(failures)) {
 test('the Mac app is checked against its own and the shared catalogs', () => {
     const { problems, used } = problemsOf({
         ...good,
-        'src/QNotch.Mac/Sources/QNotchMac/A.swift': 'let a = L.t("area.hello"); let b = L.t("mac.only"); let c = L.p("mac.items", 2)',
-        'locales/macos/en.json': { 'mac.items.other': '{0} items', 'mac.only': 'Only here' },
+        'src/QNotch.Mac/Sources/QNotchMac/A.swift': 'let a = L.t("area.hello"); let b = L.t("mac.only"); let c = L.p("mac.items", 2); let d = L.en("mac.stored"); let e = L.id("mac.table")',
+        'locales/macos/en.json': { 'mac.items.other': '{0} items', 'mac.only': 'Only here', 'mac.stored': 'Stays English', 'mac.table': 'Shown later' },
     });
     assert.deepEqual(problems, []);
-    assert.deepEqual([...used.macos].sort(), ['area.hello', 'mac.items.other', 'mac.only']);
+    assert.deepEqual([...used.macos].sort(), ['area.hello', 'mac.items.other', 'mac.only', 'mac.stored', 'mac.table']);
 });

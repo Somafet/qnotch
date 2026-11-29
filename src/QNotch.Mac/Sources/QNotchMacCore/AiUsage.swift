@@ -9,12 +9,24 @@ public struct UsageWindow: Equatable {
     public var resetsAt: Date?
     public init(label: String, usedPercent: Double, resetsAt: Date?, id: String? = nil, durationSeconds: Int? = nil) { self.id = id; self.durationSeconds = durationSeconds; self.label = label; self.usedPercent = usedPercent; self.resetsAt = resetsAt }
     public var usedText: String { "\(Int(usedPercent.rounded()))%" }
-    public var leftText: String { "\(Int((100 - usedPercent).rounded()))% left" }
+    public var leftText: String { L.t("ai.left", Int((100 - usedPercent).rounded())) }
+    /// The label in the interface language. `label` stays English where it is stored: `usage --json` sends it.
+    /// A computed label ("2-day") has no translation and shows as it is.
+    public var displayLabel: String {
+        switch label {
+        case "5-hour": return L.t("ai.5-hour")
+        case "Weekly": return L.t("ai.weekly")
+        case "Weekly Opus": return L.t("ai.weekly-opus")
+        case "Weekly Sonnet": return L.t("ai.weekly-sonnet")
+        case "Limit": return L.t("ai.limit")
+        default: return label
+        }
+    }
 
     public func resetText(now: Date = Date()) -> String {
         guard let resetsAt else { return "" }
         let left = resetsAt.timeIntervalSince(now)
-        return left <= 0 ? "Reset, refresh for a new reading" : "Resets " + AiFormat.within(left)
+        return left <= 0 ? L.t("ai.reset-refresh-for-a-new-reading") : L.t("ai.resets", AiFormat.within(left))
     }
 }
 
@@ -25,8 +37,8 @@ public struct BankedResets: Equatable {
     public init(count: Int, expiresAt: Date?, label: String?) { self.count = count; self.expiresAt = expiresAt; self.label = label }
 
     public func text(now: Date = Date()) -> String {
-        var text = count == 1 ? "1 banked reset" : "\(count) banked resets"
-        if let expiresAt, expiresAt > now { text += "  ·  expires " + AiFormat.within(expiresAt.timeIntervalSince(now)) }
+        var text = L.p("ai.banked-resets", count)
+        if let expiresAt, expiresAt > now { text += "  ·  " + L.t("ai.expires-inline", AiFormat.within(expiresAt.timeIntervalSince(now))) }
         return text
     }
 }
@@ -38,10 +50,10 @@ public enum UsageResult: Equatable {
 
 public enum AiFormat {
     public static func within(_ seconds: TimeInterval) -> String {
-        if seconds < 60 { return "in under a minute" }
-        if seconds < 3600 { return "in \(Int(seconds / 60))m" }
-        if seconds < 86400 { return "in \(Int(seconds / 3600))h \(Int(seconds.truncatingRemainder(dividingBy: 3600) / 60))m" }
-        return "in \(Int(seconds / 86400))d \(Int(seconds.truncatingRemainder(dividingBy: 86400) / 3600))h"
+        if seconds < 60 { return L.t("ai.in-under-a-minute") }
+        if seconds < 3600 { return L.t("ai.in-m", Int(seconds / 60)) }
+        if seconds < 86400 { return L.t("ai.in-h-m", Int(seconds / 3600), Int(seconds.truncatingRemainder(dividingBy: 3600) / 60)) }
+        return L.t("ai.in-d-h", Int(seconds / 86400), Int(seconds.truncatingRemainder(dividingBy: 86400) / 3600))
     }
 
     /// The Home card's line for one provider (Windows AiProviderItem.RefreshCard): the first window's
@@ -51,10 +63,10 @@ public enum AiFormat {
         case .ok(let windows, _, _, _)? where !windows.isEmpty:
             let first = windows[0]
             let resetText = first.resetText(now: now)
-            let reset = resetText.isEmpty ? first.label : resetText.lowercased()
-            return (first.usedText, first.usedPercent, windows.count > 1 ? "\(windows[1].label) \(windows[1].usedText)  ·  \(reset)" : reset)
-        case .unavailable(let reason)?: return ("Unavailable", nil, reason)
-        default: return ("Checking", nil, "")
+            let reset = resetText.isEmpty ? first.displayLabel : resetText.lowercased()
+            return (first.usedText, first.usedPercent, windows.count > 1 ? "\(windows[1].displayLabel) \(windows[1].usedText)  ·  \(reset)" : reset)
+        case .unavailable(let reason)?: return (L.t("ai.unavailable"), nil, reason)
+        default: return (L.t("ai.checking"), nil, "")
         }
     }
 
@@ -76,6 +88,8 @@ public struct ClaudeAccount: Equatable {
     /// Whether this is ~/.claude, which keeps its account record in ~/.claude.json.
     public let isDefault: Bool
     public init(path: String, folderName: String, isDefault: Bool) { self.path = path; self.folderName = folderName; self.isDefault = isDefault }
+    /// The folder's name in the interface language. `folderName` stays English ("Default"): `usage --json` sends it as the label.
+    public var displayFolderName: String { isDefault ? L.t("ai.default") : folderName }
 
     /// ~/.claude (or CLAUDE_CONFIG_DIR) first, then every other signed-in ~/.claude-* folder in name order.
     public static func discover(home: String, configDir: String?, entries: [String], hasLogin: (_ path: String, _ isDefault: Bool) -> Bool) -> [ClaudeAccount] {
@@ -140,8 +154,8 @@ public enum ClaudeUsage {
         guard let root = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], root["type"] as? String == "control_response",
               let response = root["response"] as? [String: Any], response["request_id"] as? String == "qnotch-usage" else { return nil }
         guard response["subtype"] as? String == "success" else {
-            let error = (response["error"] as? String).map { " (\($0.prefix(120)))" } ?? ""
-            return .failed("Claude Code could not read usage\(error).")
+            guard let error = response["error"] as? String else { return .failed(L.t("ai.claude-code-could-not-read-usage")) }
+            return .failed(L.t("ai.claude-code-could-not-read-usage-detail", String(error.prefix(120))))
         }
         return .usage(response["response"] as? [String: Any])
     }
@@ -186,15 +200,15 @@ public enum ClaudeUsage {
 
     /// The `response` object of a successful `get_usage` answer.
     public static func parse(usage: [String: Any]?, tier: String?, now: Date = Date()) -> UsageResult {
-        guard let usage else { return .unavailable("Claude Code did not report usage.") }
+        guard let usage else { return .unavailable(L.t("ai.claude-code-did-not-report-usage")) }
         guard usage["rate_limits_available"] as? Bool != false, let limits = usage["rate_limits"] as? [String: Any] else {
-            return .unavailable("Signed in without a subscription. Usage needs a Claude Pro or Max login.")
+            return .unavailable(L.t("ai.signed-in-without-a-subscription-usage"))
         }
         let list = windows.compactMap { key, label -> UsageWindow? in
             guard let window = limits[key] as? [String: Any], let used = (window["utilization"] as? NSNumber)?.doubleValue else { return nil }
             return UsageWindow(label: label, usedPercent: min(100, max(0, used)), resetsAt: AiFormat.date(window["resets_at"] as? String), id: key, durationSeconds: key == "five_hour" ? 18000 : 604800)
         }
-        guard !list.isEmpty else { return .unavailable("Claude Code reported no usage windows.") }
+        guard !list.isEmpty else { return .unavailable(L.t("ai.claude-code-reported-no-usage-windows")) }
         return .ok(windows: list, plan: planName(usage["subscription_type"] as? String, tier), asOf: now,
                    banked: banked(limits["cedar_ember"] as? [String: Any], now: now))
     }
@@ -298,9 +312,14 @@ public struct AiSettings: Codable, Equatable {
         custom = c.value(.custom, [])
     }
 
-    /// What the user calls an account: their own name, or the folder's.
+    /// What the user calls an account: their own name, or the folder's. English for the default folder; the interface shows `displayName`.
     public func name(of account: ClaudeAccount) -> String {
         accountNames[account.path].flatMap { $0.isEmpty ? nil : $0 } ?? account.folderName
+    }
+
+    /// `name(of:)` in the interface language.
+    public func displayName(of account: ClaudeAccount) -> String {
+        accountNames[account.path].flatMap { $0.isEmpty ? nil : $0 } ?? account.displayFolderName
     }
 
     /// The account the usage row shows: the chosen one while it still exists, else the first.

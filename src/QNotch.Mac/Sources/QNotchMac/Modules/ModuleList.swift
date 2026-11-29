@@ -13,8 +13,11 @@ struct ModuleSetupContext {
 /// A module the user can turn on or off in Settings, Features.
 struct ModuleInfo {
     let id: String
-    let title: String
-    let detail: String
+    /// Catalog ids: the name and description are looked up when shown, so the list can be read before the language is set.
+    private let titleID: String
+    private let detailID: String
+    var title: String { L.t(titleID) }
+    var detail: String { L.t(detailID) }
     let symbol: String
     let tint: NSColor
     /// The welcome tour's Connect row: its status and action (the tour adds the icon and title).
@@ -22,9 +25,10 @@ struct ModuleInfo {
     let setup: ((ModuleSetupContext) -> NSView?)?
     let make: () -> NotchModule
 
+    /// `title` and `detail` are catalog ids (`L.id`).
     init(id: String, title: String, detail: String, symbol: String, tint: NSColor,
          setup: ((ModuleSetupContext) -> NSView?)? = nil, make: @escaping () -> NotchModule) {
-        self.id = id; self.title = title; self.detail = detail; self.symbol = symbol; self.tint = tint
+        self.id = id; titleID = title; detailID = detail; self.symbol = symbol; self.tint = tint
         self.setup = setup; self.make = make
     }
 }
@@ -32,43 +36,43 @@ struct ModuleInfo {
 enum ModuleList {
     // The only composition file that names a concrete module. Disabled modules aren't created.
     static let all: [ModuleInfo] = [
-        ModuleInfo(id: "media", title: "Now playing", detail: "Track, artwork and controls for Music and Spotify, beside the notch and on Home.",
+        ModuleInfo(id: "media", title: L.id("media.module.title"), detail: L.id("media.module.description"),
                    symbol: "music.note", tint: .systemRed) { MediaModule() },
-        ModuleInfo(id: "stats", title: "System stats", detail: "CPU, memory, GPU and network on a System card, with the stats you pick beside the notch.",
+        ModuleInfo(id: "stats", title: L.id("stats.module.title"), detail: L.id("stats.module.description"),
                    symbol: "cpu", tint: .systemTeal) { StatsModule() },
-        ModuleInfo(id: "timer", title: "Timer", detail: "Countdown with focus presets on a Home card, in a tab and beside the notch.",
+        ModuleInfo(id: "timer", title: L.id("timer.module.title"), detail: L.id("timer.module.description"),
                    symbol: "timer", tint: .systemOrange) { TimerModule() },
-        ModuleInfo(id: "volume", title: "Volume", detail: "System volume and mute on a Home card. Follows the current output device.",
+        ModuleInfo(id: "volume", title: L.id("volume.module.title"), detail: L.id("volume.module.description"),
                    symbol: "speaker.wave.2.fill", tint: .systemPink) { VolumeModule() },
-        ModuleInfo(id: "search", title: "Search", detail: "Search enabled features, tabs and settings, with a global shortcut and type-to-search.",
+        ModuleInfo(id: "search", title: L.id("search.module.title"), detail: L.id("search.module.description"),
                    symbol: "magnifyingglass", tint: .systemBlue) { SearchModule() },
-        ModuleInfo(id: "calculator", title: "Calculator", detail: "A notepad calculator with live answers beside each line, in sheets you can switch between. Answers also appear in Search.",
+        ModuleInfo(id: "calculator", title: L.id("calculator.module.title"), detail: L.id("calculator.module.description"),
                    symbol: CalculatorModule.symbol, tint: .systemGray) { CalculatorModule() },
-        ModuleInfo(id: "note", title: "Note", detail: "A quick note on a Home card, saved as you type.",
+        ModuleInfo(id: "note", title: L.id("note.module.title"), detail: L.id("note.module.description"),
                    symbol: "note.text", tint: .systemYellow) { NoteModule() },
-        ModuleInfo(id: "colorpicker", title: "Color picker", detail: "Pick a color anywhere on screen with the system loupe and copy its hex code.",
+        ModuleInfo(id: "colorpicker", title: L.id("colorpicker.module.title"), detail: L.id("colorpicker.module.description"),
                    symbol: "eyedropper", tint: .systemPurple) { ColorPickerModule() },
-        ModuleInfo(id: "capture", title: "Mic and camera", detail: "A glyph beside the notch while an app uses your microphone or camera, naming microphone apps where macOS allows.",
+        ModuleInfo(id: "capture", title: L.id("capture.module.title"), detail: L.id("capture.module.description"),
                    symbol: "mic.fill", tint: .systemGreen) { CaptureModule() },
-        ModuleInfo(id: "filetray", title: "File tray", detail: "Drop files on the notch to keep them within reach. Share with AirDrop, export copies, preview with Quick Look.",
+        ModuleInfo(id: "filetray", title: L.id("filetray.module.title"), detail: L.id("filetray.module.description"),
                    symbol: "tray.full.fill", tint: .systemBlue) { FileTrayModule() },
-        ModuleInfo(id: "taildrop", title: "Taildrop", detail: "Send files to your own devices with Tailscale: drag them onto the notch and pick a device, or click one in the Taildrop tab. Off by default; needs the Tailscale app.",
+        ModuleInfo(id: "taildrop", title: L.id("taildrop.module.title"), detail: L.id("taildrop.module.description"),
                    symbol: "paperplane.fill", tint: .systemIndigo) { TaildropModule() },
-        ModuleInfo(id: "clipboard", title: "Clipboard history", detail: "Text and images you copy, kept in memory. Concealed content from password managers is never captured.",
+        ModuleInfo(id: "clipboard", title: L.id("clipboard.module.title"), detail: L.id("clipboard.module.description"),
                    symbol: "doc.on.clipboard.fill", tint: .systemIndigo) { ClipboardModule() },
-        ModuleInfo(id: "notifications", title: "Notifications", detail: "Lets apps and scripts post notifications to the notch: QNotch notify, a local socket or loopback HTTP.",
+        ModuleInfo(id: "notifications", title: L.id("notifications.module.title"), detail: L.id("notifications.module.description"),
                    symbol: "bell.badge.fill", tint: .systemRed) { NotificationsModule() },
-        ModuleInfo(id: "agents", title: "Agents", detail: "Live Claude Code and Codex sessions: working, needs you or done, beside the notch and in the Agents tab.",
+        ModuleInfo(id: "agents", title: L.id("agents.module.title"), detail: L.id("agents.module.description"),
                    symbol: "sparkles", tint: .systemOrange, setup: AgentsModule.setupRow) { AgentsModule() },
-        ModuleInfo(id: "weather", title: "Weather", detail: "The MET Norway forecast for a place you pick, on a Home card and beside the notch.",
+        ModuleInfo(id: "weather", title: L.id("weather.module.title"), detail: L.id("weather.module.description"),
                    symbol: "cloud.sun.fill", tint: .systemCyan, setup: WeatherModule.setupRow) { WeatherModule() },
-        ModuleInfo(id: "github", title: "GitHub", detail: "Your GitHub contribution graph on a Home card, once you connect your account in Settings.",
+        ModuleInfo(id: "github", title: L.id("github.module.title"), detail: L.id("github.module.description"),
                    symbol: "chart.bar.xaxis", tint: .darkGray, setup: GithubModule.setupRow) { GithubModule() },
-        ModuleInfo(id: "ai", title: "AI apps and usage", detail: "⌃⌥1 to ⌃⌥6 open your AI apps; plan usage for Claude Code and Codex.",
+        ModuleInfo(id: "ai", title: L.id("ai.module.title"), detail: L.id("ai.module.description"),
                    symbol: "gauge.with.dots.needle.33percent", tint: .systemPurple) { AiModule() },
-        ModuleInfo(id: "terminal", title: "Terminal", detail: "A quick login shell in the panel. Off by default. Closing keeps the session; turning this off ends its jobs.",
+        ModuleInfo(id: "terminal", title: L.id("terminal.module.title"), detail: L.id("terminal.module.description"),
                    symbol: "terminal", tint: .systemTeal) { TerminalModule() },
-        ModuleInfo(id: "scheduled", title: "Scheduled tasks", detail: "Your launch agents (scripts and jobs on a timer), with pause, resume and delete.",
+        ModuleInfo(id: "scheduled", title: L.id("scheduled.module.title"), detail: L.id("scheduled.module.description"),
                    symbol: "clock.arrow.2.circlepath", tint: .systemBrown) { ScheduledModule() }
     ]
 

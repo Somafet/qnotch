@@ -52,6 +52,8 @@ public struct KeyCombo: Equatable, Hashable {
         if modifiers & Self.option != 0 { result += "⌥" }
         if modifiers & Self.shift != 0 { result += "⇧" }
         if modifiers & Self.command != 0 { result += "⌘" }
+        // Space is the one key shown as a word.
+        if keyCode == 0x31 { return result + L.t("settings.hotkeys.key-space") }
         return result + (Self.glyphs[keyCode] ?? Self.names[keyCode]!)
     }
 

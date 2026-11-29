@@ -94,7 +94,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         panel.appearance = Palette.dark
         panel.delegate = self
         panel.title = "QNotch"
-        panel.setAccessibilityLabel("QNotch panel")
+        panel.setAccessibilityLabel(L.t("shell.qnotch-panel"))
         panel.contentView = surface
         surface.entered = { [weak self] in self?.pointerEntered() }
         surface.exited = { [weak self] in self?.pointerLeft() }
@@ -127,10 +127,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         panel.nudgeEnded = { [weak self] doubleClick, velocity in self?.endNudge(center: doubleClick, velocity: velocity) }
         panel.typed = { [weak self] text in self?.typeToSearch(text) }
         registerShellSearch()
-        shortcuts.add("toggle", title: "Toggle panel", hint: "Opens or closes the panel, ready for typing.", gesture: "ctrl+opt+n", order: 0) { [weak self] in
+        shortcuts.add("toggle", title: L.t("shell.toggle-panel"), hint: L.t("shell.opens-or-closes-the-panel-and"), gesture: "ctrl+opt+n", order: 0) { [weak self] in
             self?.toggleFromKeyboard()
         }
-        shortcuts.add("gamemode", title: "Cycle game mode", hint: "Automatic, then forced on, then forced off.", gesture: "ctrl+opt+g", order: 10) { [weak self] in
+        shortcuts.add("gamemode", title: L.t("shell.cycle-game-mode"), hint: L.t("shell.auto-force-on-force-off"), gesture: "ctrl+opt+g", order: 10) { [weak self] in
             self?.gameMode.cycle()
         }
         gameMode = GameModeController(store: store)
@@ -336,8 +336,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     private func updateSurfaceLabel() {
-        surface.setAccessibilityLabel(general.openOnClick ? "QNotch. Click to open the panel, or use the menu-bar item."
-                                                          : "QNotch. Hover or click to open the panel, or use the menu-bar item.")
+        surface.setAccessibilityLabel(general.openOnClick ? L.t("shell.qnotch-click-to-open-the-panel")
+                                                          : L.t("shell.qnotch-hover-or-click-to-open"))
     }
 
     /// Ends the first-run deferral: constructs the chosen modules and shows their status.
@@ -660,10 +660,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         let selected = general.displayID.flatMap { wanted in displays.first { Self.displayID($0) == wanted } }
         // The first NSScreen is the menu-bar display; NSScreen.main follows keyboard focus.
         screen = selected ?? displays.first
-        displayMessage = screen == nil ? "No display available. The panel is hidden." :
-            general.displayID != nil && selected == nil ? "Selected display unavailable. Using the main display." : ""
+        displayMessage = screen == nil ? L.t("shell.no-display-available-the-panel-is") :
+            general.displayID != nil && selected == nil ? L.t("shell.selected-display-unavailable-using-the-main") : ""
         if let layout, layout.hasCameraHousing, !layout.integratesCameraHousing {
-            displayMessage += (displayMessage.isEmpty ? "" : " ") + "Camera geometry unavailable. Using a pill below the safe area."
+            displayMessage += (displayMessage.isEmpty ? "" : " ") + L.t("shell.camera-geometry-unavailable-using-a-pill")
         }
         if screen == nil { clearSegmentDetail(); state.close(); panel.orderOut(nil); updateVisibility() }
         statusChanged?()
@@ -837,9 +837,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 homeView?.revealCard(id)
             } else {
                 // A temporary surface, never a new tab or a change to the saved Home layout.
-                let back = actionButton("Back to Home") { [weak self] in self?.selectTab("home") }
+                let back = actionButton(L.t("shell.back-to-home")) { [weak self] in self?.selectTab("home") }
                 back.identifier = NSUserInterfaceItemIdentifier("segment-detail-home")
-                let header = row([line(card.title + " details", size: 15, weight: .semibold, color: Palette.textPrimary), spacer(), back], spacing: 8)
+                let header = row([line(L.t("shell.card-details", card.title), size: 15, weight: .semibold, color: Palette.textPrimary), spacer(), back], spacing: 8)
                 let host = NSView()
                 let stack = column([header, content, spacer()], spacing: 18)
                 embed(stack, in: host, inset: 12, fill: true)
@@ -930,7 +930,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         let search = visible.filter { $0.id == "search" }
         let items = visible.filter { $0.id != "search" }
         let order = LayoutOrder.apply(saved: general.tabOrder, defaults: items.map(\.id))
-        return [PanelView.Tab(id: "home", symbol: "house", title: "Home")] +
+        return [PanelView.Tab(id: "home", symbol: "house", title: L.t("shell.home"))] +
             search.map { PanelView.Tab(id: $0.id, symbol: $0.symbol, title: $0.title) } +
             order.compactMap { id in items.first { $0.id == id } }.map { PanelView.Tab(id: $0.id, symbol: $0.symbol, title: $0.title) }
     }
@@ -1008,16 +1008,16 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         registries.searchSources.register(SearchSource(id: "tabs", order: 80) { [weak self] query in
             guard let self else { return [] }
             return self.tabs.filter { $0.id != "search" && $0.title.localizedCaseInsensitiveContains(query) }.map { tab in
-                SearchHit(title: tab.title, detail: "Tab · opens it", symbol: tab.symbol) { [weak self] in self?.selectTab(tab.id) }
+                SearchHit(title: tab.title, detail: L.t("search.tab-opens-it"), symbol: tab.symbol) { [weak self] in self?.selectTab(tab.id) }
             }
         })
         registries.searchSources.register(SearchSource(id: "settings", order: 90) { [weak self] query in
             guard let self else { return [] }
             let pages = SettingsController.appPages.map { ($0.id, $0.title, $0.keywords) } +
                 self.registries.settingsSections.items.map { ("module." + $0.id, $0.title, "") } +
-                [("about", "About", "version updates check for updates beta welcome tour onboarding")]
+                [("about", L.t("settings.about.title"), "version updates check for updates beta welcome tour onboarding")]
             return pages.filter { "\($0.1) \($0.2)".localizedCaseInsensitiveContains(query) }.map { page in
-                SearchHit(title: page.1, detail: "Settings · opens this page", symbol: "gearshape") { [weak self] in self?.openSettings(page: page.0) }
+                SearchHit(title: page.1, detail: L.t("search.settings-opens-this-page"), symbol: "gearshape") { [weak self] in self?.openSettings(page: page.0) }
             }
         })
     }
@@ -1096,7 +1096,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 }
                 if tab.id == "search" { searchView = content as? SearchView }
             } else {
-                content = placeholder(symbol: "exclamationmark.triangle", title: "Unavailable", detail: "This module is not available.")
+                content = placeholder(symbol: "exclamationmark.triangle", title: L.t("shell.unavailable"), detail: L.t("shell.this-module-is-not-available"))
             }
         }
         panelView.show(content, direction: direction, animated: animated)
@@ -1105,8 +1105,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private func makeHome() -> NSView {
         let cards = registries.cards.items.filter { general.isCardVisible($0.id) }
         guard !cards.isEmpty else {
-            return placeholder(symbol: "square.grid.2x2", title: "No cards on Home", detail: "Turn on features in Settings to add their cards here.",
-                               action: ("Open Settings", { [weak self] in self?.openSettings(page: "features") }))
+            return placeholder(symbol: "square.grid.2x2", title: L.t("shell.your-home-is-empty"), detail: L.t("shell.choose-what-appears-here-in-settings"),
+                               action: (L.t("shell.open-settings"), { [weak self] in self?.openSettings(page: "features") }))
         }
         let order = LayoutOrder.apply(saved: general.cardOrder, defaults: cards.map(\.id))
         let ordered = order.compactMap { id in cards.first { $0.id == id } }

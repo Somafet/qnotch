@@ -23,7 +23,7 @@ final class AgentPillView: NSStackView {
         text.stringValue = value ?? ""
         text.textColor = needsYou ? .systemOrange : Palette.textPrimary
         dot.fill = needsYou ? .systemOrange : Palette.accent
-        setAccessibilityLabel(value.map { "Agents: \($0)" })
+        setAccessibilityLabel(value.map { L.t("agents.agents-summary", $0) })
     }
 }
 
@@ -35,8 +35,8 @@ final class AgentsTabView: NSView {
 
     init(module: AgentsModule) {
         self.module = module
-        emptyView = placeholder(symbol: "sparkles", title: "No agents running", detail: AgentConnectionText.empty(connected: []).detail,
-                                action: ("Open Settings", { [weak module] in module?.contextShell?.openSettings(section: "agents") }))
+        emptyView = placeholder(symbol: "sparkles", title: L.t("agents.no-agents-running"), detail: AgentConnectionText.empty(connected: []).detail,
+                                action: (L.t("agents.open-settings"), { [weak module] in module?.contextShell?.openSettings(section: "agents") }))
         super.init(frame: .zero)
         list.orientation = .vertical
         list.alignment = .leading
@@ -80,8 +80,8 @@ final class AgentsTabView: NSView {
         }
         let today = module.today
         let showCost = module.settings.showCost
-        header.stringValue = today.tokens == 0 ? "" : showCost ? "Today: \(today.text) at API prices" : "Today: \(AgentUsage.tokens(today.tokens)) tokens"
-        header.toolTip = showCost ? "Today's tokens at API list prices, from Claude Code transcripts. Subscriptions are not billed this way." : "Today's tokens, from Claude Code transcripts."
+        header.stringValue = today.tokens == 0 ? "" : showCost ? L.t("agents.today-tokens-at-api-prices", AgentUsage.tokens(today.tokens), today.costText) : L.t("agents.today-tokens", AgentUsage.tokens(today.tokens))
+        header.toolTip = showCost ? L.t("agents.todays-tokens-at-api-list-prices.tip") : L.t("agents.todays-tokens-from-claude-code-transcripts.tip")
         header.isHidden = today.tokens == 0
         for session in module.board.sessions {
             let row = SessionRow(session: session, module: module)
@@ -94,7 +94,7 @@ final class AgentsTabView: NSView {
             }
         }
         if !leftRunning.isEmpty {
-            list.addArrangedSubview(line("Left running", size: 12, weight: .semibold, color: Palette.textSecondary))
+            list.addArrangedSubview(line(L.t("agents.left-running"), size: 12, weight: .semibold, color: Palette.textSecondary))
             for group in leftRunning {
                 let view = GroupRow(group: group, module: module)
                 list.addArrangedSubview(view)
@@ -136,13 +136,13 @@ private final class GroupRow: NSView {
     private func showButtons() {
         buttons.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if confirming {
-            buttons.addArrangedSubview(HoverButton("Stop", style: .accent) { [weak self] in
+            buttons.addArrangedSubview(HoverButton(L.t("agents.stop"), style: .accent) { [weak self] in
                 guard let self else { return }
                 self.module?.stopGroup(self.group)
             })
-            buttons.addArrangedSubview(HoverButton("Cancel", style: .plain) { [weak self] in self?.confirming = false; self?.showButtons() })
+            buttons.addArrangedSubview(HoverButton(L.t("agents.cancel"), style: .plain) { [weak self] in self?.confirming = false; self?.showButtons() })
         } else {
-            buttons.addArrangedSubview(HoverButton("Stop", style: .plain) { [weak self] in self?.confirming = true; self?.showButtons() })
+            buttons.addArrangedSubview(HoverButton(L.t("agents.stop"), style: .plain) { [weak self] in self?.confirming = true; self?.showButtons() })
         }
     }
 }
@@ -166,21 +166,21 @@ private final class SessionRow: FillView {
         let text = column([title, row(subtitle, spacing: 4)], spacing: 2)
         var buttons: [NSView] = []
         if let usage = module.usage[session.id]?.today, usage.tokens > 0 {
-            let tokens = line("\(AgentUsage.tokens(usage.tokens)) tokens", size: module.settings.showCost ? 10 : 11, color: Palette.textTertiary)
+            let tokens = line(L.t("agents.tokens", AgentUsage.tokens(usage.tokens)), size: module.settings.showCost ? 10 : 11, color: Palette.textTertiary)
             tokens.alignment = .right
             if module.settings.showCost {
                 let cost = line(usage.costText, size: 12, weight: .medium, color: Palette.textPrimary)
                 cost.alignment = .right
                 let usageColumn = column([cost, tokens], spacing: 0, alignment: .trailing)
-                usageColumn.toolTip = "Today: \(usage.text)\nAt API list prices. A Pro or Max plan is not billed per token."
+                usageColumn.toolTip = L.t("agents.today-total", usage.text) + "\n" + L.t("agents.at-api-list-prices-a-pro")
                 buttons.append(usageColumn)
             } else { buttons.append(tokens) }
         }
         if session.pid != nil || session.link != nil {
-            buttons.append(HoverButton(session.link != nil ? "Open" : "Show", style: session.status == .needsYou ? .accent : .plain) { [weak module] in module?.show(session) })
+            buttons.append(HoverButton(session.link != nil ? L.t("agents.open") : L.t("agents.show"), style: session.status == .needsYou ? .accent : .plain) { [weak module] in module?.show(session) })
         }
         if session.status == .done || session.status == .ready {
-            buttons.append(HoverButton(symbol: "xmark", style: .icon, symbolSize: 10, label: "Clear") { [weak module] in module?.dismiss(session) })
+            buttons.append(HoverButton(symbol: "xmark", style: .icon, symbolSize: 10, label: L.t("agents.clear")) { [weak module] in module?.dismiss(session) })
         }
         let layout = row([dot, text, spacer()] + buttons, spacing: 10)
         embed(layout, in: self, inset: NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 8), fill: true)
@@ -202,16 +202,16 @@ extension AgentsModule {
             switch status {
             case .connected:
                 (detail, color) = connectionLine(connection)
-                buttons.append(actionButton("Disconnect") { [weak self] in self?.toggle(connection, false) })
+                buttons.append(actionButton(L.t("agents.disconnect")) { [weak self] in self?.toggle(connection, false) })
             case .otherCopy(let path):
-                detail = "Connected to another copy of QNotch: \(path)"
-                buttons.append(actionButton("Use This Copy") { [weak self] in self?.toggle(connection, true) })
-                buttons.append(actionButton("Disconnect") { [weak self] in self?.toggle(connection, false) })
+                detail = L.t("agents.connected-to-another-copy-of-qnotch", path)
+                buttons.append(actionButton(L.t("agents.use-this-copy")) { [weak self] in self?.toggle(connection, true) })
+                buttons.append(actionButton(L.t("agents.disconnect")) { [weak self] in self?.toggle(connection, false) })
             case .notInstalled:
-                detail = "Adds hooks to \(connection.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")). Your own hooks stay; a backup is kept."
-                buttons.append(actionButton("Connect") { [weak self] in self?.toggle(connection, true) })
+                detail = L.t("agents.adds-hooks-to-your-own-hooks", connection.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                buttons.append(actionButton(L.t("agents.connect")) { [weak self] in self?.toggle(connection, true) })
             case .error(let message):
-                detail = "\(connection.fileName) could not be read: \(message)"
+                detail = L.t("agents.could-not-read", connection.fileName, message)
             }
             return settingsRow(connection.title, detail: detail, control: row(buttons, spacing: 6), width: width) { [weak self] label in
                 guard let color else { return }
@@ -219,21 +219,21 @@ extension AgentsModule {
                 self?.registerConnectionLine(label, for: connection) // the first event turns waiting into receiving while this page is open
             }
         }
-        let needs = ActionSwitch("Sound when an agent needs you", value: settings.soundNeedsYou) { [weak self] value in Analytics.setting("agents_sound_needs_you", enabled: value); self?.set { $0.soundNeedsYou = value } }
-        let done = ActionSwitch("Sound when an agent finishes", value: settings.soundDone) { [weak self] value in Analytics.setting("agents_sound_done", enabled: value); self?.set { $0.soundDone = value } }
-        let cost = ActionSwitch("Show API cost", value: settings.showCost) { [weak self] value in Analytics.setting("agents_show_cost", enabled: value); self?.set { $0.showCost = value } }
+        let needs = ActionSwitch(L.t("agents.sound-when-an-agent-needs-you"), value: settings.soundNeedsYou) { [weak self] value in Analytics.setting("agents_sound_needs_you", enabled: value); self?.set { $0.soundNeedsYou = value } }
+        let done = ActionSwitch(L.t("agents.sound-when-an-agent-finishes"), value: settings.soundDone) { [weak self] value in Analytics.setting("agents_sound_done", enabled: value); self?.set { $0.soundDone = value } }
+        let cost = ActionSwitch(L.t("agents.show-api-cost"), value: settings.showCost) { [weak self] value in Analytics.setting("agents_show_cost", enabled: value); self?.set { $0.showCost = value } }
         return column([
-            settingsGroup(rows.isEmpty ? [settingsRow("No agents found", detail: "Install Claude Code or Codex, then come back here.", width: width)] : rows,
-                          header: "Connections",
-                          footer: "Connect adds QNotch's hooks to the agent's settings. Each event runs QNotch agent, which tells the notch what the session is doing. Nothing is sent anywhere else.",
+            settingsGroup(rows.isEmpty ? [settingsRow(L.t("agents.no-agents-found"), detail: L.t("agents.no-agents-found.hint"), width: width)] : rows,
+                          header: L.t("agents.connections"),
+                          footer: L.t("agents.connect-adds-qnotchs-hooks-to-the"),
                           width: width),
             settingsGroup([
-                settingsRow("Sound when an agent needs you", detail: "Not during calls. Pick the sound in Settings, Sounds.", control: needs, width: width),
-                settingsRow("Sound when an agent finishes", detail: "Only for a finished turn, not when you interrupt it.", control: done, width: width)
-            ], header: "Alerts", width: width),
+                settingsRow(L.t("agents.sound-when-an-agent-needs-you"), detail: L.t("agents.sound-when-an-agent-needs-you.hint"), control: needs, width: width),
+                settingsRow(L.t("agents.sound-when-an-agent-finishes"), detail: L.t("agents.sound-when-an-agent-finishes.hint"), control: done, width: width)
+            ], header: L.t("agents.alerts"), width: width),
             settingsGroup([
-                settingsRow("Show API cost", detail: "Beside each session's tokens today, what they would cost at API list prices. A Pro or Max plan is not billed per token.", control: cost, width: width)
-            ], header: "Usage", footer: "Tokens are read from Claude Code transcripts on this Mac. Nothing is sent anywhere.", width: width)
+                settingsRow(L.t("agents.show-api-cost"), detail: L.t("agents.show-api-cost.hint"), control: cost, width: width)
+            ], header: L.t("agents.usage"), footer: L.t("agents.tokens-are-read-from-claude-code"), width: width)
         ], spacing: 22)
     }
 
@@ -251,7 +251,7 @@ extension AgentsModule {
             return true
         } catch {
             let alert = NSAlert()
-            alert.messageText = on ? "QNotch could not connect \(connection.title)." : "QNotch could not disconnect \(connection.title)."
+            alert.messageText = on ? L.t("agents.qnotch-could-not-connect", connection.title) : L.t("agents.qnotch-could-not-disconnect", connection.title)
             alert.informativeText = "\(error)"
             alert.runModal()
             return false
@@ -295,13 +295,13 @@ final class AgentsSetupView: NSStackView {
                 let line = AgentConnectionText.connected(connection.file.kind, seen: AgentsModule.seen(connection.file.kind, in: context))
                 (text, tone) = (line.text, line.receiving ? .systemGreen : .systemOrange)
             case .otherCopy:
-                text = "\(connection.title) is connected to another copy of QNotch."
-                action = HoverButton("Use This Copy", style: .plain) { [weak self] in self?.connect(connection) }
+                text = L.t("agents.setup.is-connected-to-another-copy-of-qnotch", connection.title)
+                action = HoverButton(L.t("agents.use-this-copy"), style: .plain) { [weak self] in self?.connect(connection) }
             case .notInstalled:
-                text = "\(connection.title): not connected."
-                action = HoverButton("Connect \(connection.title)", style: .plain) { [weak self] in self?.connect(connection) }
+                text = L.t("agents.setup.not-connected", connection.title)
+                action = HoverButton(L.t("agents.setup.connect", connection.title), style: .plain) { [weak self] in self?.connect(connection) }
             case .error(let message):
-                text = "\(connection.fileName) could not be read: \(message)"
+                text = L.t("agents.setup.could-not-read", connection.fileName, message)
             }
             action?.pressScale = 0.97
             let status = setupStatus(text)

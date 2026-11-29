@@ -71,13 +71,13 @@ final class TaildropTile: NSControl, OutlineRoleProviding {
             text = sending.tileText
             status.textColor = Palette.accent
         } else {
-            text = compact ? (device.online ? device.osLabel : "Offline") : device.online ? "\(device.osLabel) · Online" : "Offline"
+            text = compact ? (device.online ? device.osLabel : L.t("taildrop.offline")) : device.online ? L.t("taildrop.os-online", device.osLabel) : L.t("taildrop.offline")
             status.textColor = Palette.textTertiary
         }
         status.stringValue = text
         alphaValue = device.online ? 1 : 0.45
-        setAccessibilityLabel(device.online ? "\(device.name), \(text). Choose files to send." : "\(device.name), offline.")
-        toolTip = device.online ? "Send files to \(device.name)" : "\(device.name) is offline"
+        setAccessibilityLabel(device.online ? L.t("taildrop.device-choose-files-to-send", device.name, text) : L.t("taildrop.device-name-offline", device.name))
+        toolTip = device.online ? L.t("taildrop.send-files-to.tip", device.name) : L.t("taildrop.is-offline", device.name)
         refreshLook()
     }
 
@@ -134,8 +134,8 @@ private final class TaildropFooter: NSView {
 
     init(module: TaildropModule) {
         self.module = module
-        cancel = HoverButton("Cancel", style: .plain) { [weak module] in module?.cancelSend() }
-        show = HoverButton("Show", style: .plain) { [weak module] in
+        cancel = HoverButton(L.t("taildrop.cancel"), style: .plain) { [weak module] in module?.cancelSend() }
+        show = HoverButton(L.t("taildrop.show"), style: .plain) { [weak module] in
             if let url = module?.result?.reveal { module?.reveal(url) }
         }
         super.init(frame: .zero)
@@ -168,7 +168,7 @@ private final class TaildropFooter: NSView {
             return true
         }
         show.isHidden = true
-        text.stringValue = module.saving ? "Saving to Downloads…" : ""
+        text.stringValue = module.saving ? L.t("taildrop.saving-to-downloads-progress") : ""
         text.textColor = Palette.textSecondary
         return module.saving
     }
@@ -197,11 +197,11 @@ final class TaildropTabView: NSView, TaildropDisplay {
 
     init(module: TaildropModule) {
         self.module = module
-        saveButton = HoverButton("Save to Downloads", style: .accent) { [weak module] in module?.saveWaiting() }
+        saveButton = HoverButton(L.t("taildrop.save-to-downloads"), style: .accent) { [weak module] in module?.saveWaiting() }
         footer = TaildropFooter(module: module)
-        let refresh = HoverButton("Refresh", symbol: "arrow.clockwise", style: .link, symbolSize: 9, label: "Refresh devices") { [weak module] in module?.refresh() }
+        let refresh = HoverButton(L.t("taildrop.refresh"), symbol: "arrow.clockwise", style: .link, symbolSize: 9, label: L.t("taildrop.refresh-devices")) { [weak module] in module?.refresh() }
         refresh.identifier = NSUserInterfaceItemIdentifier("taildrop-refresh")
-        refresh.toolTip = "Refresh devices"
+        refresh.toolTip = L.t("taildrop.refresh-devices.tip")
         caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         captionStrip = row([caption, spacer(), refresh], spacing: 6)
         super.init(frame: .zero)
@@ -252,7 +252,7 @@ final class TaildropTabView: NSView, TaildropDisplay {
         message.stringValue = state.message ?? ""
         message.isHidden = state.message == nil
         let count = state.targets.count
-        caption.stringValue = (count == 1 ? "1 device" : "\(count) devices") + " · Updates automatically"
+        caption.stringValue = L.p("taildrop.devices-updates-automatically", count)
         // Refresh stays available over a notice (after starting or signing in to Tailscale).
         caption.isHidden = notice != nil
         scroll.isHidden = notice != nil
@@ -312,7 +312,7 @@ final class TaildropCardView: NSView, TaildropDisplay, NSGestureRecognizerDelega
         let open = NSClickGestureRecognizer(target: self, action: #selector(openTab))
         open.delegate = self
         addGestureRecognizer(open)
-        toolTip = "Open the Taildrop tab"
+        toolTip = L.t("taildrop.open-the-taildrop-tab.tip")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -346,7 +346,7 @@ final class TaildropCardView: NSView, TaildropDisplay, NSGestureRecognizerDelega
         list.isHidden = notice != nil || online.isEmpty
         action.isHidden = true
         if let transfer = module.transfer {
-            status.stringValue = "Sending to \(transfer.deviceName) · \(transfer.percent)%"
+            status.stringValue = L.t("taildrop.sending-to-percent", transfer.deviceName, transfer.percent)
             status.textColor = Palette.accent
         } else if let result = module.result {
             status.stringValue = result.text
@@ -368,7 +368,8 @@ final class TaildropCardView: NSView, TaildropDisplay, NSGestureRecognizerDelega
             status.textColor = Palette.textSecondary
         } else {
             let offline = state.targets.count - state.onlineTargets.count
-            status.stringValue = online.isEmpty ? "No devices are online" : offline > 0 ? "\(state.onlineTargets.count) online · \(offline) offline" : "\(state.onlineTargets.count) online"
+            let onlineText = L.p("taildrop.online-count", state.onlineTargets.count)
+            status.stringValue = online.isEmpty ? L.t("taildrop.no-devices-are-online") : offline > 0 ? onlineText + " · " + L.p("taildrop.offline-count", offline) : onlineText
             status.textColor = Palette.textTertiary
         }
         status.toolTip = status.stringValue

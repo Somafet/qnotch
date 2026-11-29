@@ -17,7 +17,7 @@ final class ColorPickerModule: NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("colorpicker", default: ColorPickerSettings())
-        context.registries.cards.register(ViewContribution(id: "colorpicker", title: "Color picker", order: 27, symbol: "eyedropper") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "colorpicker", title: L.t("colorpicker.color-picker"), order: 27, symbol: "eyedropper") { [unowned self] in
             let card = ColorPickerCardView(module: self)
             self.cards.add(card)
             return card
@@ -76,8 +76,8 @@ private final class ColorPickerCardView: NSView {
     init(module: ColorPickerModule) {
         self.module = module
         super.init(frame: .zero)
-        let pick = HoverButton("Pick a color", symbol: "eyedropper", style: .plain, symbolSize: 13) { [weak module] in module?.pick() }
-        pick.toolTip = "Click to pick, Esc to cancel. The hex code is copied."
+        let pick = HoverButton(L.t("colorpicker.pick-a-color"), symbol: "eyedropper", style: .plain, symbolSize: 13) { [weak module] in module?.pick() }
+        pick.toolTip = L.t("colorpicker.click-to-pick-esc-to-cancel.tip")
         pick.setAccessibilityIdentifier("colorpicker-pick")
         pick.setContentCompressionResistancePriority(.required, for: .horizontal)
         swatches.orientation = .horizontal
@@ -98,10 +98,10 @@ private final class ColorPickerCardView: NSView {
         }
         swatches.isHidden = module.recent.isEmpty
         if let copied = module.lastCopied {
-            status.stringValue = "Copied \(copied)"
+            status.stringValue = L.t("colorpicker.copied-color", copied)
             status.textColor = Palette.textSecondary
         } else {
-            status.stringValue = module.recent.isEmpty ? "Picked colors show up here." : "Click a swatch to copy it."
+            status.stringValue = module.recent.isEmpty ? L.t("colorpicker.picked-colors-show-up-here") : L.t("colorpicker.click-a-swatch-to-copy-it")
             status.textColor = Palette.textTertiary
         }
     }
@@ -127,8 +127,8 @@ private final class SwatchButton: NSButton {
         target = self
         self.action = #selector(invoke)
         size(self, width: 22, height: 22)
-        toolTip = "Copy \(hex)"
-        setAccessibilityLabel("Copy \(hex)")
+        toolTip = L.t("colorpicker.copy.tip", hex)
+        setAccessibilityLabel(L.t("colorpicker.copy.tip", hex))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     @objc private func invoke() { handler() }

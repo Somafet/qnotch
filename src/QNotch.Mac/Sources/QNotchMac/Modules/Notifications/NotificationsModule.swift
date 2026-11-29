@@ -41,13 +41,27 @@ final class NotificationsModule: NotchModule {
         func meta(now: Date = Date()) -> String {
             let age = now.timeIntervalSince(created)
             let time: String
-            if age >= 0, age < 60 { time = "just now" }
-            else if age >= 0, age < 1800 { time = "\(Int(age / 60)) min ago" }
+            if age >= 0, age < 60 { time = L.t("notifications.just-now") }
+            else if age >= 0, age < 1800 { time = L.t("notifications.min-ago", Int(age / 60)) }
             else { time = (Calendar.current.isDateInToday(created) ? Note.time : Note.dayTime).string(from: created) }
+            let status = shownStatus
             return status.isEmpty ? "\(app) · \(time)" : "\(app) · \(time) · \(status)"
         }
+
+        /// `status` is saved with the history, so it holds the English text. This is the text to show.
+        var shownStatus: String {
+            if status.isEmpty { return status }
+            if status == L.en("notifications.waiting-for-your-answer") { return L.t("notifications.waiting-for-your-answer") }
+            if status == L.en("notifications.sender-stopped-waiting") { return L.t("notifications.sender-stopped-waiting") }
+            if status == L.en("notifications.timed-out") { return L.t("notifications.timed-out") }
+            if status == L.en("notifications.expired") { return L.t("notifications.expired") }
+            // "Answered: " with the clicked button's label after it.
+            let answered = L.en("notifications.answered", "")
+            if !answered.isEmpty, status.hasPrefix(answered) { return L.t("notifications.answered", String(status.dropFirst(answered.count))) }
+            return status
+        }
         private static let time: DateFormatter = { let f = DateFormatter(); f.timeStyle = .short; return f }()
-        private static let dayTime: DateFormatter = { let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("MMMd jmm"); return f }()
+        private static let dayTime: DateFormatter = { let f = DateFormatter(); f.locale = L.dateLocale; f.setLocalizedDateFormatFromTemplate("MMMd jmm"); return f }()
     }
 
     struct Action {
@@ -63,8 +77,8 @@ final class NotificationsModule: NotchModule {
     private(set) var settings = NotificationSettings()
     private(set) var items: [Note] = []
     private var server: NotifyServer?
-    private(set) var socketStatus = "Starting"
-    private(set) var httpStatus = "Starting"
+    private(set) var socketStatus = L.t("notifications.starting")
+    private(set) var httpStatus = L.t("notifications.starting")
     private var token: String?
     private var lastToast: [String: Date] = [:]
     private var transient: Note?
@@ -93,18 +107,18 @@ final class NotificationsModule: NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("notifications", default: NotificationSettings())
-        context.sounds.add("notifications.toast", title: "New notification", hint: "A notification arrived (when Play a sound is on).", defaultName: "Ping", order: 10)
+        context.sounds.add("notifications.toast", title: L.t("notifications.new-notification"), hint: L.t("notifications.a-notification-arrived-when-play-a"), defaultName: "Ping", order: 10)
         let registry = context.registries
         registry.menuActions.register(MenuActionContribution(id: "notifications.mute", order: 10,
-            title: { "Mute Notifications" }, isOn: { [weak self] in self?.settings.manuallyMuted == true },
+            title: { L.t("notifications.mute-notifications-menu") }, isOn: { [weak self] in self?.settings.manuallyMuted == true },
             run: { [weak self] in self?.toggleMute() }))
-        registry.cards.register(ViewContribution(id: "notifications", title: "Notifications", order: 60, symbol: "bell") { [unowned self] in
+        registry.cards.register(ViewContribution(id: "notifications", title: L.t("notifications.name"), order: 60, symbol: "bell") { [unowned self] in
             self.track(NotificationsCardView(module: self))
         })
-        registry.tabs.register(ViewContribution(id: "notifications", title: "Notifications", order: 50, symbol: "bell") { [unowned self] in
+        registry.tabs.register(ViewContribution(id: "notifications", title: L.t("notifications.name"), order: 50, symbol: "bell") { [unowned self] in
             self.track(NotificationsTabView(module: self))
         })
-        registry.segments.register(SegmentContribution(id: "notifications.pill", order: 5, slot: .trailing, destination: .tab("notifications"), destinationLabel: "Open notifications") { [weak self] in
+        registry.segments.register(SegmentContribution(id: "notifications.pill", order: 5, slot: .trailing, destination: .tab("notifications"), destinationLabel: L.t("notifications.open-notifications")) { [weak self] in
             let view = BellSegmentView()
             self?.bells.add(view)
             view.update(unread: self?.unread ?? 0, muted: self?.settings.manuallyMuted == true)
@@ -113,10 +127,10 @@ final class NotificationsModule: NotchModule {
         registry.searchSources.register(SearchSource(id: "notifications", order: 40) { [weak self] query in
             guard let self else { return [] }
             return self.items.filter { [$0.title, $0.body, $0.app].contains { $0.localizedCaseInsensitiveContains(query) } }.map { note in
-                SearchHit(title: note.title, detail: "\(note.app) · notification", symbol: note.symbol) { [weak self] in self?.context.shell?.selectTab("notifications") }
+                SearchHit(title: note.title, detail: note.app + " · " + L.t("notifications.notification"), symbol: note.symbol) { [weak self] in self?.context.shell?.selectTab("notifications") }
             }
         })
-        registry.settingsSections.register(ViewContribution(id: "notifications", title: "Notifications", order: 60, symbol: "bell.badge.fill", tint: .systemRed) { [weak self] in
+        registry.settingsSections.register(ViewContribution(id: "notifications", title: L.t("notifications.name"), order: 60, symbol: "bell.badge.fill", tint: .systemRed) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         loadHistory()
@@ -152,7 +166,7 @@ final class NotificationsModule: NotchModule {
     func stop() {
         stopped = true
         // Waiting senders get their "timeout" reply (exit 2) before the connections go away.
-        for note in items where note.pending { close(note, status: "Expired", result: "timeout") }
+        for note in items where note.pending { close(note, status: L.en("notifications.expired"), result: "timeout") }
         server?.stopAll()
         server = nil
         ages?.invalidate(); ages = nil
@@ -177,7 +191,7 @@ final class NotificationsModule: NotchModule {
     func applyHTTP() {
         guard let server else { return }
         if settings.httpEnabled { httpStatus = server.startHTTP(port: UInt16(settings.httpPort)) }
-        else { server.stop(.http); httpStatus = "Off" }
+        else { server.stop(.http); httpStatus = L.t("notifications.off") }
         refresh()
     }
 
@@ -224,16 +238,16 @@ final class NotificationsModule: NotchModule {
             }
             if request.wait {
                 note.pending = true
-                note.status = "Waiting for your answer"
+                note.status = L.en("notifications.waiting-for-your-answer")
                 note.exchange = exchange
                 exchange.gone = { [weak self, weak note] in
                     guard let self, let note else { return }
-                    self.close(note, status: "Sender stopped waiting", result: nil)
+                    self.close(note, status: L.en("notifications.sender-stopped-waiting"), result: nil)
                 }
                 if let timeout = request.timeout {
                     DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self, weak note] in
                         guard let self, let note, note.pending else { return }
-                        self.close(note, status: "Timed out", result: "timeout")
+                        self.close(note, status: L.en("notifications.timed-out"), result: "timeout")
                     }
                 }
             } else {
@@ -345,7 +359,7 @@ final class NotificationsModule: NotchModule {
         }
         note.exchange = nil
         note.pending = false
-        note.status = delivered ? status : "Expired"
+        note.status = delivered ? status : L.en("notifications.expired")
         note.actions.removeAll { $0.answersOnly }
         changed()
         updateToast()
@@ -354,7 +368,7 @@ final class NotificationsModule: NotchModule {
     func invoke(_ action: Action, on note: Note) { Analytics.record("notifications", "invoke");
         if let url = action.url { NSWorkspace.shared.open(url) }
         else if let app = action.app, !app.isTerminated { app.activate(options: [.activateAllWindows]) }
-        close(note, status: "Answered: \(action.label)", result: "clicked", action: action.id)
+        close(note, status: L.en("notifications.answered", action.label), result: "clicked", action: action.id)
         note.read = true
         if transient === note { transient = nil }
         changed()
@@ -386,7 +400,7 @@ final class NotificationsModule: NotchModule {
     }
 
     func sendTest() { Analytics.record("notifications", "send_test");
-        post(Note(id: "qnotch-test", app: "QNotch", title: "Test notification", body: "This is what a notification looks like.", level: .info, iconSpec: "bell"), ttl: nil)
+        post(Note(id: "qnotch-test", app: "QNotch", title: L.t("notifications.test-notification"), body: L.t("notifications.this-is-what-a-notification-looks"), level: .info, iconSpec: "bell"), ttl: nil)
     }
 
     private func prune() {
@@ -420,8 +434,8 @@ final class NotificationsModule: NotchModule {
     }
 
     private func updateSettingsMuteButton(_ button: NSButton) {
-        button.title = settings.manuallyMuted ? "Unmute" : "Mute"
-        button.setAccessibilityLabel(settings.manuallyMuted ? "Unmute notifications" : "Mute notifications")
+        button.title = settings.manuallyMuted ? L.t("notifications.unmute") : L.t("notifications.mute")
+        button.setAccessibilityLabel(settings.manuallyMuted ? L.t("notifications.unmute-notifications") : L.t("notifications.mute-notifications"))
     }
 
     /// The same live action on Home and the Notifications tab.
@@ -435,8 +449,8 @@ final class NotificationsModule: NotchModule {
 
     private func updateMuteButton(_ button: HoverButton) {
         let muted = settings.manuallyMuted
-        button.text = muted ? "Unmute" : "Mute"
-        button.setSymbol(muted ? "bell.slash.fill" : "bell", size: 12, label: muted ? "Unmute notifications" : "Mute notifications")
+        button.text = muted ? L.t("notifications.unmute") : L.t("notifications.mute")
+        button.setSymbol(muted ? "bell.slash.fill" : "bell", size: 12, label: muted ? L.t("notifications.unmute-notifications") : L.t("notifications.mute-notifications"))
         button.imagePosition = .imageLeading
         button.tint = muted ? .systemOrange : nil
         button.isSelectedLook = muted
@@ -448,7 +462,8 @@ final class NotificationsModule: NotchModule {
         if settings.quietDuringCalls {
             context.capture.observe(self) { [weak self] state in
                 guard let self else { return }
-                self.quietApps = state.microphone ? (state.microphoneApps.isEmpty ? ["An app"] : state.microphoneApps) : []
+                // One empty name: the microphone is in use and macOS names no app (`quietStatus` has a text for that).
+                self.quietApps = state.microphone ? (state.microphoneApps.isEmpty ? [""] : state.microphoneApps) : []
                 if !self.quietApps.isEmpty { self.transient = nil; self.toastTask?.cancel() }
                 self.updateToast()
                 self.refresh()
@@ -461,7 +476,9 @@ final class NotificationsModule: NotchModule {
 
     var quietStatus: String {
         guard !quietApps.isEmpty else { return "" }
-        return "Quiet now: \(quietApps.joined(separator: ", ")) \(quietApps.count == 1 ? "is" : "are") using the microphone."
+        if quietApps == [""] { return L.t("notifications.quiet-now-an-app-is-using") }
+        let names = quietApps.joined(separator: ", ")
+        return quietApps.count == 1 ? L.t("notifications.quiet-now-is-using-the-microphone", names) : L.t("notifications.quiet-now-are-using-the-microphone", names)
     }
 
     // MARK: Settings and persistence
@@ -529,7 +546,7 @@ final class NotificationsModule: NotchModule {
             let note = Note(id: item.id, app: item.app, title: item.title, body: item.body, level: item.level, iconSpec: item.icon, created: item.created)
             note.read = item.read
             // Senders and windows do not survive a restart.
-            note.status = item.pending ? "Expired" : item.status
+            note.status = item.pending ? L.en("notifications.expired") : item.status
             note.actions = item.links.compactMap { link in URL(string: link.url).map { Action(id: link.id, label: link.label, url: $0, app: nil) } }
             loadIcon(note)
             return note

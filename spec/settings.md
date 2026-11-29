@@ -4,7 +4,7 @@ This file defines the settings rows both platforms share. The layout follows eac
 
 ## General: language
 
-The Language row is defined in [Interface language](localization.md#settings-language). Windows has it; macOS does not yet.
+The Language row is defined in [Interface language](localization.md#settings-language). Both apps have it.
 
 ## General: opening and closing the panel
 

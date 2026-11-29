@@ -33,22 +33,22 @@ final class FileTrayModule: NSObject, NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         load()
-        context.registries.cards.register(ViewContribution(id: "filetray", title: "File tray", order: 80, symbol: "tray.full") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "filetray", title: L.t("filetray.file-tray"), order: 80, symbol: "tray.full") { [unowned self] in
             self.track(FileTrayCardView(module: self))
         })
-        context.registries.tabs.register(ViewContribution(id: "files", title: "Files", order: 40, symbol: "tray.full") { [unowned self] in
+        context.registries.tabs.register(ViewContribution(id: "files", title: L.t("filetray.files"), order: 40, symbol: "tray.full") { [unowned self] in
             self.track(FileTrayTabView(module: self))
         })
         context.registries.searchSources.register(SearchSource(id: "filetray", order: 20) { [weak self] query in
             guard let self else { return [] }
             return self.items.filter { $0.name.localizedCaseInsensitiveContains(query) }.map { item in
-                SearchHit(title: item.name, detail: "File tray · opens it", symbol: "doc") { [weak self] in
+                SearchHit(title: item.name, detail: L.t("filetray.file-tray-opens-it"), symbol: "doc") { [weak self] in
                     self?.open(item.url)
                     self?.context.shell?.closePanel()
                 }
             }
         })
-        context.registries.dropSources.register(DropSource(id: "files", title: "File tray", glyph: "tray.full", order: 10) { [weak self] files in
+        context.registries.dropSources.register(DropSource(id: "files", title: L.t("filetray.file-tray"), glyph: "tray.full", order: 10) { [weak self] files in
             guard let self else { return [] }
             return [Self.dropTarget(files: files, trayPaths: Set(self.items.map(\.url.path))) { [weak self] urls in
                 self?.add(urls)
@@ -61,7 +61,7 @@ final class FileTrayModule: NSObject, NotchModule {
     /// Compares paths only: no file system access.
     static func dropTarget(files: [URL], trayPaths: Set<String>, drop: @escaping ([URL]) -> Void) -> DropTarget {
         let fresh = files.contains { !trayPaths.contains($0.standardizedFileURL.path) }
-        return DropTarget(id: "add", title: "Add to tray", subtitle: fresh ? "Keep them within reach" : "Already in the tray",
+        return DropTarget(id: "add", title: L.t("filetray.add-to-tray"), subtitle: fresh ? L.t("filetray.keep-them-within-reach") : L.t("filetray.already-in-the-tray"),
                           glyph: "tray.and.arrow.down", enabled: fresh, drop: drop)
     }
 
@@ -98,7 +98,7 @@ final class FileTrayModule: NSObject, NotchModule {
             return Item(url: url, bookmark: try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
         }
         save()
-        show(urls.count == 1 ? "Added \(FileManager.default.displayName(atPath: urls[0].path))" : "Added \(urls.count) files")
+        show(urls.count == 1 ? L.t("filetray.added", FileManager.default.displayName(atPath: urls[0].path)) : L.p("filetray.added-files", urls.count))
         refresh()
     }
 
@@ -111,7 +111,7 @@ final class FileTrayModule: NSObject, NotchModule {
     func clear() { Analytics.record("files", "clear");
         items.removeAll()
         save()
-        show("Tray cleared. Your files were not touched.")
+        show(L.t("filetray.tray-cleared-your-files-were-not"))
         refresh()
     }
 
@@ -139,7 +139,7 @@ final class FileTrayModule: NSObject, NotchModule {
     func copyPath(_ url: URL) { Analytics.record("files", "copy_path");
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(url.path, forType: .string)
-        show("Path copied")
+        show(L.t("filetray.path-copied"))
     }
 
     /// The system share picker: AirDrop, Messages, Mail and the user's share extensions.
@@ -161,8 +161,8 @@ final class FileTrayModule: NSObject, NotchModule {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
-        panel.prompt = "Export"
-        panel.message = urls.count == 1 ? "Choose where to copy this file." : "Choose where to copy these \(urls.count) files."
+        panel.prompt = L.t("filetray.export")
+        panel.message = L.p("filetray.choose-where-to-copy", urls.count)
         NSApp.activate(ignoringOtherApps: true)
         panel.begin { [weak self] response in
             _ = hold
@@ -174,8 +174,8 @@ final class FileTrayModule: NSObject, NotchModule {
                     if (try? FileManager.default.copyItem(at: url, to: folder.appendingPathComponent(name))) != nil { copied += 1 }
                 }
                 DispatchQueue.main.async {
-                    self?.show(copied == urls.count ? "Copied \(copied == 1 ? "1 file" : "\(copied) files") to \(folder.lastPathComponent)"
-                                                     : "Copied \(copied) of \(urls.count). Some files could not be copied.")
+                    self?.show(copied == urls.count ? L.p("filetray.copied-files-to", copied, folder.lastPathComponent)
+                                                     : L.t("filetray.copied-of-some-files-could-not", copied, urls.count))
                 }
             }
         }
@@ -186,7 +186,7 @@ final class FileTrayModule: NSObject, NotchModule {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = true
-        panel.prompt = "Add"
+        panel.prompt = L.t("filetray.add")
         NSApp.activate(ignoringOtherApps: true)
         panel.begin { [weak self] response in
             _ = hold

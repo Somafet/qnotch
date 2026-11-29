@@ -59,8 +59,8 @@ enum TaildropAvailability: Equatable {
         let action: Action?
         var actionTitle: String? {
             switch action {
-            case .openApp?: return "Open Tailscale"
-            case .download?: return "Get Tailscale"
+            case .openApp?: return L.t("taildrop.open-tailscale")
+            case .download?: return L.t("taildrop.get-tailscale")
             case nil: return nil
             }
         }
@@ -70,45 +70,45 @@ enum TaildropAvailability: Equatable {
     func notice(hasTargets: Bool) -> Notice? {
         switch self {
         case .checking:
-            return Notice(symbol: "antenna.radiowaves.left.and.right", title: "Looking for Tailscale…", detail: "Checking the Tailscale service on this Mac.", action: nil)
+            return Notice(symbol: "antenna.radiowaves.left.and.right", title: L.t("taildrop.looking-for-tailscale"), detail: L.t("taildrop.checking-the-tailscale-service-on"), action: nil)
         case .notInstalled:
-            return Notice(symbol: "network.slash", title: "Tailscale is not installed", detail: "Taildrop sends files between your devices on Tailscale.", action: .download)
+            return Notice(symbol: "network.slash", title: L.t("taildrop.tailscale-is-not-installed"), detail: L.t("taildrop.sends-files-between-your-devices"), action: .download)
         case .notRunning:
-            return Notice(symbol: "network.slash", title: "Tailscale is not running", detail: "Open Tailscale to send files to your devices.", action: .openApp)
+            return Notice(symbol: "network.slash", title: L.t("taildrop.tailscale-is-not-running"), detail: L.t("taildrop.start-tailscale-to-send-files-to"), action: .openApp)
         case .appStoreEdition:
-            return Notice(symbol: "lock.shield", title: "This Tailscale edition can't be reached", detail: "The App Store edition keeps its connection private. The standalone app from tailscale.com works with QNotch.", action: .download)
+            return Notice(symbol: "lock.shield", title: L.t("taildrop.this-tailscale-edition-cant-be-reached"), detail: L.t("taildrop.the-app-store-edition-keeps-its"), action: .download)
         case .noAccess:
-            return Notice(symbol: "lock.shield", title: "No access to Tailscale", detail: "This Mac account can't read Tailscale's local key. An administrator account can.", action: .openApp)
+            return Notice(symbol: "lock.shield", title: L.t("taildrop.no-access-to-tailscale"), detail: L.t("taildrop.this-mac-account-cant-read"), action: .openApp)
         case .disconnected:
-            return Notice(symbol: "bolt.horizontal.circle", title: "Tailscale is disconnected", detail: "Connect in Tailscale to send files to your devices.", action: .openApp)
+            return Notice(symbol: "bolt.horizontal.circle", title: L.t("taildrop.tailscale-is-disconnected"), detail: L.t("taildrop.connect-tailscale-to-send-files-to"), action: .openApp)
         case .needsLogin:
-            return Notice(symbol: "person.crop.circle.badge.questionmark", title: "Sign in to Tailscale", detail: "Taildrop needs a signed-in Tailscale account.", action: .openApp)
+            return Notice(symbol: "person.crop.circle.badge.questionmark", title: L.t("taildrop.sign-in-to-tailscale"), detail: L.t("taildrop.taildrop-needs-a-signed-in-tailscale"), action: .openApp)
         case .needsApproval:
-            return Notice(symbol: "person.crop.circle.badge.clock", title: "Waiting for approval", detail: "An admin of your tailnet needs to approve this Mac.", action: .openApp)
+            return Notice(symbol: "person.crop.circle.badge.clock", title: L.t("taildrop.waiting-for-approval"), detail: L.t("taildrop.an-admin-of-your-tailnet-needs"), action: .openApp)
         case .starting:
-            return Notice(symbol: "hourglass", title: "Tailscale is starting…", detail: "Devices show up once it is connected.", action: nil)
+            return Notice(symbol: "hourglass", title: L.t("taildrop.tailscale-is-starting"), detail: L.t("taildrop.devices-show-up-once-it-is"), action: nil)
         case .other(let raw):
-            return Notice(symbol: "exclamationmark.triangle", title: "Tailscale is not ready", detail: "Tailscale reports \(raw).", action: .openApp)
+            return Notice(symbol: "exclamationmark.triangle", title: L.t("taildrop.tailscale-is-not-ready"), detail: L.t("taildrop.tailscale-reports", raw), action: .openApp)
         case .ready:
-            return hasTargets ? nil : Notice(symbol: "laptopcomputer.and.iphone", title: "No devices can receive files",
-                                             detail: "Taildrop sends to your own devices on this tailnet.", action: .openApp)
+            return hasTargets ? nil : Notice(symbol: "laptopcomputer.and.iphone", title: L.t("taildrop.no-devices-can-receive-files"),
+                                             detail: L.t("taildrop.sends-to-your-own-devices-on"), action: .openApp)
         }
     }
 
     /// One line for the Home card.
     var shortText: String {
         switch self {
-        case .checking: return "Looking for Tailscale…"
-        case .notInstalled: return "Tailscale is not installed"
-        case .notRunning: return "Tailscale is not running"
-        case .appStoreEdition: return "This Tailscale edition can't be reached"
-        case .noAccess: return "No access to Tailscale"
-        case .disconnected: return "Tailscale is disconnected"
-        case .needsLogin: return "Sign in to Tailscale"
-        case .needsApproval: return "Waiting for approval"
-        case .starting: return "Tailscale is starting…"
-        case .other: return "Tailscale is not ready"
-        case .ready: return "No devices can receive files"
+        case .checking: return L.t("taildrop.looking-for-tailscale")
+        case .notInstalled: return L.t("taildrop.tailscale-is-not-installed")
+        case .notRunning: return L.t("taildrop.tailscale-is-not-running")
+        case .appStoreEdition: return L.t("taildrop.this-tailscale-edition-cant-be-reached")
+        case .noAccess: return L.t("taildrop.no-access-to-tailscale")
+        case .disconnected: return L.t("taildrop.tailscale-is-disconnected")
+        case .needsLogin: return L.t("taildrop.sign-in-to-tailscale")
+        case .needsApproval: return L.t("taildrop.waiting-for-approval")
+        case .starting: return L.t("taildrop.tailscale-is-starting")
+        case .other: return L.t("taildrop.tailscale-is-not-ready")
+        case .ready: return L.t("taildrop.no-devices-can-receive-files")
         }
     }
 }
@@ -129,7 +129,7 @@ struct TaildropTarget: Equatable {
         case "windows": return "Windows"
         case "linux": return "Linux"
         case "freebsd": return "FreeBSD"
-        case "": return "Device"
+        case "": return L.t("taildrop.device")
         default: return os
         }
     }
@@ -260,9 +260,9 @@ struct TaildropTransfer: Equatable {
 
     var percent: Int { Int((min(1, max(0, fraction)) * 100).rounded(.down)) }
     var text: String {
-        count > 1 ? "Sending \(fileName) to \(deviceName) · \(index) of \(count)" : "Sending \(fileName) to \(deviceName)"
+        count > 1 ? L.t("taildrop.sending-to-of", fileName, deviceName, index, count) : L.t("taildrop.sending-to", fileName, deviceName)
     }
-    var tileText: String { "Sending · \(percent)%" }
+    var tileText: String { L.t("taildrop.sending-progress", "\(percent)%") }
 }
 
 /// The footer line after a send or save.
@@ -273,20 +273,20 @@ struct TaildropResult: Equatable {
     var reveal: URL?
 
     static func sent(_ count: Int, firstName: String, to device: String, skippedFolders: Int) -> TaildropResult {
-        let what = count == 1 ? firstName : "\(count) files"
-        return TaildropResult(text: "Sent \(what) to \(device)" + skippedSuffix(skippedFolders), success: true)
+        let text = count == 1 ? L.t("taildrop.sent-to", firstName, device) : L.p("taildrop.sent-files-to", count, device)
+        return TaildropResult(text: text + skippedSuffix(skippedFolders), success: true)
     }
 
     static func failed(_ name: String, to device: String, sent: Int, count: Int, reason: String) -> TaildropResult {
-        let prefix = sent > 0 ? "Sent \(sent) of \(count). " : ""
-        return TaildropResult(text: "\(prefix)Couldn't send \(name) to \(device): \(reason)", success: false)
+        let text = sent > 0 ? L.t("taildrop.sent-of-couldnt-send-to", sent, count, name, device, reason) : L.t("taildrop.couldnt-send-to", name, device, reason)
+        return TaildropResult(text: text, success: false)
     }
 
     static func skippedSuffix(_ folders: Int) -> String {
-        folders == 0 ? "" : folders == 1 ? " · Skipped a folder" : " · Skipped \(folders) folders"
+        folders == 0 ? "" : " · " + L.p("taildrop.skipped-folders", folders)
     }
 
-    static let foldersOnly = TaildropResult(text: "Taildrop sends files only. Folders were skipped.", success: false)
+    static let foldersOnly = TaildropResult(text: L.t("taildrop.taildrop-sends-files-only-folders-were"), success: false)
 }
 
 /// Everything a refresh publishes. The module applies it only when it changed, so an unchanged
@@ -311,8 +311,8 @@ struct TaildropState: Equatable {
     var waitingText: String? {
         switch waiting.count {
         case 0: return nil
-        case 1: return "\(waiting[0].name) is waiting in Taildrop"
-        default: return "\(waiting.count) files are waiting in Taildrop"
+        case 1: return L.t("taildrop.is-waiting-in-taildrop", waiting[0].name)
+        default: return L.p("taildrop.files-are-waiting-in-taildrop", waiting.count)
         }
     }
 

@@ -12,7 +12,7 @@ public struct AgentUsage: Equatable {
     public static func - (a: AgentUsage, b: AgentUsage) -> AgentUsage { AgentUsage(tokens: a.tokens - b.tokens, cost: a.cost - b.cost, unpriced: a.unpriced) }
 
     /// "1.9M tokens · $2.14", empty when there is nothing to show.
-    public var text: String { tokens == 0 ? "" : "\(Self.tokens(tokens)) tokens · \(costText)" }
+    public var text: String { tokens == 0 ? "" : L.t("agents.tokens-and-cost", Self.tokens(tokens), costText) }
 
     public static func tokens(_ n: Int64) -> String {
         if n >= 10_000_000 { return "\(n / 1_000_000)M" }
@@ -25,7 +25,7 @@ public struct AgentUsage: Equatable {
     }
 
     public var costText: String {
-        if cost == 0 && unpriced { return "price unknown" }
+        if cost == 0 && unpriced { return L.t("agents.price-unknown") }
         return cost >= 100 ? String(format: "$%.0f", cost) : String(format: "$%.2f", cost)
     }
 }
@@ -240,7 +240,7 @@ public struct T3Session: Equatable {
         let driver = row[3].lowercased()
         let agent = driver.hasPrefix("codex") ? "codex" : driver.hasPrefix("claude") ? "claude" : row[3]
         let since = parseDate(row[7]) ?? Date()
-        let message = status != .needsYou ? "" : row[8] == "user_input" ? "T3 Code is waiting for your answer" : "T3 Code needs your permission"
+        let message = status != .needsYou ? "" : row[8] == "user_input" ? L.t("agents.t3-code-is-waiting-for-your") : L.t("agents.t3-code-needs-your-permission")
         return T3Session(thread: row[0], session: row[1].isEmpty ? "t3:" + row[0] : row[1], run: row[2], agent: agent,
                          title: row[4].trimmingCharacters(in: .whitespacesAndNewlines), cwd: row[5], status: status, since: since,
                          message: message, link: threadLink(environment: environment, thread: row[0]))

@@ -24,11 +24,11 @@ enum MenuBarSmoke {
             guard let visible = menuBar.item, let menu = visible.menu else {
                 throw NativeSmokeTest.Failure("menu-bar-visibility", "The visible icon has no menu")
             }
-            try require(visible.button?.accessibilityLabel() == "QNotch menu", "The icon has no accessible name")
+            try require(visible.button?.accessibilityLabel() == L.t("tray.qnotch-menu"), "The icon has no accessible name")
             menuBar.refreshStatus()
             try require(menuBar.item === visible, "Refreshing created a second icon")
-            try require(menu.items.filter { $0.title == "Settings…" }.count == 1, "Settings menu entries accumulated")
-            guard let settings = menu.items.first(where: { $0.title == "Settings…" }), let action = settings.action else {
+            try require(menu.items.filter { $0.title == L.t("tray.settings") }.count == 1, "Settings menu entries accumulated")
+            guard let settings = menu.items.first(where: { $0.title == L.t("tray.settings") }), let action = settings.action else {
                 throw NativeSmokeTest.Failure("menu-bar-visibility", "Settings action is missing")
             }
             try require(NSApp.sendAction(action, to: settings.target, from: settings), "The restored menu action failed")
@@ -58,7 +58,7 @@ enum MenuBarSmoke {
             try require(menuBar.item !== visible, "Restoring reused the removed item")
             if let current = menuBar.item?.menu {
                 menuBar.menuWillOpen(current)
-                try require(current.items.filter { $0.title == "On" && $0.state == .on }.count == 1, "Restored menu has stale game-mode state")
+                try require(current.items.filter { $0.title == L.t("tray.on") && $0.state == .on }.count == 1, "Restored menu has stale game-mode state")
                 let entries = current.items.filter { $0.representedObject as? String == "menu-bar-smoke" }
                 try require(entries.count == 1 && entries.first?.title == "Current module action \(cycle)", "Restored menu has stale module actions")
                 if let entry = entries.first, let action = entry.action {

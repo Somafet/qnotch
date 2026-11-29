@@ -35,7 +35,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                           styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
-        window.title = "QNotch Settings"
+        window.title = L.t("shell.qnotch-settings")
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
@@ -49,12 +49,12 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     /// App pages before the module sections, with extra search words (Search, Settings source).
     static let appPages: [(id: String, title: String, symbol: String, tint: NSColor, keywords: String)] = [
-        ("general", "General", "gearshape.fill", .systemGray, "display monitor motion animation preferences menu bar icon recovery reopen"),
-        ("features", "Features", "square.grid.2x2.fill", .systemBlue, "modules enable disable turn on off"),
-        ("hotkeys", "Hotkeys", "command", .systemIndigo, "shortcuts keyboard keys"),
-        ("sounds", "Sounds", "speaker.wave.2.fill", .systemPink, "audio chime alert"),
-        ("appearance", "Appearance", "paintbrush.fill", .systemPurple, "accent color name photo picture cards motion animation"),
-        ("gamemode", "Game mode", "gamecontroller.fill", .systemGreen, "games full screen fullscreen focus")
+        ("general", L.t("settings.general.title"), "gearshape.fill", .systemGray, "display monitor motion animation preferences menu bar icon recovery reopen"),
+        ("features", L.t("settings.features.title"), "square.grid.2x2.fill", .systemBlue, "modules enable disable turn on off"),
+        ("hotkeys", L.t("settings.hotkeys.title"), "command", .systemIndigo, "shortcuts keyboard keys"),
+        ("sounds", L.t("settings.sounds.title"), "speaker.wave.2.fill", .systemPink, "audio chime alert"),
+        ("appearance", L.t("settings.appearance.title"), "paintbrush.fill", .systemPurple, "accent color name photo picture cards motion animation"),
+        ("gamemode", L.t("settings.gamemode.title"), "gamecontroller.fill", .systemGreen, "games full screen fullscreen focus")
     ]
 
     private var pages: [Page] {
@@ -66,7 +66,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 [unowned self] in self.page(section.title, [section.makeView()])
             })
         }
-        pages.append(Page(id: "about", title: "About", symbol: "info.circle.fill", tint: .systemGray) { [unowned self] in self.aboutPage() })
+        pages.append(Page(id: "about", title: L.t("settings.about.title"), symbol: "info.circle.fill", tint: .systemGray) { [unowned self] in self.aboutPage() })
         return pages
     }
 
@@ -206,77 +206,78 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     private func generalPage() -> NSView {
         let width = Self.contentWidth
-        var titles = ["Main display"]
+        var titles = [L.t("settings.general.main-display")]
         var ids: [UInt32?] = [nil]
         for (index, screen) in NSScreen.screens.enumerated() {
             titles.append("\(screen.localizedName) (\(index + 1))")
             ids.append(ShellController.displayID(screen))
         }
         if let selected = shell.general.displayID, !ids.contains(where: { $0 == selected }) {
-            titles.append("Disconnected display")
+            titles.append(L.t("settings.general.disconnected-display"))
             ids.append(selected)
         }
-        let picker = ActionPopUp("Display for QNotch", items: titles, selected: ids.firstIndex(where: { $0 == shell.general.displayID }) ?? 0) { [weak self] index in
+        let picker = ActionPopUp(L.t("settings.general.display-for-qnotch"), items: titles, selected: ids.firstIndex(where: { $0 == shell.general.displayID }) ?? 0) { [weak self] index in
             Analytics.setting("display"); self?.shell.updateGeneral { $0.displayID = ids[index] }
             self?.refreshIssue()
         }
-        let hover = SettingsSlider("Hover delay", value: shell.general.hoverDelayMs, range: GeneralSettings.hoverRange, step: 10) { [weak self] value in
+        let hover = SettingsSlider(L.t("settings.general.hover-delay"), value: shell.general.hoverDelayMs, range: GeneralSettings.hoverRange, step: 10) { [weak self] value in
             Analytics.setting("hover_delay"); self?.shell.updateGeneral { $0.hoverDelayMs = value }
         }
-        let leave = SettingsSlider("Close delay", value: shell.general.closeDelayMs, range: GeneralSettings.closeRange, step: 50) { [weak self] value in
+        let leave = SettingsSlider(L.t("settings.general.close-delay"), value: shell.general.closeDelayMs, range: GeneralSettings.closeRange, step: 50) { [weak self] value in
             Analytics.setting("close_delay"); self?.shell.updateGeneral { $0.closeDelayMs = value }
         }
         // Rows that only matter for hover opening; hidden (not disabled) while Open on is Click.
         var hoverOnly: [NSView] = []
         var hoverDetail: NSTextField?
-        let openOn = ActionPopUp("Open on", items: ["Hover", "Click"], selected: shell.general.openOnClick ? 1 : 0) { [weak self] index in
+        let openOn = ActionPopUp(L.t("settings.general.open-on"), items: [L.t("settings.general.hover"), L.t("settings.general.click")], selected: shell.general.openOnClick ? 1 : 0) { [weak self] index in
             guard let self, self.shell.general.openOnClick != (index == 1) else { return }
             Analytics.setting("open_on"); self.shell.updateGeneral { $0.openOnClick = index == 1 }
             hoverOnly.forEach { $0.isHidden = index == 1 }
             hoverDetail?.stringValue = Self.hoverDelayDetail(click: index == 1)
         }
         openOn.identifier = NSUserInterfaceItemIdentifier("open-on")
-        let segmentHover = ActionSwitch("Open hovered feature", value: shell.general.hoverOpensSegment) { [weak self] value in
+        let segmentHover = ActionSwitch(L.t("settings.general.open-hovered-feature"), value: shell.general.hoverOpensSegment) { [weak self] value in
             Analytics.setting("hover_opens_segment", enabled: value); self?.shell.updateGeneral { $0.hoverOpensSegment = value }
         }
         segmentHover.identifier = NSUserInterfaceItemIdentifier("hover-opens-segment")
-        let pin = ActionSwitch("Keep panel open", value: shell.general.pinned) { [weak self] _ in self?.shell.togglePin() }
-        let menuBar = ActionSwitch("Show menu-bar icon", value: shell.general.showMenuBarIcon) { [weak self] value in
+        let pin = ActionSwitch(L.t("settings.general.keep-panel-open"), value: shell.general.pinned) { [weak self] _ in self?.shell.togglePin() }
+        let menuBar = ActionSwitch(L.t("settings.general.show-menu-bar-icon"), value: shell.general.showMenuBarIcon) { [weak self] value in
             Analytics.setting("menu_bar_icon", enabled: value); self?.shell.updateGeneral { $0.showMenuBarIcon = value }
         }
         menuBar.identifier = NSUserInterfaceItemIdentifier("show-menu-bar-icon")
-        let usage = ActionSwitch("Share usage data", value: shell.general.shareUsageData && !Analytics.forcedOff) { [weak self] value in
+        let usage = ActionSwitch(L.t("settings.general.share-usage-data"), value: shell.general.shareUsageData && !Analytics.forcedOff) { [weak self] value in
             self?.shell.updateGeneral { $0.shareUsageData = value }
         }
         usage.isEnabled = !Analytics.forcedOff
         usage.identifier = NSUserInterfaceItemIdentifier("share-usage-data")
-        let segmentRow = settingsRow("Open hovered feature", detail: "After the hover delay, open details for the status under the pointer. Moving across statuses while open does not change the view.", control: segmentHover, width: width)
-        let leaveRow = settingsRow("Close delay", detail: "How long after the pointer leaves before the panel closes.", control: leave, width: width)
+        let segmentRow = settingsRow(L.t("settings.general.open-hovered-feature"), detail: L.t("settings.general.open-hovered-feature.hint"), control: segmentHover, width: width)
+        let leaveRow = settingsRow(L.t("settings.general.close-delay"), detail: L.t("settings.general.close-delay.hint"), control: leave, width: width)
         hoverOnly = [segmentRow, leaveRow]
         hoverOnly.forEach { $0.isHidden = shell.general.openOnClick }
-        return page("General", [
+        return page(L.t("settings.general.title"), [
             banner(),
             settingsGroup([
-                settingsRow("Display", detail: "Where the notch lives. If the chosen display is disconnected, QNotch moves to the main display.", control: picker, width: width),
-                settingsRow("Show menu-bar icon", detail: "Reopen QNotch from Finder or Spotlight to restore it here, even during game mode or with shortcuts turned off.", control: menuBar, width: width)
+                languageRow(width: width),
+                settingsRow(L.t("settings.general.monitor"), detail: L.t("settings.general.monitor.hint"), control: picker, width: width),
+                settingsRow(L.t("settings.general.show-menu-bar-icon"), detail: L.t("settings.general.show-menu-bar-icon.hint"), control: menuBar, width: width)
             ], width: width),
             settingsGroup([
-                settingsRow("Open on", detail: "Hover opens the panel when the pointer rests on the notch. Click opens it only when you click the notch, so heading for tabs or the menu bar never pops it open; a click outside, Escape or the toggle hotkey closes it.", control: openOn, width: width),
-                settingsRow("Hover delay", detail: Self.hoverDelayDetail(click: shell.general.openOnClick), control: hover, width: width) { hoverDetail = $0 },
+                settingsRow(L.t("settings.general.open-on"), detail: L.t("settings.general.open-on.hint"), control: openOn, width: width),
+                settingsRow(L.t("settings.general.hover-delay"), detail: Self.hoverDelayDetail(click: shell.general.openOnClick), control: hover, width: width) { hoverDetail = $0 },
                 segmentRow,
                 leaveRow,
-                settingsRow("Keep panel open", detail: "The panel stays open until you close it with Escape, the pin, or the toggle hotkey. Also the pin in the panel header.", control: pin, width: width)
-            ], header: "Panel", width: width),
+                settingsRow(L.t("settings.general.keep-panel-open"), detail: L.t("settings.general.keep-panel-open.hint"), control: pin, width: width)
+            ], header: L.t("settings.general.panel"), width: width),
             settingsGroup([loginRow(width: width)], width: width),
             setupGroup(width: width),
-            settingsGroup([settingsRow("Share usage data", control: usage, width: width)], width: width)
+            settingsGroup([settingsRow(L.t("settings.general.share-usage-data"), control: usage, width: width)], width: width)
         ])
     }
 
     /// With Open on Click the hover delay only applies to files dragged onto the notch.
     private static func hoverDelayDetail(click: Bool) -> String {
-        click ? "How long files dragged onto the notch rest there before the panel opens."
-              : "How long the pointer must rest on the notch before the panel opens."
+        click ? L.t("settings.general.how-long-files-dragged-onto-the")
+              : L.t("settings.general.how-long-the-pointer-must-rest")
     }
 
     // MARK: Setup codes
@@ -292,44 +293,44 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     private func setupGroup(width: CGFloat) -> NSView {
         // Results replace their row's own detail, so there is no separate (often empty) note row.
-        let shareDetail = "A code with your layout, features and preferences (no accounts, tokens, history, display or hotkeys). It also works with QNotch for Windows."
+        let shareDetail = L.t("settings.general.share-your-setup.hint")
         var shared: NSTextField?
         var note: NSTextField?
-        let copy = actionButton("Copy Code") { [weak self] in
+        let copy = actionButton(L.t("settings.general.copy-code")) { [weak self] in
             Analytics.record("settings", "setup_export")
             guard let self else { return }
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(SetupCode.export(self.setupSnapshot), forType: .string)
-            shared?.stringValue = "Copied. Paste it into QNotch on another Mac or PC."
+            shared?.stringValue = L.t("settings.general.copied-paste-it-into-qnotch-on")
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak shared] in shared?.stringValue = shareDetail }
         }
         let field = NSTextField()
         field.placeholderString = "qnotch-setup-1:…"
         field.widthAnchor.constraint(equalToConstant: 200).isActive = true
-        field.setAccessibilityLabel("Setup code")
-        let apply = actionButton("Apply and Restart") { [weak self] in self?.applySetup() }
+        field.setAccessibilityLabel(L.t("settings.general.setup-code"))
+        let apply = actionButton(L.t("settings.general.apply-and-restart")) { [weak self] in self?.applySetup() }
         apply.isEnabled = false
-        let check = actionButton("Check") { [weak self, weak field, weak apply] in
+        let check = actionButton(L.t("settings.general.check")) { [weak self, weak field, weak apply] in
             Analytics.record("settings", "setup_check")
             guard let self, let field else { return }
             do {
                 let plan = try SetupCode.read(field.stringValue, current: self.setupSnapshot, modules: ModuleList.all.map(\.id))
                 self.setupPlan = plan
                 let on: [String] = plan.turnsOn.compactMap { id in ModuleList.all.first { $0.id == id }?.title }
-                let changes: String = "Changes \(plan.titles.joined(separator: ", "))."
-                let extra: String = on.isEmpty ? "" : " Turns on \(on.joined(separator: ", "))."
+                let changes: String = L.t("settings.general.changes", plan.titles.joined(separator: ", "))
+                let extra: String = on.isEmpty ? "" : " " + L.t("settings.general.turns-on", on.joined(separator: ", "))
                 note?.stringValue = changes + extra
                 apply?.isEnabled = true
             } catch {
                 self.setupPlan = nil
-                note?.stringValue = (error as? SetupCode.Failure)?.message ?? "This code could not be read."
+                note?.stringValue = (error as? SetupCode.Failure)?.message ?? L.t("settings.general.setup-code.this-code-could-not-be-read")
                 apply?.isEnabled = false
             }
         }
-        let applyRow = settingsRow("", detail: "Check a code to see what it changes.", control: apply, width: width) { note = $0 }
+        let applyRow = settingsRow("", detail: L.t("settings.general.check-a-code-to-see-what"), control: apply, width: width) { note = $0 }
         return settingsGroup([
-            settingsRow("Share your setup", detail: shareDetail, control: copy, width: width) { shared = $0 },
-            settingsRow("Apply a setup code", control: row([field, check], spacing: 6), width: width),
+            settingsRow(L.t("settings.general.share-your-setup"), detail: shareDetail, control: copy, width: width) { shared = $0 },
+            settingsRow(L.t("settings.general.apply-a-setup-code"), control: row([field, check], spacing: 6), width: width),
             applyRow
         ], width: width)
     }
@@ -345,6 +346,25 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         store.save("ai", s.ai)
         store.save("agents", s.agents)
         Self.relaunch()
+    }
+
+    /// Language (spec/localization.md): System default, then every language by its own name. The choice is saved at
+    /// once and applies after a restart; while it differs from the one this run started with, a Restart Now link shows
+    /// after the pop-up. A local preference, never part of setup codes.
+    private func languageRow(width: CGFloat) -> NSView {
+        let languages = L.languages
+        let codes = [""] + languages.map(\.code)
+        let saved = L.known(shell.general.language) ?? ""
+        let restart = HoverButton(L.t("settings.general.language.restart"), style: .link) { Self.relaunch() }
+        restart.identifier = NSUserInterfaceItemIdentifier("language-restart")
+        restart.isHidden = saved == L.startChoice
+        let picker = ActionPopUp(L.t("settings.general.language"), items: [L.t("settings.general.language.system-default")] + languages.map(\.name),
+                                 selected: codes.firstIndex(of: saved) ?? 0) { [weak self, weak restart] index in
+            self?.shell.updateGeneral { $0.language = codes[index] }
+            restart?.isHidden = codes[index] == L.startChoice
+        }
+        picker.identifier = NSUserInterfaceItemIdentifier("language")
+        return settingsRow(L.t("settings.general.language"), detail: L.t("settings.general.language.hint"), control: row([picker, restart], spacing: 10), width: width)
     }
 
     /// Starts a new copy once this one has quit (one instance per data folder). The helper waits
@@ -371,29 +391,29 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     private func loginRow(width: CGFloat) -> NSView {
         let service = SMAppService.mainApp
         let status = service.status
-        let toggle = ActionSwitch("Open at login", value: status == .enabled || status == .requiresApproval) { [weak self] value in
+        let toggle = ActionSwitch(L.t("settings.general.start-with-windows"), value: status == .enabled || status == .requiresApproval) { [weak self] value in
             Analytics.setting("login", enabled: value)
             do {
                 if value { try service.register() } else { try service.unregister() }
             } catch {
                 let alert = NSAlert()
-                alert.messageText = value ? "QNotch could not be added to your login items." : "QNotch could not be removed from your login items."
-                alert.informativeText = "You can manage login items in System Settings, General, Login Items."
+                alert.messageText = value ? L.t("settings.general.qnotch-could-not-be-added-to") : L.t("settings.general.qnotch-could-not-be-removed-from")
+                alert.informativeText = L.t("settings.general.you-can-manage-login-items-in")
                 if let window = self?.window { alert.beginSheetModal(for: window) }
             }
             self?.select("general", animated: false)
         }
-        var detail = "Starts QNotch when you log in. macOS lists it in System Settings, General, Login Items."
+        var detail = L.t("settings.general.start-with-windows.hint")
         var control: NSView = toggle
         if status == .requiresApproval {
-            detail = "Waiting for your approval in System Settings, General, Login Items."
-            let open = NSButton(title: "Open Login Items", target: nil, action: nil)
+            detail = L.t("settings.general.waiting-for-your-approval-in-system")
+            let open = NSButton(title: L.t("settings.general.open-login-items"), target: nil, action: nil)
             open.bezelStyle = .rounded
             open.target = self
             open.action = #selector(openLoginItems)
             control = row([open, toggle], spacing: 8)
         }
-        return settingsRow("Open at login", detail: detail, control: control, width: width)
+        return settingsRow(L.t("settings.general.start-with-windows"), detail: detail, control: control, width: width)
     }
 
     @objc private func openLoginItems() { Analytics.record("settings", "open_login_items"); SMAppService.openSystemSettingsLoginItems() }
@@ -404,19 +424,19 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             Analytics.setting("accent"); self?.shell.updateGeneral { $0.accent = value }
             self?.select("appearance", animated: false)
         }
-        let motion = ActionSwitch("Reduce motion", value: shell.general.reduceMotion) { [weak self] value in
+        let motion = ActionSwitch(L.t("settings.appearance.reduce-motion"), value: shell.general.reduceMotion) { [weak self] value in
             Analytics.setting("reduce_motion", enabled: value); self?.shell.updateGeneral { $0.reduceMotion = value }
         }
         let name = NSTextField(string: shell.general.profileName ?? "")
         name.placeholderString = GeneralSettings.displayName(chosen: nil, fullUserName: NSFullUserName())
-        name.setAccessibilityLabel("Display name")
+        name.setAccessibilityLabel(L.t("settings.appearance.display-name"))
         name.widthAnchor.constraint(equalToConstant: 160).isActive = true
         name.target = self
         name.action = #selector(nameChanged(_:))
         name.delegate = self
-        let choose = NSButton(title: "Choose…", target: self, action: #selector(chooseProfileImage))
+        let choose = NSButton(title: L.t("settings.appearance.choose-image"), target: self, action: #selector(chooseProfileImage))
         choose.bezelStyle = .rounded
-        let remove = NSButton(title: "Remove", target: self, action: #selector(removeProfileImage))
+        let remove = NSButton(title: L.t("settings.appearance.remove"), target: self, action: #selector(removeProfileImage))
         remove.bezelStyle = .rounded
         remove.isHidden = shell.profile.image == nil
         var photoControls: [NSView] = [remove, choose]
@@ -434,17 +454,17 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             }
             return settingsRow(card.title, control: toggle, width: width)
         }
-        if cards.isEmpty { cards = [settingsRow("No cards", detail: "Turn on features to add their cards to Home.", width: width)] }
-        return page("Appearance", [
+        if cards.isEmpty { cards = [settingsRow(L.t("settings.appearance.no-cards"), detail: L.t("settings.appearance.no-cards.hint"), width: width)] }
+        return page(L.t("settings.appearance.title"), [
             settingsGroup([
-                settingsRow("Accent color", detail: "Buttons, progress and highlights in the notch. Automatic follows the macOS accent color.", control: accent, width: width),
-                settingsRow("Reduce motion", detail: "Replaces movement with quick fades. Always on when the macOS Reduce Motion setting is on.", control: motion, width: width)
-            ], footer: "The notch is always dark, like the hardware around it. Settings follows the macOS appearance.", width: width),
+                settingsRow(L.t("settings.appearance.accent-color"), detail: L.t("settings.appearance.accent-color.hint"), control: accent, width: width),
+                settingsRow(L.t("settings.appearance.reduce-motion"), detail: L.t("settings.appearance.reduce-motion.hint"), control: motion, width: width)
+            ], footer: L.t("settings.appearance.the-notch-is-always-dark-like"), width: width),
             settingsGroup([
-                settingsRow("Display name", detail: "Shown in the panel header. Empty uses your account's first name.", control: name, width: width),
-                settingsRow("Profile picture", detail: "A picture for the panel header. QNotch keeps a small copy.", control: row(photoControls, spacing: 8), width: width)
-            ], header: "Profile", width: width),
-            settingsGroup(cards, header: "Home cards", footer: "Hidden cards keep their place and come back where they were.", width: width)
+                settingsRow(L.t("settings.appearance.display-name"), detail: L.t("settings.appearance.display-name.hint"), control: name, width: width),
+                settingsRow(L.t("settings.appearance.profile-image"), detail: L.t("settings.appearance.a-picture-for-the-panel-header"), control: row(photoControls, spacing: 8), width: width)
+            ], header: L.t("settings.appearance.profile"), width: width),
+            settingsGroup(cards, header: L.t("settings.appearance.home-cards"), footer: L.t("settings.appearance.hidden-cards-keep-their-slot-and"), width: width)
         ])
     }
 
@@ -459,13 +479,13 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg, .heic, .tiff, .bmp, .webP].compactMap { $0 }
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a profile picture"
+        panel.message = L.t("settings.appearance.choose-a-profile-picture")
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
             if !self.shell.setProfileImage(from: url) {
                 let alert = NSAlert()
-                alert.messageText = "That picture could not be used."
-                alert.informativeText = "Choose a PNG, JPEG, HEIC or similar image."
+                alert.messageText = L.t("settings.appearance.that-picture-could-not-be-used")
+                alert.informativeText = L.t("settings.appearance.choose-a-png-jpeg-heic-or")
                 alert.beginSheetModal(for: self.window)
             }
             self.select("appearance", animated: false)
@@ -491,7 +511,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     private func featuresPage() -> NSView {
         let width = Self.contentWidth
         let groups = ModuleList.all.map { info -> NSView in
-            let toggle = ActionSwitch("Enable " + info.title, value: shell.general.isEnabled(info.id)) { [weak self] value in
+            let toggle = ActionSwitch(L.t("settings.features.enable", info.title), value: shell.general.isEnabled(info.id)) { [weak self] value in
                 guard let self else { return }
                 Analytics.record("settings", "change_feature", target: Analytics.canonical(info.id), enabled: value); self.shell.updateGeneral { $0.setEnabled(info.id, value) }
                 self.rebuildNavigation()
@@ -506,8 +526,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             // that a contribution's id equals its owner (System/stats and Files/filetray do not).
             let cards = shell.registries.cards.items.filter { shell.registries.cards.owner(of: $0.id) == info.id }
             for card in cards {
-                let title = cards.count == 1 ? "Show on Home" : "Show \(card.title) on Home"
-                let show = ActionSwitch(info.title + ": " + title, value: shell.general.isCardVisible(card.id)) { [weak self] value in
+                let title = cards.count == 1 ? L.t("settings.features.show-on-home") : L.t("settings.features.show-card-on-home", card.title)
+                let show = ActionSwitch(L.t("settings.features.feature-option", info.title, title), value: shell.general.isCardVisible(card.id)) { [weak self] value in
                     Analytics.setting("card_visibility", enabled: value); self?.shell.updateGeneral { $0.setCardVisible(card.id, value) }
                 }
                 show.identifier = NSUserInterfaceItemIdentifier("feature-home-" + card.id)
@@ -515,23 +535,24 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             }
             let tabs = shell.registries.tabs.items.filter { shell.registries.tabs.owner(of: $0.id) == info.id }
             for tab in tabs {
-                let title = tabs.count == 1 ? "Show as a tab" : "Show \(tab.title) as a tab"
-                let show = ActionSwitch(info.title + ": " + title, value: shell.general.isTabVisible(tab.id)) { [weak self] value in
+                let title = tabs.count == 1 ? L.t("settings.features.show-as-a-tab") : L.t("settings.features.show-tab-as-a-tab", tab.title)
+                let show = ActionSwitch(L.t("settings.features.feature-option", info.title, title), value: shell.general.isTabVisible(tab.id)) { [weak self] value in
                     Analytics.setting("tab_visibility", enabled: value); self?.shell.updateGeneral { $0.setTabVisible(tab.id, value) }
                 }
                 show.identifier = NSUserInterfaceItemIdentifier("feature-tab-" + tab.id)
                 rows.append(settingsRow(title, control: show, width: width))
             }
             if !shell.registries.segments.ids(owner: info.id).isEmpty {
-                let show = ActionSwitch(info.title + ": Show beside the notch", value: shell.general.isNotchVisible(info.id)) { [weak self] value in
+                let title = L.t("settings.features.show-in-the-notch")
+                let show = ActionSwitch(L.t("settings.features.feature-option", info.title, title), value: shell.general.isNotchVisible(info.id)) { [weak self] value in
                     Analytics.setting("notch_visibility", enabled: value); self?.shell.updateGeneral { $0.setNotchVisible(info.id, value) }
                 }
                 show.identifier = NSUserInterfaceItemIdentifier("feature-notch-" + info.id)
-                rows.append(settingsRow("Show beside the notch", control: show, width: width))
+                rows.append(settingsRow(title, control: show, width: width))
             }
-            return settingsGroup(rows, footer: shell.general.isEnabled(info.id) ? nil : "Enable this feature to choose where it appears. Your choices are kept while it is off.", width: width)
+            return settingsGroup(rows, footer: shell.general.isEnabled(info.id) ? nil : L.t("settings.features.enable-this-feature-to-choose-where"), width: width)
         }
-        return page("Features", subtitle: "Enable a feature, then choose where it appears. Hidden cards and tabs keep their place. Actions and shortcuts can still open a hidden tab; it appears temporarily while active. Notch visibility controls regular status, including game mode; alerts keep their own settings. Turning a feature off stops it and uses no resources.", groups)
+        return page(L.t("settings.features.title"), subtitle: L.t("settings.features.enable-a-feature-then-choose-where"), groups)
     }
 
     private func hotkeysPage() -> NSView {
@@ -539,31 +560,32 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         func rows(_ shortcuts: [ShortcutRegistry.Shortcut]) -> [NSView] { shortcuts.map { shortcut -> NSView in
             let recorder = ShortcutRecorder(registry: shell.shortcuts, id: shortcut.id)
             recorder.finished = { [weak self] in self?.select("hotkeys", animated: false) }
-            let reset = HoverButton(symbol: "arrow.uturn.backward", style: .icon, symbolSize: 12, label: "Reset \(shortcut.title) to \(shortcut.defaultCombo?.display ?? "off")") { [weak self] in
+            let resetLabel = shortcut.defaultCombo.map { L.t("settings.hotkeys.reset-shortcut-to", shortcut.title, $0.display) } ?? L.t("settings.hotkeys.reset-shortcut-to-off", shortcut.title)
+            let reset = HoverButton(symbol: "arrow.uturn.backward", style: .icon, symbolSize: 12, label: resetLabel) { [weak self] in
                 self?.shell.shortcuts.reset(shortcut.id)
                 self?.select("hotkeys", animated: false)
             }
             reset.tint = .secondaryLabelColor
             reset.isHidden = shortcut.combo == shortcut.defaultCombo
             var notes = shortcut.hint.isEmpty ? [] : [shortcut.hint]
-            if let owner = shortcut.usedBy { notes.append("Used by \(owner).") }
-            else if shortcut.taken { notes.append("Taken by another app. Pick another shortcut.") }
-            else if shortcut.isTab, !shortcut.enabled, shortcut.combo != nil { notes.append("Tab hidden in Features. The key is free until it is shown.") }
+            if let owner = shortcut.usedBy { notes.append(L.t("settings.hotkeys.used-by", owner)) }
+            else if shortcut.taken { notes.append(L.t("settings.hotkeys.taken-by-another-app-pick-another")) }
+            else if shortcut.isTab, !shortcut.enabled, shortcut.combo != nil { notes.append(L.t("settings.hotkeys.tab-hidden-in-features-the-key")) }
             return settingsRow(shortcut.title, detail: notes.isEmpty ? nil : notes.joined(separator: " "), control: row([reset, recorder], spacing: 4), width: width)
         } }
         let items = shell.shortcuts.items, tabs = items.filter(\.isTab)
-        var groups = [settingsGroup(rows(items.filter { !$0.isTab }), footer: "Hotkeys work from any app without Accessibility access. If another app already uses a key, QNotch leaves it alone.", width: width)]
+        var groups = [settingsGroup(rows(items.filter { !$0.isTab }), footer: L.t("settings.hotkeys.hotkeys-work-from-any-app-without"), width: width)]
         if !tabs.isEmpty {
-            groups.append(settingsGroup(rows(tabs), header: "Tabs", footer: "Opens the panel on that tab. Press it again to close the panel.", width: width))
+            groups.append(settingsGroup(rows(tabs), header: L.t("shell.tabs"), footer: L.t("shell.opens-the-panel-on-that-tab"), width: width))
         }
-        return page("Hotkeys", subtitle: "Click a shortcut, then press the new keys. A shortcut needs ⌃, ⌥ or ⌘. Esc cancels; Delete turns it off.", groups)
+        return page(L.t("settings.hotkeys.title"), subtitle: L.t("settings.hotkeys.click-a-shortcut-then-press-the"), groups)
     }
 
     private func soundsPage() -> NSView {
         let width = Self.contentWidth
         let sounds = shell.sounds.items
         guard !sounds.isEmpty else {
-            return page("Sounds", [settingsGroup([settingsRow("No sounds", detail: "Features that play sounds list them here when they are on.", width: width)], width: width)])
+            return page(L.t("settings.sounds.title"), [settingsGroup([settingsRow(L.t("settings.sounds.no-sounds"), detail: L.t("settings.sounds.no-sounds.hint"), width: width)], width: width)])
         }
         let names = SoundRegistry.systemNames
         let rows = sounds.map { sound -> NSView in
@@ -571,7 +593,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             var titles = names
             var values = names
             if current.hasPrefix("/") { titles.append(SoundRegistry.title(of: current)); values.append(current) }
-            titles.append("Choose File…")
+            titles.append(L.t("settings.sounds.choose-file"))
             let popUp = ActionPopUp(sound.title, items: titles, selected: values.firstIndex(of: current) ?? names.firstIndex(of: sound.defaultName) ?? 0) { [weak self] index in
                 guard let self else { return }
                 if index < values.count {
@@ -580,9 +602,9 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 } else { self.chooseSoundFile(sound.id) }
                 self.select("sounds", animated: false)
             }
-            let play = HoverButton(symbol: "play.fill", style: .icon, symbolSize: 11, label: "Play \(sound.title)") { [weak self] in Analytics.record("settings", "preview_sound"); self?.shell.sounds.play(sound.id) }
+            let play = HoverButton(symbol: "play.fill", style: .icon, symbolSize: 11, label: L.t("settings.sounds.play", sound.title)) { [weak self] in Analytics.record("settings", "preview_sound"); self?.shell.sounds.play(sound.id) }
             play.tint = .secondaryLabelColor
-            let reset = HoverButton(symbol: "arrow.uturn.backward", style: .icon, symbolSize: 12, label: "Reset \(sound.title) to \(sound.defaultName)") { [weak self] in
+            let reset = HoverButton(symbol: "arrow.uturn.backward", style: .icon, symbolSize: 12, label: L.t("settings.sounds.reset-to", sound.title, sound.defaultName)) { [weak self] in
                 Analytics.setting("sound"); self?.shell.sounds.choose(sound.id, nil)
                 self?.select("sounds", animated: false)
             }
@@ -590,8 +612,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             reset.isHidden = shell.sounds.isDefault(sound.id)
             return settingsRow(sound.title, detail: sound.hint, control: row([reset, play, popUp], spacing: 2), width: width)
         }
-        return page("Sounds", subtitle: "Pick a system sound or your own audio file. Turn a sound on or off on its feature's page.", [
-            settingsGroup(rows, footer: "Sounds follow the alert volume in System Settings, Sound.", width: width)
+        return page(L.t("settings.sounds.title"), subtitle: L.t("settings.sounds.pick-a-system-sound-or-your"), [
+            settingsGroup(rows, footer: L.t("settings.sounds.sounds-follow-the-alert-volume-in"), width: width)
         ])
     }
 
@@ -601,11 +623,11 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let width = Self.contentWidth
         let game = shell.gameMode!
         let modes: [GameOverride] = [.auto, .on, .off]
-        let mode = ActionPopUp("Mode", items: ["Automatic", "On", "Off"], selected: modes.firstIndex(of: game.override) ?? 0) { [weak self] index in
+        let mode = ActionPopUp(L.t("settings.gamemode.mode"), items: [L.t("settings.gamemode.auto"), L.t("settings.gamemode.force-on"), L.t("settings.gamemode.force-off")], selected: modes.firstIndex(of: game.override) ?? 0) { [weak self] index in
             Analytics.record("shell", "game_mode"); self?.shell.gameMode.override = modes[index]
         }
-        let auto = ActionSwitch("Automatic detection", value: game.settings.autoDetect) { value in Analytics.setting("game_auto_detect", enabled: value); game.set { $0.autoDetect = value } }
-        let any = ActionSwitch("Any full-screen app", value: game.settings.anyFullScreen) { value in Analytics.setting("game_any_fullscreen", enabled: value); game.set { $0.anyFullScreen = value } }
+        let auto = ActionSwitch(L.t("settings.gamemode.automatic-detection"), value: game.settings.autoDetect) { value in Analytics.setting("game_auto_detect", enabled: value); game.set { $0.autoDetect = value } }
+        let any = ActionSwitch(L.t("settings.gamemode.any-full-screen-app"), value: game.settings.anyFullScreen) { value in Analytics.setting("game_any_fullscreen", enabled: value); game.set { $0.anyFullScreen = value } }
         let opacity = NSSlider(value: Double(game.settings.opacity), minValue: 30, maxValue: 100, target: nil, action: nil)
         opacity.controlSize = .small
         opacity.widthAnchor.constraint(equalToConstant: 140).isActive = true
@@ -614,7 +636,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             Analytics.setting("game_opacity"); game.set { $0.opacity = Int(opacity.doubleValue.rounded()) }
         }
         opacity.isContinuous = true
-        opacity.setAccessibilityLabel("Opacity")
+        opacity.setAccessibilityLabel(L.t("settings.gamemode.opacity"))
         // One switch per feature that shows something beside the notch.
         let owners = Array(Set(shell.registries.segments.items.compactMap { shell.registries.segments.owner(of: $0.id) }))
         let features = ModuleList.all.filter { owners.contains($0.id) }
@@ -631,7 +653,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         func appList(_ title: String, _ key: WritableKeyPath<GameModeSettings, [String]>, detail: String) -> NSView {
             let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }
                 .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
-            let add = ActionPopUp("Add an app", items: ["Add a running app…"] + running.map { $0.localizedName ?? $0.bundleIdentifier! }, selected: 0) { [weak self] index in
+            let add = ActionPopUp(L.t("settings.gamemode.add-an-app"), items: [L.t("settings.gamemode.add-a-running-app")] + running.map { $0.localizedName ?? $0.bundleIdentifier! }, selected: 0) { [weak self] index in
                 guard index > 0, let id = running[index - 1].bundleIdentifier else { return }
                 Analytics.setting(key == \.always ? "game_always" : "game_never", enabled: true)
                 game.set { settings in
@@ -652,16 +674,16 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             }
             return settingsGroup(rows, width: width)
         }
-        return page("Game mode", subtitle: "While a game or full-screen app is in front, the notch steps aside: it does not open, ignores the pointer and shows only a quiet status line.", [
+        return page(L.t("settings.gamemode.title"), subtitle: L.t("settings.gamemode.while-a-game-or-full-screen"), [
             settingsGroup([
-                settingsRow("Mode", detail: game.status + ". ⌃⌥G cycles it; also in the QNotch menu.", control: mode, width: width),
-                settingsRow("Automatic detection", detail: "A game (by its App Store category) with a window covering the whole display, checked when apps or Spaces change.", control: auto, width: width),
-                settingsRow("Any full-screen app", detail: "Also step aside for full-screen apps that are not games, as QNotch for Windows does. Off, so the notch keeps working in full-screen Spaces.", control: any, width: width),
-                settingsRow("Opacity", detail: "Of the status beside the notch while game mode is on.", control: opacity, width: width)
+                settingsRow(L.t("settings.gamemode.mode"), detail: L.t("settings.gamemode.mode.hint", game.status), control: mode, width: width),
+                settingsRow(L.t("settings.gamemode.automatic-detection"), detail: L.t("settings.gamemode.automatic-detection.hint"), control: auto, width: width),
+                settingsRow(L.t("settings.gamemode.any-full-screen-app"), detail: L.t("settings.gamemode.any-full-screen-app.hint"), control: any, width: width),
+                settingsRow(L.t("settings.gamemode.opacity"), detail: L.t("settings.gamemode.opacity.hint"), control: opacity, width: width)
             ], width: width),
-            settingsGroup(segmentRows.isEmpty ? [settingsRow("Nothing to show", width: width)] : segmentRows, header: "Show in game mode", width: width),
-            appList("Always use game mode", \.always, detail: "Even in a window. Add games that do not declare the games category."),
-            appList("Never use game mode", \.never, detail: "Never wins.")
+            settingsGroup(segmentRows.isEmpty ? [settingsRow(L.t("settings.gamemode.nothing-to-show"), width: width)] : segmentRows, header: L.t("settings.gamemode.show-in-game-mode"), width: width),
+            appList(L.t("settings.gamemode.always-use-game-mode"), \.always, detail: L.t("settings.gamemode.always-use-game-mode.hint")),
+            appList(L.t("settings.gamemode.never-use-game-mode"), \.never, detail: L.t("settings.gamemode.never-use-game-mode.hint"))
         ])
     }
 
@@ -669,7 +691,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = SoundRegistry.fileTypes.compactMap { UTType(filenameExtension: $0) }
         panel.allowsMultipleSelection = false
-        panel.message = "Choose a sound"
+        panel.message = L.t("settings.sounds.choose-a-sound-file")
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
             self.shell.sounds.choose(id, url.path)
@@ -680,33 +702,33 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     private func aboutPage() -> NSView {
         let width = Self.contentWidth
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L.t("settings.about.version-development")
         let tile = FillView(fill: .black, stroke: NSColor(white: 1, alpha: 0.12), radius: 14)
         size(tile, width: 60, height: 60)
         let glyph = symbol("circle.lefthalf.filled", size: 26, weight: .medium, color: .white)
         glyph.translatesAutoresizingMaskIntoConstraints = false
         tile.addSubview(glyph)
         NSLayoutConstraint.activate([glyph.centerXAnchor.constraint(equalTo: tile.centerXAnchor), glyph.centerYAnchor.constraint(equalTo: tile.centerYAnchor)])
-        let build = shell.updater == nil ? " · Development build" : ""
+        let build = shell.updater == nil ? " · " + L.t("settings.about.development-build") : ""
         let identity = row([tile, column([label("QNotch", size: 20, weight: .bold),
-                                          label("Version \(version)\(build)", size: 12, color: .secondaryLabelColor)], spacing: 2)], spacing: 14)
-        let tour = actionButton("Show Welcome Tour") { [weak self] in _ = self?.shell.showOnboarding() }
-        let quit = actionButton("Quit QNotch") { Analytics.record("shell", "quit"); NSApp.terminate(nil) }
+                                          label(L.t("settings.about.version", version) + build, size: 12, color: .secondaryLabelColor)], spacing: 2)], spacing: 14)
+        let tour = actionButton(L.t("settings.about.show-welcome-tour")) { [weak self] in _ = self?.shell.showOnboarding() }
+        let quit = actionButton(L.t("settings.about.quit-qnotch")) { Analytics.record("shell", "quit"); NSApp.terminate(nil) }
         quit.identifier = NSUserInterfaceItemIdentifier("quit-qnotch")
         let stack = column([
             identity,
             banner(),
             updatesGroup(width: width),
             settingsGroup([
-                settingsRow("Quit QNotch", detail: "Stops QNotch and its running features.", control: quit, width: width)
+                settingsRow(L.t("settings.about.quit-qnotch"), detail: L.t("settings.about.quit-qnotch.hint"), control: quit, width: width)
             ], width: width),
             settingsGroup([
-                settingsRow("Welcome tour", detail: "What QNotch does, your features and accounts, in a few steps.", control: tour, width: width),
-                settingsRow("Hover the notch", detail: shell.general.openOnClick ? "Open on is set to Click in General, so hovering does not open the panel." : "Opens the panel without taking the keyboard.", width: width),
-                settingsRow("Click the notch", detail: shell.general.isEnabled("search") ? "Opens it for typing. Start typing to search, or press ⌘F." : "Opens the panel with keyboard control. Enable Search in Features to search by typing.", width: width),
-                settingsRow("Escape or click outside", detail: "Closes the panel and returns focus to your app.", width: width),
-                settingsRow("Reopen QNotch", detail: "Finder or Spotlight brings Settings forward in the running instance, including during game mode. Restore the icon in General; choose a game-mode override in Game mode.", width: width)
-            ], header: "Using QNotch", width: width)
+                settingsRow(L.t("settings.about.welcome-tour"), detail: L.t("settings.about.welcome-tour.hint"), control: tour, width: width),
+                settingsRow(L.t("settings.about.hover-the-notch"), detail: shell.general.openOnClick ? L.t("settings.about.open-on-is-set-to-click") : L.t("settings.about.hover-the-notch.hint"), width: width),
+                settingsRow(L.t("settings.about.click-the-notch"), detail: shell.general.isEnabled("search") ? L.t("settings.about.opens-it-for-typing-start-typing") : L.t("settings.about.click-the-notch.hint"), width: width),
+                settingsRow(L.t("settings.about.escape-or-click-outside"), detail: L.t("settings.about.escape-or-click-outside.hint"), width: width),
+                settingsRow(L.t("settings.about.reopen-qnotch"), detail: L.t("settings.about.reopen-qnotch.hint"), width: width)
+            ], header: L.t("settings.about.using-qnotch"), width: width)
         ], spacing: 22)
         stack.widthAnchor.constraint(equalToConstant: width).isActive = true
         return stack
@@ -714,32 +736,32 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     private func updatesGroup(width: CGFloat) -> NSView {
         guard let updates = shell.updater else {
-            let unavailable = label("Unavailable", size: 12, color: .secondaryLabelColor)
+            let unavailable = label(L.t("settings.updates.unavailable"), size: 12, color: .secondaryLabelColor)
             return settingsGroup([
-                settingsRow("Automatic updates", detail: "Not available in development builds: installing updates needs Developer ID signing.", control: unavailable, width: width)
+                settingsRow(L.t("settings.updates.automatic-updates"), detail: L.t("settings.updates.automatic-updates.hint"), control: unavailable, width: width)
             ], width: width)
         }
         let sparkle = updates.updater
-        let check = actionButton("Check Now") { Analytics.record("shell", "check_updates"); updates.check() }
+        let check = actionButton(L.t("settings.updates.check-now")) { Analytics.record("shell", "check_updates"); updates.check() }
         check.isEnabled = updates.canCheck
-        let last = sparkle.lastUpdateCheckDate.map { "Last checked \($0.formatted(date: .abbreviated, time: .shortened))." } ?? "Not checked yet."
-        let automatic = ActionSwitch("Check for updates automatically", value: sparkle.automaticallyChecksForUpdates) { [weak self] value in
+        let last = sparkle.lastUpdateCheckDate.map { L.t("settings.updates.last-checked", $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L.dateLocale))) } ?? L.t("settings.updates.not-checked-yet")
+        let automatic = ActionSwitch(L.t("settings.updates.check-for-updates-automatically"), value: sparkle.automaticallyChecksForUpdates) { [weak self] value in
             Analytics.setting("automatic_updates", enabled: value); sparkle.automaticallyChecksForUpdates = value
             self?.select("about", animated: false)
         }
-        let install = ActionSwitch("Download and install automatically", value: sparkle.automaticallyDownloadsUpdates) { value in
+        let install = ActionSwitch(L.t("settings.updates.download-and-install-automatically"), value: sparkle.automaticallyDownloadsUpdates) { value in
             Analytics.setting("automatic_install", enabled: value); sparkle.automaticallyDownloadsUpdates = value
         }
         install.isEnabled = sparkle.automaticallyChecksForUpdates
-        let beta = ActionSwitch("Beta versions", value: shell.general.betaUpdates) { [weak self] value in
+        let beta = ActionSwitch(L.t("settings.updates.beta-versions"), value: shell.general.betaUpdates) { [weak self] value in
             Analytics.setting("beta_updates", enabled: value); self?.shell.updateGeneral { $0.betaUpdates = value }
         }
         return settingsGroup([
-            settingsRow("Check for updates", detail: last, control: check, width: width),
-            settingsRow("Check automatically", detail: "Once a day. Unless updates install automatically, QNotch asks before installing.", control: automatic, width: width),
-            settingsRow("Install automatically", detail: "Downloads updates in the background and installs them when QNotch quits.", control: install, width: width),
-            settingsRow("Beta versions", detail: "Also offer prerelease versions of QNotch for Mac.", control: beta, width: width)
-        ], header: "Updates", width: width)
+            settingsRow(L.t("settings.updates.check-for-updates"), detail: last, control: check, width: width),
+            settingsRow(L.t("settings.updates.check-automatically"), detail: L.t("settings.updates.check-automatically.hint"), control: automatic, width: width),
+            settingsRow(L.t("settings.updates.install-automatically"), detail: L.t("settings.updates.install-automatically.hint"), control: install, width: width),
+            settingsRow(L.t("settings.updates.beta-versions"), detail: L.t("settings.updates.beta-versions.hint"), control: beta, width: width)
+        ], header: L.t("settings.updates.title"), width: width)
     }
 
     private func featureRow(_ title: String, detail: String, symbol name: String, tint: NSColor, control: NSView?, width: CGFloat) -> NSView {
@@ -765,7 +787,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
-        if let field = notification.object as? NSTextField, field.accessibilityLabel() == "Display name" { nameChanged(field) }
+        if let field = notification.object as? NSTextField, field.accessibilityLabel() == L.t("settings.appearance.display-name") { nameChanged(field) }
     }
 
     // MARK: Diagnostics
@@ -856,7 +878,7 @@ private final class NavRow: NSButton, OutlineRoleProviding {
         background.setFill(isSelected ? .controlAccentColor : hovering ? NSColor.labelColor.withAlphaComponent(0.06) : nil, animated: animated)
         text.textColor = isSelected ? .white : .labelColor
         text.font = .systemFont(ofSize: 13, weight: isSelected ? .medium : .regular)
-        setAccessibilityValue(isSelected ? "selected" : nil)
+        setAccessibilityValue(isSelected ? L.t("shell.selected") : nil)
     }
 }
 
@@ -893,7 +915,7 @@ private final class SettingsSlider: NSStackView {
     private var snapped: Int { Int((slider.doubleValue / Double(step)).rounded()) * step }
     private func show(_ value: Int) {
         readout.stringValue = "\(value) ms"
-        slider.setAccessibilityValue("\(value) milliseconds")
+        slider.setAccessibilityValue(L.p("settings.general.milliseconds", value))
     }
 
     @objc private func moved() {
@@ -909,7 +931,7 @@ private final class AccentPicker: NSStackView {
         super.init(frame: .zero)
         orientation = .horizontal
         spacing = 6
-        let options: [(String?, NSColor, String)] = [(nil, .controlAccentColor, "Automatic")] +
+        let options: [(String?, NSColor, String)] = [(nil, .controlAccentColor, L.t("settings.appearance.automatic"))] +
             GeneralSettings.accents.map { ($0, Palette.hex($0) ?? .systemBlue, $0) }
         for (value, color, title) in options {
             let button = AccentSwatch(color: color, multicolor: value == nil, selected: value == selected, label: title) { changed(value) }
@@ -917,7 +939,7 @@ private final class AccentPicker: NSStackView {
         }
         setAccessibilityElement(true)
         setAccessibilityRole(.radioGroup)
-        setAccessibilityLabel("Accent color")
+        setAccessibilityLabel(L.t("settings.appearance.accent-color"))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }

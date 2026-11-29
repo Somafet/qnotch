@@ -92,7 +92,7 @@ struct AgentProcessGroup {
     var ports: [Int]
 
     var summary: String {
-        var parts = [group.members.count == 1 ? "1 process" : "\(group.members.count) processes"]
+        var parts = [L.p("agents.processes", group.members.count)]
         if memory > 0 { parts.append(ByteCountFormatter.string(fromByteCount: Int64(memory), countStyle: .memory)) }
         if let cpu, cpu >= 1 { parts.append("\(Int(cpu.rounded()))% CPU") }
         parts += ports.map { ":\($0)" }

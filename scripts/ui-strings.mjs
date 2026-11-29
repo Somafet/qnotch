@@ -22,7 +22,7 @@ export const PLATFORMS = {
   macos: {
     source: 'src/QNotch.Mac/Sources',
     files: /\.swift$/,
-    forms: [{ pattern: /\bL\.(t|p|id)\(\s*("(?:[^"\\\n]|\\.)*")?\s*([^\s,)])?/g, family: 'p' }],
+    forms: [{ pattern: /\bL\.(t|p|id|en)\(\s*("(?:[^"\\\n]|\\.)*")?\s*([^\s,)])?/g, family: 'p' }],
   },
 };
 

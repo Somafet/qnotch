@@ -124,7 +124,7 @@ public struct AgentHookFile {
     private static func root(_ text: String?) throws -> OrderedJSON {
         guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .object([]) }
         let value = try OrderedJSON.parse(text)
-        guard case .object = value else { throw OrderedJSON.ParseError(description: "The file is not a JSON object.") }
+        guard case .object = value else { throw OrderedJSON.ParseError(description: L.t("agents.the-file-is-not-a-json-object")) }
         return value
     }
 }
@@ -283,7 +283,7 @@ public struct AgentBoard: Equatable {
         if let next {
             if next != s.status { s.since = now }
             s.status = next
-            s.message = next == .needsYou ? (event.message ?? "Waiting for you") : ""
+            s.message = next == .needsYou ? (event.message ?? L.t("agents.waiting-for-you")) : ""
             s.waitingTool = next != .needsYou ? nil : event.event == "PreToolUse" ? event.tool : Self.permissionTool(s.message)
         }
         sessions[index!] = s
@@ -362,13 +362,21 @@ public struct AgentBoard: Equatable {
         sessions.sort { ($0.status.rawValue, -$0.since.timeIntervalSince1970) < ($1.status.rawValue, -$1.since.timeIntervalSince1970) }
     }
 
-    /// "api needs you", "2 need you", "3 working", or nil while nothing runs.
+    /// "api needs you", "2 need you", "3 working", or nil while nothing runs. Always English: checks compare it. The notch shows `pillDisplayText`.
     public var pillText: String? {
         let waiting = sessions.filter { $0.status == .needsYou }
         let working = sessions.filter { $0.status == .working }.count
         if waiting.count == 1 { return "\(waiting[0].name) needs you" }
         if waiting.count > 1 { return "\(waiting.count) need you" }
         return working > 0 ? "\(working) working" : nil
+    }
+    /// `pillText` in the interface language.
+    public var pillDisplayText: String? {
+        let waiting = sessions.filter { $0.status == .needsYou }
+        let working = sessions.filter { $0.status == .working }.count
+        if waiting.count == 1 { return L.t("agents.needs-you", waiting[0].name) }
+        if waiting.count > 1 { return L.p("agents.need-you", waiting.count) }
+        return working > 0 ? L.p("agents.working-count", working) : nil
     }
     public var needsYou: Bool { sessions.contains { $0.status == .needsYou } }
 }
@@ -404,21 +412,19 @@ public struct AgentsSettings: Codable, Equatable {
 /// user trusts it, and Claude Code sessions that were already open never read the file again. So a connection is waiting until an event of
 /// its kind has arrived. Pure text, so it is testable without AppKit.
 public enum AgentConnectionText {
-    public static let receiving = "Connected. Receiving events."
-    private static let added = "Hooks added. "
+    public static var receiving: String { L.t("agents.connected-receiving-events") }
 
     private static func rest(_ kind: AgentHookFile.Kind) -> String {
-        kind == .codex ? "Codex runs them once you trust them: /hooks in the CLI, or Settings, Hooks in the Codex app."
-            : "Waiting for the first event: start a new Claude Code session."
+        kind == .codex ? L.t("agents.codex-runs-them-once-you-trust") : L.t("agents.waiting-for-the-first-event-start")
     }
 
     /// What the empty tab says each waiting kind needs: the hooks are added, so this is what is left to do.
     private static func next(_ kind: AgentHookFile.Kind) -> String {
-        kind == .codex ? "Trust the hooks in Codex: /hooks in the CLI, or Settings, Hooks in the Codex app." : "Start a new Claude Code session."
+        kind == .codex ? L.t("agents.trust-the-hooks-in-codex-hooks") : L.t("agents.start-a-new-claude-code-session")
     }
 
     /// What a connected hook file says while no event of these kinds has arrived since it was connected.
-    public static func waiting(_ kinds: [AgentHookFile.Kind]) -> String { added + kinds.map(rest).joined(separator: " ") }
+    public static func waiting(_ kinds: [AgentHookFile.Kind]) -> String { L.t("agents.hooks-added") + " " + kinds.map(rest).joined(separator: " ") }
 
     /// What a connected hook file says, and whether it is waiting (warning color) or receiving (success color).
     public static func connected(_ kind: AgentHookFile.Kind, seen: Bool) -> (text: String, receiving: Bool) {
@@ -427,9 +433,9 @@ public enum AgentConnectionText {
 
     /// The Agents tab's placeholder when no session shows, from each connected hook file's kind and whether an event of it arrived.
     public static func empty(connected: [(kind: AgentHookFile.Kind, seen: Bool)]) -> (title: String, detail: String) {
-        if connected.isEmpty { return ("No agents running", "Connect Claude Code or Codex in Settings, Agents.") }
-        if connected.contains(where: \.seen) { return ("No agents running", "Sessions appear here when Claude Code or Codex is working.") }
+        if connected.isEmpty { return (L.t("agents.no-agents-running"), L.t("agents.connect-claude-code-or-codex-in")) }
+        if connected.contains(where: \.seen) { return (L.t("agents.no-agents-running"), L.t("agents.sessions-appear-here-when-claude-code-or-codex-is-working")) }
         let kinds = Array(Set(connected.map(\.kind.rawValue))).sorted().compactMap(AgentHookFile.Kind.init)
-        return ("Waiting for the first event", kinds.map(next).joined(separator: " "))
+        return (L.t("agents.waiting-for-the-first-event"), kinds.map(next).joined(separator: " "))
     }
 }

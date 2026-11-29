@@ -25,8 +25,8 @@ final class BellSegmentView: NSStackView {
         count.isHidden = unread == 0
         count.stringValue = unread > 99 ? "99+" : "\(unread)"
         isHidden = unread == 0 && !muted
-        toolTip = muted ? "Notifications muted" : nil
-        setAccessibilityLabel((muted ? "Notifications muted. " : "") + (unread == 1 ? "1 unread notification" : "\(unread) unread notifications"))
+        toolTip = muted ? L.t("notifications.notifications-muted.tip") : nil
+        setAccessibilityLabel((muted ? L.t("notifications.notifications-muted-sentence") + " " : "") + L.p("notifications.unread-notifications", unread))
     }
 }
 
@@ -35,7 +35,7 @@ final class BellSegmentView: NSStackView {
 final class NotificationsCardView: NSView, NotificationsDisplay {
     private weak var module: NotificationsModule?
     private let list = NSStackView()
-    private let empty = line("No notifications", size: 12, color: Palette.textTertiary)
+    private let empty = line(L.t("notifications.no-notifications"), size: 12, color: Palette.textTertiary)
 
     init(module: NotificationsModule) {
         self.module = module
@@ -49,7 +49,7 @@ final class NotificationsCardView: NSView, NotificationsDisplay {
         for view in [list, empty] { view.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(openTab))) }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Notifications. Click a notification to open the Notifications tab.")
+        setAccessibilityLabel(L.t("notifications.notifications-click-a-notification-to-open"))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     @objc private func openTab() { module?.contextShell?.selectTab("notifications") }
@@ -82,8 +82,8 @@ final class NotificationsTabView: NSView, NotificationsDisplay, TabHeaderProvidi
 
     init(module: NotificationsModule) {
         self.module = module
-        clear = HoverButton("Clear", symbol: "trash", style: .plain, symbolSize: 11) { [weak module] in module?.clear() }
-        emptyView = placeholder(symbol: "bell.slash", title: "No notifications", detail: "Apps and scripts can post here with QNotch notify.")
+        clear = HoverButton(L.t("notifications.clear-all"), symbol: "trash", style: .plain, symbolSize: 11) { [weak module] in module?.clear() }
+        emptyView = placeholder(symbol: "bell.slash", title: L.t("notifications.no-notifications"), detail: L.t("notifications.apps-and-scripts-can-post-here-with-qnotch-notify"))
         super.init(frame: .zero)
         tabHeaderActions = row([module.makeMuteButton(), clear], spacing: 8)
         let header = row([count, quiet, spacer()], spacing: 8)
@@ -124,7 +124,7 @@ final class NotificationsTabView: NSView, NotificationsDisplay, TabHeaderProvidi
         guard let module else { return }
         let items = module.items
         let unread = module.unread
-        count.stringValue = items.isEmpty ? "" : unread > 0 ? "\(unread) unread" : "\(items.count)"
+        count.stringValue = items.isEmpty ? "" : unread > 0 ? L.p("notifications.unread", unread) : "\(items.count)"
         quiet.stringValue = module.quietStatus
         quiet.isHidden = quiet.stringValue.isEmpty
         clear.isHidden = !items.contains { !$0.pending }
@@ -180,7 +180,7 @@ private final class NoteRow: FillView {
         }
         let content = column(text, spacing: 3)
         content.setCustomSpacing(8, after: text[text.count - (note.actions.isEmpty ? 1 : 2)])
-        let dismiss = HoverButton(symbol: "xmark", style: .icon, symbolSize: 10, label: "Dismiss") { [weak module, weak note] in
+        let dismiss = HoverButton(symbol: "xmark", style: .icon, symbolSize: 10, label: L.t("notifications.dismiss.tip")) { [weak module, weak note] in
             guard let note else { return }
             module?.dismiss(note)
         }

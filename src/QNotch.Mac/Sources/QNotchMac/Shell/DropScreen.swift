@@ -1,4 +1,5 @@
 import AppKit
+import QNotchMacCore
 
 /// What the drop screen shows for one drag: a header and, per drop source in order, the targets
 /// it offers. Plain values, so the screen can rebuild only when something changed.
@@ -23,8 +24,8 @@ struct DropScreenModel: Equatable {
         let tiles: [Tile]
     }
 
-    static let detail = "Choose where they go"
-    static let nothing = "Nothing can take these files right now"
+    static let detail = L.t("shell.choose-where-they-go")
+    static let nothing = L.t("shell.nothing-can-take-these-files-right")
 
     let header: String
     let groups: [Group]
@@ -32,7 +33,7 @@ struct DropScreenModel: Equatable {
 
     /// "Drop <file name>" for one item, "Drop N items" for several.
     static func header(for files: [URL]) -> String {
-        files.count == 1 ? "Drop \(files[0].lastPathComponent)" : "Drop \(files.count) items"
+        files.count == 1 ? L.t("shell.drop", files[0].lastPathComponent) : L.p("shell.drop-items", files.count)
     }
 
     /// Asks every source for its targets (in source order); a source with none is left out.
@@ -186,7 +187,7 @@ final class DropScreenView: NSView {
         body.subviews.filter { $0 !== scroll }.forEach { $0.removeFromSuperview() }
         scroll.isHidden = model.isEmpty
         if model.isEmpty {
-            embed(placeholder(symbol: "tray", title: DropScreenModel.nothing, detail: "Release anywhere to cancel."), in: body, inset: 0, fill: true)
+            embed(placeholder(symbol: "tray", title: DropScreenModel.nothing, detail: L.t("shell.release-anywhere-to-cancel")), in: body, inset: 0, fill: true)
             return true
         }
         for group in model.groups {

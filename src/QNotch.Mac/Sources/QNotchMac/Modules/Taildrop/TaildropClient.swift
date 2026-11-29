@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import QNotchMacCore
 
 /// Where the local Tailscale service answers its LocalAPI.
 enum TaildropEndpoint: Equatable {
@@ -74,13 +75,13 @@ enum TaildropError: Error, Equatable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notRunning: return "Tailscale is not running"
-        case .noAccess: return "No access to Tailscale"
-        case .timedOut: return "Tailscale did not answer in time"
-        case .cancelled: return "Cancelled"
-        case .badResponse: return "Tailscale sent an answer QNotch doesn't understand"
-        case .tooLarge: return "Tailscale's answer was too large"
-        case .http(let status, let message): return message.isEmpty ? "Tailscale answered \(status)" : message
+        case .notRunning: return L.t("taildrop.tailscale-is-not-running")
+        case .noAccess: return L.t("taildrop.no-access-to-tailscale")
+        case .timedOut: return L.t("taildrop.tailscale-did-not-answer-in-time")
+        case .cancelled: return L.t("taildrop.cancelled")
+        case .badResponse: return L.t("taildrop.tailscale-sent-an-answer-qnotch-doesnt")
+        case .tooLarge: return L.t("taildrop.tailscales-answer-was-too-large")
+        case .http(let status, let message): return message.isEmpty ? L.t("taildrop.tailscale-answered", status) : message
         case .io(let message): return message
         }
     }
@@ -134,7 +135,7 @@ struct TaildropClient {
 
     /// Streams `file` as the request body; `progress` gets the bytes written so far.
     func put(_ path: String, file: URL, length: Int64, cancel: TaildropCancellation, progress: @escaping (Int64) -> Void) throws {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { throw TaildropError.io("The file can't be read") }
+        guard let handle = try? FileHandle(forReadingFrom: file) else { throw TaildropError.io(L.t("taildrop.the-file-cant-be-read")) }
         defer { try? handle.close() }
         var client = self
         client.timeout = max(timeout, 60)
@@ -143,7 +144,7 @@ struct TaildropClient {
             while sent < length {
                 if cancel.isCancelled { throw TaildropError.cancelled }
                 guard let chunk = try handle.read(upToCount: Int(min(256 * 1024, length - sent))), !chunk.isEmpty else {
-                    throw TaildropError.io("The file changed while it was being sent")
+                    throw TaildropError.io(L.t("taildrop.the-file-changed-while-it-was"))
                 }
                 try Self.writeAll(fd, chunk, cancel: cancel)
                 sent += Int64(chunk.count)
@@ -237,7 +238,7 @@ struct TaildropClient {
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &time, socklen_t(MemoryLayout<timeval>.size))
     }
 
-    private static let peerClosed = "The connection closed"
+    private static let peerClosed = L.t("taildrop.the-connection-closed")
 
     private static func writeAll(_ fd: Int32, _ data: Data, cancel: TaildropCancellation?) throws {
         try data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
@@ -301,7 +302,7 @@ struct TaildropClient {
         }
         if cancel?.isCancelled == true { throw TaildropError.cancelled }
         guard headerDone else { throw TaildropError.badResponse }
-        if let remaining, remaining > 0 { throw TaildropError.io("The answer was cut short") }
+        if let remaining, remaining > 0 { throw TaildropError.io(L.t("taildrop.the-answer-was-cut-short")) }
         guard (200..<300).contains(status) else {
             if status == 401 { throw TaildropError.noAccess }
             throw TaildropError.http(status, Self.message(errorText))

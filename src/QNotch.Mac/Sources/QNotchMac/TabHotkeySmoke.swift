@@ -25,7 +25,7 @@ extension NativeSmokeTest {
         shell.close(restoreFocus: false)
         shell.selectTab("home")
         try require(shell.shortcuts.shortcut("tab.search") == nil && shell.shortcuts.shortcut("search") != nil, "Search got a second shortcut")
-        try require(try bound().title == "Open Scheduled tasks" && bound().defaultCombo == nil && bound().combo == nil, "A tab shortcut is not Off by default")
+        try require(try bound().title == L.t("shell.open", L.t("scheduled.scheduled-tasks")) && bound().defaultCombo == nil && bound().combo == nil, "A tab shortcut is not Off by default")
 
         // An unusual gesture, so a developer's own apps are not disturbed while it is held.
         let combo = try testCombo("ctrl+opt+shift+cmd+f9")

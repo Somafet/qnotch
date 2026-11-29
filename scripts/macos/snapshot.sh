@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: snapshot.sh [dir] [--only <patterns>] [--appearance light|dark]
+# Usage: snapshot.sh [dir] [--only <patterns>] [--appearance light|dark] [--language <code>]
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 output="$repo_root/dist/macos/snapshots"

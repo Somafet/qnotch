@@ -1,4 +1,5 @@
 import AppKit
+import QNotchMacCore
 
 /// Expanded panel body (below the camera band): profile, icon tabs and actions over the active tab.
 /// Layout follows the Windows panel; controls, focus and accessibility are AppKit.
@@ -44,18 +45,20 @@ final class PanelView: NSView {
             avatar.addSubview(initial)
             NSLayoutConstraint.activate([initial.centerXAnchor.constraint(equalTo: avatar.centerXAnchor), initial.centerYAnchor.constraint(equalTo: avatar.centerYAnchor)])
         }
+        // Day and month names follow the interface language (spec/localization.md).
         let formatter = DateFormatter()
+        formatter.locale = L.dateLocale
         formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
         let greeting = column([line(name, size: 13, weight: .semibold, color: Palette.textPrimary),
                                line(formatter.string(from: Date()), size: 11, color: Palette.textTertiary)], spacing: 1)
         let profile = row([avatar, greeting], spacing: 9)
         profile.setAccessibilityElement(false)
 
-        let settings = HoverButton(symbol: "gearshape", style: .icon, symbolSize: 14, label: "Settings", action: openSettings)
+        let settings = HoverButton(symbol: "gearshape", style: .icon, symbolSize: 14, label: L.t("shell.settings.tip"), action: openSettings)
         settings.identifier = NSUserInterfaceItemIdentifier("open-settings")
-        pin = HoverButton(symbol: "pin", style: .icon, symbolSize: 13, label: "Keep panel open", action: togglePin)
+        pin = HoverButton(symbol: "pin", style: .icon, symbolSize: 13, label: L.t("shell.keep-panel-open.tip"), action: togglePin)
         pin.identifier = NSUserInterfaceItemIdentifier("panel-pin")
-        edit = HoverButton(symbol: "pencil", style: .icon, symbolSize: 13, label: "Edit layout", action: toggleEdit)
+        edit = HoverButton(symbol: "pencil", style: .icon, symbolSize: 13, label: L.t("shell.edit-layout.tip"), action: toggleEdit)
         edit.identifier = NSUserInterfaceItemIdentifier("panel-edit")
         let actions = row([edit, pin, settings], spacing: 2)
         for view in [profile, tabBar, actions, host] as [NSView] {
@@ -90,15 +93,15 @@ final class PanelView: NSView {
     func setEditing(_ editing: Bool, onHome: Bool) {
         tabBar.editing = editing
         edit.isHidden = !onHome && !editing
-        edit.setSymbol(editing ? "checkmark" : "pencil", size: 13, label: editing ? "Done editing" : "Edit layout")
+        edit.setSymbol(editing ? "checkmark" : "pencil", size: 13, label: editing ? L.t("shell.done-editing.tip") : L.t("shell.edit-layout.tip"))
         edit.tint = editing ? Palette.accent : nil
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func setPinned(_ pinned: Bool) {
-        pin.setSymbol(pinned ? "pin.fill" : "pin", size: 13, label: pinned ? "Unpin panel" : "Keep panel open")
+        pin.setSymbol(pinned ? "pin.fill" : "pin", size: 13, label: pinned ? L.t("shell.unpin-panel.tip") : L.t("shell.keep-panel-open.tip"))
         pin.tint = pinned ? Palette.accent : nil
-        pin.setAccessibilityValue(pinned ? "on" : "off")
+        pin.setAccessibilityValue(pinned ? L.t("shell.pin-on") : L.t("shell.pin-off"))
     }
 
     /// Shows `screen` over the whole panel body in place of the header, tabs and tab content
@@ -177,13 +180,13 @@ final class SearchView: NSView, NSTextFieldDelegate {
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 14)
         field.textColor = Palette.textPrimary
-        field.placeholderAttributedString = NSAttributedString(string: "Search QNotch", attributes: [
+        field.placeholderAttributedString = NSAttributedString(string: L.t("search.search-qnotch"), attributes: [
             .foregroundColor: Palette.textTertiary, .font: NSFont.systemFont(ofSize: 14)
         ])
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         field.delegate = self
-        field.setAccessibilityLabel("Search QNotch")
+        field.setAccessibilityLabel(L.t("search.search-qnotch"))
         field.identifier = NSUserInterfaceItemIdentifier("search-field")
         let inner = row([glass, field], spacing: 8)
         inner.translatesAutoresizingMaskIntoConstraints = false
@@ -269,9 +272,9 @@ final class SearchView: NSView, NSTextFieldDelegate {
         rows.removeAll()
         results.arrangedSubviews.forEach { $0.removeFromSuperview() }
         if query.isEmpty {
-            results.addArrangedSubview(hint("Type to find modules and actions.", symbol: "sparkle.magnifyingglass"))
+            results.addArrangedSubview(hint(L.t("search.type-to-find-modules-and-actions"), symbol: "sparkle.magnifyingglass"))
         } else if hits.isEmpty {
-            results.addArrangedSubview(hint("No results for “\(query)”", symbol: "questionmark.circle"))
+            results.addArrangedSubview(hint(L.t("search.nothing-matches", query), symbol: "questionmark.circle"))
         } else {
             for (index, hit) in hits.enumerated() {
                 let background = FillView(fill: nil, radius: 8)

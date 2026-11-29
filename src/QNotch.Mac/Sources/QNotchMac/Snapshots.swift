@@ -63,7 +63,7 @@ final class SnapshotRun {
     func skip(_ check: String, _ reason: String) { lines.append("check \(check): skip: \(reason)") }
     func fail(_ name: String, _ message: String) { lines.append("FAILED: \(name): " + message.replacingOccurrences(of: "\n", with: " ")) }
 
-    /// Writes the report: `version`, `only` under `--only`, the entries, `extra`, and `done` when
+    /// Writes the report: `version`, `only` under `--only`, `language` under `--language`, the entries, `extra`, and `done` when
     /// nothing failed. Returns whether it passed.
     @discardableResult
     func finish(_ file: String, extra: [String] = []) -> Bool {
@@ -71,7 +71,9 @@ final class SnapshotRun {
         lines += encodingFailures
         encodingFailures = []
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
-        var report = ["version: \(version)"] + (options.only.isEmpty ? [] : ["only: " + options.only.joined(separator: ",")]) + lines + extra
+        var report = ["version: \(version)"] + (options.only.isEmpty ? [] : ["only: " + options.only.joined(separator: ",")])
+        if let language = options.language { report.append("language: " + (L.known(language) ?? language)) }
+        report += lines + extra
         if !failed { report.append("done") }
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
@@ -215,7 +217,7 @@ enum SnapshotViews {
             shell.selectTab(tab.id)
             run.notch("tab-" + tab.id)
             if tab.id == "search" {
-                if (shell.currentBody as? SearchView)?.field.accessibilityLabel() != "Search QNotch" {
+                if (shell.currentBody as? SearchView)?.field.accessibilityLabel() != L.t("search.search-qnotch") {
                     run.fail("tab-headers", "Search must retain its labeled field landmark")
                 }
             } else {

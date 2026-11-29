@@ -36,19 +36,19 @@ final class WeatherModule: NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("weather", default: WeatherSettings())
-        context.registries.cards.register(ViewContribution(id: "weather", title: "Weather", order: 15, symbol: "cloud.sun", span: 2) { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "weather", title: L.t("weather.name"), order: 15, symbol: "cloud.sun", span: 2) { [unowned self] in
             let view = WeatherCardView(module: self)
             self.views.add(view)
             view.reload()
             return view
         })
-        context.registries.segments.register(SegmentContribution(id: "weather.pill", order: 9, slot: .trailing, destination: .card("weather", emphasis: nil, allowsHiddenDetail: false), destinationLabel: "Open weather") { [weak self] in
+        context.registries.segments.register(SegmentContribution(id: "weather.pill", order: 9, slot: .trailing, destination: .card("weather", emphasis: nil, allowsHiddenDetail: false), destinationLabel: L.t("weather.open-weather")) { [weak self] in
             let view = WeatherPillView()
             self?.pills.add(view)
             self?.refreshViews(notify: false)
             return view
         })
-        context.registries.settingsSections.register(ViewContribution(id: "weather", title: "Weather", order: 55, symbol: "cloud.sun.fill", tint: .systemCyan) { [weak self] in
+        context.registries.settingsSections.register(ViewContribution(id: "weather", title: L.t("weather.name"), order: 55, symbol: "cloud.sun.fill", tint: .systemCyan) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         if Runtime.diagnostics { seedDemo(); return }
@@ -107,19 +107,19 @@ final class WeatherModule: NotchModule {
             let expires = http.flatMap { Self.httpDate($0.value(forHTTPHeaderField: "Expires")) } ?? now.addingTimeInterval(1800)
             var result: Outcome
             if error != nil || http == nil {
-                result = .failed(("No connection to MET Norway.", true, 600))
+                result = .failed((L.t("weather.no-connection-to-met-norway"), true, 600))
             } else if http!.statusCode == 304, var prior {
                 prior.fetched = now; prior.expires = expires
                 result = .fetched(prior)
             } else if [403, 429].contains(http!.statusCode) {
-                result = .failed(("MET Norway asked QNotch to slow down. Trying again in an hour.", false, 3600))
+                result = .failed((L.t("weather.met-norway-asked-qnotch-to-slow"), false, 3600))
             } else if !(200..<300).contains(http!.statusCode) {
-                result = .failed(("MET Norway returned \(http!.statusCode).", false, 600))
+                result = .failed((L.t("weather.met-norway-returned", http!.statusCode), false, 600))
             } else if let data, let parsed = try? WeatherForecast.parse(data, lat: place.lat, lon: place.lon, fetched: now, expires: expires,
                                                                          lastModified: http!.value(forHTTPHeaderField: "Last-Modified") ?? "") {
                 result = .fetched(parsed)
             } else {
-                result = .failed(("MET Norway sent an unexpected response.", false, 600))
+                result = .failed((L.t("weather.met-norway-sent-an-unexpected-response"), false, 600))
             }
             if case .fetched(let forecast) = result, let encoded = try? JSONEncoder().encode(forecast), let self {
                 try? FileManager.default.createDirectory(at: self.context.settings.directory, withIntermediateDirectories: true)
@@ -138,7 +138,7 @@ final class WeatherModule: NotchModule {
                 case .failed(let failure):
                     if self.forecast != nil {
                         self.stale = true
-                        self.message = failure.offline ? "Offline, showing the saved forecast." : "Could not refresh: \(failure.message)"
+                        self.message = failure.offline ? L.t("weather.offline-showing-the-saved-forecast") : L.t("weather.could-not-refresh", failure.message)
                     } else {
                         self.message = failure.message
                         self.status = .error
@@ -173,13 +173,13 @@ final class WeatherModule: NotchModule {
             status = .ready
         } else {
             view = nil
-            if forecast != nil { message = "The saved forecast is out of date."; status = .error }
+            if forecast != nil { message = L.t("weather.the-saved-forecast-is-out-of"); status = .error }
             else if status != .error { status = .loading }
         }
         refreshViews()
     }
 
-    var updatedText: String { forecast.map { (stale ? "Saved " : "Updated ") + WeatherFormat.ago($0.fetched) } ?? "" }
+    var updatedText: String { forecast.map { stale ? L.t("weather.saved", WeatherFormat.ago($0.fetched)) : L.t("weather.updated", WeatherFormat.ago($0.fetched)) } ?? "" }
 
     private var pillState = ""
     private func refreshViews(notify: Bool = true) {
@@ -225,11 +225,11 @@ final class WeatherModule: NotchModule {
         client.dataTask(with: url) { data, response, error in
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let result: Result<[WeatherPlace], SearchError>
-            if error != nil { result = .failure(SearchError(message: "No connection to yr.no.")) }
+            if error != nil { result = .failure(SearchError(message: L.t("weather.no-connection-to-yr-no"))) }
             else if status == 404 { result = .success([]) }
-            else if !(200..<300).contains(status) { result = .failure(SearchError(message: "yr.no returned \(status).")) }
+            else if !(200..<300).contains(status) { result = .failure(SearchError(message: L.t("weather.yr-no-returned", status))) }
             else if let data, let places = try? WeatherPlace.parseSearch(data) { result = .success(places) }
-            else { result = .failure(SearchError(message: "yr.no sent an unexpected response.")) }
+            else { result = .failure(SearchError(message: L.t("weather.yr-no-sent-an-unexpected-response"))) }
             DispatchQueue.main.async { done(result) }
         }.resume()
     }

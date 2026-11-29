@@ -47,7 +47,7 @@ enum DropScreenSmoke {
         func tile(_ id: String) -> DropTile? { screen.tiles.first { $0.identifier?.rawValue == id } }
         func center(_ tile: DropTile) -> NSPoint { tile.convert(NSPoint(x: tile.bounds.midX, y: tile.bounds.midY), to: nil) }
         guard let add = tile("drop-files-add") else { throw NativeSmokeTest.Failure("drop-screen", "No File tray tile") }
-        try require(add.accessibilityLabel() == "Add to tray, File tray" && add.isEnabled, "File tray tile: \(add.accessibilityLabel() ?? "unnamed"), enabled=\(add.isEnabled)")
+        try require(add.accessibilityLabel() == L.t("filetray.add-to-tray") + ", " + L.t("filetray.file-tray") && add.isEnabled, "File tray tile: \(add.accessibilityLabel() ?? "unnamed"), enabled=\(add.isEnabled)")
         if shell.module(TaildropModule.self) != nil {
             guard let phone = tile("drop-taildrop-demo-pixel"), let offline = tile("drop-taildrop-demo-nas") else {
                 throw NativeSmokeTest.Failure("drop-screen", "No Taildrop device tiles: \(screen.tiles.compactMap { $0.identifier?.rawValue })")

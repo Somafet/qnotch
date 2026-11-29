@@ -35,8 +35,8 @@ public struct LaunchAgentJob: Equatable, Identifiable {
     /// "Every 10 min", "Daily at 09:00", "At login", "Always running"…, and the next calendar run.
     static func describe(_ plist: [String: Any], now: Date, calendar: Calendar) -> (String, Date?) {
         if let seconds = (plist["StartInterval"] as? NSNumber)?.intValue, seconds > 0 {
-            let text = seconds % 86400 == 0 ? "Every \(seconds / 86400) d" : seconds % 3600 == 0 ? "Every \(seconds / 3600) h"
-                : seconds % 60 == 0 ? "Every \(seconds / 60) min" : "Every \(seconds) s"
+            let text = seconds % 86400 == 0 ? L.t("scheduled.every-d", seconds / 86400) : seconds % 3600 == 0 ? L.t("scheduled.every-h", seconds / 3600)
+                : seconds % 60 == 0 ? L.t("scheduled.every-min", seconds / 60) : L.t("scheduled.every-s", seconds)
             return (text, nil)
         }
         let entries: [[String: Any]] = (plist["StartCalendarInterval"] as? [[String: Any]]) ?? ((plist["StartCalendarInterval"] as? [String: Any]).map { [$0] } ?? [])
@@ -50,12 +50,12 @@ public struct LaunchAgentJob: Equatable, Identifiable {
                 if let weekday = (entry["Weekday"] as? NSNumber)?.intValue { parts.weekday = weekday % 7 + 1 } // launchd: 0 and 7 are Sunday
                 return calendar.nextDate(after: now, matching: parts, matchingPolicy: .nextTime)
             }
-            return (entries.count > 1 ? "\(entries.count) times" : calendarText(entries[0]), nexts.min())
+            return (entries.count > 1 ? L.p("scheduled.times", entries.count) : calendarText(entries[0]), nexts.min())
         }
-        if plist["KeepAlive"] as? Bool == true || plist["KeepAlive"] is [String: Any] { return ("Always running", nil) }
-        if plist["WatchPaths"] != nil || plist["QueueDirectories"] != nil { return ("When files change", nil) }
-        if plist["RunAtLoad"] as? Bool == true { return ("At login", nil) }
-        return ("Manual", nil)
+        if plist["KeepAlive"] as? Bool == true || plist["KeepAlive"] is [String: Any] { return (L.t("scheduled.always-running"), nil) }
+        if plist["WatchPaths"] != nil || plist["QueueDirectories"] != nil { return (L.t("scheduled.when-files-change"), nil) }
+        if plist["RunAtLoad"] as? Bool == true { return (L.t("scheduled.at-sign-in"), nil) }
+        return (L.t("scheduled.manual"), nil)
     }
 
     static func calendarText(_ entry: [String: Any]) -> String {
@@ -63,12 +63,26 @@ public struct LaunchAgentJob: Equatable, Identifiable {
         let hour = (entry["Hour"] as? NSNumber)?.intValue
         let time = hour.map { String(format: "%02d:%02d", $0, minute) }
         if let weekday = (entry["Weekday"] as? NSNumber)?.intValue {
-            let names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-            return "\(names[min(7, max(0, weekday))])s" + (time.map { " at \($0)" } ?? "")
+            // Each weekday alone and with a time; launchd counts from Sunday, and 7 is Sunday again.
+            let names = [
+                (L.id("scheduled.sundays"), L.id("scheduled.sundays-at")),
+                (L.id("scheduled.mondays"), L.id("scheduled.mondays-at")),
+                (L.id("scheduled.tuesdays"), L.id("scheduled.tuesdays-at")),
+                (L.id("scheduled.wednesdays"), L.id("scheduled.wednesdays-at")),
+                (L.id("scheduled.thursdays"), L.id("scheduled.thursdays-at")),
+                (L.id("scheduled.fridays"), L.id("scheduled.fridays-at")),
+                (L.id("scheduled.saturdays"), L.id("scheduled.saturdays-at"))
+            ]
+            let name = names[min(7, max(0, weekday)) % 7]
+            if let time { return L.t(name.1, time) }
+            return L.t(name.0)
         }
-        if let day = (entry["Day"] as? NSNumber)?.intValue { return "Monthly on day \(day)" + (time.map { " at \($0)" } ?? "") }
-        if let time { return "Daily at \(time)" }
-        return String(format: "Hourly at :%02d", minute)
+        if let day = (entry["Day"] as? NSNumber)?.intValue {
+            if let time { return L.t("scheduled.monthly-on-day-at", day, time) }
+            return L.t("scheduled.monthly-on-day", day)
+        }
+        if let time { return L.t("scheduled.daily-at", time) }
+        return L.t("scheduled.hourly-at", String(format: "%02d", minute))
     }
 
     /// `launchctl list`: label → (pid, last exit status).
@@ -95,11 +109,11 @@ public struct LaunchAgentJob: Equatable, Identifiable {
 
     /// "Every 10 min · next 09:50 · last exit 0", "Running now", "Paused", "Failed (exit 1)".
     public func meta(formatter: DateFormatter) -> String {
-        if running { return "\(schedule) · Running now" }
-        if paused { return "\(schedule) · Paused" }
+        if running { return schedule + " · " + L.t("scheduled.running-now") }
+        if paused { return schedule + " · " + L.t("scheduled.paused") }
         var parts = [schedule]
-        if let next { parts.append("next " + formatter.string(from: next)) }
-        if let lastExit, lastExit != 0 { parts.append("failed (exit \(lastExit))") }
+        if let next { parts.append(L.t("scheduled.next", formatter.string(from: next))) }
+        if let lastExit, lastExit != 0 { parts.append(L.t("scheduled.failed-exit", lastExit)) }
         return parts.joined(separator: " · ")
     }
 }

@@ -8,8 +8,8 @@ public enum GithubDeviceFlow {
     public static let scope = "read:user"
     public static let grantType = "urn:ietf:params:oauth:grant-type:device_code"
 
-    public static let expiredMessage = "The code expired."
-    public static let deniedMessage = "Sign-in was cancelled on GitHub."
+    public static var expiredMessage: String { L.t("github.the-code-expired") }
+    public static var deniedMessage: String { L.t("github.sign-in-was-cancelled-on-github") }
 
     /// What GitHub answered to step 1.
     public struct Code: Equatable {
@@ -74,20 +74,20 @@ public enum GithubDeviceFlow {
 
     private static func failure(_ root: [String: Any], _ error: String) -> String {
         if let description = root["error_description"] as? String, !description.isEmpty { return String(description.prefix(200)) }
-        return "GitHub refused the sign-in (\(String(error.prefix(60))))."
+        return L.t("github.github-refused-the-sign-in", String(error.prefix(60)))
     }
 
     /// Step 1's answer, or the error to show.
     public static func parseCode(status: Int?, body: Data?, transportFailed: Bool) throws -> Code {
-        if transportFailed { throw GithubError.message("No connection to GitHub.", offline: true) }
+        if transportFailed { throw GithubError.message(L.t("github.no-connection-to-github"), offline: true) }
         let root = object(body)
         if let root, let error = root["error"] as? String { throw GithubError.message(failure(root, error), offline: false) }
-        guard (200..<300).contains(status ?? 0) else { throw GithubError.message("GitHub returned \(status ?? 0).", offline: false) }
+        guard (200..<300).contains(status ?? 0) else { throw GithubError.message(L.t("github.github-returned", status ?? 0), offline: false) }
         guard let root, let device = root["device_code"] as? String, !device.isEmpty,
               let user = root["user_code"] as? String, !user.isEmpty, user.count <= 32,
               let link = root["verification_uri"] as? String, let url = URL(string: link), url.scheme == "https",
               let expires = seconds(root["expires_in"]) else {
-            throw GithubError.message("GitHub sent an unexpected response.", offline: false)
+            throw GithubError.message(L.t("github.github-sent-an-unexpected-response"), offline: false)
         }
         // GitHub sends 5 seconds; never poll faster than that.
         let interval = max(5, seconds(root["interval"]) ?? 5)
@@ -96,13 +96,13 @@ public enum GithubDeviceFlow {
 
     /// One poll's answer. GitHub reports pending, slow_down and the rest with status 200.
     public static func parsePoll(status: Int?, body: Data?, transportFailed: Bool) -> Poll {
-        if transportFailed { return .failed("No connection to GitHub.") }
+        if transportFailed { return .failed(L.t("github.no-connection-to-github")) }
         guard let root = object(body) else {
-            return .failed((200..<300).contains(status ?? 0) ? "GitHub sent an unexpected response." : "GitHub returned \(status ?? 0).")
+            return .failed((200..<300).contains(status ?? 0) ? L.t("github.github-sent-an-unexpected-response") : L.t("github.github-returned", status ?? 0))
         }
         if let token = root["access_token"] as? String, !token.isEmpty { return .token(token) }
         guard let error = root["error"] as? String else {
-            return .failed((200..<300).contains(status ?? 0) ? "GitHub sent an unexpected response." : "GitHub returned \(status ?? 0).")
+            return .failed((200..<300).contains(status ?? 0) ? L.t("github.github-sent-an-unexpected-response") : L.t("github.github-returned", status ?? 0))
         }
         switch error {
         case "authorization_pending": return .pending

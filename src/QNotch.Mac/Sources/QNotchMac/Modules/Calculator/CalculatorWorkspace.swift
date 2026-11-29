@@ -754,7 +754,7 @@ final class CalculatorWorkspace {
             return
         }
         let after = documents.preferences
-        if after.language != before.language { CalculatorText.language = CalculatorInterfaceText.resolve(after.language) }
+        if after.language != before.language { CalculatorText.language = CalculatorText.resolveLanguage(after.language) }
         if after.autoCurrencyRates != before.autoCurrencyRates { currencies.preferencesChanged(automatic: after.autoCurrencyRates) }
         // Only what changes answers evaluates again: not the text size or the automatic download, nor a format a preview
         // already shows.

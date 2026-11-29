@@ -10,7 +10,7 @@ final class VolumeModule: NotchModule {
     private let cards = NSHashTable<VolumeCardView>.weakObjects()
 
     func initialize(_ context: ModuleContext) {
-        context.registries.cards.register(ViewContribution(id: "volume", title: "Volume", order: 25, symbol: "speaker.wave.2") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "volume", title: L.t("volume.name"), order: 25, symbol: "speaker.wave.2") { [unowned self] in
             let card = VolumeCardView(module: self)
             self.cards.add(card)
             card.update(self.output)
@@ -150,13 +150,13 @@ private final class VolumeCardView: NSView {
     private let mute: HoverButton
     private let value = line("--", size: 26, weight: .semibold, color: Palette.textPrimary)
     private let device = line("", size: 11, color: Palette.textTertiary)
-    private let slider = LevelSlider(label: "Volume")
-    private let empty = line("No playback device.", size: 12, color: Palette.textSecondary)
+    private let slider = LevelSlider(label: L.t("volume.name"))
+    private let empty = line(L.t("volume.no-playback-device"), size: 12, color: Palette.textSecondary)
     private var scrolled: CGFloat = 0
 
     init(module: VolumeModule) {
         self.module = module
-        mute = HoverButton(symbol: "speaker.wave.2.fill", style: .plain, symbolSize: 15, label: "Mute") { [weak module] in module?.toggleMute() }
+        mute = HoverButton(symbol: "speaker.wave.2.fill", style: .plain, symbolSize: 15, label: L.t("volume.mute")) { [weak module] in module?.toggleMute() }
         super.init(frame: .zero)
         size(mute, width: 40, height: 40)
         mute.layer?.cornerRadius = 20
@@ -168,7 +168,7 @@ private final class VolumeCardView: NSView {
         let stack = column([top, slider, empty], spacing: 14)
         embed(stack, in: self, inset: 0)
         slider.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        toolTip = "Scroll to change the volume"
+        toolTip = L.t("volume.scroll-to-change-the-volume.tip")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -176,7 +176,8 @@ private final class VolumeCardView: NSView {
         guard let level = output.level else {
             mute.isHidden = true; value.isHidden = true; device.isHidden = true; slider.isHidden = true
             empty.isHidden = false
-            empty.stringValue = output.device == kAudioObjectUnknown ? "No playback device." : "\(output.name.isEmpty ? "This output" : output.name) has no volume control."
+            empty.stringValue = output.device == kAudioObjectUnknown ? L.t("volume.no-playback-device")
+                : output.name.isEmpty ? L.t("volume.this-output-has-no-volume-control") : L.t("volume.has-no-volume-control", output.name)
             return
         }
         mute.isHidden = false; value.isHidden = false; device.isHidden = output.name.isEmpty; slider.isHidden = false
@@ -184,7 +185,7 @@ private final class VolumeCardView: NSView {
         if value.stringValue != level.text { value.stringValue = level.text }
         value.textColor = level.muted ? Palette.textSecondary : Palette.textPrimary
         device.stringValue = output.name
-        mute.setSymbol(level.symbol, size: 15, label: level.muted ? "Unmute" : "Mute")
+        mute.setSymbol(level.symbol, size: 15, label: level.muted ? L.t("volume.unmute") : L.t("volume.mute"))
         mute.tint = level.isSilent ? Palette.textSecondary : Palette.textPrimary
         if abs(slider.value - Double(level.percent)) >= 0.5 { slider.value = Double(level.percent) }
         slider.isEnabled = output.canSetVolume

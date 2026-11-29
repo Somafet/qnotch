@@ -46,9 +46,9 @@ final class NotifyServer {
         stop(.socket)
         socketPath = path
         var address = sockaddr_un()
-        guard path.utf8.count < MemoryLayout.size(ofValue: address.sun_path) else { return "Unavailable: the data folder path is too long for a socket." }
+        guard path.utf8.count < MemoryLayout.size(ofValue: address.sun_path) else { return L.t("notifications.unavailable-the-data-folder-path-is") }
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { return "Unavailable: \(String(cString: strerror(errno)))" }
+        guard fd >= 0 else { return L.t("notifications.unavailable", String(cString: strerror(errno))) }
         unlink(path) // A stale socket from a previous run; the instance lock guarantees it is ours.
         address.sun_family = sa_family_t(AF_UNIX)
         withUnsafeMutableBytes(of: &address.sun_path) { buffer in
@@ -60,10 +60,10 @@ final class NotifyServer {
         guard bound == 0, chmod(path, 0o600) == 0, listen(fd, 16) == 0 else {
             let message = String(cString: strerror(errno))
             close(fd)
-            return "Unavailable: \(message)"
+            return L.t("notifications.unavailable", message)
         }
         accept(on: fd, kind: .socket)
-        return "Listening"
+        return L.t("notifications.listening")
     }
 
     @discardableResult
@@ -71,7 +71,7 @@ final class NotifyServer {
         stop(.http)
         self.port = port
         let fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { return "Unavailable: \(String(cString: strerror(errno)))" }
+        guard fd >= 0 else { return L.t("notifications.unavailable", String(cString: strerror(errno))) }
         var yes: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
         var address = sockaddr_in()
@@ -83,10 +83,10 @@ final class NotifyServer {
         guard bound == 0, listen(fd, 16) == 0 else {
             let code = errno
             close(fd)
-            return code == EADDRINUSE ? "Port \(port) is in use by another app. Pick another port." : "Unavailable: \(String(cString: strerror(code)))"
+            return code == EADDRINUSE ? L.t("notifications.port-is-in-use-by-another", "\(port)") : L.t("notifications.unavailable", String(cString: strerror(code)))
         }
         accept(on: fd, kind: .http)
-        return "Listening on 127.0.0.1:\(port)"
+        return L.t("notifications.listening-on", "127.0.0.1:\(port)")
     }
 
     func stop(_ kind: Kind) {

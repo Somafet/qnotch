@@ -27,7 +27,7 @@ final class StatsModule: NotchModule {
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("stats", default: StatsSettings())
-        context.registries.cards.register(ViewContribution(id: "system", title: "System", order: 10, symbol: "cpu") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "system", title: L.t("stats.system"), order: 10, symbol: "cpu") { [unowned self] in
             let card = StatsCardView()
             self.cards.add(card)
             card.update(self.sample, gpuAvailable: self.sampler.gpuAvailable)
@@ -38,17 +38,24 @@ final class StatsModule: NotchModule {
         for (kind, order, slot) in slots {
             segments[kind] = .weakObjects()
             let hasDetails = [.cpu, .memory, .gpu, .network].contains(kind)
-            let label = kind == .cpu || kind == .gpu ? kind.rawValue.uppercased() : kind.rawValue
+            let details: String?
+            switch kind {
+            case .cpu: details = L.t("stats.open-cpu-details")
+            case .memory: details = L.t("stats.open-memory-details")
+            case .gpu: details = L.t("stats.open-gpu-details")
+            case .network: details = L.t("stats.open-network-details")
+            case .battery, .clock: details = nil
+            }
             context.registries.segments.register(SegmentContribution(id: "stats." + kind.rawValue, order: order, slot: slot,
                 destination: hasDetails ? .card("system", emphasis: kind.rawValue, allowsHiddenDetail: true) : nil,
-                destinationLabel: hasDetails ? "Open \(label) details" : nil) { [weak self] in
+                destinationLabel: details) { [weak self] in
                 let view = StatSegmentView(kind: kind)
                 self?.segments[kind]?.add(view)
                 self?.refreshSegments(notify: false)
                 return view
             })
         }
-        context.registries.settingsSections.register(ViewContribution(id: "stats", title: "System stats", order: 20, symbol: "cpu", tint: .systemTeal) { [weak self] in
+        context.registries.settingsSections.register(ViewContribution(id: "stats", title: L.t("stats.system-stats"), order: 20, symbol: "cpu", tint: .systemTeal) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         battery.changed = { [weak self] in self?.refreshSegments() }
@@ -198,14 +205,14 @@ final class StatsModule: NotchModule {
             return settingsRow(title, detail: detail, control: control, width: width)
         }
         return settingsGroup([
-            toggle("CPU", "Share of all cores in use.", "stats_cpu", \.wingCPU),
-            toggle("Memory", "Memory used, as in Activity Monitor.", "stats_memory", \.wingMemory),
-            toggle("GPU", "Busiest graphics processor. Hidden when macOS does not report it.", "stats_gpu", \.wingGPU),
-            toggle("Network", "Download and upload speed of your Wi-Fi and Ethernet connections.", "stats_network", \.wingNetwork),
-            toggle("Battery", "Also in the menu bar. Hidden on Macs without a battery.", "stats_battery", \.wingBattery),
-            toggle("Clock", "Also in the menu bar.", "stats_clock", \.wingClock)
-        ], header: "Beside the notch",
-        footer: "While the panel is closed, stats shown here are sampled every 5 seconds; with none shown, nothing is sampled. The System card on Home updates every second while you look at it. GPU temperature is not available: macOS has no public sensor API.", width: width)
+            toggle("CPU", L.t("stats.cpu.hint"), "stats_cpu", \.wingCPU),
+            toggle(L.t("stats.memory"), L.t("stats.memory.hint"), "stats_memory", \.wingMemory),
+            toggle("GPU", L.t("stats.gpu.hint"), "stats_gpu", \.wingGPU),
+            toggle(L.t("stats.network"), L.t("stats.network.hint"), "stats_network", \.wingNetwork),
+            toggle(L.t("stats.battery"), L.t("stats.battery.hint"), "stats_battery", \.wingBattery),
+            toggle(L.t("stats.clock"), L.t("stats.clock.hint"), "stats_clock", \.wingClock)
+        ], header: L.t("stats.settings.beside-the-notch"),
+        footer: L.t("stats.settings.while-the-panel-is-closed-stats"), width: width)
     }
 }
 
@@ -237,10 +244,22 @@ private final class StatSegmentView: NSStackView {
         identifier = NSUserInterfaceItemIdentifier("stats-" + kind.rawValue)
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel(kind.rawValue.capitalized)
+        setAccessibilityLabel(Self.name(kind))
         isHidden = true
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// What assistive tech calls the stat.
+    private static func name(_ kind: StatsModule.Kind) -> String {
+        switch kind {
+        case .cpu: return L.t("stats.cpu")
+        case .memory: return L.t("stats.memory")
+        case .gpu: return L.t("stats.gpu")
+        case .network: return L.t("stats.network")
+        case .battery: return L.t("stats.battery")
+        case .clock: return L.t("stats.clock")
+        }
+    }
 
     func update(text value: String, symbol: String?, shown: Bool) {
         if text.stringValue != value { text.stringValue = value }
@@ -281,7 +300,7 @@ private final class StatsCardView: NSView, SegmentDetailContent {
         if let sample, sample.memoryTotal > 0 {
             memory.set(SystemStats.memoryText(used: sample.memoryUsed, total: sample.memoryTotal), progress: Double(sample.memoryUsed) / Double(sample.memoryTotal))
         } else { memory.set("--", progress: nil) }
-        gpu.set(gpuAvailable ? SystemStats.percentText(sample?.gpu) : "n/a", progress: nil)
+        gpu.set(gpuAvailable ? SystemStats.percentText(sample?.gpu) : L.t("stats.n-a"), progress: nil)
         network.set(sample?.download == nil ? "--" : "↓ \(SystemStats.rateText(sample?.download))  ↑ \(SystemStats.rateText(sample?.upload))", progress: nil)
     }
 }
@@ -296,7 +315,7 @@ private final class StatRow: NSView {
             layer?.backgroundColor = emphasized ? Palette.accentSoft.cgColor : nil
             layer?.cornerRadius = 4
             value.textColor = emphasized ? Palette.accent : Palette.textPrimary
-            setAccessibilityHelp(emphasized ? "Selected metric" : nil)
+            setAccessibilityHelp(emphasized ? L.t("stats.selected-metric") : nil)
             setAccessibilitySelected(emphasized)
         }
     }

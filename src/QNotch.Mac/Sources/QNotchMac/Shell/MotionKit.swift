@@ -348,7 +348,7 @@ final class ProgressDots: NSView {
             dot.backgroundColor = (active ? Palette.accent : Palette.controlPressed).cgColor
             CATransaction.commit()
         }
-        setAccessibilityLabel("Step \(index + 1) of \(count)")
+        setAccessibilityLabel(L.t("tour.step-of", index + 1, count))
     }
 
     private func rect(at position: Int, active: Bool) -> CGRect {

@@ -1,6 +1,6 @@
 # Interface language
 
-Status: Windows implements this. macOS does not yet (see [Known gaps](#known-gaps)).
+Status: both apps implement this. What is still open is under [Known gaps](#known-gaps).
 
 QNotch shows its interface in the language the user chooses. This file defines the Language setting, the shared catalogs, the string identifiers, plurals and the checks. Both apps implement the same contract; anything a platform does differently is listed under [Platform differences](#platform-differences).
 
@@ -59,6 +59,7 @@ Each file has the same shape:
 - Keys in `strings` are sorted, so two changes to the same file merge cleanly.
 - An app looks an identifier up in this order: its platform file in the active language, the shared file in the active language, its platform file in English, the shared file in English. An empty text counts as missing.
 - So a platform file can add a string or override the shared one, per language. For the setup code button, macOS overrides the English "Apply and restart" with "Apply and Restart" and still uses the shared Italian.
+- A plural family is in one file as a whole: when one member differs between the platforms, every member is in both platform files.
 
 Where a string goes:
 
@@ -131,13 +132,13 @@ The check finds identifiers by these forms:
 | --- | --- | --- | --- |
 | Windows, C# | `L.T("id", args…)`, and `L.En("id", args…)` for output that stays English | `L.P("id", count, args…)` | `L.Id("id")` |
 | Windows, XAML | `{core:T id}` | | |
-| macOS, Swift | `L.t("id", args…)` | `L.p("id", count, args…)` | `L.id("id")` |
+| macOS, Swift | `L.t("id", args…)`, and `L.en("id", args…)` for output that stays English | `L.p("id", count, args…)` | `L.id("id")` |
 
 ## Diagnostics
 
 `--snapshot`, `--smoke-test` and `--measure` render in English whatever the saved or system language is, so their checks see fixed text. That includes the Calculator's text.
 
-`--language <code>` (snapshot and smoke-test) renders one of the [languages](#languages) instead, the Calculator included; an unknown code is an error (Windows: a message on standard error and exit code 2). When it is given, `snapshot.txt` and `smoke.txt` have a `language: <code>` line.
+`--language <code>` (snapshot and smoke-test) renders one of the [languages](#languages) instead, the Calculator included; an unknown code is an error (both apps: a message on standard error and exit code 2, as for their other bad diagnostic options). `--measure` always renders English; macOS refuses `--language` with it, exit code 2. When it is given, `snapshot.txt` and `smoke.txt` have a `language: <code>` line.
 
 ## Platform differences
 
@@ -145,10 +146,19 @@ The check finds identifiers by these forms:
 | --- | --- | --- |
 | "Restart now" link | "Restart now" | "Restart Now", following the platform's button capitalization |
 | Where the row sits | First row of General | First row of the first group of General |
+| Day and month names | The interface language's culture | The interface language with the system's region, so the region's date order and clock stay. When the system already speaks the interface language, the system locale as it is |
+| Number formats | English in every language | The system locale, as before. The Language setting does not change them |
+| Where the catalogs are | Embedded in the executable | `Contents/Resources/locales` in the app. A development binary or a test run with no bundle reads the repository's `locales/` |
+| Stored status of a notification (Expired, Answered…) | Saved in the interface language | Saved in English and translated when shown |
+| Wording of the same id | | Where each app says the same thing in its own words (a platform term, or a row that describes platform behavior), the id is in both platform files. The [known gap](#known-gaps) on wording lists what still differs for no platform reason |
 
 ## Known gaps
 
-- macOS has no Language setting and shows English only. Its strings are not in the catalogs yet.
+- macOS: the Calculator's Mac-only texts, which its own catalog does not have (for example "New sheet (⌘T)" and "Return copies the result. F1 opens its explanation."), stay English in every language. They belong to the Calculator's catalog, not to these.
+- macOS: Sparkle's update windows and the system's own panels (open and save panels, the color sampler) follow the system language, not this setting.
+- macOS: the words Settings search matches besides page titles ("display monitor motion…") are English only.
+- macOS: computed usage window names ("2-day", "45-min") and the permission line a Codex hook sends ("Codex needs your permission to use …") show in English, as on Windows.
+- Wording: about ninety ids have different English on the two platforms beyond a platform term or capitalization (for example `shell.your-home-is-empty`: "Your Home is empty" on Windows, "No cards on Home" on macOS, and most module descriptions). Each app kept its text when the Mac strings moved into the catalogs. Aligning one lets that id move to `locales/shared/`.
 - Windows: the message of an error that the interface shows is also written to the log in the interface language.
 - The Calculator has nine languages and the rest of the interface has two. The Calculator's catalog stays separate.
 - A language whose plural rule is not `one` and `other` needs that rule added to both apps first.

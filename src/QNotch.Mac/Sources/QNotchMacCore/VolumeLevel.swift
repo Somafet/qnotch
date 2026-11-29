@@ -13,7 +13,7 @@ public struct VolumeLevel: Equatable {
 
     public var percent: Int { Int((scalar * 100).rounded()) }
     public var isSilent: Bool { muted || percent == 0 }
-    public var text: String { muted ? "Muted" : "\(percent)%" }
+    public var text: String { muted ? L.t("volume.muted") : "\(percent)%" }
 
     /// SF Symbol matching the level, like the macOS menu-bar Sound item.
     public var symbol: String {

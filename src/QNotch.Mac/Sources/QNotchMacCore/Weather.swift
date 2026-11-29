@@ -148,7 +148,7 @@ public enum WeatherFormat {
         guard let current, now.timeIntervalSince(current.time) <= 6 * 3600 else { return nil }
         let symbol = current.symbol1 ?? current.symbol6 ?? ""
         var detail: [String] = []
-        if let feels = current.feels, degrees(feels, units) != degrees(current.temp, units) { detail.append("Feels " + degrees(feels, units)) }
+        if let feels = current.feels, degrees(feels, units) != degrees(current.temp, units) { detail.append(L.t("weather.feels", degrees(feels, units))) }
         if let wind = current.wind { detail.append(units == .imperial ? "\(Int((wind * 2.23694).rounded())) mph" : "\(Int(wind.rounded())) m/s") }
         if let rain = current.precip1, rain > 0 {
             detail.append(units == .imperial ? String(format: "%.2g in", rain / 25.4) : String(format: rain < 10 ? "%.1f mm" : "%.0f mm", rain))
@@ -157,9 +157,11 @@ public enum WeatherFormat {
         calendar.timeZone = TimeZone(identifier: place.timeZone) ?? .current
         let today = calendar.startOfDay(for: now)
         let weekday = DateFormatter()
+        weekday.locale = L.dateLocale
         weekday.timeZone = calendar.timeZone
         weekday.setLocalizedDateFormatFromTemplate("EEE")
         let long = DateFormatter()
+        long.locale = L.dateLocale
         long.timeZone = calendar.timeZone
         long.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
         var days: [WeatherDay] = []
@@ -177,7 +179,7 @@ public enum WeatherFormat {
             }
             guard high > -Double.infinity else { break }
             let daySymbol = pick?.symbol6 ?? symbol
-            days.append(WeatherDay(name: offset == 0 ? "Today" : weekday.string(from: date), symbol: daySymbol,
+            days.append(WeatherDay(name: offset == 0 ? L.t("weather.today") : weekday.string(from: date), symbol: daySymbol,
                                    high: degrees(high, units), low: degrees(low, units),
                                    tip: "\(long.string(from: date)): \(condition(daySymbol)), \(degrees(high, units)) / \(degrees(low, units))"))
         }
@@ -192,23 +194,54 @@ public enum WeatherFormat {
     /// "Light rain showers" for "lightrainshowers_day" (MET Norway's symbol legend).
     public static func condition(_ symbol: String) -> String {
         let base = symbol.split(separator: "_").first.map(String.init) ?? symbol
-        if let name = names[base] { return name }
+        if let name = names[base] { return L.t(name) }
         return ""
     }
 
-    static let names: [String: String] = {
-        var table = ["clearsky": "Clear sky", "fair": "Fair", "partlycloudy": "Partly cloudy", "cloudy": "Cloudy", "fog": "Fog"]
-        for (kind, label) in [("rain", "rain"), ("sleet", "sleet"), ("snow", "snow")] {
-            for (prefix, adjective) in [("light", "Light "), ("", ""), ("heavy", "Heavy ")] {
-                let first = adjective.isEmpty ? label.prefix(1).uppercased() + label.dropFirst() : adjective + label
-                table[prefix + kind] = first
-                table[prefix + kind + "showers"] = first + " showers"
-                table[prefix + kind + "andthunder"] = first + " and thunder"
-                table[prefix + kind + "showersandthunder"] = first + " showers and thunder"
-            }
-        }
-        return table
-    }()
+    /// MET symbol code (without its day or night suffix) to the id of its name.
+    static let names: [String: String] = [
+        "clearsky": L.id("weather.clear-sky"),
+        "fair": L.id("weather.fair"),
+        "partlycloudy": L.id("weather.partly-cloudy"),
+        "cloudy": L.id("weather.cloudy"),
+        "fog": L.id("weather.fog"),
+        "lightrain": L.id("weather.light-rain"),
+        "lightrainshowers": L.id("weather.light-rain-showers"),
+        "lightrainandthunder": L.id("weather.light-rain-and-thunder"),
+        "lightrainshowersandthunder": L.id("weather.light-rain-showers-and-thunder"),
+        "rain": L.id("weather.rain"),
+        "rainshowers": L.id("weather.rain-showers"),
+        "rainandthunder": L.id("weather.rain-and-thunder"),
+        "rainshowersandthunder": L.id("weather.rain-showers-and-thunder"),
+        "heavyrain": L.id("weather.heavy-rain"),
+        "heavyrainshowers": L.id("weather.heavy-rain-showers"),
+        "heavyrainandthunder": L.id("weather.heavy-rain-and-thunder"),
+        "heavyrainshowersandthunder": L.id("weather.heavy-rain-showers-and-thunder"),
+        "lightsleet": L.id("weather.light-sleet"),
+        "lightsleetshowers": L.id("weather.light-sleet-showers"),
+        "lightsleetandthunder": L.id("weather.light-sleet-and-thunder"),
+        "lightsleetshowersandthunder": L.id("weather.light-sleet-showers-and-thunder"),
+        "sleet": L.id("weather.sleet"),
+        "sleetshowers": L.id("weather.sleet-showers"),
+        "sleetandthunder": L.id("weather.sleet-and-thunder"),
+        "sleetshowersandthunder": L.id("weather.sleet-showers-and-thunder"),
+        "heavysleet": L.id("weather.heavy-sleet"),
+        "heavysleetshowers": L.id("weather.heavy-sleet-showers"),
+        "heavysleetandthunder": L.id("weather.heavy-sleet-and-thunder"),
+        "heavysleetshowersandthunder": L.id("weather.heavy-sleet-showers-and-thunder"),
+        "lightsnow": L.id("weather.light-snow"),
+        "lightsnowshowers": L.id("weather.light-snow-showers"),
+        "lightsnowandthunder": L.id("weather.light-snow-and-thunder"),
+        "lightsnowshowersandthunder": L.id("weather.light-snow-showers-and-thunder"),
+        "snow": L.id("weather.snow"),
+        "snowshowers": L.id("weather.snow-showers"),
+        "snowandthunder": L.id("weather.snow-and-thunder"),
+        "snowshowersandthunder": L.id("weather.snow-showers-and-thunder"),
+        "heavysnow": L.id("weather.heavy-snow"),
+        "heavysnowshowers": L.id("weather.heavy-snow-showers"),
+        "heavysnowandthunder": L.id("weather.heavy-snow-and-thunder"),
+        "heavysnowshowersandthunder": L.id("weather.heavy-snow-showers-and-thunder")
+    ]
 
     /// MET symbol code to a multicolor SF Symbol.
     public static func sfSymbol(_ symbol: String) -> String {
@@ -237,10 +270,10 @@ public enum WeatherFormat {
 
     public static func ago(_ date: Date, now: Date = Date()) -> String {
         let age = now.timeIntervalSince(date)
-        if age < 60 { return "just now" }
-        if age < 3600 { return "\(Int(age / 60)) min ago" }
-        if age < 86400 { return "\(Int(age / 3600)) h ago" }
-        return "\(Int(age / 86400)) d ago"
+        if age < 60 { return L.t("weather.just-now") }
+        if age < 3600 { return L.t("weather.min-ago", Int(age / 60)) }
+        if age < 86400 { return L.t("weather.h-ago", Int(age / 3600)) }
+        return L.t("weather.d-ago", Int(age / 86400))
     }
 }
 

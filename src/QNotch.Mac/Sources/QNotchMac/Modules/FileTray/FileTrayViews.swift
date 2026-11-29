@@ -14,8 +14,8 @@ final class FileTrayCardView: NSView, FileTrayDisplay {
 
     init(module: FileTrayModule) {
         self.module = module
-        empty = column([line("Drop files here", size: 13, weight: .semibold, color: Palette.textPrimary),
-                        line("Files stay where they are.", size: 11, color: Palette.textTertiary)], spacing: 2)
+        empty = column([line(L.t("filetray.drop-files-here"), size: 13, weight: .semibold, color: Palette.textPrimary),
+                        line(L.t("filetray.files-stay-where-they-are"), size: 11, color: Palette.textTertiary)], spacing: 2)
         super.init(frame: .zero)
         tiles.orientation = .horizontal
         tiles.spacing = 8
@@ -23,10 +23,10 @@ final class FileTrayCardView: NSView, FileTrayDisplay {
         embed(stack, in: self, inset: 0)
         let open = NSClickGestureRecognizer(target: self, action: #selector(openTab))
         addGestureRecognizer(open)
-        toolTip = "Open the Files tab"
+        toolTip = L.t("filetray.open-the-files-tab.tip")
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("File tray. Opens the Files tab.")
+        setAccessibilityLabel(L.t("filetray.file-tray-opens-the-files-tab"))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -63,19 +63,19 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
     init(module: FileTrayModule) {
         self.module = module
         super.init(frame: .zero)
-        let add = HoverButton("Add", symbol: "plus", style: .plain, symbolSize: 12) { [weak module] in module?.addWithPanel() }
-        let share = HoverButton("Share", symbol: "square.and.arrow.up", style: .plain, symbolSize: 12) { [weak self] in
+        let add = HoverButton(L.t("filetray.add"), symbol: "plus", style: .plain, symbolSize: 12) { [weak module] in module?.addWithPanel() }
+        let share = HoverButton(L.t("filetray.share"), symbol: "square.and.arrow.up", style: .plain, symbolSize: 12) { [weak self] in
             guard let self, let module = self.module else { return }
             module.share(self.targets, from: self.buttons[1])
         }
-        let export = HoverButton("Export", symbol: "square.and.arrow.down.on.square", style: .plain, symbolSize: 12) { [weak self] in
+        let export = HoverButton(L.t("filetray.export"), symbol: "square.and.arrow.down.on.square", style: .plain, symbolSize: 12) { [weak self] in
             guard let self else { return }
             self.module?.export(self.targets)
         }
-        let clear = HoverButton("Clear", symbol: "xmark", style: .plain, symbolSize: 11) { [weak module] in module?.clear() }
-        share.toolTip = "Share the selected file, or all files: AirDrop, Messages, Mail…"
-        export.toolTip = "Copy the selected file, or all files, to a folder"
-        clear.toolTip = "Empty the tray. Your files are not touched."
+        let clear = HoverButton(L.t("filetray.clear"), symbol: "xmark", style: .plain, symbolSize: 11) { [weak module] in module?.clear() }
+        share.toolTip = L.t("filetray.share-the-selected-file-or-all.tip")
+        export.toolTip = L.t("filetray.copy-the-selected-file-or-all.tip")
+        clear.toolTip = L.t("filetray.empty-the-tray-your-files-are.tip")
         buttons = [add, share, export, clear]
         tabHeaderActions = row([add, share, export, clear], spacing: 6)
         let header = row([count, status, spacer()], spacing: 8)
@@ -97,8 +97,8 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
             grid.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
             grid.topAnchor.constraint(equalTo: scroll.contentView.topAnchor)
         ])
-        emptyView = placeholder(symbol: "tray.and.arrow.down", title: "Drop files on the notch", detail: "They stay where they are; the tray keeps a reference.",
-                                action: ("Add Files…", { [weak module] in module?.addWithPanel() }))
+        emptyView = placeholder(symbol: "tray.and.arrow.down", title: L.t("filetray.drop-files-on-the-notch"), detail: L.t("filetray.they-stay-where-they-are-the"),
+                                action: (L.t("filetray.add-files"), { [weak module] in module?.addWithPanel() }))
         embed(emptyView, in: self, inset: NSEdgeInsets(top: 24, left: 0, bottom: 0, right: 0), fill: true)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -159,7 +159,7 @@ private final class ThumbnailView: NSImageView {
         layer?.masksToBounds = true
         alphaValue = item.missing ? 0.4 : 1
         size(self, width: side, height: side)
-        toolTip = item.missing ? "\(item.name) (missing)" : item.name
+        toolTip = item.missing ? L.t("filetray.file-missing.tip", item.name) : item.name
         setAccessibilityElement(false)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -191,14 +191,14 @@ private final class FileTile: FillView, NSDraggingSource {
         name.lineBreakMode = .byTruncatingMiddle
         name.preferredMaxLayoutWidth = 140
         let stack = column([thumb, name], spacing: 6, alignment: .centerX)
-        if item.missing { stack.addArrangedSubview(line("Missing", size: 10, weight: .semibold, color: .systemOrange)) }
+        if item.missing { stack.addArrangedSubview(line(L.t("filetray.missing"), size: 10, weight: .semibold, color: .systemOrange)) }
         embed(stack, in: self, inset: NSEdgeInsets(top: 8, left: 6, bottom: 8, right: 6), fill: true)
         size(self, width: 154)
         name.widthAnchor.constraint(lessThanOrEqualToConstant: 140).isActive = true
         menu = makeMenu()
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(item.missing ? "\(item.name), missing" : item.name)
+        setAccessibilityLabel(item.missing ? L.t("filetray.file-missing", item.name) : item.name)
         toolTip = item.url.path
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -213,15 +213,15 @@ private final class FileTile: FillView, NSDraggingSource {
             menu.addItem(entry)
         }
         let exists = !item.missing
-        add("Open", exists) { [weak self] in guard let self else { return }; self.module?.open(self.item.url) }
-        add("Quick Look", exists) { [weak self] in guard let self else { return }; self.module?.quickLook(self.item.url) }
-        add("Show in Finder", exists) { [weak self] in guard let self else { return }; self.module?.reveal([self.item.url]) }
+        add(L.t("filetray.open"), exists) { [weak self] in guard let self else { return }; self.module?.open(self.item.url) }
+        add(L.t("filetray.quick-look"), exists) { [weak self] in guard let self else { return }; self.module?.quickLook(self.item.url) }
+        add(L.t("filetray.show-in-folder"), exists) { [weak self] in guard let self else { return }; self.module?.reveal([self.item.url]) }
         menu.addItem(.separator())
-        add("Share…", exists) { [weak self] in guard let self else { return }; self.module?.share([self.item.url], from: self) }
-        add("Export to Folder…", exists) { [weak self] in guard let self else { return }; self.module?.export([self.item.url]) }
-        add("Copy Path") { [weak self] in guard let self else { return }; self.module?.copyPath(self.item.url) }
+        add(L.t("filetray.share-menu"), exists) { [weak self] in guard let self else { return }; self.module?.share([self.item.url], from: self) }
+        add(L.t("filetray.export-to-folder-menu"), exists) { [weak self] in guard let self else { return }; self.module?.export([self.item.url]) }
+        add(L.t("filetray.copy-path")) { [weak self] in guard let self else { return }; self.module?.copyPath(self.item.url) }
         menu.addItem(.separator())
-        add("Remove from Tray") { [weak self] in guard let self else { return }; self.module?.remove(self.item) }
+        add(L.t("filetray.remove-from-tray")) { [weak self] in guard let self else { return }; self.module?.remove(self.item) }
         menu.autoenablesItems = false
         return menu
     }

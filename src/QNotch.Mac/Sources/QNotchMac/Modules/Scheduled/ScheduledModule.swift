@@ -20,16 +20,16 @@ final class ScheduledModule: NotchModule {
 
     func initialize(_ context: ModuleContext) {
         self.context = context
-        context.registries.cards.register(ViewContribution(id: "scheduled", title: "Scheduled tasks", order: 90, symbol: "clock.arrow.2.circlepath") { [unowned self] in
+        context.registries.cards.register(ViewContribution(id: "scheduled", title: L.t("scheduled.scheduled-tasks"), order: 90, symbol: "clock.arrow.2.circlepath") { [unowned self] in
             self.track(ScheduledCardView(module: self))
         })
-        context.registries.tabs.register(ViewContribution(id: "scheduled", title: "Scheduled tasks", order: 60, symbol: "clock.arrow.2.circlepath") { [unowned self] in
+        context.registries.tabs.register(ViewContribution(id: "scheduled", title: L.t("scheduled.scheduled-tasks"), order: 60, symbol: "clock.arrow.2.circlepath") { [unowned self] in
             self.track(ScheduledTabView(module: self))
         })
         context.registries.searchSources.register(SearchSource(id: "scheduled", order: 50) { [weak self] query in
             guard let self else { return [] }
             return self.visible.filter { $0.label.localizedCaseInsensitiveContains(query) || $0.program.localizedCaseInsensitiveContains(query) }.map { job in
-                SearchHit(title: job.label, detail: "Scheduled task · \(job.schedule)", symbol: "clock.arrow.2.circlepath") { [weak self] in
+                SearchHit(title: job.label, detail: L.t("scheduled.scheduled-task") + " · \(job.schedule)", symbol: "clock.arrow.2.circlepath") { [weak self] in
                     self?.context.shell?.selectTab("scheduled")
                 }
             }
@@ -119,7 +119,8 @@ final class ScheduledModule: NotchModule {
             DispatchQueue.main.async {
                 // Already loaded (or already gone) is not a failure.
                 if result.status != 0, ![5, 36, 37].contains(result.status) {
-                    self?.error = "launchctl could not \(pause ? "pause" : "resume") \(job.label): \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))"
+                    let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+                    self?.error = pause ? L.t("scheduled.launchctl-could-not-pause", job.label, output) : L.t("scheduled.launchctl-could-not-resume", job.label, output)
                 }
                 self?.reload()
             }
@@ -138,7 +139,7 @@ final class ScheduledModule: NotchModule {
             if job.loaded { Self.launchctl(["bootout", Self.domain, job.path]) }
             DispatchQueue.main.async {
                 NSWorkspace.shared.recycle([URL(fileURLWithPath: job.path)]) { _, failure in
-                    if let failure { self?.error = "\(job.label) could not be moved to the Trash: \(failure.localizedDescription)" }
+                    if let failure { self?.error = L.t("scheduled.could-not-be-moved-to-the-trash", job.label, failure.localizedDescription) }
                     self?.reload()
                 }
             }
@@ -154,6 +155,7 @@ protocol ScheduledDisplay: AnyObject { func reload() }
 
 private let nextFormat: DateFormatter = {
     let formatter = DateFormatter()
+    formatter.locale = L.dateLocale
     formatter.setLocalizedDateFormatFromTemplate("EEEjmm")
     return formatter
 }()
@@ -174,7 +176,7 @@ final class ScheduledCardView: NSView, ScheduledDisplay {
         addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(open)))
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Scheduled tasks. Opens the Scheduled tab.")
+        setAccessibilityLabel(L.t("scheduled.scheduled-tasks-opens-the-scheduled-tab"))
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     @objc private func open() { module?.contextShell?.selectTab("scheduled") }
@@ -185,10 +187,10 @@ final class ScheduledCardView: NSView, ScheduledDisplay {
         for job in module.visible.prefix(3) {
             let dot = FillView(fill: dotColor(job), radius: 3.5)
             size(dot, width: 7, height: 7)
-            let detail = job.paused ? "Paused" : job.next.map { nextFormat.string(from: $0) } ?? job.schedule
+            let detail = job.paused ? L.t("scheduled.paused") : job.next.map { nextFormat.string(from: $0) } ?? job.schedule
             list.addArrangedSubview(row([dot, line(job.label, size: 12, color: Palette.textPrimary), line(detail, size: 11, color: Palette.textTertiary)], spacing: 7))
         }
-        empty.stringValue = module.loadedOnce ? "No scheduled tasks of yours." : ""
+        empty.stringValue = module.loadedOnce ? L.t("scheduled.no-scheduled-tasks-of-yours") : ""
         empty.isHidden = !module.visible.isEmpty
     }
 }
@@ -204,15 +206,15 @@ final class ScheduledTabView: NSView, ScheduledDisplay, TabHeaderProviding {
 
     init(module: ScheduledModule) {
         self.module = module
-        showApps = HoverButton("Installed by apps", style: .chip) { [weak module] in module?.showAppAgents.toggle() }
-        emptyView = placeholder(symbol: "clock.arrow.2.circlepath", title: "No scheduled tasks", detail: "Launch agents you add to ~/Library/LaunchAgents show up here.")
+        showApps = HoverButton(L.t("scheduled.installed-by-apps"), style: .chip) { [weak module] in module?.showAppAgents.toggle() }
+        emptyView = placeholder(symbol: "clock.arrow.2.circlepath", title: L.t("scheduled.no-scheduled-tasks"), detail: L.t("scheduled.tasks-you-add-to-the-windows"))
         super.init(frame: .zero)
         list.orientation = .vertical
         list.alignment = .leading
         list.spacing = 6
-        let refresh = HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: "Reload") { [weak module] in Analytics.record("scheduled", "refresh"); module?.reload() }
+        let refresh = HoverButton(symbol: "arrow.clockwise", style: .icon, symbolSize: 11, label: L.t("scheduled.reload")) { [weak module] in Analytics.record("scheduled", "refresh"); module?.reload() }
         tabHeaderActions = row([showApps, refresh], spacing: 8)
-        let header = row([line("Launch agents", size: 13, weight: .semibold, color: Palette.textPrimary), count, spacer()], spacing: 8)
+        let header = row([line(L.t("scheduled.launch-agents"), size: 13, weight: .semibold, color: Palette.textPrimary), count, spacer()], spacing: 8)
         error.preferredMaxLayoutWidth = 640
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
@@ -240,7 +242,7 @@ final class ScheduledTabView: NSView, ScheduledDisplay, TabHeaderProviding {
         guard let module else { return }
         let jobs = module.visible
         showApps.isSelectedLook = module.showAppAgents
-        showApps.text = module.showAppAgents ? "Hide app agents" : "Show \(module.hiddenCount) from apps"
+        showApps.text = module.showAppAgents ? L.t("scheduled.hide-app-agents") : L.p("scheduled.show-from-apps", module.hiddenCount)
         showApps.isHidden = module.hiddenCount == 0
         count.stringValue = jobs.isEmpty ? "" : "\(jobs.count)"
         error.stringValue = module.error
@@ -268,13 +270,13 @@ private final class JobRow: FillView {
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         var buttons: [NSView]
         if confirming {
-            buttons = [line("Move to Trash?", size: 11, color: Palette.textSecondary),
-                       HoverButton("Delete", style: .accent) { [weak module] in module?.delete(job) },
-                       HoverButton("Cancel", style: .plain) { [weak module] in module?.askDelete(nil) }]
+            buttons = [line(L.t("scheduled.move-to-trash"), size: 11, color: Palette.textSecondary),
+                       HoverButton(L.t("scheduled.delete"), style: .accent) { [weak module] in module?.delete(job) },
+                       HoverButton(L.t("scheduled.cancel"), style: .plain) { [weak module] in module?.askDelete(nil) }]
         } else {
-            buttons = [HoverButton(job.paused ? "Resume" : "Pause", style: .plain) { [weak module] in module?.setPaused(job, !job.paused) },
-                       HoverButton(symbol: "folder", style: .icon, symbolSize: 11, label: "Show in Finder") { [weak module] in module?.reveal(job) },
-                       HoverButton(symbol: "trash", style: .icon, symbolSize: 11, label: "Delete") { [weak module] in module?.askDelete(job) }]
+            buttons = [HoverButton(job.paused ? L.t("scheduled.resume") : L.t("scheduled.pause"), style: .plain) { [weak module] in module?.setPaused(job, !job.paused) },
+                       HoverButton(symbol: "folder", style: .icon, symbolSize: 11, label: L.t("scheduled.show-in-finder")) { [weak module] in module?.reveal(job) },
+                       HoverButton(symbol: "trash", style: .icon, symbolSize: 11, label: L.t("scheduled.delete")) { [weak module] in module?.askDelete(job) }]
         }
         let layout = row([dot, text, spacer()] + buttons, spacing: 8)
         embed(layout, in: self, inset: NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 8), fill: true)

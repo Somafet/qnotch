@@ -35,6 +35,13 @@ calculator_bundle="$binary_dir/QNotchCalculator_CalculatorEngine.bundle"
 [[ -d "$calculator_bundle" ]] || { echo 'The calculator resource bundle is missing from the Swift build.' >&2; exit 1; }
 rm -rf "$app/Contents/Resources/QNotchCalculator_CalculatorEngine.bundle"
 ditto "$calculator_bundle" "$app/Contents/Resources/QNotchCalculator_CalculatorEngine.bundle"
+# Interface text (spec/localization.md): the shared catalogs and the Mac ones, from the repository's locales/.
+locales="$app/Contents/Resources/locales"
+rm -rf "$locales"
+mkdir -p "$locales/shared" "$locales/macos"
+cp "$repo_root/locales/shared/"*.json "$locales/shared/"
+cp "$repo_root/locales/macos/"*.json "$locales/macos/"
+[[ -f "$locales/shared/en.json" && -f "$locales/macos/en.json" ]] || { echo 'The English catalogs are missing from locales/.' >&2; exit 1; }
 # The release workflow passes the tag's version and a monotonic build number.
 if [[ -n "${QNOTCH_VERSION:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $QNOTCH_VERSION" "$app/Contents/Info.plist"
