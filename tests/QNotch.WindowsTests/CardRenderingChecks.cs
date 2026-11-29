@@ -58,6 +58,7 @@ internal static class CardRenderingChecks
                         }
                     }
                 }
+                MotionChecks.Run(app);
                 app.Shutdown();
             }
             catch (Exception ex) { failure = ex; }

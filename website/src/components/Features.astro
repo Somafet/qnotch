@@ -284,7 +284,9 @@ const extras = [
     transition: transform 0.15s ease;
   }
 
-  .try:hover :global(.i) { transform: translateX(3px); }
+  @media (hover: hover) and (pointer: fine) {
+    .try:hover :global(.i) { transform: translateX(3px); }
+  }
 
   /* Mini app UI */
   .viz {

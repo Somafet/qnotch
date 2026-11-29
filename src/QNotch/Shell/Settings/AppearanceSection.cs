@@ -52,7 +52,7 @@ public static class AppearanceSection
         Mark();
         page.Children.Add(UiKit.Row("Accent color", null, sw));
 
-        page.Children.Add(UiKit.Row("Reduce motion", "Skips animations. Always on when Windows animation effects are off.", UiKit.Toggle(gs.ReduceMotion, v => { QNotch.Core.Analytics.Track("settings", "change", target: "reduce_motion", enabled: v); gs.ReduceMotion = v; })));
+        page.Children.Add(UiKit.Row("Reduce motion", "Replaces movement with quick fades. Always on when Windows animation effects are off.", UiKit.Toggle(gs.ReduceMotion, v => { QNotch.Core.Analytics.Track("settings", "change", target: "reduce_motion", enabled: v); gs.ReduceMotion = v; })));
 
         // Profile
         var name = new TextBox { Width = 200, Text = gs.ProfileName };

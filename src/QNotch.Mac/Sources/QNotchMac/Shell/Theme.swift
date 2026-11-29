@@ -44,6 +44,15 @@ enum Palette {
 enum Motion {
     static var userReduced = false
     static var enabled: Bool { !userReduced && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// A keyboard shortcut is running: what it opens, closes or switches appears at once (spec/ui-conventions.md, Motion).
+    private(set) static var instant = false
+
+    static func fromKeyboard(_ action: () -> Void) {
+        let was = instant
+        instant = true
+        defer { instant = was }
+        action()
+    }
 
     static let easeOut = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1)
     static let easeIn = CAMediaTimingFunction(controlPoints: 0.4, 0, 1, 1)

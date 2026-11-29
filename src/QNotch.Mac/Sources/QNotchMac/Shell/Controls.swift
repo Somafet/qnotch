@@ -165,8 +165,8 @@ final class HoverButton: NSButton, OutlineRoleProviding {
     var tint: NSColor? { didSet { refresh(animated: false) } }
     var text: String { didSet { refresh(animated: false); invalidateIntrinsicContentSize() } }
     var padding = NSSize(width: 12, height: 6) { didSet { invalidateIntrinsicContentSize() } }
-    /// Scale while pressed (the welcome tour uses 0.97); 1 keeps the button still.
-    var pressScale: CGFloat = 1
+    /// Scale while pressed: 0.97 (spec/ui-conventions.md, Motion), except rows and text links; 1 keeps the button still.
+    lazy var pressScale: CGFloat = style == .row || style == .link ? 1 : 0.97
     private var hovering = false
     private var pressing = false
     private var tracking: NSTrackingArea?

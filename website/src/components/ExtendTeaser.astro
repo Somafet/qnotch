@@ -73,7 +73,9 @@ const slots = [
 
   .btn-light { background: #f4f4f7; color: #0b0b0d; }
   .btn-line { border: 1px solid rgba(255, 255, 255, 0.2); color: var(--o-ink); }
-  .btn-line:hover { border-color: rgba(255, 255, 255, 0.4); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-line:hover { border-color: rgba(255, 255, 255, 0.4); }
+  }
 
   .slots {
     display: grid;

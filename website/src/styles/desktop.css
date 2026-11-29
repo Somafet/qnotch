@@ -62,8 +62,11 @@
 }
 
 .qn-drop .i { font-size: 22px; }
-.qn-stage .qn-drop:hover,
 .qn-stage .qn-drop.over { background: #e8eefc; border-color: #5b9dff; color: #2f6fe4; }
+
+@media (hover: hover) and (pointer: fine) {
+  .qn-stage .qn-drop:hover { background: #e8eefc; border-color: #5b9dff; color: #2f6fe4; }
+}
 
 .qn-received { margin-top: 10px; font-size: 12.5px; }
 .qn-received div { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
@@ -96,7 +99,9 @@
   cursor: grab;
 }
 
-.fx-row:hover { background: rgba(255, 255, 255, 0.06); }
+@media (hover: hover) and (pointer: fine) {
+  .fx-row:hover { background: rgba(255, 255, 255, 0.06); }
+}
 .fx-row:active { cursor: grabbing; }
 .fx-row.flash { animation: qn-fx 1.6s ease; }
 
@@ -189,7 +194,9 @@
   cursor: pointer;
 }
 
-.mu-list button:hover { background: var(--ctl); }
+@media (hover: hover) and (pointer: fine) {
+  .mu-list button:hover { background: var(--ctl); }
+}
 .mu-list button.on b { color: var(--acc); }
 .mu-list span { grid-row: span 2; color: var(--t3); font-size: 12px; text-align: center; }
 .mu-list span .i { font-size: 14px; }
@@ -251,7 +258,9 @@
   cursor: pointer;
 }
 
-.qn-clock:hover { background: var(--ctl); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-clock:hover { background: var(--ctl); }
+}
 
 /* Flyouts */
 .qn-fly {
@@ -291,7 +300,9 @@
   cursor: pointer;
 }
 
-.fl-item:hover { background: var(--ctl-h); }
+@media (hover: hover) and (pointer: fine) {
+  .fl-item:hover { background: var(--ctl-h); }
+}
 .fl-item .i { font-size: 14px; }
 .fl-item small { margin-left: auto; color: var(--t3); font-size: 11px; }
 
@@ -313,7 +324,9 @@
   cursor: pointer;
 }
 
-.st-app:hover { background: var(--ctl); }
+@media (hover: hover) and (pointer: fine) {
+  .st-app:hover { background: var(--ctl); }
+}
 
 .st-ico {
   width: 40px;
@@ -391,7 +404,9 @@
   cursor: pointer;
 }
 
-.qn-stage button.qn-chip:hover { background: var(--ctl-h); color: var(--t1) !important; }
+@media (hover: hover) and (pointer: fine) {
+  .qn-stage button.qn-chip:hover { background: var(--ctl-h); color: var(--t1) !important; }
+}
 .qn-stage button.qn-chip .i { font-size: 12px; }
 
 .qn-procs {

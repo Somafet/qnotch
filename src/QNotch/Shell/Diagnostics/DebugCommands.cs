@@ -30,7 +30,7 @@ internal sealed record DebugHost(NotchWindow Window, ShellController Shell, Shor
 /// </summary>
 internal sealed class DebugCommands : IDisposable
 {
-    const double SettleMs = 2000, QuietMs = 300, TourQuietMs = 700;
+    const double SettleMs = 2000, QuietMs = 300, TourQuietMs = 700, ReducedQuietMs = 150;
     static readonly Brush Desk = Frozen(Color.FromRgb(0x4A, 0x52, 0x60));
     readonly DebugHost _h;
     long _changed = Stopwatch.GetTimestamp();
@@ -113,7 +113,7 @@ internal sealed class DebugCommands : IDisposable
         {
             await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.ApplicationIdle);
             if (Stopwatch.GetElapsedTime(t0).TotalMilliseconds >= SettleMs) return;
-            var quiet = !Motion.Enabled || Stopwatch.GetElapsedTime(_changed).TotalMilliseconds >= (Tour() is null ? QuietMs : TourQuietMs);
+            var quiet = Stopwatch.GetElapsedTime(_changed).TotalMilliseconds >= (!Motion.Enabled ? ReducedQuietMs : Tour() is null ? QuietMs : TourQuietMs);
             if (quiet && !_h.Window.IsAnimating) return;
             await Task.Delay(20);
         }

@@ -48,7 +48,9 @@ const description = 'How to see when a coding agent is waiting, notify from a sc
     transition: border-color 0.15s ease;
   }
 
-  a:hover { border-color: var(--line-2); }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover { border-color: var(--line-2); }
+  }
   a > div { flex: 1; min-width: 0; }
 
   h2 {
@@ -71,5 +73,7 @@ const description = 'How to see when a coding agent is waiting, notify from a sc
     transition: transform 0.15s ease;
   }
 
-  a:hover :global(.i) { transform: translateX(3px); color: var(--accent); }
+  @media (hover: hover) and (pointer: fine) {
+    a:hover :global(.i) { transform: translateX(3px); color: var(--accent); }
+  }
 </style>

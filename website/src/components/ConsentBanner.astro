@@ -79,6 +79,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .consent { animation: none; }
+    .consent { animation: consent-fade 0.12s ease !important; }
+  }
+
+  @keyframes consent-fade {
+    from { opacity: 0; }
   }
 </style>

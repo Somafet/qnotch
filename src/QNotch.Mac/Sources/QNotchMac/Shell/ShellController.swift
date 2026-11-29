@@ -117,7 +117,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             if let target { self.routeSegment(target) }
             return opening
         }
-        panel.escaped = { [weak self] in self?.closePanel() }
+        panel.escaped = { [weak self] in Motion.fromKeyboard { self?.closePanel() } }
         panel.canNudge = { [weak self] point in
             guard let self, let layout = self.layout, !layout.integratesCameraHousing, !self.gameActive else { return false }
             return !self.state.expanded || self.onHeaderHandle(point)
@@ -979,9 +979,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             discardPanel()
             present(.none)
         }
-        panelView?.select(id, animated: true)
+        panelView?.select(id, animated: !Motion.instant)
         panelView?.setEditing(editing, onHome: id == "home")
-        showBody(direction: next > previous ? 1 : -1, animated: true)
+        showBody(direction: next > previous ? 1 : -1, animated: !Motion.instant)
         updateVisibility()
         if id == "search", state.acceptsKeyboard { searchView?.focus(appending: "") }
         else if state.acceptsKeyboard {
@@ -1481,7 +1481,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         let expanded = state.expanded
         let target = surfaceRect(layout)
         // With reduced motion the surface crossfades as a whole, panel content included.
-        let animated = style != .none && Motion.fades && panel.isVisible
+        // A keyboard shortcut opens and closes at once.
+        let animated = style != .none && Motion.fades && panel.isVisible && !Motion.instant
         let moving = animated && Motion.moves
         if expanded, panelView == nil {
             if let view = closingPanel {

@@ -17,7 +17,7 @@ var tests = new List<(string Name, Action Run)>
     ("Taildrop LocalAPI parsing, escaped paths, safe inbox names and set-if-changed state", TaildropChecks.Deterministic),
     ("Agent hooks: Claude Code exec form, the shell form still ours, another copy, the user's own hooks, and waiting or receiving text", AgentChecks.Run),
     ("Drop screen targets: File tray and Taildrop tiles, and the reasons a tile is off", DropChecks.Run),
-    ("Small and Medium bodies fit live, empty, loading and error states", CardRenderingChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion", CardRenderingChecks.Run),
     ("Home sizes preserve defaults, reject unsupported choices and survive reload", () =>
     {
         var cards = new Registry<CardDescriptor>();

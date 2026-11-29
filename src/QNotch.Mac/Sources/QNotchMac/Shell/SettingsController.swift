@@ -438,7 +438,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         return page("Appearance", [
             settingsGroup([
                 settingsRow("Accent color", detail: "Buttons, progress and highlights in the notch. Automatic follows the macOS accent color.", control: accent, width: width),
-                settingsRow("Reduce motion", detail: "Opens, closes and switches tabs without animation. The macOS Reduce Motion setting is always honored.", control: motion, width: width)
+                settingsRow("Reduce motion", detail: "Replaces movement with quick fades. Always on when the macOS Reduce Motion setting is on.", control: motion, width: width)
             ], footer: "The notch is always dark, like the hardware around it. Settings follows the macOS appearance.", width: width),
             settingsGroup([
                 settingsRow("Display name", detail: "Shown in the panel header. Empty uses your account's first name.", control: name, width: width),

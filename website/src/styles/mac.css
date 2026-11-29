@@ -56,8 +56,10 @@
   font-size: 15px;
 }
 
-.qn-stage .qn-menubar .qn-traybtn:hover,
-.qn-stage .qn-menubar .qn-clock:hover { background: rgba(255, 255, 255, 0.16); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-stage .qn-menubar .qn-traybtn:hover,
+  .qn-stage .qn-menubar .qn-clock:hover { background: rgba(255, 255, 255, 0.16); }
+}
 
 .qn-stage .qn-menubar .qn-clock {
   flex-direction: row;
@@ -97,7 +99,9 @@
   transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
-.qn-stage .qn-dock .qn-app:hover { transform: translateY(-5px) scale(1.08); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-stage .qn-dock .qn-app:hover { transform: translateY(-5px) scale(1.08); }
+}
 .qn-stage .qn-dock .qn-app.launchpad { background: linear-gradient(#f2f2f6, #c8cad6); color: #55586e; }
 .qn-stage .qn-dock .qn-app.files { background: linear-gradient(#6fd0ff, #1f7cf2); }
 .qn-stage .qn-dock .qn-app.browser { background: linear-gradient(#ffffff, #e2e6ee); color: #1f7cf2; }
@@ -150,9 +154,11 @@
 :root[data-os='mac'] .qn-winbtns button:nth-child(2) { order: 2; background: #28c840; }
 :root[data-os='mac'] .qn-win:not(.active) .qn-winbtns button { background: #45454c; }
 :root[data-os='mac'] .qn-winbtns button::before { content: none; }
-:root[data-os='mac'] .qn-winbtns:hover button:nth-child(3)::before { content: '\00d7'; }
-:root[data-os='mac'] .qn-winbtns:hover button:nth-child(1)::before { content: '\2212'; }
-:root[data-os='mac'] .qn-winbtns:hover button:nth-child(2)::before { content: '+'; }
+@media (hover: hover) and (pointer: fine) {
+  :root[data-os='mac'] .qn-winbtns:hover button:nth-child(3)::before { content: '\00d7'; }
+  :root[data-os='mac'] .qn-winbtns:hover button:nth-child(1)::before { content: '\2212'; }
+  :root[data-os='mac'] .qn-winbtns:hover button:nth-child(2)::before { content: '+'; }
+}
 
 :root[data-os='mac'] .qn-ttab {
   height: 24px;
