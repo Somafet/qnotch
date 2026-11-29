@@ -314,6 +314,8 @@ public partial class App : Application
     /// <summary>Starts a fresh instance (it waits for our mutex, released last in OnExit) and quits.</summary>
     public static void Restart()
     {
+        // The new instance reads general.json (the interface language) before it waits for this one: write pending changes first.
+        (Current as App)?._store?.Flush();
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--restart") { UseShellExecute = false });
         Current.Shutdown();
     }

@@ -15,14 +15,14 @@ export const PLATFORMS = {
     source: 'src/QNotch',
     files: /\.(cs|xaml)$/,
     forms: [
-      { pattern: /\bL\.(T|P|Id|En)\(\s*(\$?@?"(?:[^"\\\n]|\\.)*")?/g, family: 'P' },
+      { pattern: /\bL\.(T|P|Id|En)\(\s*(\$?@?"(?:[^"\\\n]|\\.)*")?\s*([^\s,)])?/g, family: 'P' },
       { pattern: /\{core:(T)\s+([^}]*)\}/g, xaml: true },
     ],
   },
   macos: {
     source: 'src/QNotch.Mac/Sources',
     files: /\.swift$/,
-    forms: [{ pattern: /\bL\.(t|p|id)\(\s*("(?:[^"\\\n]|\\.)*")?/g, family: 'p' }],
+    forms: [{ pattern: /\bL\.(t|p|id)\(\s*("(?:[^"\\\n]|\\.)*")?\s*([^\s,)])?/g, family: 'p' }],
   },
 };
 
@@ -56,7 +56,7 @@ export function extract(platform, root = ROOT) {
         let id;
         if (form.xaml) id = m[2].trim().replace(/^'(.*)'$/, '$1');
         else if (m[2] === undefined) continue; // L.T(variable): the id was marked where the value was written
-        else if (m[2].startsWith('"')) id = m[2].slice(1, -1);
+        else if (m[2].startsWith('"') && m[3] === undefined) id = m[2].slice(1, -1); // "a.b" + more is a built id
         if (id === undefined || !ID.test(id)) { problems.push(`${where(m.index)}: ${m[0].trim()} does not name an id`); continue; }
         const into = m[1] === form.family ? families : plain;
         if (!into.has(id)) into.set(id, where(m.index));
@@ -122,6 +122,14 @@ export function check(root = ROOT) {
     for (const code of codes) {
       const shown = (id) => text(platform, code, id) ?? text('shared', code, id);
       const allowed = CATEGORIES[code] ?? CLDR;
+      // A text has the placeholders of its English text. A plural member other than `other` may leave some of its family's out ("1 file").
+      const checkPlaceholders = (code, id, translated) => {
+        const member = memberOf(id);
+        const want = placeholders(member ? english(`${member.base}.other`) ?? english(id) : english(id));
+        const have = placeholders(translated);
+        const fits = member && member.category !== 'other' ? have.every((p) => want.includes(p)) : have.join() === want.join();
+        if (!fits) problems.push(`${code}: ${id} has placeholders {${have.join('},{')}} where English has {${want.join('},{')}} (${platform})`);
+      };
       missing[platform][code] = [];
       for (const id of [...ids].sort()) {
         if (!used[platform].has(id)) continue;
@@ -132,10 +140,7 @@ export function check(root = ROOT) {
           if (!(member && member.category !== 'other' && shown(`${member.base}.other`) !== undefined)) missing[platform][code].push(id);
           continue;
         }
-        const reference = member ? english(`${member.base}.other`) ?? english(id) : english(id);
-        const have = placeholders(translated), want = placeholders(reference);
-        const fits = member ? have.every((p) => want.includes(p)) : have.join() === want.join();
-        if (!fits) problems.push(`${code}: ${id} has placeholders {${have.join('},{')}} where English has {${want.join('},{')}} (${platform})`);
+        checkPlaceholders(code, id, translated);
       }
       // Members only this language has, such as a `few`: still part of a family, still checked.
       const all = new Set([...Object.keys(catalogs[platform][code]?.strings ?? {}), ...Object.keys(catalogs.shared[code]?.strings ?? {})]);
@@ -143,6 +148,7 @@ export function check(root = ROOT) {
         const member = memberOf(id);
         if (shown(id) === undefined) continue;
         if (member && !allowed.includes(member.category)) problems.push(`${code}: ${id} uses the category ${member.category}, which ${code} does not have`);
+        if (member && !ids.has(id) && english(`${member.base}.other`) !== undefined) checkPlaceholders(code, id, shown(id));
         if (member && shown(`${member.base}.other`) === undefined) problems.push(`${code}: ${id} is part of a plural family with no ${member.base}.other in ${code} (${platform})`);
         if (!member && english(id) === undefined && catalogs[platform][code]?.strings[id] !== undefined && code !== 'en') problems.push(`${catalogs[platform][code].file}: ${id} has no English text`);
       }

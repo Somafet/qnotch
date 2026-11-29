@@ -98,8 +98,12 @@ public static class L
         {
             var path = Path.Combine(Paths.DataDir, "general.json");
             if (!File.Exists(path)) return null;
-            using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
-            return doc.RootElement.TryGetProperty("Language", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            // The same leniency as SettingsStore.Json: comments, trailing commas, any case of the name.
+            using var doc = JsonDocument.Parse(File.ReadAllBytes(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            foreach (var p in doc.RootElement.EnumerateObject())
+                if (string.Equals(p.Name, "Language", StringComparison.OrdinalIgnoreCase)) return p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : null;
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }

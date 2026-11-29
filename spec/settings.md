@@ -4,7 +4,7 @@ This file defines the settings rows both platforms share. The layout follows eac
 
 ## General: language
 
-Windows only for now. The Language row is defined in [Interface language](localization.md#settings-language).
+The Language row is defined in [Interface language](localization.md#settings-language). Windows has it; macOS does not yet.
 
 ## General: opening and closing the panel
 
@@ -23,10 +23,6 @@ Behavior:
 - A change to Open on applies at once. The Hover only rows hide or show immediately, and the Hover delay description swaps.
 - A hidden row keeps its saved value, and that value is still used where it applies. With Open on set to Click, a panel opened by a file drag or by a feature (a timer or a notification) still closes after the close delay once the pointer is outside it.
 - Storage: Windows saves `OpenOn` (`"Hover"` or `"Click"`) in `general.json`. macOS saves `openOnClick` there and carries Windows' `OpenOn` form in setup codes.
-
-## General: language
-
-The Language row is defined in [Interface language](localization.md#settings-language). Windows has it; macOS does not yet.
 
 ## General: notch position
 

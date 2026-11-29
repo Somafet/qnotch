@@ -240,7 +240,7 @@ public sealed class PhoneShareService : IPhoneShareEvents
         SetStatus(L.T(reason), false);
         Rebuild();
         if (_s.IsOpen) FindAddresses();
-        Log.Info("Phone sharing ended: " + reason);
+        Log.Info("Phone sharing ended: " + L.En(reason));
     }
 
     void ShowUrl()
