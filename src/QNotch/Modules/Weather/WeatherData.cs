@@ -83,7 +83,7 @@ internal static class WeatherFormat
 
         var symbol = cur.Symbol1 ?? cur.Symbol6 ?? "";
         var detail = new List<string>(3);
-        if (cur.Feels is { } feels && Deg(feels, units) != Deg(cur.Temp, units)) detail.Add(L.F("Feels {0}", Deg(feels, units)));
+        if (cur.Feels is { } feels && Deg(feels, units) != Deg(cur.Temp, units)) detail.Add(L.T("weather.feels", Deg(feels, units)));
         if (cur.Wind is { } wind) detail.Add(Wind(wind, units));
         if (cur.Precip1 is double rain && rain > 0) detail.Add(Rain(rain, units));
 
@@ -108,7 +108,7 @@ internal static class WeatherFormat
             }
             if (hi == double.MinValue) break;
             var daySymbol = pick?.Symbol6 ?? symbol;
-            var name = i == 0 ? L.T("Today") : date.ToString("ddd", UiCulture.Dates);
+            var name = i == 0 ? L.T("weather.today") : date.ToString("ddd", UiCulture.Dates);
             days.Add(new WeatherDay(name, daySymbol, Deg(hi, units), Deg(lo, units),
                 $"{date.ToString("dddd d MMMM", UiCulture.Dates)}: {Condition(daySymbol)}, {Deg(hi, units)} / {Deg(lo, units)}"));
         }
@@ -134,7 +134,7 @@ internal static class WeatherFormat
     public static string Ago(DateTime utc)
     {
         var age = DateTime.UtcNow - utc;
-        return age.TotalMinutes < 1 ? L.T("just now") : age.TotalHours < 1 ? L.F("{0} min ago", (int)age.TotalMinutes) : age.TotalDays < 1 ? L.F("{0} h ago", (int)age.TotalHours) : L.F("{0} d ago", (int)age.TotalDays);
+        return age.TotalMinutes < 1 ? L.T("weather.just-now") : age.TotalHours < 1 ? L.T("weather.min-ago", (int)age.TotalMinutes) : age.TotalDays < 1 ? L.T("weather.h-ago", (int)age.TotalHours) : L.T("weather.d-ago", (int)age.TotalDays);
     }
 
     /// <summary>"Light rain showers" for "lightrainshowers_day".</summary>
@@ -147,22 +147,22 @@ internal static class WeatherFormat
     /// <summary>English names from the MET Norway symbol legend (github.com/metno/weathericons, legend.csv).</summary>
     static readonly Dictionary<string, string> Names = new()
     {
-        ["clearsky"] = L.N("Clear sky"), ["fair"] = L.N("Fair"), ["partlycloudy"] = L.N("Partly cloudy"), ["cloudy"] = L.N("Cloudy"), ["fog"] = L.N("Fog"),
-        ["lightrainshowers"] = L.N("Light rain showers"), ["rainshowers"] = L.N("Rain showers"), ["heavyrainshowers"] = L.N("Heavy rain showers"),
-        ["lightrainshowersandthunder"] = L.N("Light rain showers and thunder"), ["rainshowersandthunder"] = L.N("Rain showers and thunder"),
-        ["heavyrainshowersandthunder"] = L.N("Heavy rain showers and thunder"),
-        ["lightsleetshowers"] = L.N("Light sleet showers"), ["sleetshowers"] = L.N("Sleet showers"), ["heavysleetshowers"] = L.N("Heavy sleet showers"),
-        ["lightsleetshowersandthunder"] = L.N("Light sleet showers and thunder"), ["sleetshowersandthunder"] = L.N("Sleet showers and thunder"),
-        ["heavysleetshowersandthunder"] = L.N("Heavy sleet showers and thunder"),
-        ["lightsnowshowers"] = L.N("Light snow showers"), ["snowshowers"] = L.N("Snow showers"), ["heavysnowshowers"] = L.N("Heavy snow showers"),
-        ["lightsnowshowersandthunder"] = L.N("Light snow showers and thunder"), ["snowshowersandthunder"] = L.N("Snow showers and thunder"),
-        ["heavysnowshowersandthunder"] = L.N("Heavy snow showers and thunder"),
-        ["lightrain"] = L.N("Light rain"), ["rain"] = L.N("Rain"), ["heavyrain"] = L.N("Heavy rain"),
-        ["lightrainandthunder"] = L.N("Light rain and thunder"), ["rainandthunder"] = L.N("Rain and thunder"), ["heavyrainandthunder"] = L.N("Heavy rain and thunder"),
-        ["lightsleet"] = L.N("Light sleet"), ["sleet"] = L.N("Sleet"), ["heavysleet"] = L.N("Heavy sleet"),
-        ["lightsleetandthunder"] = L.N("Light sleet and thunder"), ["sleetandthunder"] = L.N("Sleet and thunder"), ["heavysleetandthunder"] = L.N("Heavy sleet and thunder"),
-        ["lightsnow"] = L.N("Light snow"), ["snow"] = L.N("Snow"), ["heavysnow"] = L.N("Heavy snow"),
-        ["lightsnowandthunder"] = L.N("Light snow and thunder"), ["snowandthunder"] = L.N("Snow and thunder"), ["heavysnowandthunder"] = L.N("Heavy snow and thunder"),
+        ["clearsky"] = L.Id("weather.clear-sky"), ["fair"] = L.Id("weather.fair"), ["partlycloudy"] = L.Id("weather.partly-cloudy"), ["cloudy"] = L.Id("weather.cloudy"), ["fog"] = L.Id("weather.fog"),
+        ["lightrainshowers"] = L.Id("weather.light-rain-showers"), ["rainshowers"] = L.Id("weather.rain-showers"), ["heavyrainshowers"] = L.Id("weather.heavy-rain-showers"),
+        ["lightrainshowersandthunder"] = L.Id("weather.light-rain-showers-and-thunder"), ["rainshowersandthunder"] = L.Id("weather.rain-showers-and-thunder"),
+        ["heavyrainshowersandthunder"] = L.Id("weather.heavy-rain-showers-and-thunder"),
+        ["lightsleetshowers"] = L.Id("weather.light-sleet-showers"), ["sleetshowers"] = L.Id("weather.sleet-showers"), ["heavysleetshowers"] = L.Id("weather.heavy-sleet-showers"),
+        ["lightsleetshowersandthunder"] = L.Id("weather.light-sleet-showers-and-thunder"), ["sleetshowersandthunder"] = L.Id("weather.sleet-showers-and-thunder"),
+        ["heavysleetshowersandthunder"] = L.Id("weather.heavy-sleet-showers-and-thunder"),
+        ["lightsnowshowers"] = L.Id("weather.light-snow-showers"), ["snowshowers"] = L.Id("weather.snow-showers"), ["heavysnowshowers"] = L.Id("weather.heavy-snow-showers"),
+        ["lightsnowshowersandthunder"] = L.Id("weather.light-snow-showers-and-thunder"), ["snowshowersandthunder"] = L.Id("weather.snow-showers-and-thunder"),
+        ["heavysnowshowersandthunder"] = L.Id("weather.heavy-snow-showers-and-thunder"),
+        ["lightrain"] = L.Id("weather.light-rain"), ["rain"] = L.Id("weather.rain"), ["heavyrain"] = L.Id("weather.heavy-rain"),
+        ["lightrainandthunder"] = L.Id("weather.light-rain-and-thunder"), ["rainandthunder"] = L.Id("weather.rain-and-thunder"), ["heavyrainandthunder"] = L.Id("weather.heavy-rain-and-thunder"),
+        ["lightsleet"] = L.Id("weather.light-sleet"), ["sleet"] = L.Id("weather.sleet"), ["heavysleet"] = L.Id("weather.heavy-sleet"),
+        ["lightsleetandthunder"] = L.Id("weather.light-sleet-and-thunder"), ["sleetandthunder"] = L.Id("weather.sleet-and-thunder"), ["heavysleetandthunder"] = L.Id("weather.heavy-sleet-and-thunder"),
+        ["lightsnow"] = L.Id("weather.light-snow"), ["snow"] = L.Id("weather.snow"), ["heavysnow"] = L.Id("weather.heavy-snow"),
+        ["lightsnowandthunder"] = L.Id("weather.light-snow-and-thunder"), ["snowandthunder"] = L.Id("weather.snow-and-thunder"), ["heavysnowandthunder"] = L.Id("weather.heavy-snow-and-thunder"),
     };
 
     /// <summary>A made up forecast for snapshot runs: nothing is fetched.</summary>

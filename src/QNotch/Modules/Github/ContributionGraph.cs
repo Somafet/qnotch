@@ -87,8 +87,8 @@ public sealed class ContributionGraph : FrameworkElement
         if (idx < 0 || idx >= d.Days.Count || idx == _tipIndex) return;
         _tipIndex = idx;
         var day = d.Days[idx];
-        var date = day.Date.ToString(QNotch.Core.L.T("ddd, MMM d"), QNotch.Core.UiCulture.Dates);
-        _tip.Content = day.Count == 0 ? QNotch.Core.L.F("No contributions on {0}", date) : day.Count == 1 ? QNotch.Core.L.F("1 contribution on {0}", date) : QNotch.Core.L.F("{0} contributions on {1}", day.Count, date);
+        var date = day.Date.ToString(QNotch.Core.L.T("github.date-format"), QNotch.Core.UiCulture.Dates);
+        _tip.Content = day.Count == 0 ? QNotch.Core.L.T("github.no-contributions-on", date) : QNotch.Core.L.P("github.contributions-on", day.Count, date);
     }
 
     protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _tipIndex = -1; }

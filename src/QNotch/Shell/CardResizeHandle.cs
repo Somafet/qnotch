@@ -28,7 +28,7 @@ internal sealed class CardResizeHandle : Thumb
         Style = (Style)host.FindResource("CardResizeHandle");
         var side = direction < 0 ? "left" : "right";
         AutomationProperties.SetAutomationId(this, $"card-resize-{host.CardId}-{side}");
-        AutomationProperties.SetName(this, direction < 0 ? L.F("Resize {0}, left edge", host.Title) : L.F("Resize {0}, right edge", host.Title));
+        AutomationProperties.SetName(this, direction < 0 ? L.T("shell.resize-left-edge", host.Title) : L.T("shell.resize-right-edge", host.Title));
         _reportedSize = Size;
         SyncSize();
         DragStarted += (_, e) =>
@@ -59,7 +59,7 @@ internal sealed class CardResizeHandle : Thumb
 
     internal void SyncSize()
     {
-        ToolTip = L.F("{0} · Drag to resize. Left/Right: change size. Home/End: smallest/largest.", Size == CardSize.Small ? L.T("Small") : L.T("Medium"));
+        ToolTip = L.T("shell.drag-to-resize-left-right-change.tip", Size == CardSize.Small ? L.T("shell.small") : L.T("shell.medium"));
         if (_reportedSize != Size && UIElementAutomationPeer.FromElement(this) is { } peer)
             peer.RaisePropertyChangedEvent(RangeValuePatternIdentifiers.ValueProperty, (double)(int)_reportedSize, (double)(int)Size);
         _reportedSize = Size;

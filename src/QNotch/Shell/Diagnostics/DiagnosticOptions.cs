@@ -8,7 +8,7 @@ public enum DiagnosticMode { None, Snapshot, SmokeTest, Measure, DebugControl }
 /// </summary>
 public sealed record DiagnosticOptions(DiagnosticMode Mode, string? Dir, string? DataDir, IReadOnlyList<string> Only, string? Appearance)
 {
-    /// <summary><c>--language &lt;code&gt;</c>: the interface language for this run. Render-and-exit modes default to English so their checks see fixed text.</summary>
+    /// <summary><c>--language &lt;code&gt;</c> (snapshot and smoke-test): the interface language for the run. Without it they render English, so their checks see fixed text.</summary>
     public string? Language { get; init; }
 
     /// <summary>True for the modes that render and exit: no mutex, demo data, nothing saved.</summary>

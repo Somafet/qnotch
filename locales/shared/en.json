@@ -1,0 +1,10 @@
+{
+  "code": "en",
+  "name": "English",
+  "strings": {
+    "settings.general.language": "Language",
+    "settings.general.language.hint": "The language of QNotch's menus and text. Applies after a restart.",
+    "settings.general.language.restart": "Restart now",
+    "settings.general.language.system-default": "System default"
+  }
+}

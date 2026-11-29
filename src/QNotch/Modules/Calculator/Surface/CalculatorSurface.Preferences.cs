@@ -42,7 +42,9 @@ public partial class CalculatorSurface
     private void ApplyLanguage()
     {
         var previous = UiText.Current;
-        UiText.Current = UiText.For(UiText.Resolve(preferences.Language, CultureInfo.CurrentUICulture));
+        // System language follows QNotch's Language setting when the user picked one there; otherwise the Windows display language.
+        var system = QNotch.Core.L.Explicit is { } code ? CultureInfo.GetCultureInfo(code) : CultureInfo.CurrentUICulture;
+        UiText.Current = UiText.For(UiText.Resolve(preferences.Language, system));
         // A status shown before the switch, such as "Link copied", follows the new language.
         if (previous.Retranslate(SaveState.Text, UiText.Current) is { } status) SaveState.Text = status;
         Language = XmlLanguage.GetLanguage(T.Culture.IetfLanguageTag); // Selects CJK glyph variants for the interface.

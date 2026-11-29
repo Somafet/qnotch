@@ -27,8 +27,8 @@ internal static class NotificationSegments
         p.Children.Add(bell);
         p.Children.Add(count);
         var muted = UiKit.Glyph(NotificationMuteViews.MutedGlyph, 12, "WarningBrush");
-        muted.ToolTip = L.T("Notifications muted");
-        System.Windows.Automation.AutomationProperties.SetName(muted, L.T("Notifications muted"));
+        muted.ToolTip = L.T("notifications.notifications-muted.tip");
+        System.Windows.Automation.AutomationProperties.SetName(muted, L.T("notifications.notifications-muted"));
         p.Children.Add(muted);
         void Sync()
         {
@@ -80,7 +80,7 @@ internal sealed class NotificationsCard : Grid
     readonly NotificationsState _st;
     readonly IShell _shell;
     readonly StackPanel _rows = new() { VerticalAlignment = VerticalAlignment.Top };
-    readonly FrameworkElement _empty = Placeholder.Create(NotifyIcons.Bell, "", L.T("No notifications."));
+    readonly FrameworkElement _empty = Placeholder.Create(NotifyIcons.Bell, "", L.T("notifications.no-notifications-sentence"));
 
     public NotificationsCard(NotificationsState st, IShell shell)
     {

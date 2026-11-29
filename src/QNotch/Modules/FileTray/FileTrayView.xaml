@@ -28,17 +28,17 @@
         <!-- Header -->
         <DockPanel VerticalAlignment="Center" Margin="{x:Static theme:PanelMetrics.Caption}">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Share.IsOpen, Converter={StaticResource BoolToVis}}">
-                <Button Style="{StaticResource HeaderButton}" Click="OnShareStop" ToolTip="{core:T 'Stop sharing: the link stops working'}"
+                <Button Style="{StaticResource HeaderButton}" Click="OnShareStop" ToolTip="{core:T filetray.stop-sharing-the-link-stops-working.tip}"
                         Visibility="{Binding Share.IsActive, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE71A;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Stop sharing'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.stop-sharing}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource HeaderButton}" Click="OnShareBack" ToolTip="{core:T 'Back to the file tray (sharing keeps running)'}">
+                <Button Style="{StaticResource HeaderButton}" Click="OnShareBack" ToolTip="{core:T filetray.back-to-the-file-tray-sharing.tip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE72B;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Back to tray'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.back-to-tray}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -50,7 +50,7 @@
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Style>
-                <Button Click="OnShare" ToolTip="{core:T 'Send tray files to your phone, or receive files from it, over Wi-Fi'}">
+                <Button Click="OnShare" ToolTip="{core:T filetray.send-tray-files-to-your-phone.tip}">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource HeaderButton}">
                             <Style.Triggers>
@@ -60,38 +60,38 @@
                     </Button.Style>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8EA;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Share with phone'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.share-with-phone}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Click="OnShare" ToolTip="{core:T 'Phone sharing is on: show the code and transfers'}" Margin="6,0,0,0" Padding="10,5" FontSize="12"
+                <Button Click="OnShare" ToolTip="{core:T filetray.phone-sharing-is-on-show-the.tip}" Margin="6,0,0,0" Padding="10,5" FontSize="12"
                         Style="{StaticResource AccentButton}" Visibility="{Binding Share.IsActive, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8EA;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource OnAccentBrush}"/>
-                        <TextBlock Text="{core:T 'Sharing'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.sharing}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource HeaderButton}" Click="OnAdd" ToolTip="{core:T 'Choose files to add'}">
+                <Button Style="{StaticResource HeaderButton}" Click="OnAdd" ToolTip="{core:T filetray.choose-files-to-add.tip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Add files'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.add-files}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource HeaderButton}" Click="OnExportAll" ToolTip="{core:T 'Copy every file in the tray to a folder'}" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
+                <Button Style="{StaticResource HeaderButton}" Click="OnExportAll" ToolTip="{core:T filetray.copy-every-file-in-the-tray.tip}" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xEDE1;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Export all'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.export-all}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource HeaderButton}" Click="OnClear" ToolTip="{core:T 'Remove every reference (your files are not touched)'}" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
+                <Button Style="{StaticResource HeaderButton}" Click="OnClear" ToolTip="{core:T filetray.remove-every-reference-your-files-are.tip}" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Clear'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.clear}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Share.IsOpen, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="{core:T 'Share with phone'}" Style="{StaticResource Title}"/>
-                <TextBlock Text="{core:T 'over Wi-Fi, no app needed'}" Style="{StaticResource Muted}" FontSize="12" Margin="8,2,0,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{core:T filetray.share-with-phone}" Style="{StaticResource Title}"/>
+                <TextBlock Text="{core:T filetray.over-wi-fi-no-app-needed}" Style="{StaticResource Muted}" FontSize="12" Margin="8,2,0,0" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <StackPanel.Style>
@@ -101,7 +101,7 @@
                         </Style.Triggers>
                     </Style>
                 </StackPanel.Style>
-                <TextBlock Text="{core:T 'File tray'}" Style="{StaticResource Title}"/>
+                <TextBlock Text="{core:T filetray.file-tray}" Style="{StaticResource Title}"/>
                 <TextBlock Text="{Binding CountText}" Style="{StaticResource Muted}" FontSize="12" Margin="8,2,0,0" VerticalAlignment="Center"/>
                 <TextBlock Text="{Binding MissingText}" FontSize="12" Margin="8,2,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"/>
                 <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" Margin="14,2,12,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="230"/>
@@ -130,10 +130,10 @@
                                 PreviewMouseLeftButtonDown="OnTileDown" MouseMove="OnTileMove" MouseLeave="OnTileLeave">
                             <Border.ContextMenu>
                                 <ContextMenu Opened="OnMenuOpened" Closed="OnMenuClosed">
-                                    <MenuItem Header="{core:T 'Open'}" Click="OnOpen"/>
-                                    <MenuItem Header="{core:T 'Show in folder'}" Click="OnReveal"/>
-                                    <MenuItem Header="{core:T 'Export to folder...'}" Click="OnExport"/>
-                                    <MenuItem Header="{core:T 'Share with phone...'}" Click="OnShareOne">
+                                    <MenuItem Header="{core:T filetray.open}" Click="OnOpen"/>
+                                    <MenuItem Header="{core:T filetray.show-in-folder}" Click="OnReveal"/>
+                                    <MenuItem Header="{core:T filetray.export-to-folder-menu}" Click="OnExport"/>
+                                    <MenuItem Header="{core:T filetray.share-with-phone-menu}" Click="OnShareOne">
                                         <MenuItem.Style>
                                             <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
                                                 <Style.Triggers>
@@ -144,9 +144,9 @@
                                             </Style>
                                         </MenuItem.Style>
                                     </MenuItem>
-                                    <MenuItem Header="{core:T 'Copy path'}" Click="OnCopyPath"/>
+                                    <MenuItem Header="{core:T filetray.copy-path}" Click="OnCopyPath"/>
                                     <Separator/>
-                                    <MenuItem Header="{core:T 'Remove from tray'}" Click="OnRemove"/>
+                                    <MenuItem Header="{core:T filetray.remove-from-tray}" Click="OnRemove"/>
                                 </ContextMenu>
                             </Border.ContextMenu>
                             <Grid Margin="8,8,8,6">
@@ -160,11 +160,11 @@
                                            TextWrapping="Wrap" MaxHeight="32" VerticalAlignment="Center" Margin="0,2,0,0"/>
                                 <TextBlock x:Name="Size" Grid.Row="2" Text="{Binding SizeText}" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <StackPanel x:Name="Actions" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
-                                    <Button Style="{StaticResource TileAction}" Content="&#xE8E5;" Click="OnOpen" ToolTip="{core:T 'Open'}"/>
-                                    <Button Style="{StaticResource TileAction}" Content="&#xE838;" Click="OnReveal" ToolTip="{core:T 'Show in folder'}"/>
-                                    <Button Style="{StaticResource TileAction}" Content="&#xEDE1;" Click="OnExport" ToolTip="{core:T 'Export to folder'}"/>
+                                    <Button Style="{StaticResource TileAction}" Content="&#xE8E5;" Click="OnOpen" ToolTip="{core:T filetray.open.tip}"/>
+                                    <Button Style="{StaticResource TileAction}" Content="&#xE838;" Click="OnReveal" ToolTip="{core:T filetray.show-in-folder.tip}"/>
+                                    <Button Style="{StaticResource TileAction}" Content="&#xEDE1;" Click="OnExport" ToolTip="{core:T filetray.export-to-folder.tip}"/>
                                 </StackPanel>
-                                <Button Grid.RowSpan="3" Style="{StaticResource IconButton}" Content="&#xE711;" Click="OnRemove" ToolTip="{core:T 'Remove from tray'}"
+                                <Button Grid.RowSpan="3" Style="{StaticResource IconButton}" Content="&#xE711;" Click="OnRemove" ToolTip="{core:T filetray.remove-from-tray.tip}"
                                         x:Name="RemoveBtn" Width="22" Height="22" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-4,0" Visibility="Collapsed"/>
                             </Grid>
                         </Border>
@@ -201,14 +201,14 @@
             <Rectangle RadiusX="{x:Static theme:PanelMetrics.CardRadius}" RadiusY="{x:Static theme:PanelMetrics.CardRadius}" StrokeThickness="1.5" StrokeDashArray="4 4" Stroke="{DynamicResource StrokeStrongBrush}" Fill="Transparent"/>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="28" HorizontalAlignment="Center" Foreground="{DynamicResource TextTertiaryBrush}"/>
-                <TextBlock Text="{core:T 'Drop files here'}" Style="{StaticResource Title}" Margin="0,10,0,0" HorizontalAlignment="Center"/>
-                <TextBlock Text="{core:T 'The tray keeps a reference only: your files never move. Drag them out again to share.'}" Style="{StaticResource Muted}"
+                <TextBlock Text="{core:T filetray.drop-files-here}" Style="{StaticResource Title}" Margin="0,10,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="{core:T filetray.the-tray-keeps-a-reference-only}" Style="{StaticResource Muted}"
                            TextAlignment="Center" TextWrapping="Wrap" MaxWidth="320" Margin="0,4,0,0"/>
                 <Button Style="{StaticResource HeaderButton}" Margin="0,14,0,0" HorizontalAlignment="Center" Click="OnShare"
-                        ToolTip="{core:T 'Get photos and files from your phone over Wi-Fi'}">
+                        ToolTip="{core:T filetray.get-photos-and-files-from-your.tip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8EA;" Style="{StaticResource Glyph}" FontSize="12" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Receive from your phone'}" Margin="6,0,0,0"/>
+                        <TextBlock Text="{core:T filetray.receive-from-your-phone}" Margin="6,0,0,0"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -223,7 +223,7 @@
             <Rectangle RadiusX="{x:Static theme:PanelMetrics.CardRadius}" RadiusY="{x:Static theme:PanelMetrics.CardRadius}" StrokeThickness="1.5" StrokeDashArray="4 3" Stroke="{DynamicResource AccentBrush}" Fill="{DynamicResource AccentSoftBrush}"/>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="26" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
-                <TextBlock Text="{core:T 'Drop to add to the tray'}" Style="{StaticResource Title}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="{core:T filetray.drop-to-add-to-the-tray}" Style="{StaticResource Title}" Margin="0,8,0,0" HorizontalAlignment="Center"/>
             </StackPanel>
         </Grid>
     </Grid>

@@ -13,11 +13,12 @@ public static class GeneralSection
     static FrameworkElement LanguageRow(GeneralSettings gs, Action restart)
     {
         var language = new ComboBox { Width = 200 };
-        language.Items.Add(L.T("System default"));
+        language.Items.Add(L.T("settings.general.language.system-default"));
         foreach (var l in L.Languages) language.Items.Add(l.Name);
-        language.SelectedIndex = L.Languages.ToList().FindIndex(l => l.Code == gs.Language) + 1;
+        language.SelectedIndex = L.Languages.ToList().FindIndex(l => l.Code == gs.Language) + 1; // an unknown code shows as System default
+        var saved = language.SelectedIndex == 0 ? "" : gs.Language;
         System.Windows.Automation.AutomationProperties.SetAutomationId(language, "language");
-        var apply = new Button { Content = L.T("Restart now"), Style = (Style)Application.Current.FindResource("LinkButton"), Visibility = Visibility.Collapsed,
+        var apply = new Button { Content = L.T("settings.general.language.restart"), Style = (Style)Application.Current.FindResource("LinkButton"), Visibility = saved == L.StartChoice ? Visibility.Collapsed : Visibility.Visible,
             Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetAutomationId(apply, "language-restart");
         apply.Click += (_, _) => restart();
@@ -25,17 +26,17 @@ public static class GeneralSection
         {
             if (language.SelectedIndex < 0) return;
             gs.Language = language.SelectedIndex == 0 ? "" : L.Languages[language.SelectedIndex - 1].Code;
-            // The link shows only while the running language differs from the chosen one.
-            apply.Visibility = L.Resolve(gs.Language, L.SystemCulture) == L.Code ? Visibility.Collapsed : Visibility.Visible;
+            // The link shows while the saved choice differs from the one this run started with (the Calculator follows it too).
+            apply.Visibility = gs.Language == L.StartChoice ? Visibility.Collapsed : Visibility.Visible;
         };
-        return UiKit.Row(L.T("Language"), L.T("The language of QNotch's menus and text. Applies after a restart."),
+        return UiKit.Row(L.T("settings.general.language"), L.T("settings.general.language.hint"),
             new StackPanel { Orientation = Orientation.Horizontal, Children = { language, apply } });
     }
 
     public static FrameworkElement Create(GeneralSettings gs, SettingsStore store, IReadOnlyList<SetupCode.Section> share, Action restart, Action resetSpots,
         Action<NotchPositionMode> setNotchPosition)
     {
-        var page = UiKit.Page(L.T("General"));
+        var page = UiKit.Page(L.T("settings.general.title"));
         page.Children.Add(LanguageRow(gs, restart));
 
         var combo = new ComboBox { Width = 260 };
@@ -43,20 +44,20 @@ public static class GeneralSection
         for (var i = 0; i < mons.Count; i++) combo.Items.Add(mons[i].Label(i));
         combo.SelectedIndex = Math.Clamp(gs.MonitorIndex, 0, Math.Max(0, mons.Count - 1));
         combo.SelectionChanged += (_, _) => { if (combo.IsKeyboardFocusWithin) { QNotch.Core.Analytics.Track("settings", "change", target: "display"); }  if (combo.SelectedIndex >= 0) gs.MonitorIndex = combo.SelectedIndex; };
-        page.Children.Add(UiKit.Row(L.T("Monitor"), L.T("The display that hosts the notch. You can also drag the pill onto another display. Follows resolution and DPI changes live."), combo));
+        page.Children.Add(UiKit.Row(L.T("settings.general.monitor"), L.T("settings.general.monitor.hint"), combo));
 
         // spec/notch-position.md: one spot for every app, or a spot per app; Reset centers it (and forgets the app spots).
-        var position = new ComboBox { Width = 200, Items = { L.T("Same for every app"), L.T("Each app has its own") },
+        var position = new ComboBox { Width = 200, Items = { L.T("settings.general.same-for-every-app"), L.T("settings.general.each-app-has-its-own") },
             SelectedIndex = gs.NotchPosition == NotchPositionMode.PerApp ? 1 : 0 };
         System.Windows.Automation.AutomationProperties.SetAutomationId(position, "notch-position");
-        var reset = new Button { Content = L.T("Reset"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var reset = new Button { Content = L.T("settings.general.reset"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
         reset.Click += (_, _) => { QNotch.Core.Analytics.Track("settings", "reset_positions", "ui"); resetSpots(); };
         var positionControls = new StackPanel { Orientation = Orientation.Horizontal, Children = { position, reset } };
-        var positionRow = UiKit.Row(L.T("Notch position"), "", positionControls);
+        var positionRow = UiKit.Row(L.T("settings.general.notch-position"), "", positionControls);
         page.Children.Add(positionRow);
         void ShowPosition(bool perApp) => UiKit.SetRowHint(positionRow, perApp
-            ? L.T("Drag the pill sideways to move it out of the way, or onto another display. Each app keeps its own spot, and the pill moves there when that app comes to the front. Double-click it to center it again.")
-            : L.T("Drag the pill sideways to move it out of the way, or onto another display. It stays there whatever app is in front. Double-click it to center it again."));
+            ? L.T("settings.general.drag-the-pill-sideways-to-move")
+            : L.T("settings.general.drag-the-pill-sideways-to-move-it"));
         ShowPosition(position.SelectedIndex == 1);
         position.SelectionChanged += (_, _) =>
         {
@@ -66,21 +67,21 @@ public static class GeneralSection
             ShowPosition(perApp);
         };
 
-        var openOn = new ComboBox { Width = 160, Items = { L.T("Hover"), L.T("Click") }, SelectedIndex = gs.OpenOn == PanelOpenTrigger.Click ? 1 : 0 };
+        var openOn = new ComboBox { Width = 160, Items = { L.T("settings.general.hover"), L.T("settings.general.click") }, SelectedIndex = gs.OpenOn == PanelOpenTrigger.Click ? 1 : 0 };
         System.Windows.Automation.AutomationProperties.SetAutomationId(openOn, "open-on");
-        page.Children.Add(UiKit.Row(L.T("Open on"), L.T("Hover opens the panel when the pointer rests on the pill. Click opens it only when you click the pill, so heading for tabs near the top edge never pops it open; a click outside, Esc or the hotkey closes it."), openOn));
-        var hoverDelay = UiKit.Row(L.T("Hover delay"), "",
+        page.Children.Add(UiKit.Row(L.T("settings.general.open-on"), L.T("settings.general.open-on.hint"), openOn));
+        var hoverDelay = UiKit.Row(L.T("settings.general.hover-delay"), "",
             SliderBox(0, 600, 10, gs.HoverDwellMs, v => { Analytics.Track("settings", "change", target: "hover_delay"); gs.HoverDwellMs = v; }, "ms"));
         page.Children.Add(hoverDelay);
         // Click mode shows only what it uses: a dragged file still waits for the hover delay, and a click outside closes the panel.
-        var closeDelay = UiKit.Row(L.T("Close delay"), L.T("Grace period after the pointer leaves before the panel closes."),
+        var closeDelay = UiKit.Row(L.T("settings.general.close-delay"), L.T("settings.general.close-delay.hint"),
             SliderBox(100, 1500, 50, gs.LeaveDelayMs, v => { Analytics.Track("settings", "change", target: "close_delay"); gs.LeaveDelayMs = v; }, "ms"));
         page.Children.Add(closeDelay);
         void ShowTrigger(bool click)
         {
             UiKit.SetRowHint(hoverDelay, click
-                ? L.T("How long files dragged onto the pill rest there before the panel opens.")
-                : L.T("How long the pointer must rest on the pill before the panel opens."));
+                ? L.T("settings.general.how-long-files-dragged-onto-the")
+                : L.T("settings.general.how-long-the-pointer-must-rest"));
             closeDelay.Visibility = click ? Visibility.Collapsed : Visibility.Visible;
         }
         ShowTrigger(gs.OpenOn == PanelOpenTrigger.Click);
@@ -91,44 +92,44 @@ public static class GeneralSection
             ShowTrigger(gs.OpenOn == PanelOpenTrigger.Click);
         };
 
-        page.Children.Add(UiKit.Row(L.T("Keep panel open"), L.T("Pinned: the panel stays open when the pointer leaves."), BoundToggle(gs, nameof(GeneralSettings.Pinned))));
-        page.Children.Add(UiKit.Row(L.T("Start with Windows"), L.T("Adds QNotch to your sign-in items."), BoundToggle(gs, nameof(GeneralSettings.StartWithWindows))));
+        page.Children.Add(UiKit.Row(L.T("settings.general.keep-panel-open"), L.T("settings.general.keep-panel-open.hint"), BoundToggle(gs, nameof(GeneralSettings.Pinned))));
+        page.Children.Add(UiKit.Row(L.T("settings.general.start-with-windows"), L.T("settings.general.start-with-windows.hint"), BoundToggle(gs, nameof(GeneralSettings.StartWithWindows))));
         Share(page, store, share, restart);
         var usage = BoundToggle(gs, nameof(GeneralSettings.ShareUsageData));
         usage.IsEnabled = Analytics.EnvironmentAllows;
         if (!Analytics.EnvironmentAllows) { usage.ClearValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty); usage.IsChecked = false; }
-        page.Children.Add(UiKit.Row(L.T("Share usage data"), L.T("Usage actions. No personal content.") + (Analytics.EnvironmentAllows ? "" : " " + L.T("Disabled by QNOTCH_TELEMETRY_ENABLED.")), usage));
+        page.Children.Add(UiKit.Row(L.T("settings.general.share-usage-data"), L.T("settings.general.share-usage-data.hint") + (Analytics.EnvironmentAllows ? "" : " " + L.T("settings.general.disabled-by-qnotch-telemetry-enabled")), usage));
         return page;
     }
 
     /// <summary>Copy and apply a setup code (see <see cref="SetupCode"/>). Applying is two steps: Check shows what changes, then Apply and restart.</summary>
     static void Share(StackPanel page, SettingsStore store, IReadOnlyList<SetupCode.Section> share, Action restart)
     {
-        page.Children.Add(new TextBlock { Text = L.T("Share your setup"), Style = (Style)Application.Current.FindResource("Title"), Margin = new Thickness(0, 8, 0, 14) });
+        page.Children.Add(new TextBlock { Text = L.T("settings.general.share-your-setup"), Style = (Style)Application.Current.FindResource("Title"), Margin = new Thickness(0, 8, 0, 14) });
 
         var copied = UiKit.Text("", "Muted");
         copied.Margin = new Thickness(0, -6, 0, 16);
         copied.Visibility = Visibility.Collapsed;
-        var copy = new Button { Content = L.T("Copy code"), Padding = new Thickness(14, 6, 14, 6) };
+        var copy = new Button { Content = L.T("settings.general.copy-code"), Padding = new Thickness(14, 6, 14, 6) };
         copy.Click += (_, _) =>
         { QNotch.Core.Analytics.Track("settings", "setup_export", "ui");
-            try { System.Windows.Clipboard.SetText(SetupCode.Export(store, share)); copied.Text = L.T("Copied. Paste it on another PC, or into an issue."); }
-            catch (Exception ex) { Log.Warn("Copying the setup code failed", ex); copied.Text = L.T("Could not reach the clipboard. Try again."); }
+            try { System.Windows.Clipboard.SetText(SetupCode.Export(store, share)); copied.Text = L.T("settings.general.copied-paste-it-on-another-pc"); }
+            catch (Exception ex) { Log.Warn("Copying the setup code failed", ex); copied.Text = L.T("settings.general.could-not-reach-the-clipboard-try"); }
             copied.Visibility = Visibility.Visible;
         };
-        page.Children.Add(UiKit.Row(L.T("Copy setup code"), L.T("Your look, features, card layout, hotkeys, Game mode and a few feature preferences as one line of text. Leaves out your name, monitor, game lists, history, app paths and tokens."), copy));
+        page.Children.Add(UiKit.Row(L.T("settings.general.copy-setup-code"), L.T("settings.general.copy-setup-code.hint"), copy));
         page.Children.Add(copied);
 
         var box = new TextBox { Width = 260 };
-        var check = new Button { Content = L.T("Check"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
+        var check = new Button { Content = L.T("settings.general.check"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0) };
         var input = new StackPanel { Orientation = Orientation.Horizontal };
         input.Children.Add(box);
         input.Children.Add(check);
-        page.Children.Add(UiKit.Row(L.T("Apply a setup code"), L.T("Paste a code to see what it changes before anything is applied."), input));
+        page.Children.Add(UiKit.Row(L.T("settings.general.apply-a-setup-code"), L.T("settings.general.apply-a-setup-code.hint"), input));
 
         var status = UiKit.Text("", "Caption");
         status.VerticalAlignment = VerticalAlignment.Center;
-        var apply = new Button { Content = L.T("Apply and restart"), Style = (Style)Application.Current.FindResource("AccentButton"), Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Collapsed };
+        var apply = new Button { Content = L.T("settings.general.apply-and-restart"), Style = (Style)Application.Current.FindResource("AccentButton"), Margin = new Thickness(16, 0, 0, 0), Visibility = Visibility.Collapsed };
         var result = new Grid { Margin = new Thickness(0, -6, 0, 16), Visibility = Visibility.Collapsed };
         result.ColumnDefinitions.Add(new ColumnDefinition());
         result.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -142,8 +143,8 @@ public static class GeneralSection
         {
             QNotch.Core.Analytics.Track("settings", "setup_check");
             plan = SetupCode.Read(box.Text, store, share, out var error);
-            status.Text = plan is null ? error : L.F("Replaces your settings for {0}.", string.Join(", ", plan.Titles))
-                + (plan.TurnsOn.Count > 0 ? " " + L.F("Turns on {0}.", string.Join(", ", plan.TurnsOn)) : "") + " " + L.T("QNotch restarts to apply them.");
+            status.Text = plan is null ? error : L.T("settings.general.replaces-your-settings-for", string.Join(", ", plan.Titles))
+                + (plan.TurnsOn.Count > 0 ? " " + L.T("settings.general.turns-on", string.Join(", ", plan.TurnsOn)) : "") + " " + L.T("settings.general.qnotch-restarts-to-apply-them");
             status.SetResourceReference(TextBlock.ForegroundProperty, plan is null ? "DangerBrush" : "TextPrimaryBrush");
             apply.Visibility = plan is null ? Visibility.Collapsed : Visibility.Visible;
             result.Visibility = Visibility.Visible;
@@ -158,9 +159,9 @@ public static class GeneralSection
             apply.Visibility = Visibility.Collapsed;
             var saved = store.Replace(fresh.Files);
             Log.Info($"Applied a setup code: {string.Join(", ", fresh.Files.Keys)}{(saved ? "" : " (some files failed)")}");
-            if (!saved) { status.Text = L.T("Some settings could not be saved, see the log. Restart QNotch to load what was saved."); return; }
+            if (!saved) { status.Text = L.T("settings.general.some-settings-could-not-be-saved"); return; }
             try { restart(); }
-            catch (Exception ex) { Log.Warn("Restart after a setup code failed", ex); status.Text = L.T("Applied. Restart QNotch to finish."); }
+            catch (Exception ex) { Log.Warn("Restart after a setup code failed", ex); status.Text = L.T("settings.general.applied-restart-qnotch-to-finish"); }
         };
     }
 

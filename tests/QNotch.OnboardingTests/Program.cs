@@ -6,6 +6,9 @@ using QNotch.Shell.Onboarding;
 using QNotch.Shell.Settings;
 using static QNotch.Modules.Github.GithubOAuth;
 
+// The checks compare English text: load the English catalog, as a diagnostics run does.
+QNotch.Core.L.Init(null, "en");
+
 // Welcome tour checks (spec/onboarding.md, Verification): the show/no-show decision, DisabledModules from the feature choices, what a finished
 // or skipped tour writes, and the GitHub device flow against canned responses. No window, no network, no settings files.
 var failures = 0;

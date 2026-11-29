@@ -26,7 +26,7 @@ public sealed record UsageResult(UsageStatus Status, IReadOnlyList<UsageWindow> 
     public object[] ReasonArgs { get; init; } = [];
     public static UsageResult Ok(IReadOnlyList<UsageWindow> windows, string? plan, DateTime asOf, BankedResets? banked = null) => new(UsageStatus.Ok, windows, plan, asOf, null, banked);
     public static UsageResult Unavailable(string reason, string code = "unavailable", params object[] args) =>
-        new(UsageStatus.Unavailable, [], null, DateTime.Now, string.Format(CultureInfo.InvariantCulture, reason, args)) { ErrorCode = code, ReasonFormat = reason, ReasonArgs = args };
+        new(UsageStatus.Unavailable, [], null, DateTime.Now, L.En(reason, args)) { ErrorCode = code, ReasonFormat = reason, ReasonArgs = args };
 }
 
 /// <summary>A usage source. Each one is isolated: own timeout, own try/catch, never affects the others.</summary>
@@ -59,7 +59,7 @@ public sealed partial class AiAppItem : ObservableObject
 
     public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
     public string Tooltip => Name
-        + (Hotkey.Length > 0 ? "\n" + (HotkeyConflict ? L.F("{0} (already in use)", Hotkey) : Hotkey) : "")
+        + (Hotkey.Length > 0 ? "\n" + (HotkeyConflict ? L.T("ai.already-in-use", Hotkey) : Hotkey) : "")
         + (Error.Length > 0 ? "\n" + Error : "");
 
     partial void OnNameChanged(string value) { OnPropertyChanged(nameof(Initial)); OnPropertyChanged(nameof(Tooltip)); }
@@ -84,7 +84,7 @@ public sealed partial class AiWindowItem : ObservableObject
         Label = L.T(w.Label);
         UsedPercent = w.UsedPercent;
         UsedText = $"{(int)Math.Round(w.UsedPercent)}%";
-        LeftText = L.F("{0}% left", (int)Math.Round(100 - w.UsedPercent));
+        LeftText = L.T("ai.left", (int)Math.Round(100 - w.UsedPercent));
         _resetsAt = w.ResetsAt;
         RefreshReset();
     }
@@ -94,8 +94,8 @@ public sealed partial class AiWindowItem : ObservableObject
     {
         if (_resetsAt is not { } at) { ResetText = ""; ResetTip = ""; return; }
         var left = at - DateTime.Now;
-        ResetText = left <= TimeSpan.Zero ? L.T("Reset, refresh for a new reading") : L.F("Resets {0}", AiFormat.In(left));
-        ResetTip = L.F("Resets {0}", AiFormat.When(at));
+        ResetText = left <= TimeSpan.Zero ? L.T("ai.reset-refresh-for-a-new-reading") : L.T("ai.resets", AiFormat.In(left));
+        ResetTip = L.T("ai.resets", AiFormat.When(at));
     }
 }
 
@@ -138,7 +138,7 @@ public sealed partial class AiProviderItem : ObservableObject
     public bool IsUnavailable => Status == UsageStatus.Unavailable;
     public bool IsPending => Status == UsageStatus.Pending;
     public bool HasPlan => Plan.Length > 0;
-    public string Tooltip => IsOk ? UpdatedText : IsUnavailable ? Reason : L.T("Waiting for the first reading");
+    public string Tooltip => IsOk ? UpdatedText : IsUnavailable ? Reason : L.T("ai.waiting-for-the-first-reading");
 
     partial void OnStatusChanged(UsageStatus value)
     {
@@ -162,7 +162,7 @@ public sealed partial class AiProviderItem : ObservableObject
             }
             Plan = r.Plan ?? "";
             Reason = "";
-            UpdatedText = L.F("Updated {0}", AiFormat.When(r.AsOf));
+            UpdatedText = L.T("ai.updated", AiFormat.When(r.AsOf));
             _banked = r.Banked;
             Status = UsageStatus.Ok;
         }
@@ -170,7 +170,7 @@ public sealed partial class AiProviderItem : ObservableObject
         {
             Windows.Clear();
             Plan = "";
-            Reason = r.ReasonFormat is { } format ? L.F(format, r.ReasonArgs) : r.Reason ?? L.T("No data");
+            Reason = r.ReasonFormat is { } format ? L.T(format, r.ReasonArgs) : r.Reason ?? L.T("ai.no-data");
             UpdatedText = "";
             _banked = null;
             Status = UsageStatus.Unavailable;
@@ -197,7 +197,7 @@ public sealed partial class AiProviderItem : ObservableObject
         }
         else
         {
-            HeadlineText = Status == UsageStatus.Pending ? L.T("Checking") : L.T("Unavailable");
+            HeadlineText = Status == UsageStatus.Pending ? L.T("ai.checking") : L.T("ai.unavailable");
             HeadlinePercent = 0;
             SubText = Status == UsageStatus.Pending ? "" : Reason;
         }
@@ -206,10 +206,10 @@ public sealed partial class AiProviderItem : ObservableObject
     void RefreshBanked()
     {
         if (_banked is not { Count: > 0 } b) { BankedText = ""; BankedTip = ""; return; }
-        var text = b.Count == 1 ? L.T("1 banked reset") : L.F("{0} banked resets", b.Count);
-        if (b.ExpiresAt is { } at && at > DateTime.Now) text += "  ·  " + L.F("expires {0}", AiFormat.In(at - DateTime.Now));
+        var text = L.P("ai.banked-resets", b.Count);
+        if (b.ExpiresAt is { } at && at > DateTime.Now) text += "  ·  " + L.T("ai.expires-inline", AiFormat.In(at - DateTime.Now));
         BankedText = text;
-        var when = b.ExpiresAt is { } e ? L.F("Expires {0}", e.ToString("d MMM HH:mm", UiCulture.Dates)) : L.T("Does not expire");
+        var when = b.ExpiresAt is { } e ? L.T("ai.expires", e.ToString("d MMM HH:mm", UiCulture.Dates)) : L.T("ai.does-not-expire");
         BankedTip = b.Label is { Length: > 0 } l ? l + "\n" + when : when;
     }
 }
@@ -219,8 +219,8 @@ static class AiFormat
     public static string When(DateTime t) => t.Date == DateTime.Today ? t.ToString("HH:mm", UiCulture.Value) : t.ToString("ddd HH:mm", UiCulture.Dates);
 
     public static string In(TimeSpan d) =>
-        d.TotalMinutes < 1 ? L.T("in under a minute")
-        : d.TotalHours < 1 ? L.F("in {0}m", (int)d.TotalMinutes)
-        : d.TotalDays < 1 ? L.F("in {0}h {1}m", (int)d.TotalHours, d.Minutes)
-        : L.F("in {0}d {1}h", (int)d.TotalDays, d.Hours);
+        d.TotalMinutes < 1 ? L.T("ai.in-under-a-minute")
+        : d.TotalHours < 1 ? L.T("ai.in-m", (int)d.TotalMinutes)
+        : d.TotalDays < 1 ? L.T("ai.in-h-m", (int)d.TotalHours, d.Minutes)
+        : L.T("ai.in-d-h", (int)d.TotalDays, d.Hours);
 }

@@ -10,8 +10,8 @@ export const PLATFORMS = ['windows', 'macos'];
 const RULES = [
   // The Mac build bundles these Windows weather icons.
   [/^src\/QNotch\/Modules\/Weather\/Icons\//, PLATFORMS],
-  [/^(src\/QNotch\.Mac|scripts\/macos|docs\/macos)\//, ['macos']],
-  [/^(src\/QNotch(\.Calculator\.Engine)?|tests\/QNotch\.[^/]+|docs\/windows)\/|^QNotch\.sln$/, ['windows']],
+  [/^(src\/QNotch\.Mac|scripts\/macos|docs\/macos|locales\/macos)\//, ['macos']],
+  [/^(src\/QNotch(\.Calculator\.Engine)?|tests\/QNotch\.[^/]+|docs\/windows|locales\/windows)\/|^QNotch\.sln$/, ['windows']],
   // Read by neither app: the website, other guides and top-level Markdown.
   [/^(website|docs)\/|^[^/]+\.md$/, []],
 ];

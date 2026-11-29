@@ -34,7 +34,7 @@
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource SourceIcon}" IsTabStop="False"
                                         VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBlock Text="{Binding AppName}" Style="{StaticResource Caption}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{core:T 'Paused'}" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{core:T media.paused}" Margin="6,0,0,0" VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
                                     <Setter Property="Visibility" Value="Visible"/>
@@ -64,11 +64,11 @@
 
                 <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
                     <Button Style="{StaticResource TransportButton}" Content="&#xE892;" Width="44" Height="44" FontSize="18"
-                            Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}" ToolTip="{core:T 'Previous'}"/>
+                            Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}" ToolTip="{core:T media.previous.tip}"/>
                     <Button Style="{StaticResource PlayButton}" Width="56" Height="56" FontSize="22" Margin="8,0"
                             Command="{Binding PlayPauseCommand}" IsEnabled="{Binding CanPlayPause}"/>
                     <Button Style="{StaticResource TransportButton}" Content="&#xE893;" Width="44" Height="44" FontSize="18"
-                            Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" ToolTip="{core:T 'Next'}"/>
+                            Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" ToolTip="{core:T media.next.tip}"/>
                 </StackPanel>
             </Grid>
         </Grid>

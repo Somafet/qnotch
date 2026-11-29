@@ -15,7 +15,7 @@ internal static class GithubSection
         var page = UiKit.Page("GitHub");
 
         var status = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 280, TextAlignment = TextAlignment.Right };
-        page.Children.Add(UiKit.Row(L.T("Status"), null, status));
+        page.Children.Add(UiKit.Row(L.T("github.settings.status"), null, status));
 
         // Sign in with GitHub: only with a client id (or a demo); otherwise the token box is the way in.
         var signedIn = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -8, 0, 16), Visibility = Visibility.Collapsed };
@@ -23,36 +23,36 @@ internal static class GithubSection
         {
             var signIn = new GithubSignIn(async t =>
             {
-                if (!await svc.SaveTokenAsync(t)) return (false, L.T("Windows refused to store the token."));
+                if (!await svc.SaveTokenAsync(t)) return (false, L.T("github.settings.windows-refused-to-store-the-token"));
                 return await GithubService.TestAsync(t);
             });
             signIn.Connected += msg => { signedIn.Text = msg; signedIn.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush"); signedIn.Visibility = Visibility.Visible; };
             signIn.Panel.Margin = new Thickness(0, -6, 0, 16);
-            page.Children.Add(UiKit.Row(L.T("Sign in with GitHub"), L.T("Opens GitHub in your browser, where you approve QNotch. Asks only to read your public profile and activity (read:user)."), signIn.Button));
+            page.Children.Add(UiKit.Row(L.T("github.settings.sign-in-with-github"), L.T("github.settings.sign-in-with-github.hint"), signIn.Button));
             page.Children.Add(signIn.Panel);
             page.Children.Add(signedIn);
             if (demo) signIn.ShowDemo();
         }
 
-        var box = new PasswordBox { Width = 200, MaxLength = 255, ToolTip = L.T("Paste a personal access token") };
-        var save = new Button { Content = L.T("Save"), Style = (Style)Application.Current.FindResource("AccentButton"), Margin = new Thickness(8, 0, 0, 0) };
+        var box = new PasswordBox { Width = 200, MaxLength = 255, ToolTip = L.T("github.settings.paste-a-personal-access-token.tip") };
+        var save = new Button { Content = L.T("github.settings.save"), Style = (Style)Application.Current.FindResource("AccentButton"), Margin = new Thickness(8, 0, 0, 0) };
         var tokenRow = new StackPanel { Orientation = Orientation.Horizontal };
         tokenRow.Children.Add(box);
         tokenRow.Children.Add(save);
-        page.Children.Add(UiKit.Row(GithubOAuth.ShowSignIn(GithubOAuth.ClientId, demo) ? L.T("Or use a token") : L.T("Personal access token"),
-            L.T("Stored in Windows Credential Manager, never in a settings file. A classic token with read:user works; add repo to count private activity."), tokenRow));
+        page.Children.Add(UiKit.Row(GithubOAuth.ShowSignIn(GithubOAuth.ClientId, demo) ? L.T("github.settings.or-use-a-token") : L.T("github.settings.personal-access-token"),
+            L.T("github.settings.stored-in-windows-credential-manager-never"), tokenRow));
 
-        var test = new Button { Content = L.T("Test") };
-        var clear = new Button { Content = L.T("Remove token"), Margin = new Thickness(8, 0, 0, 0) };
+        var test = new Button { Content = L.T("github.settings.test") };
+        var clear = new Button { Content = L.T("github.settings.remove-token"), Margin = new Thickness(8, 0, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         buttons.Children.Add(test);
         buttons.Children.Add(clear);
         var result = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -8, 0, 16), Visibility = Visibility.Collapsed };
-        page.Children.Add(UiKit.Row(L.T("Connection"), L.T("Tests the token in the box, or the saved one if the box is empty."), buttons));
+        page.Children.Add(UiKit.Row(L.T("github.settings.connection"), L.T("github.settings.connection.hint"), buttons));
         page.Children.Add(result);
 
-        var refresh = new Button { Content = L.T("Refresh now") };
-        page.Children.Add(UiKit.Row(L.T("Activity"), L.T("Refreshes every hour. The last result is kept on disk so the card works offline."), refresh));
+        var refresh = new Button { Content = L.T("github.settings.refresh-now") };
+        page.Children.Add(UiKit.Row(L.T("github.settings.activity"), L.T("github.settings.activity.hint"), refresh));
 
         void Show(string text, string brushKey)
         {
@@ -63,13 +63,13 @@ internal static class GithubSection
 
         void Sync()
         {
-            var (text, brush) = !s.GithubHasToken ? (L.T("No token saved"), "TextTertiaryBrush")
+            var (text, brush) = !s.GithubHasToken ? (L.T("github.settings.no-token-saved"), "TextTertiaryBrush")
                 : s.GithubStatus switch
                 {
-                    GithubStatus.Ready when s.GithubStale => (L.F("Saved data for @{0}. {1}", s.GithubLogin, s.GithubMessage), "WarningBrush"),
-                    GithubStatus.Ready => (L.F("Connected as @{0}. {1}.", s.GithubLogin, s.GithubUpdatedText), "SuccessBrush"),
+                    GithubStatus.Ready when s.GithubStale => (L.T("github.settings.saved-data-for", s.GithubLogin, s.GithubMessage), "WarningBrush"),
+                    GithubStatus.Ready => (L.T("github.settings.connected-as-with-status", s.GithubLogin, s.GithubUpdatedText), "SuccessBrush"),
                     GithubStatus.Error => (s.GithubMessage, "DangerBrush"),
-                    _ => (L.T("Token saved, fetching activity"), "TextSecondaryBrush"),
+                    _ => (L.T("github.settings.token-saved-fetching-activity"), "TextSecondaryBrush"),
                 };
             status.Text = text;
             status.SetResourceReference(TextBlock.ForegroundProperty, brush);
@@ -83,18 +83,18 @@ internal static class GithubSection
         save.Click += async (_, _) =>
         { QNotch.Core.Analytics.Track("github", "save", "ui");
             var t = box.Password.Trim();
-            if (t.Length == 0) { Show(L.T("Paste a token first."), "WarningBrush"); return; }
-            if (await svc.SaveTokenAsync(t)) { box.Clear(); Show(L.T("Token saved to Credential Manager."), "SuccessBrush"); }
-            else Show(L.T("Windows refused to store the token."), "DangerBrush");
+            if (t.Length == 0) { Show(L.T("github.settings.paste-a-token-first"), "WarningBrush"); return; }
+            if (await svc.SaveTokenAsync(t)) { box.Clear(); Show(L.T("github.settings.token-saved-to-credential-manager"), "SuccessBrush"); }
+            else Show(L.T("github.settings.windows-refused-to-store-the-token"), "DangerBrush");
         };
         test.Click += async (_, _) =>
         { QNotch.Core.Analytics.Track("github", "test_connection", "ui");
             test.IsEnabled = false;
-            Show(L.T("Testing"), "TextSecondaryBrush");
+            Show(L.T("github.settings.testing"), "TextSecondaryBrush");
             var t = box.Password.Trim();
             if (t.Length == 0 && !demo) t = await Task.Run(CredentialStore.Read) ?? "";
-            if (demo) Show(L.F("Connected as @{0}.", "octocat"), "SuccessBrush"); // a snapshot run never reads the credential store or goes online
-            else if (t.Length == 0) Show(L.T("No token to test."), "WarningBrush");
+            if (demo) Show(L.T("github.settings.connected-as", "octocat"), "SuccessBrush"); // a snapshot run never reads the credential store or goes online
+            else if (t.Length == 0) Show(L.T("github.settings.no-token-to-test"), "WarningBrush");
             else { var (ok, msg) = await GithubService.TestAsync(t); Show(msg, ok ? "SuccessBrush" : "DangerBrush"); }
             test.IsEnabled = true;
         };
@@ -102,7 +102,7 @@ internal static class GithubSection
         { QNotch.Core.Analytics.Track("github", "disconnect", "ui");
             await svc.ClearTokenAsync();
             box.Clear();
-            Show(L.T("Token and cached activity removed."), "TextSecondaryBrush");
+            Show(L.T("github.settings.token-and-cached-activity-removed"), "TextSecondaryBrush");
         };
         refresh.Click += (_, _) => { QNotch.Core.Analytics.Track("github", "refresh", "ui"); _ = svc.RefreshAsync(); };
         return page;

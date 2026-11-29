@@ -32,16 +32,16 @@ internal static class ClipProcessor
         {
             case ClipKind.Link:
                 preview = Cut(t, 150);
-                meta = Uri.TryCreate(t.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + t : t, UriKind.Absolute, out var u) && u.Host.Length > 0 ? L.F("Link · {0}", u.Host) : L.T("Link");
+                meta = Uri.TryCreate(t.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? "https://" + t : t, UriKind.Absolute, out var u) && u.Host.Length > 0 ? L.T("clipboard.link-host", u.Host) : L.T("clipboard.link");
                 break;
             case ClipKind.Code:
                 var lines = t.Split('\n');
                 preview = string.Join('\n', lines.Select(l => l.Trim()).Where(l => l.Length > 1 || !"{}();".Contains(l)).Take(2).Select(l => Cut(l, 80)));
-                meta = lines.Length == 1 ? L.T("Code · 1 line") : L.F("Code · {0} lines", lines.Length);
+                meta = L.P("clipboard.code-lines", lines.Length);
                 break;
             default:
                 preview = Cut(Collapse(t), 150);
-                meta = L.F("Text · {0:N0} chars", t.Length);
+                meta = L.T("clipboard.text-chars", t.Length.ToString("N0", UiCulture.Value));
                 break;
         }
         return new ClipEntry { Kind = kind, Key = text, Text = text, Preview = preview, Line = Cut(preview.Replace('\n', ' '), 60), Meta = meta };
@@ -108,8 +108,8 @@ internal static class ClipProcessor
         var key = Convert.ToHexString(SHA256.HashData(dib.AsSpan(0, Math.Min(dib.Length, 1 << 20))))[..16] + dib.Length;
         return new ClipEntry
         {
-            Kind = ClipKind.Image, Key = key, Png = png, Thumb = thumb, Preview = L.T("Image"), Line = L.F("Image · {0} x {1}", src.PixelWidth, src.PixelHeight),
-            Meta = L.F("Image · {0} x {1} · {2}", src.PixelWidth, src.PixelHeight, Size(png.Length)),
+            Kind = ClipKind.Image, Key = key, Png = png, Thumb = thumb, Preview = L.T("clipboard.image"), Line = L.T("clipboard.image-size", src.PixelWidth, src.PixelHeight),
+            Meta = L.T("clipboard.image-size-and-bytes", src.PixelWidth, src.PixelHeight, Size(png.Length)),
         };
     }
 

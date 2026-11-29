@@ -82,7 +82,7 @@ public partial class SettingsWindow : Window
             catch (Exception ex)
             {
                 Log.Error($"Settings section '{id}' failed", ex);
-                v = Placeholder.Create(Glyphs.Warning, d.Title, L.T("This section failed to load. See logs."));
+                v = Placeholder.Create(Glyphs.Warning, d.Title, L.T("shell.this-section-failed-to-load-see"));
             }
             _views[id] = v;
         }

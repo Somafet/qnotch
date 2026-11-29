@@ -26,7 +26,14 @@ static class Program
         if (diag.Mode == DiagnosticMode.SmokeTest && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("QNOTCH_INSTANCE")))
             Environment.SetEnvironmentVariable("QNOTCH_INSTANCE", $"smoke-{Environment.ProcessId}");
         // The interface language is fixed for the whole run, before any text is built (spec/localization.md).
-        Core.L.Init(diag.Language ?? (diag.RunsOnce ? "en" : Core.L.SavedPreference()));
+        // Render-and-exit runs show English, or --language for a snapshot or smoke test, so their checks see fixed text.
+        var rendersViews = diag.Mode is DiagnosticMode.Snapshot or DiagnosticMode.SmokeTest;
+        if (rendersViews && diag.Language is { } asked && !Core.L.Codes.Contains(asked, StringComparer.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine($"--language: unknown language '{asked}'. Known: {string.Join(", ", Core.L.Codes)}");
+            return 2;
+        }
+        Core.L.Init(Core.L.SavedPreference(), rendersViews ? diag.Language ?? "en" : diag.RunsOnce ? "en" : null);
         try { return RunApp(); }
         finally { if (temp is not null) DeleteTemp(temp); }
     }

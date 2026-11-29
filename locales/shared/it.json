@@ -1,0 +1,11 @@
+{
+  "code": "it",
+  "name": "Italiano",
+  "status": "Translated by a contributor and by an agent; not reviewed by a native speaker.",
+  "strings": {
+    "settings.general.language": "Lingua",
+    "settings.general.language.hint": "La lingua dei menu e dei testi di QNotch. Si applica dopo un riavvio.",
+    "settings.general.language.restart": "Riavvia ora",
+    "settings.general.language.system-default": "Predefinita di sistema"
+  }
+}

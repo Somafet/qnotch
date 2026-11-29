@@ -47,6 +47,6 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
         <TextBlock Style="{StaticResource Muted}" TextAlignment="Center"
-                   VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding NoProviders, Converter={StaticResource BoolToVis}}"><Run Text="{core:T 'No usage providers enabled.'}"/><LineBreak/><Run Text="{core:T 'Turn them on in Settings.'}"/></TextBlock>
+                   VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding NoProviders, Converter={StaticResource BoolToVis}}"><Run Text="{core:T ai.no-usage-providers-enabled-sentence}"/><LineBreak/><Run Text="{core:T ai.turn-them-on-in-settings}"/></TextBlock>
     </Grid>
 </UserControl>

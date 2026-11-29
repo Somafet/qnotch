@@ -17,7 +17,7 @@ internal static class UsageProjection
         var source = provider == "claude" ? "provider_api" : "session_log";
         var windows = enabled && result?.Status == UsageStatus.Ok
             ? result.Windows.Where(w => w.ResetsAt is null || w.ResetsAt.Value.ToUniversalTime() > now)
-                .Select(w => new UsageWindowSnapshot(w.Id ?? "unknown", w.Label, w.DurationSeconds, w.UsedPercent, w.ResetsAt?.ToUniversalTime())).ToArray() : [];
+                .Select(w => new UsageWindowSnapshot(w.Id ?? "unknown", QNotch.Core.L.En(w.Label), w.DurationSeconds, w.UsedPercent, w.ResetsAt?.ToUniversalTime())).ToArray() : [];
         var status = !enabled ? "disabled" : result is null ? "pending" : result.Status == UsageStatus.Ok && windows.Length > 0 ? "ok" : "unavailable";
         ConsumerError? error = status != "unavailable" ? null : result?.Status == UsageStatus.Ok
             ? new("expired_reading", "No unexpired quota windows remain. Wait for a provider update.")
@@ -49,7 +49,7 @@ public sealed partial class AiModule
                 ? home : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
             var identity = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar).ToUpperInvariant();
             var id = _consumerIdentity.Id("account:" + group, identity);
-            var label = request.Details ? p is ClaudeCodeProvider claude ? _s.AccountNames.GetValueOrDefault(p.Id) ?? claude.Account : p.Name : null;
+            var label = request.Details ? p is ClaudeCodeProvider claude ? _s.AccountNames.GetValueOrDefault(p.Id) ?? QNotch.Core.L.En(claude.Account) : p.Name : null;
             return UsageProjection.Account(group, id, _s.IsEnabled(group), _refreshing, _results.GetValueOrDefault(p.Id), label, now);
         }).Where(a => request.Provider is null || a.Provider == request.Provider).ToArray();
         if (request.Account is not null)

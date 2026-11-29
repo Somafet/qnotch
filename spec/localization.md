@@ -1,6 +1,6 @@
 # Interface language
 
-Status: draft. Nothing here is implemented on either platform yet.
+Status: Windows implements this. macOS does not yet (see [Known gaps](#known-gaps)).
 
 QNotch shows its interface in the language the user chooses. This file defines the Language setting, the shared catalogs, the string identifiers, plurals and the checks. Both apps implement the same contract; anything a platform does differently is listed under [Platform differences](#platform-differences).
 
@@ -22,7 +22,7 @@ On Windows this is the first row of the General page. On macOS it is the first r
 
 | Row | Control | Shown | Description |
 | --- | --- | --- | --- |
-| Language | Pop-up with "System default", then every language by its own name in the order of the table above; default System default; identifier `language` | Always | "The language of QNotch's menus and text. Applies after a restart." |
+| Language | Pop-up with "System default", then every language by its own name, English first and the rest by code; default System default; identifier `language` | Always | "The language of QNotch's menus and text. Applies after a restart." |
 
 Behavior:
 
@@ -63,7 +63,7 @@ Each file has the same shape:
 Where a string goes:
 
 - **Shared:** the text is the same on both platforms. Wording that a contract in `spec/` quotes as exact belongs here.
-- **Platform:** only that platform shows it, or its wording differs: a [platform term](ui-conventions.md#platform-terms) such as pill and notch, or button capitalization in English. The same identifier in both platform files means the same message in each platform's wording.
+- **Platform:** only that platform shows it, or its wording differs: a [platform term](ui-conventions.md#platform-terms) such as pill and notch, or button capitalization in English. A date pattern is platform text too, because each platform has its own pattern syntax. The same identifier in both platform files means the same message in each platform's wording.
 - An override says the same thing as the shared text and differs in one language only, as with English button capitalization. Text with a platform term is in both platform files and never in the shared file: the English always, and each translation that exists. Text that says something else gets its own identifier.
 - A string moves between files without a code change, because the identifier stays the same.
 
@@ -80,7 +80,7 @@ Each app carries the shared catalogs and its own: Windows embeds them in the exe
 
 ## Placeholders and plurals
 
-- A value goes in as `{0}`, `{1}` and so on. A translation uses the same placeholders as the English text and may reorder them. Text has no other braces.
+- A value goes in as `{0}`, `{1}` and so on. A translation uses the same placeholders as the English text and may reorder them. A plural member may leave out a placeholder its `other` has ("1 file"). Text has no other braces.
 - A placeholder carries no format. Code formats a number or a date first and passes the result.
 - A message with a count is a family: `files.count.one`, `files.count.other`. The parts are the CLDR category names (`zero`, `one`, `two`, `few`, `many`, `other`). English has `other` and may have `one`; a language has the categories its row in [Languages](#languages) lists. A missing category uses `other`.
 - Code asks for the family by its base identifier with the count. The count is `{0}`.
@@ -129,7 +129,7 @@ The check finds identifiers by these forms:
 
 | | Text | Counted text | In a table, used later |
 | --- | --- | --- | --- |
-| Windows, C# | `L.T("id", args…)` | `L.P("id", count, args…)` | `L.Id("id")` |
+| Windows, C# | `L.T("id", args…)`, and `L.En("id", args…)` for output that stays English | `L.P("id", count, args…)` | `L.Id("id")` |
 | Windows, XAML | `{core:T id}` | | |
 | macOS, Swift | `L.t("id", args…)` | `L.p("id", count, args…)` | `L.id("id")` |
 
@@ -137,7 +137,7 @@ The check finds identifiers by these forms:
 
 `--snapshot`, `--smoke-test` and `--measure` render in English whatever the saved or system language is, so their checks see fixed text. That includes the Calculator's text.
 
-`--language <code>` (snapshot and smoke-test) renders one of the [languages](#languages) instead, the Calculator included; an unknown code is an error. When it is given, `snapshot.txt` and `smoke.txt` have a `language: <code>` line.
+`--language <code>` (snapshot and smoke-test) renders one of the [languages](#languages) instead, the Calculator included; an unknown code is an error (Windows: a message on standard error and exit code 2). When it is given, `snapshot.txt` and `smoke.txt` have a `language: <code>` line.
 
 ## Platform differences
 
@@ -148,7 +148,7 @@ The check finds identifiers by these forms:
 
 ## Known gaps
 
-- Neither app implements this yet.
+- macOS has no Language setting and shows English only. Its strings are not in the catalogs yet.
+- Windows: the message of an error that the interface shows is also written to the log in the interface language.
 - The Calculator has nine languages and the rest of the interface has two. The Calculator's catalog stays separate.
 - A language whose plural rule is not `one` and `other` needs that rule added to both apps first.
-- When this lands, [UI conventions](ui-conventions.md) (the panel header date), [Settings](settings.md) (the Language row) and [Diagnostics](diagnostics.md) (`--language`) change with it.

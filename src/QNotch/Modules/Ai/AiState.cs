@@ -18,7 +18,7 @@ public sealed partial class AiState : ObservableObject
     [ObservableProperty] private bool _hasApps;
     [ObservableProperty] private bool _noApps;
     [ObservableProperty] private bool _isScanning;
-    [ObservableProperty] private string _appsEmptyText = L.T("Looking for AI apps...");
+    [ObservableProperty] private string _appsEmptyText = L.T("ai.looking-for-ai-apps");
     [ObservableProperty] private bool _hasProviders;
     [ObservableProperty] private bool _noProviders;
     [ObservableProperty] private bool _isRefreshing;

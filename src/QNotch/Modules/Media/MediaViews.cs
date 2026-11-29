@@ -26,11 +26,11 @@ internal static class MediaViews
         Refresh();
     }
 
-    public static FrameworkElement Nothing(bool compact) => Placeholder.Create(Glyphs.Music, L.T("Nothing playing"),
-        compact ? L.T("Play something and it shows up here.") : L.T("Start music or a video in any app and it shows up here."));
+    public static FrameworkElement Nothing(bool compact) => Placeholder.Create(Glyphs.Music, L.T("media.nothing-playing"),
+        compact ? L.T("media.play-something-and-it-shows-up") : L.T("media.start-music-or-a-video-in"));
 
-    public static FrameworkElement Unavailable(bool compact) => Placeholder.Create(Glyphs.Warning, L.T("Media controls unavailable"),
-        compact ? L.T("Windows did not provide media sessions.") : L.T("Windows did not provide media sessions, so now playing cannot be shown."));
+    public static FrameworkElement Unavailable(bool compact) => Placeholder.Create(Glyphs.Warning, L.T("media.media-controls-unavailable"),
+        compact ? L.T("media.windows-did-not-provide-media-sessions") : L.T("media.windows-did-not-provide-media-sessions-so"));
 
     /// <summary>Source switcher for choosing a session. Hidden unless more than one session exists.</summary>
     public static void WirePicker(ListBox box, MediaState m)

@@ -22,8 +22,8 @@ internal static class NotificationMuteViews
         {
             button.IsChecked = state.Muted;
             if (compact) button.Content = state.Muted ? MutedGlyph : NotifyIcons.Bell;
-            button.ToolTip = state.Muted ? L.T("Notifications muted. Click to unmute.") : L.T("Mute notifications");
-            System.Windows.Automation.AutomationProperties.SetName(button, compact && state.Muted ? L.T("Unmute notifications (muted)") : L.T("Mute notifications"));
+            button.ToolTip = state.Muted ? L.T("notifications.notifications-muted-click-to-unmute") : L.T("notifications.mute-notifications");
+            System.Windows.Automation.AutomationProperties.SetName(button, compact && state.Muted ? L.T("notifications.unmute-notifications-muted") : L.T("notifications.mute-notifications"));
         }
         System.ComponentModel.PropertyChangedEventManager.AddHandler(state, (_, _) => Sync(), nameof(NotificationsState.Muted));
         Sync();
@@ -32,7 +32,7 @@ internal static class NotificationMuteViews
 
     public static MenuItem Tray(NotificationsModule module, NotificationsState state)
     {
-        var item = new MenuItem { Header = L.T("Mute notifications"), IsCheckable = true, IsChecked = state.Muted };
+        var item = new MenuItem { Header = L.T("notifications.mute-notifications"), IsCheckable = true, IsChecked = state.Muted };
         item.Click += (_, _) => module.SetMuted(!state.Muted);
         return item;
     }

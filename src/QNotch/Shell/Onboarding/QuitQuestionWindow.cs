@@ -36,7 +36,7 @@ internal sealed class QuitQuestionWindow : Window
 
     internal QuitQuestionWindow()
     {
-        Title = "Before you go";
+        Title = L.T("shell.quit.before-you-go");
         // Always dark, like the welcome tour: the dark palette overrides the app's for everything in this window.
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Theme/Theme.Dark.xaml") });
         var styled = _styled = Motion.Enabled;
@@ -65,10 +65,10 @@ internal sealed class QuitQuestionWindow : Window
         root.SetResourceReference(Panel.BackgroundProperty, "WindowBrush");
 
         var stack = _stack = new StackPanel { Margin = new Thickness(24, 22, 24, 18) };
-        var heading = new TextBlock { Text = "Before you go", FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 28, 0) };
-        AutomationProperties.SetName(heading, "Before you go");
+        var heading = new TextBlock { Text = L.T("shell.quit.before-you-go"), FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 28, 0) };
+        AutomationProperties.SetName(heading, L.T("shell.quit.before-you-go"));
         stack.Children.Add(heading);
-        var ask = new TextBlock { Text = "What is the main reason you are quitting?", Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap };
+        var ask = new TextBlock { Text = L.T("shell.quit.what-is-the-main-reason-you"), Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap };
         ask.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         stack.Children.Add(ask);
 
@@ -87,11 +87,11 @@ internal sealed class QuitQuestionWindow : Window
         var footer = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition());
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var fine = new TextBlock { Text = "Sends only the answer you pick, or that you skipped. No text.", FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        var fine = new TextBlock { Text = L.T("shell.quit.sends-only-the-answer-you-pick"), FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         fine.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
-        var skip = new Button { Content = "Skip", Padding = new Thickness(2, 4, 2, 4), FocusVisualStyle = ring, VerticalAlignment = VerticalAlignment.Center };
+        var skip = new Button { Content = L.T("shell.quit.skip"), Padding = new Thickness(2, 4, 2, 4), FocusVisualStyle = ring, VerticalAlignment = VerticalAlignment.Center };
         skip.Style = (Style)FindResource(styled ? "TourLinkButton" : "LinkButton");
-        AutomationProperties.SetName(skip, "Skip");
+        AutomationProperties.SetName(skip, L.T("shell.quit.skip"));
         AutomationProperties.SetAutomationId(skip, "quit-reason-skip");
         skip.Click += (_, _) => Pick(QuitQuestion.Skipped);
         Grid.SetColumn(skip, 1);
@@ -100,8 +100,8 @@ internal sealed class QuitQuestionWindow : Window
         stack.Children.Add(footer);
         root.Children.Add(stack);
 
-        var close = new Button { Style = (Style)FindResource("IconButton"), Content = Glyphs.Close, ToolTip = "Close", HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0), FocusVisualStyle = ring };
-        AutomationProperties.SetName(close, "Close");
+        var close = new Button { Style = (Style)FindResource("IconButton"), Content = Glyphs.Close, ToolTip = L.T("shell.quit.close.tip"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0), FocusVisualStyle = ring };
+        AutomationProperties.SetName(close, L.T("shell.quit.close"));
         AutomationProperties.SetAutomationId(close, "quit-reason-close");
         close.Click += (_, _) => Leave();
         root.Children.Add(close);
@@ -130,17 +130,17 @@ internal sealed class QuitQuestionWindow : Window
         if (_done || _missingStep) return;
         _missingStep = true;
         _stack.Children.Clear();
-        var heading = new TextBlock { Text = "What's missing?", FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 28, 0) };
-        AutomationProperties.SetName(heading, "What's missing?");
+        var heading = new TextBlock { Text = L.T("shell.quit.whats-missing"), FontSize = 20, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 28, 0) };
+        AutomationProperties.SetName(heading, L.T("shell.quit.whats-missing"));
         _stack.Children.Add(heading);
-        var ask = new TextBlock { Text = "What did you need QNotch to do?", Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap };
+        var ask = new TextBlock { Text = L.T("shell.quit.what-did-you-need-qnotch-to"), Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap };
         ask.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         _stack.Children.Add(ask);
 
         var box = new TextBox { MaxLength = QuitQuestion.MissingMaxLength, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, AcceptsTab = false, VerticalContentAlignment = VerticalAlignment.Top };
         // Three lines tall from the font's line height, so the box never grows as the user types.
         box.Height = Math.Ceiling(FontSize * FontFamily.LineSpacing * 3) + 6 + 6 + 2;
-        AutomationProperties.SetName(box, "What did you need QNotch to do?");
+        AutomationProperties.SetName(box, L.T("shell.quit.what-did-you-need-qnotch-to"));
         AutomationProperties.SetAutomationId(box, "quit-reason-missing-text");
         _stack.Children.Add(box);
 
@@ -148,16 +148,16 @@ internal sealed class QuitQuestionWindow : Window
         footer.ColumnDefinitions.Add(new ColumnDefinition());
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var fine = new TextBlock { Text = "Sends what you type with your answer. Leave out anything personal.", FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        var fine = new TextBlock { Text = L.T("shell.quit.sends-what-you-type-with-your"), FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         fine.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
-        var skip = new Button { Content = "Skip", Padding = new Thickness(2, 4, 2, 4), FocusVisualStyle = _ring, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        var skip = new Button { Content = L.T("shell.quit.skip"), Padding = new Thickness(2, 4, 2, 4), FocusVisualStyle = _ring, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         skip.Style = (Style)FindResource(_styled ? "TourLinkButton" : "LinkButton");
-        AutomationProperties.SetName(skip, "Skip");
+        AutomationProperties.SetName(skip, L.T("shell.quit.skip"));
         AutomationProperties.SetAutomationId(skip, "quit-reason-missing-skip");
         skip.Click += (_, _) => Pick(QuitQuestion.MissingFeature);
-        var send = new Button { Content = "Send", Padding = new Thickness(16, 7, 16, 7), FocusVisualStyle = _ring, VerticalAlignment = VerticalAlignment.Center, IsDefault = true, IsEnabled = false };
+        var send = new Button { Content = L.T("shell.quit.send"), Padding = new Thickness(16, 7, 16, 7), FocusVisualStyle = _ring, VerticalAlignment = VerticalAlignment.Center, IsDefault = true, IsEnabled = false };
         send.Style = (Style)FindResource(_styled ? "TourAccentButton" : "AccentButton");
-        AutomationProperties.SetName(send, "Send");
+        AutomationProperties.SetName(send, L.T("shell.quit.send"));
         AutomationProperties.SetAutomationId(send, "quit-reason-missing-send");
         send.Click += (_, _) => { if (QuitQuestion.CleanMissing(box.Text) is not null) Pick(QuitQuestion.MissingFeature, box.Text); };
         box.TextChanged += (_, _) => send.IsEnabled = QuitQuestion.CleanMissing(box.Text) is not null;

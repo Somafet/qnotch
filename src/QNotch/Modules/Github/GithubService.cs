@@ -97,7 +97,7 @@ internal sealed class GithubService
         {
             Log.Warn("GitHub refresh failed", ex);
             _timer.Change(RetryAfterError, Timeout.InfiniteTimeSpan);
-            _ctx.Bus.Run(() => Fail(L.T("Something went wrong. See the log."), false));
+            _ctx.Bus.Run(() => Fail(L.T("github.something-went-wrong-see-the-log"), false));
         }
         finally
         {
@@ -112,7 +112,7 @@ internal sealed class GithubService
         try
         {
             var data = await QueryAsync(token, "query { viewer { login } }");
-            return (true, L.F("Connected as @{0}.", data.GetProperty("viewer").GetProperty("login").GetString()));
+            return (true, L.T("github.connected-as", data.GetProperty("viewer").GetProperty("login").GetString()));
         }
         catch (GithubException ex) { return (false, ex.Message); }
     }
@@ -159,9 +159,9 @@ internal sealed class GithubService
         else _s.GithubGraph.FetchedUtc = d.FetchedUtc;
         var shown = _s.GithubGraph;
         _s.GithubLogin = shown.Login;
-        _s.GithubTotalText = shown.Total == 1 ? L.T("1 contribution") : L.F("{0:N0} contributions", shown.Total);
+        _s.GithubTotalText = L.P("github.contributions", shown.Total, shown.Total.ToString("N0", UiCulture.Value));
         var streak = shown.Streak();
-        _s.GithubStreakText = streak == 1 ? L.T("1 day streak") : streak > 1 ? L.F("{0} day streak", streak) : L.T("No active streak");
+        _s.GithubStreakText = streak > 0 ? L.P("github.day-streak", streak) : L.T("github.no-active-streak");
         _s.GithubStale = stale;
         _s.GithubMessage = message;
         _s.GithubUpdatedText = UpdatedText(shown, stale);
@@ -173,7 +173,7 @@ internal sealed class GithubService
         if (_s.GithubGraph is { } d)
         {
             _s.GithubStale = true;
-            _s.GithubMessage = offline ? L.T("Offline, showing saved activity.") : L.F("Could not refresh: {0}", message);
+            _s.GithubMessage = offline ? L.T("github.offline-showing-saved-activity") : L.T("github.could-not-refresh", message);
             _s.GithubUpdatedText = UpdatedText(d, true);
             _s.GithubStatus = GithubStatus.Ready;
         }
@@ -188,8 +188,8 @@ internal sealed class GithubService
     {
         var age = DateTime.UtcNow - d.FetchedUtc;
         if (stale)
-            return age.TotalMinutes < 1 ? L.T("Saved just now") : age.TotalHours < 1 ? L.F("Saved {0} min ago", (int)age.TotalMinutes) : age.TotalDays < 1 ? L.F("Saved {0} h ago", (int)age.TotalHours) : L.F("Saved {0} d ago", (int)age.TotalDays);
-        return age.TotalMinutes < 1 ? L.T("Updated just now") : age.TotalHours < 1 ? L.F("Updated {0} min ago", (int)age.TotalMinutes) : age.TotalDays < 1 ? L.F("Updated {0} h ago", (int)age.TotalHours) : L.F("Updated {0} d ago", (int)age.TotalDays);
+            return age.TotalMinutes < 1 ? L.T("github.saved-just-now") : age.TotalHours < 1 ? L.T("github.saved-min-ago", (int)age.TotalMinutes) : age.TotalDays < 1 ? L.T("github.saved-h-ago", (int)age.TotalHours) : L.T("github.saved-d-ago", (int)age.TotalDays);
+        return age.TotalMinutes < 1 ? L.T("github.updated-just-now") : age.TotalHours < 1 ? L.T("github.updated-min-ago", (int)age.TotalMinutes) : age.TotalDays < 1 ? L.T("github.updated-h-ago", (int)age.TotalHours) : L.T("github.updated-d-ago", (int)age.TotalDays);
     }
 
     // ---------- thread pool ----------
@@ -228,18 +228,18 @@ internal sealed class GithubService
         {
             using var resp = await http.SendAsync(req);
             var body = await resp.Content.ReadAsStringAsync();
-            if (resp.StatusCode == HttpStatusCode.Unauthorized) throw new GithubException(L.T("GitHub rejected the token. Check it in Settings."), false);
-            if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) throw new GithubException(L.T("GitHub refused the request (rate limit or missing permission)."), false);
-            if (!resp.IsSuccessStatusCode) throw new GithubException(L.F("GitHub returned {0}.", (int)resp.StatusCode), false);
+            if (resp.StatusCode == HttpStatusCode.Unauthorized) throw new GithubException(L.T("github.github-rejected-the-token-check-it"), false);
+            if (resp.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests) throw new GithubException(L.T("github.github-refused-the-request-rate-limit"), false);
+            if (!resp.IsSuccessStatusCode) throw new GithubException(L.T("github.github-returned", (int)resp.StatusCode), false);
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
             if (root.TryGetProperty("errors", out var errors) && errors.GetArrayLength() > 0)
-                throw new GithubException(errors[0].TryGetProperty("message", out var m) ? m.GetString() ?? L.T("GitHub returned an error.") : L.T("GitHub returned an error."), false);
+                throw new GithubException(errors[0].TryGetProperty("message", out var m) ? m.GetString() ?? L.T("github.github-returned-an-error") : L.T("github.github-returned-an-error"), false);
             return root.GetProperty("data").Clone();
         }
-        catch (HttpRequestException) { throw new GithubException(L.T("No connection to GitHub."), true); }
-        catch (TaskCanceledException) { throw new GithubException(L.T("GitHub did not respond in time."), true); }
-        catch (JsonException) { throw new GithubException(L.T("GitHub sent an unexpected response."), false); }
+        catch (HttpRequestException) { throw new GithubException(L.T("github.no-connection-to-github"), true); }
+        catch (TaskCanceledException) { throw new GithubException(L.T("github.github-did-not-respond-in-time"), true); }
+        catch (JsonException) { throw new GithubException(L.T("github.github-sent-an-unexpected-response"), false); }
     }
 
     static GithubData? ReadCache()

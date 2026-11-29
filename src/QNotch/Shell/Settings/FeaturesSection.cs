@@ -13,8 +13,8 @@ public static class FeaturesSection
     public static FrameworkElement Create(GeneralSettings gs, SettingsStore store, IReadOnlyList<ModuleInfo> modules,
         IReadOnlySet<string> bootDisabled, Action restart, CardLayout layout, Registry<TabDescriptor> tabs, Registry<SegmentDescriptor> segments)
     {
-        var page = UiKit.Page(L.T("Features"));
-        page.Children.Add(UiKit.SettingsIntro(L.T("Choose what runs and where it appears. Placement applies immediately. Turning a feature on or off requires a restart.")));
+        var page = UiKit.Page(L.T("settings.features.title"));
+        page.Children.Add(UiKit.SettingsIntro(L.T("settings.features.choose-what-runs-and-where-it")));
         var presentation = store.Get<WindowsPresentationSettings>("windows-presentation");
 
         var bar = RestartBar(restart);
@@ -37,7 +37,7 @@ public static class FeaturesSection
                 Sync();
             });
             AutomationProperties.SetAutomationId(toggle, "feature-" + id);
-            AutomationProperties.SetName(toggle, L.F("Enable {0}", L.T(info.Title)));
+            AutomationProperties.SetName(toggle, L.T("settings.features.enable", L.T(info.Title)));
             var rows = new List<FrameworkElement> { FeatureHeader(info, toggle) };
             void Choice(string key, string title, string hint, bool value, Action<bool> set)
             {
@@ -52,23 +52,23 @@ public static class FeaturesSection
             }
             var cards = layout.Ordered.Where(c => layout.OwnerOf(c.Id) == id).ToList();
             foreach (var card in cards)
-                Choice("card-" + card.Id, cards.Count == 1 ? L.T("Show on Home") : L.F("Show {0} on Home", card.Title), L.T("Keep the feature running while its card is hidden. Hidden cards keep their saved order."), layout.IsVisible(card.Id), v => layout.SetVisible(card.Id, v));
+                Choice("card-" + card.Id, cards.Count == 1 ? L.T("settings.features.show-on-home") : L.T("settings.features.show-card-on-home", card.Title), L.T("settings.features.keep-the-feature-running-while-its"), layout.IsVisible(card.Id), v => layout.SetVisible(card.Id, v));
             foreach (var tab in tabs.Items.Where(t => tabs.OwnerOf(t.Id) == id))
-                Choice("tab-" + tab.Id, L.T("Show as a tab"), L.T("Hidden tabs cannot be opened by search, shortcuts or cards."), presentation.TabVisible(tab.Id), v => presentation.SetTab(tab.Id, v));
+                Choice("tab-" + tab.Id, L.T("settings.features.show-as-a-tab"), L.T("settings.features.hidden-tabs-cannot-be-opened-by"), presentation.TabVisible(tab.Id), v => presentation.SetTab(tab.Id, v));
             var notch = segments.Items.Where(s => segments.OwnerOf(s.Id) == id && s.Slot != SegmentSlot.GameBar).ToList();
             if (notch.Count > 0)
-                Choice("notch-" + id, L.T("Show in the notch"), L.T("Pill and glance indicators. Game bar choices stay in Settings, Game mode."),
+                Choice("notch-" + id, L.T("settings.features.show-in-the-notch"), L.T("settings.features.pill-and-glance-indicators-game-bar"),
                     notch.Any(s => s.Presented?.Invoke() ?? presentation.SegmentVisible(s.Id)), v =>
                     {
                         foreach (var segment in notch) segment.SetPresented?.Invoke(v);
                         presentation.SetSegments(notch.Where(s => s.SetPresented is null).Select(s => s.Id), v);
                     });
-            var group = UiKit.SettingsGroup(rows, footer: bootDisabled.Contains(id) ? L.T("Off. Enable and restart to choose where it appears. Your placement choices are kept.") : null);
+            var group = UiKit.SettingsGroup(rows, footer: bootDisabled.Contains(id) ? L.T("settings.features.off-enable-and-restart-to-choose") : null);
             AutomationProperties.SetAutomationId(group, "feature-group-" + id);
             // Keep restart reachable next to the changed feature, even far down this page.
-            var apply = new Button { Content = L.T("Restart now"), Style = (Style)Application.Current.FindResource("LinkButton") };
+            var apply = new Button { Content = L.T("settings.features.restart-now"), Style = (Style)Application.Current.FindResource("LinkButton") };
             AutomationProperties.SetAutomationId(apply, "feature-restart-" + id);
-            AutomationProperties.SetName(apply, L.F("Restart to apply {0}", L.T(info.Title)));
+            AutomationProperties.SetName(apply, L.T("settings.features.restart-to-apply", L.T(info.Title)));
             apply.Click += (_, _) => { QNotch.Core.Analytics.Track("settings", "setup_apply", "ui"); restart(); };
             var pending = UiKit.SettingsRow("", null, apply);
             pending.Margin = new Thickness(4, 8, 4, 0);
@@ -79,7 +79,7 @@ public static class FeaturesSection
             {
                 var changed = info.IsEnabled(gs) == bootDisabled.Contains(id);
                 pending.Visibility = changed ? Visibility.Visible : Visibility.Collapsed;
-                status.Text = info.IsEnabled(gs) ? L.T("Will turn on after restart.") : L.T("Will turn off after restart.");
+                status.Text = info.IsEnabled(gs) ? L.T("settings.features.will-turn-on-after-restart") : L.T("settings.features.will-turn-off-after-restart");
             });
             group.Children.Add(pending);
             page.Children.Add(group);
@@ -112,8 +112,8 @@ public static class FeaturesSection
 
     static Border RestartBar(Action restart)
     {
-        var text = new TextBlock { Text = L.T("Feature changes are ready to apply."), TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-        var button = new Button { Content = L.T("Restart now"), Style = (Style)Application.Current.FindResource("AccentButton"), Margin = new Thickness(16, 0, 0, 0) };
+        var text = new TextBlock { Text = L.T("settings.features.feature-changes-are-ready-to-apply"), TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Content = L.T("settings.features.restart-now"), Style = (Style)Application.Current.FindResource("AccentButton"), Margin = new Thickness(16, 0, 0, 0) };
         button.Click += (_, _) => restart();
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition());

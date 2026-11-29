@@ -101,7 +101,7 @@ internal sealed class TourWindow : Window
         _c = choices; _gs = gs; _store = store; _keys = keys; _modules = modules; _openSettings = openSettings;
         _setup = new SetupContext { Settings = store, Shortcuts = keys };
 
-        Title = L.T("Welcome to QNotch");
+        Title = L.T("tour.welcome-to-qnotch");
         // Always dark, like the notch at night: the dark palette overrides the app's for everything in this window.
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Theme/Theme.Dark.xaml") });
         // Buttons with hover fades and a press squash, only when motion is on (the shared styles otherwise).
@@ -134,7 +134,7 @@ internal sealed class TourWindow : Window
         _stage = new Grid { ClipToBounds = true };
         _root.Children.Add(_stage);
 
-        var close = new Button { Style = (Style)FindResource("IconButton"), Content = Glyphs.Close, ToolTip = L.T("Close"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0), FocusVisualStyle = _ring };
+        var close = new Button { Style = (Style)FindResource("IconButton"), Content = Glyphs.Close, ToolTip = L.T("tour.close.tip"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0), FocusVisualStyle = _ring };
         close.Click += (_, _) => Close();
         _root.Children.Add(close);
 
@@ -146,7 +146,7 @@ internal sealed class TourWindow : Window
         _dots.Children.Add(_dotRow);
         _dots.Children.Add(_dotPill);
         _skip = new Button { Style = ButtonStyle("LinkButton"), Margin = new Thickness(0, 0, 18, 0), FocusVisualStyle = _ring, Padding = new Thickness(2, 4, 2, 4) };
-        _back = new Button { Content = L.T("Back"), Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0), FocusVisualStyle = _ring };
+        _back = new Button { Content = L.T("tour.back"), Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, 8, 0), FocusVisualStyle = _ring };
         if (_styled) _back.Style = (Style)FindResource("TourButton");
         _primaryText = new TextBlock();
         _primary = new Button { Style = ButtonStyle("AccentButton"), Padding = new Thickness(20, 7, 20, 7), MinWidth = 116, FocusVisualStyle = _ring, Content = _primaryText };
@@ -233,7 +233,7 @@ internal sealed class TourWindow : Window
         var rest = _modules.Where(m => !named.Contains(m.Id)).ToList();
         if (rest.Count > 0)
         {
-            if (groups.Count == 0) groups.Add((L.T("Features"), rest));
+            if (groups.Count == 0) groups.Add((L.T("tour.features"), rest));
             else groups[^1].Modules.AddRange(rest);
         }
         return groups.Where(g => g.Modules.Count > 0).ToList();
@@ -254,8 +254,8 @@ internal sealed class TourWindow : Window
         if (old is not null) Leave(old, fwd);
 
         _back.Visibility = index == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _skip.Content = id == "welcome" ? L.T("Skip setup") : L.T("Skip");
-        PrimaryLabel(id switch { "welcome" => L.T("Get started"), "finish" => L.T("Open QNotch"), _ => L.T("Continue") });
+        _skip.Content = id == "welcome" ? L.T("tour.skip-setup") : L.T("tour.skip");
+        PrimaryLabel(id switch { "welcome" => L.T("tour.get-started"), "finish" => L.T("tour.open-qnotch"), _ => L.T("tour.continue") });
         Dots();
 
         // The first step enters with the window (Entrance); later ones right away.
@@ -438,7 +438,7 @@ internal sealed class TourWindow : Window
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, stretch);
         }
         else move.X = to;
-        AutomationProperties.SetName(_dots, L.F("Step {0} of {1}", _index + 1, _steps.Count));
+        AutomationProperties.SetName(_dots, L.T("tour.step-of", _index + 1, _steps.Count));
     }
 
     // ---------- step views ----------
@@ -448,12 +448,12 @@ internal sealed class TourWindow : Window
     {
         var (heroHeight, hero, title, subtitle, content) = id switch
         {
-            "welcome" => (262.0, WelcomeHero(), L.T("Welcome to QNotch"), L.T("Everything you glance at, in the notch at the top of your screen."), (FrameworkElement?)null),
-            "open" => (226.0, OpenHero(), L.T("Open it from anywhere"), L.T("Hover the notch, or press your shortcut."), OpenContent()),
-            "features" => (380.0, FeaturesHero(), L.T("Pick your features"),
-                _c.FeaturesEditable ? L.T("You can change these any time in Settings, Features.") : L.T("A change applies after a restart."), FeaturesContent()),
-            "connect" => (138.0, ConnectHero(), L.T("Connect your accounts"), L.T("Optional. Everything else works without them."), ConnectContent()),
-            _ => (136.0, FinishHero(), L.T("Final touches"), L.T("A few last choices. Settings has everything else."), FinishContent()),
+            "welcome" => (262.0, WelcomeHero(), L.T("tour.welcome-to-qnotch"), L.T("tour.everything-you-glance-at-in-the"), (FrameworkElement?)null),
+            "open" => (226.0, OpenHero(), L.T("tour.open-it-from-anywhere"), L.T("tour.hover-the-notch-or-press-your"), OpenContent()),
+            "features" => (380.0, FeaturesHero(), L.T("tour.pick-your-features"),
+                _c.FeaturesEditable ? L.T("tour.you-can-change-these-any-time") : L.T("tour.a-change-applies-after-a-restart"), FeaturesContent()),
+            "connect" => (138.0, ConnectHero(), L.T("tour.connect-your-accounts"), L.T("tour.optional-everything-else-works-without-them"), ConnectContent()),
+            _ => (136.0, FinishHero(), L.T("tour.final-touches"), L.T("tour.a-few-last-choices-settings-has"), FinishContent()),
         };
         var g = new Grid();
         g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(heroHeight) });
@@ -560,7 +560,7 @@ internal sealed class TourWindow : Window
         s.Children.Add(pointer);
 
         var keys = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 84, 0, 0) };
-        var or = TourArt.Text(L.T("or press"), 11.5, "TextTertiaryBrush");
+        var or = TourArt.Text(L.T("tour.or-press"), 11.5, "TextTertiaryBrush");
         or.HorizontalAlignment = HorizontalAlignment.Center;
         or.Margin = new Thickness(0, 0, 0, 12);
         keys.Children.Add(or);
@@ -624,15 +624,15 @@ internal sealed class TourWindow : Window
         {
             var g = Toggle?.Gesture ?? "";
             var (text, brush) = _note.Length > 0 ? (_note, "DangerBrush")
-                : _recording ? (L.T("Press the new shortcut. Esc cancels, Backspace turns it off."), "TextSecondaryBrush")
-                : _tried ? (L.T("That's it"), "SuccessBrush")
-                : g.Length == 0 ? (L.T("The shortcut is off. Hovering the notch still works."), "TextSecondaryBrush")
-                : (L.F("Try it now: press {0}.", g), "TextSecondaryBrush");
+                : _recording ? (L.T("tour.press-the-new-shortcut-esc-cancels"), "TextSecondaryBrush")
+                : _tried ? (L.T("tour.thats-it"), "SuccessBrush")
+                : g.Length == 0 ? (L.T("tour.the-shortcut-is-off-hovering-the"), "TextSecondaryBrush")
+                : (L.T("tour.try-it-now-press", g), "TextSecondaryBrush");
             _tryText.Text = text;
             _tryText.SetResourceReference(TextBlock.ForegroundProperty, brush);
             ((FrameworkElement)_tryText.Tag).Visibility = _tried && !_recording && _note.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
-        if (_change is not null) _change.Content = _recording ? L.T("Cancel") : L.T("Change");
+        if (_change is not null) _change.Content = _recording ? L.T("tour.cancel") : L.T("tour.change");
     }
 
     static FrameworkElement Recording()
@@ -640,7 +640,7 @@ internal sealed class TourWindow : Window
         var b = new Border { CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1.5), Padding = new Thickness(22, 0, 22, 0), Height = 48 };
         b.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
         b.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
-        b.Child = TourArt.Text(L.T("Press the new shortcut"), 15, "TextPrimaryBrush", FontWeights.SemiBold);
+        b.Child = TourArt.Text(L.T("tour.press-the-new-shortcut"), 15, "TextPrimaryBrush", FontWeights.SemiBold);
         return b;
     }
 
@@ -654,8 +654,8 @@ internal sealed class TourWindow : Window
         AutomationProperties.SetLiveSetting(_tryText, AutomationLiveSetting.Polite);
         row.Children.Add(check);
         row.Children.Add(_tryText);
-        _change = new Button { Content = L.T("Change"), Margin = new Thickness(16, 0, 0, 0), Padding = new Thickness(14, 5, 14, 5) };
-        AutomationProperties.SetName(_change, L.T("Change the shortcut"));
+        _change = new Button { Content = L.T("tour.change"), Margin = new Thickness(16, 0, 0, 0), Padding = new Thickness(14, 5, 14, 5) };
+        AutomationProperties.SetName(_change, L.T("tour.change-the-shortcut"));
         _change.Click += (_, _) => { if (_recording) StopRecording(); else StartRecording(); };
         row.Children.Add(_change);
         Caps();
@@ -691,14 +691,14 @@ internal sealed class TourWindow : Window
             {
                 case HotkeysSection.Chord.Incomplete: return;
                 case HotkeysSection.Chord.Cancel: StopRecording(); return;
-                case HotkeysSection.Chord.NeedsModifier: _note = L.T("Add Ctrl or Alt."); Caps(); _note = ""; return;
-                case HotkeysSection.Chord.Unsupported: _note = L.T("That key is not supported."); Caps(); _note = ""; return;
+                case HotkeysSection.Chord.NeedsModifier: _note = L.T("tour.add-ctrl-or-alt"); Caps(); _note = ""; return;
+                case HotkeysSection.Chord.Unsupported: _note = L.T("tour.that-key-is-not-supported"); Caps(); _note = ""; return;
             }
             var s = Toggle!;
             var other = _keys.Set(s, chord == HotkeysSection.Chord.Clear ? "" : gesture);
             _recording = false;
             _tried = false;
-            _note = other is not null ? L.F("Used by {0}.", other.Title) : TakenNote(s);
+            _note = other is not null ? L.T("tour.used-by", other.Title) : TakenNote(s);
             Caps();
             _note = "";
             StartCapsLoop(1200);
@@ -728,7 +728,7 @@ internal sealed class TourWindow : Window
         _keys.Suspended = false;
         var taken = s.Taken;
         _keys.Suspended = IsActive;
-        return taken ? L.T("Taken by another app. Pick another one.") : "";
+        return taken ? L.T("tour.taken-by-another-app-pick-another") : "";
     }
 
     static bool Same(string a, string b) =>
@@ -778,7 +778,7 @@ internal sealed class TourWindow : Window
         if (_c.FeaturesEditable)
         {
             var all = new Button { Style = ButtonStyle("LinkButton"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(2, 0, 2, 0) };
-            void Label() => all.Content = modules.Any(m => _c.IsOn(m.Id)) ? L.T("Turn all off") : L.T("Turn all on");
+            void Label() => all.Content = modules.Any(m => _c.IsOn(m.Id)) ? L.T("tour.turn-all-off") : L.T("tour.turn-all-on");
             all.Click += (_, _) =>
             {
                 var on = !modules.Any(m => _c.IsOn(m.Id));
@@ -870,7 +870,7 @@ internal sealed class TourWindow : Window
         }
         else
         {
-            var state = TourArt.Text(on ? L.T("On") : L.T("Off"), 11, on ? "SuccessBrush" : "TextTertiaryBrush", FontWeights.SemiBold);
+            var state = TourArt.Text(on ? L.T("tour.on") : L.T("tour.off"), 11, on ? "SuccessBrush" : "TextTertiaryBrush", FontWeights.SemiBold);
             Grid.SetColumn(state, 1);
             g.Children.Add(state);
         }
@@ -887,7 +887,7 @@ internal sealed class TourWindow : Window
     FrameworkElement? FeaturesContent()
     {
         if (_c.FeaturesEditable || _openSettings is null) return null;
-        var link = new Button { Content = L.T("Change in Settings"), Style = ButtonStyle("LinkButton"), FontSize = 13 };
+        var link = new Button { Content = L.T("tour.change-in-settings"), Style = ButtonStyle("LinkButton"), FontSize = 13 };
         link.Click += (_, _) => _openSettings("features");
         return link;
     }
@@ -959,7 +959,7 @@ internal sealed class TourWindow : Window
         tick.HorizontalAlignment = HorizontalAlignment.Center;
         tick.FontWeight = FontWeights.Bold;
         badge.Child = tick;
-        AutomationProperties.SetName(badge, L.T("Connected"));
+        AutomationProperties.SetName(badge, L.T("tour.connected"));
         var chipHost = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { chip, badge } };
 
         var text = new StackPanel { Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -1053,17 +1053,17 @@ internal sealed class TourWindow : Window
         var prefs = new StackPanel();
         if (!AppPackage.IsPackaged) // the Store package is updated by the Store
         {
-            prefs.Children.Add(Pref(L.T("Check for updates automatically"), L.T("Looks for a new release on GitHub every six hours."), _c.Updates, _c.SetUpdates, "finish-updates"));
+            prefs.Children.Add(Pref(L.T("tour.check-for-updates-automatically"), L.T("tour.looks-for-a-new-release-on"), _c.Updates, _c.SetUpdates, "finish-updates"));
             var sep = new Border { Height = 1, Margin = new Thickness(0, 10, 0, 10) };
             sep.SetResourceReference(Border.BackgroundProperty, "StrokeBrush");
             prefs.Children.Add(sep);
         }
-        prefs.Children.Add(Pref(L.T("Start with Windows"), L.T("Opens QNotch when you sign in."), _c.StartWithWindows, _c.SetStartWithWindows, "finish-autostart"));
+        prefs.Children.Add(Pref(L.T("tour.start-with-windows"), L.T("tour.opens-qnotch-when-you-sign-in"), _c.StartWithWindows, _c.SetStartWithWindows, "finish-autostart"));
         var left = Card(prefs);
         grid.Children.Add(left);
 
         var tips = new StackPanel();
-        var head = TourArt.Text(L.T("Tips"), 12, "TextSecondaryBrush", FontWeights.SemiBold);
+        var head = TourArt.Text(L.T("tour.tips"), 12, "TextSecondaryBrush", FontWeights.SemiBold);
         head.Margin = new Thickness(0, 0, 0, 6);
         AutomationProperties.SetHeadingLevel(head, AutomationHeadingLevel.Level2);
         tips.Children.Add(head);
@@ -1119,7 +1119,7 @@ internal sealed class TourWindow : Window
     /// <summary>Real gestures only: the tray (the shell's), then each enabled feature's own tip.</summary>
     List<string> Tips()
     {
-        var list = new List<string> { L.T("Right-click the tray icon for Settings and Game mode.") };
+        var list = new List<string> { L.T("tour.right-click-the-tray-icon-for") };
         foreach (var m in _modules)
         {
             if (m.Tip is null || !_c.IsOn(m.Id)) continue;

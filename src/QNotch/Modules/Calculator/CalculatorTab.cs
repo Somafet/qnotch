@@ -57,7 +57,7 @@ internal sealed class CalculatorTab : Grid, IPanelKeyboardInput
         {
             _failed = true;
             Log.Error("Calculator failed to open", ex);
-            Children.Add(Theme.Placeholder.Create(CalculatorModule.Icon, L.T("Calculator unavailable"), L.T("Your sheets were not changed. See the log for details.")));
+            Children.Add(Theme.Placeholder.Create(CalculatorModule.Icon, L.T("calculator.calculator-unavailable"), L.T("calculator.your-sheets-were-not-changed-see")));
         }
         finally { _loading = false; }
     }

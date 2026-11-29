@@ -17,6 +17,7 @@ Shared options:
 
 - `--data-dir <absolute path>` replaces the whole data root (settings, logs; on the Mac also the instance lock and the sockets). On Windows the single-instance mutex and the named pipes stay keyed on `QNOTCH_INSTANCE`, so a parallel test instance sets both. The existing variables keep working: `QNOTCH_DATA_DIR` (Windows) and `QNOTCH_MAC_DATA_DIR` (Mac). `--data-dir` wins when both are given.
 - `--only <pattern>` (snapshot and smoke-test): renders only views whose file name without `.png` matches. `*` matches any run of characters; separate several patterns with commas (`--only "tab-*,settings-general"`). The report still ends in `done`.
+- `--language <code>` (snapshot and smoke-test): renders in that [interface language](localization.md#diagnostics) and adds a `language: <code>` line to the report. Default: English, whatever the saved or system language is. Windows only for now.
 - `--appearance light|dark` (snapshot and smoke-test): forces the appearance for the run. Default: the system's. Windows keeps its legacy positional `light` argument as an alias.
 
 `--snapshot`, `--smoke-test` and `--measure` never take the single-instance lock, so they run next to a normal instance. Without `--data-dir` they use a fresh temporary data root and delete it on exit. They use demo data (a connected GitHub account, a chosen place, sample clipboard entries, sample files) and keep secrets in memory. They skip or complete every animation, so images show the settled state. Exit code 0 when the report ends in `done`, 1 otherwise.
@@ -53,6 +54,7 @@ done
 
 - `<view>: ok` for each written view, `check <name>: ok` for each smoke check, `check <name>: skip: <reason>` for a check the platform cannot run. Free-form `<key>: <value>` lines are allowed (`version`, `startup_seconds`).
 - With `--only`, the report has an `only: <patterns>` line.
+- With `--language`, the report has a `language: <code>` line.
 - Any `FAILED: …` line fails the run. The last line is `done` only when every view and check passed.
 
 `node scripts/check-snapshots.mjs <dir>` validates a snapshot or smoke directory on either platform: the report ends in `done` with no `FAILED` line, every PNG has an outline and every outline a PNG, file names follow the table above, the required views (`pill`, `tab-home`, `tab-home-edit`, at least one `settings-*` and every `onboarding-*` step) are present unless the report has an `only:` line, and every outline parses. Both CI jobs run it on their artifacts.

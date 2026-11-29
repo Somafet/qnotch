@@ -80,20 +80,20 @@ public sealed partial class ClipboardState : ObservableObject
     {
         int n = Entries.Count;
         HasUnpinned = Entries.Any(e => !e.Pinned);
-        CountText = n == 1 ? L.T("1 item") : L.F("{0} items", n);
+        CountText = L.P("clipboard.items", n);
         bool empty = n == 0 || View.IsEmpty;
         ShowUnavailable = !IsAvailable;
         ShowEmpty = IsAvailable && empty;
         ShowList = IsAvailable && !empty;
-        if (n == 0) { EmptyTitle = L.T("Nothing copied yet"); EmptyMessage = L.T("Text and images you copy will show up here."); }
+        if (n == 0) { EmptyTitle = L.T("clipboard.nothing-copied-yet"); EmptyMessage = L.T("clipboard.text-and-images-you-copy-will"); }
         else
         {
-            EmptyTitle = L.T("No matches");
+            EmptyTitle = L.T("clipboard.no-matches");
             EmptyMessage = Filter switch
             {
-                ClipFilter.Code => L.T("Code snippets you copy will show up here."),
-                ClipFilter.Images => L.T("Images you copy will show up here."),
-                _ => L.T("Text you copy will show up here."),
+                ClipFilter.Code => L.T("clipboard.code-snippets-you-copy-will-show"),
+                ClipFilter.Images => L.T("clipboard.images-you-copy-will-show-up"),
+                _ => L.T("clipboard.text-you-copy-will-show-up"),
             };
         }
     }

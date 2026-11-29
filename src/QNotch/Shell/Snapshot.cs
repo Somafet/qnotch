@@ -33,7 +33,7 @@ internal static partial class Snapshot
         exit(Finish(Path.Combine(dir, "snapshot.txt"), report, ok) ? 0 : 1);
     }
 
-    /// <summary>The report's first lines: <c>version</c>, <c>self-contained</c> and, with <c>--only</c>, <c>only</c>.</summary>
+    /// <summary>The report's first lines: <c>version</c>, <c>self-contained</c> and, with <c>--only</c> or <c>--language</c>, <c>only</c> and <c>language</c>.</summary>
     public static List<string> Begin(DiagnosticOptions options)
     {
         var asm = typeof(Snapshot).Assembly;
@@ -43,6 +43,7 @@ internal static partial class Snapshot
             "self-contained: " + (asm.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "QNotchSelfContained")?.Value ?? "false"),
         };
         if (options.Only.Count > 0) report.Add("only: " + string.Join(",", options.Only));
+        if (options.Language is not null) report.Add("language: " + L.Code);
         return report;
     }
 

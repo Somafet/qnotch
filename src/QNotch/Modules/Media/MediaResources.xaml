@@ -67,7 +67,7 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource MediaPlayFocus}"/>
         <Setter Property="local:MediaPress.Enabled" Value="True"/>
         <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
-        <Setter Property="ToolTip" Value="{core:T 'Play'}"/>
+        <Setter Property="ToolTip" Value="{core:T media.play}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -88,7 +88,7 @@
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsPlaying}" Value="True">
                 <Setter Property="Content" Value="&#xE769;"/>
-                <Setter Property="ToolTip" Value="{core:T 'Pause'}"/>
+                <Setter Property="ToolTip" Value="{core:T media.pause}"/>
             </DataTrigger>
         </Style.Triggers>
     </Style>

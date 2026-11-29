@@ -9,6 +9,9 @@ using QNotch.Shell.Settings;
 
 if (args.Contains("--analytics-idle-measure")) { AnalyticsChecks.Measure(); return 0; }
 
+// The checks compare English text: load the English catalog, as a diagnostics run does.
+QNotch.Core.L.Init(null, "en");
+
 var tests = new List<(string Name, Action Run)>
 {
     ("Consumer CLI contracts, synthetic quota/transcripts, bounded pipes and WPF-free clients", ConsumerChecks.Run),

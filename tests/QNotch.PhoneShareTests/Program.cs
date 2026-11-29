@@ -247,7 +247,7 @@ await Test("receives uploads under safe, unique names and nothing partial", () =
             await WaitFor(() => File.Exists(Path.Combine(inbox, "half.jpg.part")));
         }
         await WaitFor(() => ev.Rows.Values.Any(t => t is { Name: "half.jpg", Result: not null }));
-        Assert(ev.Rows.Values.Single(t => t.Name == "half.jpg").Result == "failed: Cancelled on the phone");
+        Assert(ev.Rows.Values.Single(t => t.Name == "half.jpg").Result == "failed: filetray.phone.cancelled-on-the-phone");
         Assert(!File.Exists(Path.Combine(inbox, "half.jpg")) && !File.Exists(Path.Combine(inbox, "half.jpg.part")));
 
         var done = ev.Rows.Values.Where(t => t.Result == "done").ToList();
@@ -282,7 +282,7 @@ await Test("stop cancels transfers, deletes partial uploads and closes the port"
     session.Stop(waitMs: 2000);
     await ev.Settled();
     Assert(!File.Exists(Path.Combine(inbox, "photo.jpg.part")) && !File.Exists(Path.Combine(inbox, "photo.jpg")));
-    Assert(ev.Rows.Values.All(t => t.Result == "failed: Stopped"));
+    Assert(ev.Rows.Values.All(t => t.Result == "failed: filetray.phone.stopped"));
     Assert(ev.Rows.Count == 2);
     using var after = new TcpClient();
     Assert(await Refused(() => after.ConnectAsync(IPAddress.Loopback, port)));
@@ -387,7 +387,7 @@ sealed class Recorder : IPhoneShareEvents
     public int Begin(string name, bool upload, long total) { var id = Interlocked.Increment(ref _id); Rows[id] = new Row(name, upload); return id; }
     public void Progress(int id, int percent) => Rows[id].Percent = percent;
     public void Done(int id, string? savedPath) { Rows[id].Saved = savedPath; Rows[id].Result = "done"; }
-    public void Failed(int id, string reason) => Rows[id].Result = "failed: " + reason;
+    public void Failed(int id, string reason) => Rows[id].Result = "failed: " + reason; // the reason is a text id (spec/localization.md)
     /// <summary>Every started transfer has finished one way or the other.</summary>
     public Task Settled() => WaitForAll(() => Rows.Values.All(r => r.Result is not null));
 

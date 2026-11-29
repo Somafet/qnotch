@@ -13,6 +13,8 @@ using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Core.Updates;
 
+// The checks compare English text: load the English catalog, as a diagnostics run does.
+QNotch.Core.L.Init(null, "en");
 var settingsDirectory = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "QNotch updater preferences " + Guid.NewGuid().ToString("N")));
 Environment.SetEnvironmentVariable("QNOTCH_DATA_DIR", settingsDirectory);
 var current = new Version(0, 4, 0, 0);

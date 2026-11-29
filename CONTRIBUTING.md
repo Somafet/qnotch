@@ -15,6 +15,7 @@ Bug reports, fixes, documentation, and extensions are welcome. One repository ho
 - `src/QNotch.Mac/`: native Swift/AppKit shell, platform-local contracts, countdown module, and XCTest regressions.
 - `website/`: static Astro landing page and interactive Windows demo.
 - `scripts/`, `tests/repository/`, and `.github/`: cross-platform repository checks and publishing policy.
+- `locales/`: the interface text of both apps and its translations ([Interface language](spec/localization.md)). Corrections from native speakers are welcome as changes to this folder alone; `npm test` checks them.
 - `spec/` and `tests/fixtures/`: shared behavior and concrete compatibility examples. Avoid speculative shared runtime code.
 - `docs/windows/` and `docs/macos/`: platform guides. [ARCHITECTURE.md](ARCHITECTURE.md) retains the Windows module contract and existing anchors.
 
@@ -76,7 +77,7 @@ For release or shared-protocol changes, also run affected Windows regressions. I
 
 CI's required check remains named `build`. It aggregates `changes`, `windows`, `macos`, `repository`, and `website`, and rejects failed or cancelled dependencies. The Mac job builds the real unsigned app, runs regressions, and validates the native UI.
 
-On pull requests, the `changes` job runs [scripts/ci-platforms.mjs](scripts/ci-platforms.mjs) on the changed files and skips a platform job the change cannot affect. Mac work is under `src/QNotch.Mac/`, `scripts/macos/` and `docs/macos/`. Windows work is under `src/QNotch/`, `tests/QNotch.*/`, `docs/windows/` and `QNotch.sln`, except the weather icons the Mac build bundles. The website, other guides and top-level Markdown run neither platform job. Everything else runs both, including `.github/`, other `scripts/`, `spec/`, `tests/fixtures/`, `tests/repository/`, and any new path. `build` accepts a skipped platform job only when `changes` chose to skip it. Pushes to `main` run every job. Do not add trigger-level `paths` filters to CI: a job they skip would never report to `build`.
+On pull requests, the `changes` job runs [scripts/ci-platforms.mjs](scripts/ci-platforms.mjs) on the changed files and skips a platform job the change cannot affect. Mac work is under `src/QNotch.Mac/`, `scripts/macos/`, `docs/macos/` and `locales/macos/`. Windows work is under `src/QNotch/`, `tests/QNotch.*/`, `docs/windows/`, `locales/windows/` and `QNotch.sln`, except the weather icons the Mac build bundles. The website, other guides and top-level Markdown run neither platform job. Everything else runs both, including `.github/`, other `scripts/`, `spec/`, `tests/fixtures/`, `tests/repository/`, and any new path. `build` accepts a skipped platform job only when `changes` chose to skip it. Pushes to `main` run every job. Do not add trigger-level `paths` filters to CI: a job they skip would never report to `build`.
 
 ## Extensions and platform boundaries
 

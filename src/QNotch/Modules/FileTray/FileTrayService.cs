@@ -52,7 +52,7 @@ public sealed class FileTrayService
         while (_s.Items.Count > MaxItems) _s.Items.RemoveAt(_s.Items.Count - 1);
         Commit();
         Enqueue(added);
-        SetStatus(added.Count == 1 ? L.F("Added {0}", added[0].Name) : L.F("Added {0} items", added.Count));
+        SetStatus(added.Count == 1 ? L.T("filetray.added", added[0].Name) : L.P("filetray.added-items", added.Count));
     }
 
     public void Remove(TrayItem item)
@@ -65,7 +65,7 @@ public sealed class FileTrayService
         if (_s.Items.Count == 0) return;
         _s.Items.Clear();
         Commit();
-        SetStatus(L.T("Tray cleared. Your files were not touched."));
+        SetStatus(L.T("filetray.tray-cleared-your-files-were-not"));
     }
 
     /// <summary>Re-check existence and size of every item (panel opened).</summary>
@@ -84,8 +84,8 @@ public sealed class FileTrayService
         var missing = _s.Items.Count(i => i.IsMissing);
         _s.Count = n;
         _s.IsEmpty = n == 0;
-        _s.CountText = n == 0 ? L.T("No files") : n == 1 ? L.T("1 file") : L.F("{0} files", n);
-        _s.MissingText = missing > 0 ? L.F("{0} missing", missing) : "";
+        _s.CountText = n == 0 ? L.T("filetray.no-files") : L.P("filetray.files", n);
+        _s.MissingText = missing > 0 ? L.P("filetray.missing-count", missing) : "";
         var recent = _s.Items.Take(RecentCount).ToList();
         if (!recent.SequenceEqual(_s.Recent))
         {
@@ -145,7 +145,7 @@ public sealed class FileTrayService
         var p = it.Path;
         var isDir = Directory.Exists(p);
         var exists = isDir || File.Exists(p);
-        var size = !exists ? L.T("Missing") : isDir ? L.T("Folder") : FormatSize(new FileInfo(p).Length);
+        var size = !exists ? L.T("filetray.missing") : isDir ? L.T("filetray.folder") : FormatSize(new FileInfo(p).Length);
         var thumb = exists && it.Thumbnail is null ? ShellThumbnails.Get(p, ThumbSize) : null;
         _ctx.Bus.Run(() =>
         {
@@ -168,10 +168,10 @@ public sealed class FileTrayService
 
     // ---------- actions (file work off the UI thread) ----------
 
-    public void Open(TrayItem it) { QNotch.Core.Analytics.Track("files", "open", "ui");  Launch(new ProcessStartInfo(it.Path) { UseShellExecute = true }, $"open {it.Name}", L.F("Could not open {0}", it.Name)); }
+    public void Open(TrayItem it) { QNotch.Core.Analytics.Track("files", "open", "ui");  Launch(new ProcessStartInfo(it.Path) { UseShellExecute = true }, $"open {it.Name}", L.T("filetray.could-not-open", it.Name)); }
 
     public void Reveal(TrayItem it) { QNotch.Core.Analytics.Track("files", "reveal", "ui");
-        Launch(new ProcessStartInfo("explorer.exe") { Arguments = $"/select,\"{it.Path}\"" }, $"show {it.Name}", L.F("Could not show {0}", it.Name)); }
+        Launch(new ProcessStartInfo("explorer.exe") { Arguments = $"/select,\"{it.Path}\"" }, $"show {it.Name}", L.T("filetray.could-not-show", it.Name)); }
 
     void Launch(ProcessStartInfo psi, string what, string error) => Task.Run(() =>
     {
@@ -187,8 +187,8 @@ public sealed class FileTrayService
     public void Export(IReadOnlyList<TrayItem> items, string folder)
     {
         var paths = items.Where(i => !i.IsMissing).Select(i => i.Path).ToArray();
-        if (paths.Length == 0) { SetStatus(L.T("Nothing to export: the files are missing")); return; }
-        SetStatus(L.T("Exporting..."));
+        if (paths.Length == 0) { SetStatus(L.T("filetray.nothing-to-export-the-files-are")); return; }
+        SetStatus(L.T("filetray.exporting"));
         Task.Run(() =>
         {
             string msg;
@@ -197,9 +197,9 @@ public sealed class FileTrayService
                 foreach (var p in paths) CopyTo(p, folder);
                 var leaf = Path.GetFileName(folder.TrimEnd('\\'));
                 var to = leaf.Length > 0 ? leaf : folder;
-                msg = paths.Length == 1 ? L.F("Exported {0} to {1}", Path.GetFileName(paths[0]), to) : L.F("Exported {0} items to {1}", paths.Length, to);
+                msg = paths.Length == 1 ? L.T("filetray.exported-to", Path.GetFileName(paths[0]), to) : L.P("filetray.exported-items-to", paths.Length, to);
             }
-            catch (Exception ex) { Log.Warn("FileTray export failed", ex); msg = L.F("Export failed: {0}", ex.Message); }
+            catch (Exception ex) { Log.Warn("FileTray export failed", ex); msg = L.T("filetray.export-failed", ex.Message); }
             _ctx.Bus.Run(() => SetStatus(msg));
         });
     }

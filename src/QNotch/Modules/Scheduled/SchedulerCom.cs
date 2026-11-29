@@ -16,16 +16,16 @@ internal sealed record SchedTask(string Name, bool Enabled, bool Running, string
     {
         get
         {
-            var parts = new List<string> { Running ? L.T("Running now") : Enabled ? Schedule : L.T("Paused") };
-            if (Enabled && Next is { } n) parts.Add(L.F("next {0}", When(n)));
-            if (Last is { } l) parts.Add(Failed ? L.F("failed {0}", When(l)) : L.F("last run {0}", When(l)));
+            var parts = new List<string> { Running ? L.T("scheduled.running-now") : Enabled ? Schedule : L.T("scheduled.paused") };
+            if (Enabled && Next is { } n) parts.Add(L.T("scheduled.next", When(n)));
+            if (Last is { } l) parts.Add(Failed ? L.T("scheduled.failed", When(l)) : L.T("scheduled.last-run", When(l)));
             return string.Join(" · ", parts);
         }
     }
 
-    public string Short => !Enabled ? L.T("Paused") : Next is { } n ? When(n) : Schedule;
+    public string Short => !Enabled ? L.T("scheduled.paused") : Next is { } n ? When(n) : Schedule;
 
-    static string When(DateTime d) => d.Date == DateTime.Today ? d.ToString("t") : d.ToString(L.T("MMM d, "), UiCulture.Dates) + d.ToString("t");
+    static string When(DateTime d) => d.Date == DateTime.Today ? d.ToString("t") : d.ToString(L.T("scheduled.date-format"), UiCulture.Dates) + d.ToString("t");
 }
 
 /// <summary>
@@ -86,13 +86,13 @@ internal static class SchedulerCom
             if (Com(Com(trigger, "Repetition", Get)!, "Interval", Get) is string { Length: > 0 } iso)
             {
                 var every = XmlConvert.ToTimeSpan(iso);
-                return every.TotalMinutes < 60 ? L.F("Every {0:0} min", every.TotalMinutes) : every.TotalHours < 24 ? L.F("Every {0:0.#} h", every.TotalHours) : L.F("Every {0:0.#} d", every.TotalDays);
+                return every.TotalMinutes < 60 ? L.T("scheduled.every-min", every.TotalMinutes.ToString("0", UiCulture.Value)) : every.TotalHours < 24 ? L.T("scheduled.every-h", every.TotalHours.ToString("0.#", UiCulture.Value)) : L.T("scheduled.every-d", every.TotalDays.ToString("0.#", UiCulture.Value));
             }
             return Convert.ToInt32(Com(trigger, "Type", Get)) switch
             {
-                1 => L.T("Once"), 2 => L.T("Daily"), 3 => L.T("Weekly"), 4 or 5 => L.T("Monthly"), 6 => L.T("When idle"), 8 => L.T("At startup"), 9 => L.T("At sign-in"), _ => L.T("On an event"),
+                1 => L.T("scheduled.once"), 2 => L.T("scheduled.daily"), 3 => L.T("scheduled.weekly"), 4 or 5 => L.T("scheduled.monthly"), 6 => L.T("scheduled.when-idle"), 8 => L.T("scheduled.at-startup"), 9 => L.T("scheduled.at-sign-in"), _ => L.T("scheduled.on-an-event"),
             };
         }
-        return L.T("No trigger");
+        return L.T("scheduled.no-trigger");
     }
 }

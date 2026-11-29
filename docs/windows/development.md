@@ -37,7 +37,7 @@ Without `--data-dir` (or `QNOTCH_DATA_DIR`) it uses a fresh temporary data folde
 - `--data-dir <path>`: the data folder to read (settings, logs); nothing is saved to it.
 - `--only <patterns>`: only the views whose file name without `.png` matches, `*` for any run of characters, commas between patterns (`--only "tab-*,settings-general"`).
 - `--appearance light|dark`: forces the theme (the positional `light` still works). Default: the system's.
-- `--language <code>`: renders in that interface language, for example `it` ([Interface language](../../spec/localization.md)). Default: English.
+- `--language <code>` (also for `--smoke-test`): renders in that interface language, for example `it` ([Interface language](../../spec/localization.md)), and adds a `language: <code>` line to the report. Default: English, whatever the saved or system language is. An unknown code exits with 2.
 
 Every PNG is rendered at 2x and has a text outline with the same name (`.txt`):
 

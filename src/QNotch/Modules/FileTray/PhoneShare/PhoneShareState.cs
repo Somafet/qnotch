@@ -22,7 +22,7 @@ public sealed partial class PhoneTransfer : ObservableObject
         Name = name;
         IsUpload = isUpload;
         Total = total;
-        _detail = isUpload ? L.T("Receiving") : L.T("Sending");
+        _detail = isUpload ? L.T("filetray.phone.receiving") : L.T("filetray.phone.sending");
     }
 
     public string Name { get; }
