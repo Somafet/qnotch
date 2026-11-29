@@ -194,9 +194,18 @@ public enum L {
     /// The app's `Contents/Resources/locales`. A development binary or a test run has no bundle around it, so it uses
     /// the repository's own `locales/`, found above the binary.
     static func defaultDirectory() -> URL? {
-        let hasEnglish = { (folder: URL) in FileManager.default.fileExists(atPath: folder.appendingPathComponent("shared/en.json").path) }
-        if let bundled = Bundle.main.resourceURL?.appendingPathComponent("locales", isDirectory: true), hasEnglish(bundled) { return bundled }
-        for start in [Bundle.main.executableURL, Bundle(for: State.self).bundleURL].compactMap({ $0 }) {
+        directory(resources: Bundle.main.resourceURL, executable: Bundle.main.executableURL, code: Bundle(for: State.self).bundleURL) {
+            FileManager.default.fileExists(atPath: $0.appendingPathComponent("shared/en.json").path)
+        }
+    }
+
+    /// The rule behind `defaultDirectory`. An executable inside an app bundle (`X.app/Contents/MacOS/…`) reads that
+    /// bundle's resources or nothing: an incomplete app never picks up a `locales` folder beside or above it.
+    /// Only a binary outside a bundle walks up from itself and from `code`, the bundle its code is in (the test bundle).
+    static func directory(resources: URL?, executable: URL?, code: URL?, hasEnglish: (URL) -> Bool) -> URL? {
+        if let bundled = resources?.appendingPathComponent("locales", isDirectory: true), hasEnglish(bundled) { return bundled }
+        if let executable, isInsideApp(executable) { return nil }
+        for start in [executable, code].compactMap({ $0 }) {
             var folder = start.resolvingSymlinksInPath()
             for _ in 0..<10 {
                 folder.deleteLastPathComponent()
@@ -206,5 +215,11 @@ public enum L {
             }
         }
         return nil
+    }
+
+    static func isInsideApp(_ executable: URL) -> Bool {
+        let parts = executable.resolvingSymlinksInPath().pathComponents
+        guard parts.count >= 4 else { return false }
+        return parts[parts.count - 2] == "MacOS" && parts[parts.count - 3] == "Contents" && parts[parts.count - 4].hasSuffix(".app")
     }
 }

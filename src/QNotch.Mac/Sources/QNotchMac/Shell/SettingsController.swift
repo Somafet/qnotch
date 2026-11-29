@@ -289,7 +289,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                                   notifications: store.load("notifications", default: NotificationSettings()),
                                   ai: store.load("ai", default: AiSettings()), agents: store.load("agents", default: AgentsSettings()))
     }
-    private var setupPlan: SetupCode.Plan?
+    /// The code Check accepted. Apply reads it again, against the settings as they are then.
+    private var checkedSetupCode: String?
 
     private func setupGroup(width: CGFloat) -> NSView {
         // Results replace their row's own detail, so there is no separate (often empty) note row.
@@ -314,15 +315,16 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             Analytics.record("settings", "setup_check")
             guard let self, let field else { return }
             do {
-                let plan = try SetupCode.read(field.stringValue, current: self.setupSnapshot, modules: ModuleList.all.map(\.id))
-                self.setupPlan = plan
+                let code = field.stringValue
+                let plan = try SetupCode.read(code, current: self.setupSnapshot, modules: ModuleList.all.map(\.id))
+                self.checkedSetupCode = code
                 let on: [String] = plan.turnsOn.compactMap { id in ModuleList.all.first { $0.id == id }?.title }
                 let changes: String = L.t("settings.general.changes", plan.titles.joined(separator: ", "))
                 let extra: String = on.isEmpty ? "" : " " + L.t("settings.general.turns-on", on.joined(separator: ", "))
                 note?.stringValue = changes + extra
                 apply?.isEnabled = true
             } catch {
-                self.setupPlan = nil
+                self.checkedSetupCode = nil
                 note?.stringValue = (error as? SetupCode.Failure)?.message ?? L.t("settings.general.setup-code.this-code-could-not-be-read")
                 apply?.isEnabled = false
             }
@@ -336,8 +338,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     }
 
     private func applySetup() { Analytics.record("settings", "setup_apply");
-        guard let plan = setupPlan else { return }
-        let store = shell.store, s = plan.result
+        guard let code = checkedSetupCode, let s = Self.setupToApply(code, current: setupSnapshot, modules: ModuleList.all.map(\.id)) else { return }
+        let store = shell.store
         store.save("general", s.general)
         store.save("gamemode", s.gameMode)
         store.save("timer", s.timer)
@@ -346,6 +348,12 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         store.save("ai", s.ai)
         store.save("agents", s.agents)
         Self.relaunch()
+    }
+
+    /// What Apply writes: the checked code read again against the settings as they are now. A setting changed since
+    /// Check (the language, the pin, a hotkey) that the code does not carry must not be written back with its old value.
+    static func setupToApply(_ code: String, current: SetupCode.Snapshot, modules: [String]) -> SetupCode.Snapshot? {
+        (try? SetupCode.read(code, current: current, modules: modules))?.result
     }
 
     /// Language (spec/localization.md): System default, then every language by its own name. The choice is saved at

@@ -86,7 +86,7 @@ extension CalculatorText {
     static func imported(_ count: Int) -> String { count == 1 ? ui("importedOne") : ui("importedMany", count) }
     static var importMenu: String { ui("importMenu") }
     /// The drop screen's tile (Windows CalculatorModule.ImportTargets).
-    static var importAsSheets: String { L.t("calculator.import-as-sheets") }
+    static var importAsSheets: String { language == "en" ? "Import as sheets" : ui("importMenu").replacingOccurrences(of: "…", with: "") }
 
     static var help: String { ui("help") }
     static var thirdPartyNotices: String { ui("thirdPartyNotices") }

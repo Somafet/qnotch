@@ -79,6 +79,7 @@
     "ai.unexpected-error-see-the-log-for": "Unexpected error. See the log for details.",
     "ai.unexpected-response-from-the-usage-endpoint": "Unexpected response from the usage endpoint.",
     "ai.usage-endpoint-returned-http": "Usage endpoint returned HTTP {0}.",
+    "calculator.import-as-sheets": "Import as sheets",
     "calculator.module.description": "A notepad calculator with live answers, units, dates and currencies. Answers also appear in Search.",
     "calculator.module.tour-tip": "Type a calculation like 250 km in miles in Search, or open the Calculator tab.",
     "calculator.your-sheets-were-not-changed-see": "Your sheets were not changed. See the log for details.",

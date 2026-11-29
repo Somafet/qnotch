@@ -143,6 +143,20 @@ final class DebugChannelTests: XCTestCase {
 
     // MARK: Arguments and settling
 
+    func testPressChoosesAPopUpItemOnlyByAWholeNumberInRange() throws {
+        XCTAssertEqual(try DebugCommands.popUpItem(0, count: 3, id: "language"), 0)
+        XCTAssertEqual(try DebugCommands.popUpItem(2, count: 3, id: "language"), 2)
+        for bad in [1.9, -1, 3, 1e20, -1e20, .infinity, .nan] as [Double] {
+            XCTAssertThrowsError(try DebugCommands.popUpItem(bad, count: 3, id: "language"), "\(bad)") {
+                XCTAssertEqual(($0 as? DebugCommands.Failure)?.message, "item must be a whole number from 0 to 2 for the pop-up with id language")
+            }
+        }
+        XCTAssertThrowsError(try DebugCommands.popUpItem(nil, count: 3, id: "language")) {
+            XCTAssertEqual(($0 as? DebugCommands.Failure)?.message, "press cannot open a pop-up (id language); choose with --item <index>")
+        }
+        XCTAssertEqual(try Arguments(values: ["item": "1e20"]).number("item"), 1e20)
+    }
+
     func testArguments() throws {
         let args = Arguments(values: ["id": "timer", "n": 3, "close": true, "one": 1, "word": "false", "bad": [1]])
         XCTAssertEqual(try args.string("id"), "timer")

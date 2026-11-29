@@ -158,6 +158,9 @@ The check finds identifiers by these forms:
 - macOS: Sparkle's update windows and the system's own panels (open and save panels, the color sampler) follow the system language, not this setting.
 - macOS: the words Settings search matches besides page titles ("display monitor motion…") are English only.
 - macOS: computed usage window names ("2-day", "45-min") and the permission line a Codex hook sends ("Codex needs your permission to use …") show in English, as on Windows.
+- The AI usage lines "Resets {0}" and "Expires {0}" take a time phrase that is translated on its own ("in 2h 5m", "in under a minute"). When one of the two has no translation, the line mixes languages. Both apps.
+- Windows: the Taildrop lines "Sent {0} to {1}" and "Saved {0} to Downloads" take a translated count phrase ("3 files") as `{0}`. macOS has whole sentences for these (`taildrop.sent-files-to`, `taildrop.saved-files-to-downloads`).
+- The test notification sent from Settings keeps the language it was sent in when history shows it later. Both apps.
 - Wording: about ninety ids have different English on the two platforms beyond a platform term or capitalization (for example `shell.your-home-is-empty`: "Your Home is empty" on Windows, "No cards on Home" on macOS, and most module descriptions). Each app kept its text when the Mac strings moved into the catalogs. Aligning one lets that id move to `locales/shared/`.
 - Windows: the message of an error that the interface shows is also written to the log in the interface language.
 - The Calculator has nine languages and the rest of the interface has two. The Calculator's catalog stays separate.

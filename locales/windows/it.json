@@ -80,6 +80,7 @@
     "ai.unexpected-error-see-the-log-for": "Errore imprevisto. Vedi il log per i dettagli.",
     "ai.unexpected-response-from-the-usage-endpoint": "Risposta imprevista dal servizio di utilizzo.",
     "ai.usage-endpoint-returned-http": "Il servizio di utilizzo ha risposto HTTP {0}.",
+    "calculator.import-as-sheets": "Importa come fogli",
     "calculator.module.description": "Una calcolatrice a blocco note con risultati immediati, unità, date e valute. I risultati compaiono anche in Cerca.",
     "calculator.module.tour-tip": "Scrivi un calcolo come 250 km in miles in Cerca, oppure apri la scheda Calcolatrice.",
     "calculator.your-sheets-were-not-changed-see": "I tuoi fogli non sono stati modificati. Consulta il log per i dettagli.",

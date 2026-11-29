@@ -1,5 +1,6 @@
 import XCTest
 @testable import QNotchMacCore
+@testable import QNotchMac
 
 /// The interface language runtime and its setting (spec/localization.md).
 final class LocalizationTests: XCTestCase {
@@ -165,6 +166,26 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(L.t("settings.general.language.restart"), "Restart Now", "macOS overrides the shared English button capitalization")
     }
 
+    func testOnlyABinaryOutsideAnAppBundleLooksAboveItselfForCatalogs() {
+        let above = URL(fileURLWithPath: "/work/repo/locales")
+        let exists: (URL) -> Bool = { $0.path == above.path || $0.path == "/Apps/Good.app/Contents/Resources/locales" }
+        let development = URL(fileURLWithPath: "/work/repo/src/QNotch.Mac/.build/release/QNotch")
+        XCTAssertEqual(L.directory(resources: development.deletingLastPathComponent(), executable: development, code: nil, hasEnglish: exists)?.path, above.path)
+        let tests = URL(fileURLWithPath: "/work/repo/src/QNotch.Mac/.build/release/Tests.xctest")
+        XCTAssertEqual(L.directory(resources: nil, executable: URL(fileURLWithPath: "/Developer/usr/bin/xctest"), code: tests, hasEnglish: exists)?.path, above.path)
+
+        let good = URL(fileURLWithPath: "/Apps/Good.app/Contents/MacOS/QNotch")
+        XCTAssertEqual(L.directory(resources: URL(fileURLWithPath: "/Apps/Good.app/Contents/Resources"), executable: good, code: nil, hasEnglish: exists)?.path,
+                       "/Apps/Good.app/Contents/Resources/locales")
+        // An app without its catalogs reads nothing, even with a locales folder above it.
+        let incomplete = URL(fileURLWithPath: "/work/repo/dist/QNotch.app/Contents/MacOS/QNotch")
+        XCTAssertNil(L.directory(resources: URL(fileURLWithPath: "/work/repo/dist/QNotch.app/Contents/Resources"), executable: incomplete,
+                                 code: URL(fileURLWithPath: "/work/repo/dist/QNotch.app"), hasEnglish: exists))
+        XCTAssertTrue(L.isInsideApp(incomplete))
+        XCTAssertFalse(L.isInsideApp(development))
+        XCTAssertFalse(L.isInsideApp(URL(fileURLWithPath: "/Applications/Xcode.app/Contents/Developer/usr/bin/xctest")))
+    }
+
     // MARK: Storage
 
     private func decode(_ json: String) throws -> GeneralSettings {
@@ -210,5 +231,25 @@ final class LocalizationTests: XCTestCase {
                                                        notifications: NotificationSettings(), ai: AiSettings(), agents: AgentsSettings()))
         }
         XCTAssertEqual(code("it"), code(""))
+    }
+
+    func testApplyingASetupCodeKeepsWhatChangedSinceCheck() throws {
+        func snapshot(_ change: (inout GeneralSettings) -> Void) -> SetupCode.Snapshot {
+            var general = GeneralSettings()
+            change(&general)
+            return SetupCode.Snapshot(general: general, gameMode: GameModeSettings(), timer: TimerSettings(), weather: WeatherSettings(),
+                                      notifications: NotificationSettings(), ai: AiSettings(), agents: AgentsSettings())
+        }
+        let code = SetupCode.export(snapshot { $0.hoverDelayMs = 300 })
+        // Check, with English saved.
+        let checked = try SetupCode.read(code, current: snapshot { $0.language = "en" }, modules: [])
+        XCTAssertEqual(checked.result.general.language, "en")
+        // Then Italiano and the pin are chosen, and Apply is pressed.
+        let now = snapshot { $0.language = "it"; $0.pinned = true }
+        let applied = try XCTUnwrap(SettingsController.setupToApply(code, current: now, modules: []))
+        XCTAssertEqual(applied.general.language, "it", "A code carries no language, so the saved one stays")
+        XCTAssertTrue(applied.general.pinned)
+        XCTAssertEqual(applied.general.hoverDelayMs, 300, "What the code carries is applied")
+        XCTAssertNil(SettingsController.setupToApply("not a code", current: now, modules: []))
     }
 }
