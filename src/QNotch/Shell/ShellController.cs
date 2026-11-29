@@ -656,6 +656,11 @@ public sealed class ShellController : IShell
         // A tab a keyboard shortcut chose appears at once (spec/ui-conventions.md, Motion).
         UpdateTabIndicator(changed && !Motion.Instant, id);
         if (changed && _mode == ShellMode.Expanded && !Motion.Instant) FadeIn(slot);
+        else if (Motion.Instant)
+        {
+            slot.BeginAnimation(UIElement.OpacityProperty, null);
+            ((TranslateTransform)slot.RenderTransform).BeginAnimation(TranslateTransform.YProperty, null);
+        }
         _vm.IsHomeSelected = id == "home";
         if (id != "home") IsEditMode = false;
         _general.LastTab = id;

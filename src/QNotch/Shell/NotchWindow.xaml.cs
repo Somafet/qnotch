@@ -49,7 +49,9 @@ public partial class NotchWindow : Window
         Deactivated += (_, _) => { if (_kb) { DisableKeyboard(); KeyboardFocusLost?.Invoke(); } };
         Glance.IsVisibleChanged += (_, e) =>
         {
-            if ((bool)e.NewValue) FadeIn(Glance, 160);
+            if (!(bool)e.NewValue) return;
+            if (Motion.Instant) Glance.BeginAnimation(OpacityProperty, null); // a keyboard close shows it at once
+            else FadeIn(Glance, 160);
         };
         Surface.SizeChanged += (_, _) => ClampShift();
         Glance.SizeChanged += (_, _) => ClampShift();
@@ -372,6 +374,8 @@ public partial class NotchWindow : Window
         if (!animate || Motion.Instant || !Motion.Enabled)
         {
             StopAnimation(); Apply(_to); Finish();
+            // A reduced-motion fade still running from the other direction must not outlast an instant change.
+            PanelLayer.BeginAnimation(OpacityProperty, null); PillLayer.BeginAnimation(OpacityProperty, null);
             if (animate && !Motion.Instant) FadeIn(open ? PanelLayer : PillLayer, 120);
             return;
         }

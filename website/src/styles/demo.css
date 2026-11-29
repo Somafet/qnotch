@@ -1075,11 +1075,13 @@
   background: linear-gradient(135deg, #c2185b, #7b2ff7 45%, #5ee7df);
 }
 
-.qn-icon.ghost { opacity: 0; }
-.qn-icon.ghost:focus-visible { opacity: 0.8; }
+/* A ghost action shows on touch; with a fine pointer it waits for hover or keyboard focus. */
+.qn-icon.ghost { opacity: 0.8; }
 
 @media (hover: hover) and (pointer: fine) {
-  .qn-row:hover .qn-icon.ghost { opacity: 0.8; }
+  .qn-icon.ghost { opacity: 0; }
+  .qn-row:hover .qn-icon.ghost,
+  .qn-icon.ghost:focus-visible { opacity: 0.8; }
 }
 
 .qn-sum {

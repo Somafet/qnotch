@@ -362,6 +362,7 @@ final class TabBar: FillView {
         // A click carries no momentum, so the indicator glides over without overshooting; rapid
         // clicks add up rather than restart.
         if animated { Motion.settle(indicator, from: CGPoint(x: from.minX - target.minX, y: 0)) }
+        else { indicator.layer?.removeAllAnimations() } // a shortcut lands at once, even mid-glide
     }
 
     private func applyEditing() {
