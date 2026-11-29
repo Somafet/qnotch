@@ -184,7 +184,9 @@ const online = [
     font-weight: 600;
   }
 
-  .settings:hover { text-decoration: underline; }
+  @media (hover: hover) and (pointer: fine) {
+    .settings:hover { text-decoration: underline; }
+  }
 
   ul {
     margin: 0;
@@ -251,5 +253,7 @@ const online = [
   }
 
   .foot a { color: var(--ink-2); font-weight: 500; }
-  .foot a:hover { color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .foot a:hover { color: var(--ink); }
+  }
 </style>

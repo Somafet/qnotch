@@ -231,8 +231,8 @@ p {
   box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.5);
 }
 
-.btn-primary:hover {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover { transform: translateY(-1px); }
 }
 
 .btn-ghost {
@@ -241,8 +241,8 @@ p {
   box-shadow: var(--shadow);
 }
 
-.btn-ghost:hover {
-  border-color: var(--line-2);
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover { border-color: var(--line-2); }
 }
 
 .btn-sm {
@@ -285,6 +285,7 @@ kbd {
   outline-offset: 2px;
 }
 
+/* Reduced motion cuts movement and loops; colour and opacity changes stay as 120 ms fades (spec/ui-conventions.md, Motion). */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -292,8 +293,10 @@ kbd {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 0.12s !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

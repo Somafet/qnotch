@@ -206,14 +206,17 @@ internal sealed partial class SmokeTest
         if (_h.Shortcuts.Find("toggle") is not { } toggle) return "no toggle shortcut is declared";
         var before = Native.GetForegroundWindow();
         toggle.Action(); // what WM_HOTKEY runs
+        var openAnimated = W.IsAnimating; // keyboard actions are instant (spec/ui-conventions.md, Motion)
         await Task.Delay(400);
         var (opened, kb, fg, active) = (S.Mode == ShellMode.Expanded, W.HasKeyboard, Native.GetForegroundWindow(), W.IsActive);
         toggle.Action();
+        var closeAnimated = W.IsAnimating;
         var closed = await Until(() => S.Mode == ShellMode.Collapsed, 1500);
         await Task.Delay(300);
         var back = Native.GetForegroundWindow();
-        Log($"open {opened}, asked for the keyboard {kb}, foreground {Describe(fg)}, active {active}; pressed again: closed {closed}, foreground {Describe(back)}");
+        Log($"open {opened} (animated {openAnimated}), asked for the keyboard {kb}, foreground {Describe(fg)}, active {active}; pressed again: closed {closed} (animated {closeAnimated}), foreground {Describe(back)}");
         if (!opened) return "the toggle action did not open the panel";
+        if (openAnimated || closeAnimated) return "the toggle hotkey animated the panel; keyboard actions open and close at once";
         if (!kb) return "the panel opened without taking the keyboard";
         if (!closed) return "pressed again, the panel stayed open";
         if (fg != W.Hwnd) return $"skip: Windows kept the foreground with {Describe(fg)}: this process may not take it without input (the real hotkey may); the panel opened and closed again";
@@ -243,13 +246,18 @@ internal sealed partial class SmokeTest
     async Task<string?> EscapeCollapses()
     {
         if (!S.OpenPanelWithKeyboard("home")) return "the panel did not open";
+        var openAnimated = W.IsAnimating; // not a keyboard shortcut: the morph still runs with motion on
         await Task.Delay(400);
         // Escape goes where WPF would route it: the focused element if it is in the window, else the window. The window's own key handling closes.
         var target = Keyboard.FocusedElement is DependencyObject d && Window.GetWindow(d) == W && d is UIElement u ? u : W;
         var handled = Press(target, Key.Escape);
+        var closeAnimated = W.IsAnimating;
         var closed = await Until(() => S.Mode == ShellMode.Collapsed, 1500);
-        Log($"Escape to {target.GetType().Name}: handled {handled}, closed {closed}, keyboard released {!W.HasKeyboard}");
-        return closed ? (W.HasKeyboard ? "the panel closed but kept the keyboard" : null) : "Escape did not close the panel";
+        Log($"open animated {openAnimated} (motion {Motion.Enabled}); Escape to {target.GetType().Name}: handled {handled}, closed {closed} (animated {closeAnimated}), keyboard released {!W.HasKeyboard}");
+        if (!closed) return "Escape did not close the panel";
+        if (closeAnimated) return "Escape animated the close; keyboard actions close at once";
+        if (Motion.Enabled && !openAnimated) return "an open that no shortcut started did not animate";
+        return W.HasKeyboard ? "the panel closed but kept the keyboard" : null;
     }
 
     /// <summary>A probe child boots with one module off, writes what it registered and built, and exits. Started early, read here.</summary>

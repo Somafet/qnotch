@@ -615,7 +615,7 @@
     "settings.appearance.profile-image": "Profile image",
     "settings.appearance.profile-image.hint": "A square image works best.",
     "settings.appearance.reduce-motion": "Reduce motion",
-    "settings.appearance.reduce-motion.hint": "Skips animations. Always on when Windows animation effects are off.",
+    "settings.appearance.reduce-motion.hint": "Replaces movement with quick fades. Always on when Windows animation effects are off.",
     "settings.appearance.remove": "Remove",
     "settings.appearance.system": "System",
     "settings.appearance.theme": "Theme",

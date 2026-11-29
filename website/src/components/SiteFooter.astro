@@ -101,8 +101,10 @@ const columns = [
     color: var(--ink-3);
   }
 
-  nav a:hover,
-  .foot-btn:hover { color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover,
+    .foot-btn:hover { color: var(--ink); }
+  }
 
   .foot-btn {
     padding: 0;

@@ -68,7 +68,8 @@ public sealed class Shortcuts(HotkeyService hotkeys, SettingsStore store)
     /// </summary>
     public Shortcut Add(string id, string title, string hint, string defaultGesture, Action action, int order = 100, bool enabled = true, bool allowDuringInput = false, ShortcutGroup? group = null)
     {
-        var s = new Shortcut(id, title, hint, defaultGesture, action, order)
+        // A shortcut's action runs with shell transitions cut: keyboard actions are instant (spec/ui-conventions.md, Motion).
+        var s = new Shortcut(id, title, hint, defaultGesture, () => Motion.FromKeyboard(action), order)
         {
             Gesture = _cfg.Keys.TryGetValue(id, out var saved) ? saved : defaultGesture,
             Enabled = enabled,

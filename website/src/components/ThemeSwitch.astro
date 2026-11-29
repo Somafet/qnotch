@@ -57,7 +57,9 @@ import Icon from './Icon.astro';
     color: var(--ink-2);
     transition: background 0.15s ease, color 0.15s ease;
   }
-  .theme-switch:hover { background: var(--bg-2); color: var(--ink); }
+  @media (hover: hover) and (pointer: fine) {
+    .theme-switch:hover { background: var(--bg-2); color: var(--ink); }
+  }
   .theme-switch :global(.i) { width: 20px; height: 20px; }
   .sun { display: none; }
   :global([data-theme='dark']) .moon { display: none; }

@@ -175,6 +175,11 @@ const channels: Channel[] = [
     from { opacity: 0; }
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .install[open],
+    .install[open]::backdrop { animation: install-fade 0.12s ease !important; }
+  }
+
   .install-in {
     padding: clamp(22px, 4vw, 36px);
   }
@@ -211,9 +216,11 @@ const channels: Channel[] = [
     transition: background 0.15s ease, color 0.15s ease;
   }
 
-  .install-tabs button:hover {
-    background: var(--bg-2);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .install-tabs button:hover {
+      background: var(--bg-2);
+      color: var(--ink);
+    }
   }
 
   .install-tabs button[aria-selected='true'] {
@@ -296,9 +303,11 @@ const channels: Channel[] = [
     transition: background 0.15s ease, color 0.15s ease;
   }
 
-  .install-copy:hover {
-    background: var(--card);
-    color: var(--ink);
+  @media (hover: hover) and (pointer: fine) {
+    .install-copy:hover {
+      background: var(--card);
+      color: var(--ink);
+    }
   }
 
   /* Icons are injected markup, outside this component's style scope. */

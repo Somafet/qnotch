@@ -32,6 +32,19 @@ Button labels follow each platform's capitalization: sentence case on Windows ("
 - **Concentric corners.** A rounded card that sits in a corner of a rounded container keeps the same gap to both edges of that corner, and its radius is the container's radius minus the gap. Its content clip is the card's radius minus its border. In the open panel, a surface that fills a tab (the Home card grid, the Calculator sheet, the Files tray, its drop zones and phone-sharing list, the Terminal) sits 12 from the panel's sides and bottom, Home cards are 12 apart, the panel's bottom corners have radius 26, and those cards have radius 14. Captions and headers above such a surface keep the tab's text inset. List rows and tiles that scroll or sit away from the bottom corners keep the text inset too. Windows defines these numbers once in `PanelMetrics`.
 - **Identifiers.** When both platforms give a control an accessibility identifier that checks or the debug channel use, it is the same string on both (for example `open-on`). [Diagnostics](diagnostics.md) lists the identifiers that checks rely on.
 
+## Motion
+
+The shell's motion follows these rules on both platforms, each with its own animation system. The welcome tour has its own, richer contract in [Onboarding, Motion](onboarding.md#motion).
+
+- **The keyboard is instant.** A keyboard shortcut (the toggle, a tab's shortcut, a feature's shortcut such as Search) and `{escape}` open, close and switch tabs with no animation. The pointer (hover, a click, the tray or menu-bar item), an automatic open and the welcome tour's hand-off still animate, because the motion shows where the panel comes from.
+- **Open and close.** The `{surface}` morphs into the panel and back: Windows opens in 240 ms with a slight overshoot and closes in 180 ms, macOS uses springs. A reversal midway continues from where the surface is. The surface changes its real size instead of scaling, so its corners keep their radius; this is the one shell animation that is not opacity or a transform.
+- **Tab switch.** The new tab fades in with a small move in about 150 ms, with no delay: up 6 on Windows, 14 toward the chosen side on macOS, where the old tab also fades out in 120 ms.
+- **Press feedback.** Buttons scale to 0.97 while pressed: plain, accent and icon buttons, icon toggles and tab buttons. Text links, switches and full-width rows stay still.
+- **Easing.** Entrances ease out. Exits that leave the screen may ease in, as on macOS; nothing the user waits for does.
+- **Reduced motion** (the system setting, or QNotch's **Reduce motion**). No slides, scales, overshoots, loops or press scale. Changes are 120 ms crossfades: on open and close the shape changes at once and the arriving content fades in, and a new tab fades in without moving. Keyboard actions stay instant. The setting's description is "Replaces movement with quick fades. Always on when Windows animation effects are off." on Windows and "Replaces movement with quick fades. Always on when the macOS Reduce Motion setting is on." on macOS.
+
+The website follows the same reduced-motion rule (colour and opacity changes stay as 120 ms fades) and applies hover styles only where a fine pointer can hover, so a tap never leaves one stuck.
+
 ## Deliberate platform differences
 
 | Area | Windows | macOS | Kind |

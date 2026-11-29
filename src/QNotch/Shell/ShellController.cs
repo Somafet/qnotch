@@ -141,7 +141,7 @@ public sealed class ShellController : IShell
 
         _w.HoverEntered += OnHoverEnter;
         _w.HoverLeft += OnHoverLeave;
-        _w.EscPressed += ClosePanel;
+        _w.EscPressed += () => Motion.FromKeyboard(ClosePanel);
         _w.KeyboardFocusLost += KeyboardFocusLost;
         // The glance strip opens on a click too: a press and its release on it.
         _w.Glance.MouseLeftButtonDown += (_, e) => _glancePressed = !e.Handled;
@@ -653,8 +653,14 @@ public sealed class ShellController : IShell
         }
         foreach (var (k, el) in _tabViews) el.Visibility = k == id ? Visibility.Visible : Visibility.Hidden;
         if (_tabButtons.TryGetValue(id, out var rb) && rb.IsChecked != true) rb.IsChecked = true;
-        UpdateTabIndicator(changed, id);
-        if (changed && _mode == ShellMode.Expanded && Motion.Enabled) FadeIn(slot);
+        // A tab a keyboard shortcut chose appears at once (spec/ui-conventions.md, Motion).
+        UpdateTabIndicator(changed && !Motion.Instant, id);
+        if (changed && _mode == ShellMode.Expanded && !Motion.Instant) FadeIn(slot);
+        else if (Motion.Instant)
+        {
+            slot.BeginAnimation(UIElement.OpacityProperty, null);
+            ((TranslateTransform)slot.RenderTransform).BeginAnimation(TranslateTransform.YProperty, null);
+        }
         _vm.IsHomeSelected = id == "home";
         if (id != "home") IsEditMode = false;
         _general.LastTab = id;
@@ -719,13 +725,15 @@ public sealed class ShellController : IShell
         SpaceTabs();
     }
 
+    /// <summary>Tab switch: a 150 ms fade with a 6 DIP rise, no delay; with reduced motion a 120 ms fade only.</summary>
     static void FadeIn(Border slot)
     {
-        var d = TimeSpan.FromMilliseconds(180);
+        var d = Motion.Fade(150);
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         slot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, d) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
-        ((TranslateTransform)slot.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(6, 0, d) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+        if (Motion.Enabled)
+            ((TranslateTransform)slot.RenderTransform).BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(6, 0, d) { EasingFunction = ease, FillBehavior = FillBehavior.Stop });
     }
 
     // ---------- settings reactions ----------

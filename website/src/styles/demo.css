@@ -104,8 +104,10 @@
   cursor: pointer;
 }
 
-.qn-winbtns button:hover { background: rgba(255, 255, 255, 0.08); color: var(--t1); }
-.qn-winbtns button:last-child:hover { background: #c42b1c; color: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .qn-winbtns button:hover { background: rgba(255, 255, 255, 0.08); color: var(--t1); }
+  .qn-winbtns button:last-child:hover { background: #c42b1c; color: #fff; }
+}
 .qn-winbtns button:nth-child(1)::before { content: '\2013'; }
 .qn-winbtns button:nth-child(2)::before { content: '\25A1'; }
 .qn-winbtns button:nth-child(3)::before { content: '\2715'; }
@@ -182,7 +184,9 @@
 }
 
 .t-opt:first-of-type { color: var(--acc); }
-.t-opt:hover { background: rgba(255, 255, 255, 0.08); }
+@media (hover: hover) and (pointer: fine) {
+  .t-opt:hover { background: rgba(255, 255, 255, 0.08); }
+}
 
 .t-caret {
   display: inline-block;
@@ -280,8 +284,11 @@
 .qn-app.code { color: #3fa2ff; }
 
 .qn-app { cursor: pointer; transition: background 0.15s ease; }
-.qn-app:hover,
 .qn-app.on { background: rgba(255, 255, 255, 0.07); }
+
+@media (hover: hover) and (pointer: fine) {
+  .qn-app:hover { background: rgba(255, 255, 255, 0.07); }
+}
 .qn-app.browser { color: #3fa2ff; }
 
 .qn-app.run::after,
@@ -319,7 +326,9 @@
   cursor: pointer;
 }
 
-.qn-traybtn:hover { background: var(--ctl); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-traybtn:hover { background: var(--ctl); }
+}
 .qn-traybtn.off { opacity: 0.35; }
 
 /* Game */
@@ -633,7 +642,9 @@
   transition: background 0.15s ease, color 0.15s ease;
 }
 
-.qn-tabbtn:hover { color: var(--t1); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-tabbtn:hover { color: var(--t1); }
+}
 .qn-tabbtn.on { background: rgba(255, 255, 255, 0.12); color: var(--acc); }
 
 .qn-badge {
@@ -670,7 +681,9 @@
   transition: background 0.15s ease, opacity 0.15s ease;
 }
 
-.qn-icon:hover { background: var(--ctl-h); color: var(--t1); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-icon:hover { background: var(--ctl-h); color: var(--t1); }
+}
 .qn-icon.on,
 .qn-icon.acc { color: var(--acc); }
 
@@ -904,7 +917,9 @@
   cursor: pointer;
 }
 
-.qn-presets button:hover { background: var(--ctl); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-presets button:hover { background: var(--ctl); }
+}
 .qn-presets button.on { background: rgba(91, 157, 255, 0.18); color: var(--t1); }
 
 .qn-btn {
@@ -924,11 +939,15 @@
   transition: background 0.15s ease;
 }
 
-.qn-btn:hover { background: var(--ctl-h); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-btn:hover { background: var(--ctl-h); }
+}
 .qn-btn.wide { width: 100%; height: 36px; margin-top: 4px; font-size: 13px; }
 .qn-btn.wide .i { font-size: 15px; }
 .qn-btn.warn { background: rgba(255, 183, 77, 0.16); color: var(--warn); }
-.qn-btn.warn:hover { background: rgba(255, 183, 77, 0.26); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-btn.warn:hover { background: rgba(255, 183, 77, 0.26); }
+}
 
 .qn-swatches {
   display: flex;
@@ -945,7 +964,9 @@
   transition: transform 0.12s ease;
 }
 
-.qn-swatches button:hover { transform: scale(1.08); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-swatches button:hover { transform: scale(1.08); }
+}
 
 .qn-swatch-note {
   margin-top: 6px;
@@ -971,7 +992,9 @@
 .qn-row.slim { padding: 8px 12px; }
 
 .qn-row.clip { cursor: pointer; transition: background 0.15s ease; }
-.qn-row.clip:hover { background: rgba(255, 255, 255, 0.075); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-row.clip:hover { background: rgba(255, 255, 255, 0.075); }
+}
 
 .qn-ico {
   width: 34px;
@@ -1052,9 +1075,14 @@
   background: linear-gradient(135deg, #c2185b, #7b2ff7 45%, #5ee7df);
 }
 
-.qn-icon.ghost { opacity: 0; }
-.qn-row:hover .qn-icon.ghost,
-.qn-icon.ghost:focus-visible { opacity: 0.8; }
+/* A ghost action shows on touch; with a fine pointer it waits for hover or keyboard focus. */
+.qn-icon.ghost { opacity: 0.8; }
+
+@media (hover: hover) and (pointer: fine) {
+  .qn-icon.ghost { opacity: 0; }
+  .qn-row:hover .qn-icon.ghost,
+  .qn-icon.ghost:focus-visible { opacity: 0.8; }
+}
 
 .qn-sum {
   margin: 0 0 10px;
@@ -1104,7 +1132,9 @@
 
 /* Phone sharing, in the Files tab */
 .qn-btn.accent { background: var(--acc); color: var(--s0); }
-.qn-btn.accent:hover { background: #7db2ff; }
+@media (hover: hover) and (pointer: fine) {
+  .qn-btn.accent:hover { background: #7db2ff; }
+}
 
 .qn-share {
   display: grid;
@@ -1142,8 +1172,10 @@
   cursor: pointer;
 }
 
-.qn-share-sel button:hover,
-.qn-share-time button:hover:not(:disabled) { background: var(--ctl); color: var(--t1); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-share-sel button:hover,
+  .qn-share-time button:hover:not(:disabled) { background: var(--ctl); color: var(--t1); }
+}
 .qn-share-time button:disabled { opacity: 0.4; cursor: default; }
 
 .qn-share-list {
@@ -1176,7 +1208,9 @@
 }
 
 label.qn-share-file { cursor: pointer; }
-label.qn-share-file:hover { background: rgba(255, 255, 255, 0.04); }
+@media (hover: hover) and (pointer: fine) {
+  label.qn-share-file:hover { background: rgba(255, 255, 255, 0.04); }
+}
 .qn-share-file input { flex: none; width: 14px; height: 14px; margin: 0; accent-color: var(--acc); cursor: pointer; }
 .qn-share-file > .i { flex: none; font-size: 14px; color: var(--t2); }
 .qn-share-file span { min-width: 0; display: flex; flex-direction: column; }
@@ -1282,7 +1316,9 @@ label.qn-share-file:hover { background: rgba(255, 255, 255, 0.04); }
   cursor: pointer;
 }
 
-.qn-hit:hover { background: var(--ctl); }
+@media (hover: hover) and (pointer: fine) {
+  .qn-hit:hover { background: var(--ctl); }
+}
 .qn-hit .i { font-size: 16px; }
 .qn-hit span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qn-hit small { color: var(--t3); font-size: 11.5px; }
@@ -1323,7 +1359,9 @@ label.qn-share-file:hover { background: rgba(255, 255, 255, 0.04); }
 }
 
 .chip .i { width: 16px; height: 16px; }
-.chip:hover { color: var(--ink); border-color: var(--line-2); }
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover { color: var(--ink); border-color: var(--line-2); }
+}
 .chip[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
 .demo-caption {

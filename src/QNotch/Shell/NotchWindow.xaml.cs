@@ -49,8 +49,9 @@ public partial class NotchWindow : Window
         Deactivated += (_, _) => { if (_kb) { DisableKeyboard(); KeyboardFocusLost?.Invoke(); } };
         Glance.IsVisibleChanged += (_, e) =>
         {
-            if ((bool)e.NewValue && Motion.Enabled)
-                Glance.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { FillBehavior = FillBehavior.Stop });
+            if (!(bool)e.NewValue) return;
+            if (Motion.Instant) Glance.BeginAnimation(OpacityProperty, null); // a keyboard close shows it at once
+            else FadeIn(Glance, 160);
         };
         Surface.SizeChanged += (_, _) => ClampShift();
         Glance.SizeChanged += (_, _) => ClampShift();
@@ -315,8 +316,7 @@ public partial class NotchWindow : Window
             PeekText.Text = text;
             // Always a bit wider than the pill was, however full it is, so the change catches the eye.
             if (PeekStrip.Visibility != Visibility.Visible) PeekStrip.MinWidth = Math.Clamp(PillStrip.ActualWidth + 48, 200, PanelW - 60);
-            if (Motion.Enabled && PeekStrip.Visibility != Visibility.Visible)
-                PeekStrip.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { FillBehavior = FillBehavior.Stop });
+            if (PeekStrip.Visibility != Visibility.Visible) FadeIn(PeekStrip, 180);
         }
         PeekStrip.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         PillStrip.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
@@ -370,7 +370,15 @@ public partial class NotchWindow : Window
         }
         _from = _open;
         _to = open ? 1 : 0;
-        if (!animate || !Motion.Enabled) { StopAnimation(); Apply(_to); Finish(); return; }
+        // A keyboard shortcut opens and closes at once; reduced motion snaps the shape and fades in what arrives.
+        if (!animate || Motion.Instant || !Motion.Enabled)
+        {
+            StopAnimation(); Apply(_to); Finish();
+            // A reduced-motion fade still running from the other direction must not outlast an instant change.
+            PanelLayer.BeginAnimation(OpacityProperty, null); PillLayer.BeginAnimation(OpacityProperty, null);
+            if (animate && !Motion.Instant) FadeIn(open ? PanelLayer : PillLayer, 120);
+            return;
+        }
         _durMs = (open ? OpenMs : CloseMs) * Math.Max(0.35, Math.Abs(_to - _from));
         _t0 = Stopwatch.GetTimestamp();
         if (!_animating) { _animating = true; CompositionTarget.Rendering += OnRendering; }
@@ -486,9 +494,12 @@ public partial class NotchWindow : Window
         if (!_gameBar) Surface.BorderThickness = new Thickness(1, 0, 1, 1);
         var from = Surface.Opacity;
         Surface.Opacity = to;
-        if (Motion.Enabled && Math.Abs(from - to) > 0.01)
-            Surface.BeginAnimation(OpacityProperty, new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(150)) { FillBehavior = FillBehavior.Stop });
+        if (Math.Abs(from - to) > 0.01)
+            Surface.BeginAnimation(OpacityProperty, new DoubleAnimation(from, to, Motion.Fade(150)) { FillBehavior = FillBehavior.Stop });
     }
+
+    /// <summary>Fades an element in from transparent: <paramref name="ms"/> with motion, 120 ms with reduced motion.</summary>
+    static void FadeIn(UIElement e, int ms) => e.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Motion.Fade(ms)) { FillBehavior = FillBehavior.Stop });
 
     // ---------- snapshot support (dev tool, see Snapshot.cs) ----------
 

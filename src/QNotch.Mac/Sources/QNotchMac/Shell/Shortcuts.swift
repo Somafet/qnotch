@@ -189,7 +189,7 @@ final class ShortcutRegistry {
 
     private func fire(_ number: UInt32) {
         guard let shortcut = shortcuts.values.first(where: { $0.number == number }), shortcut.enabled, !suspended else { return }
-        Analytics.withSurface("hotkey") { Analytics.withSurface("hotkey") { shortcut.action() } }
+        Analytics.withSurface("hotkey") { Analytics.withSurface("hotkey") { Motion.fromKeyboard(shortcut.action) } }
     }
 }
 

@@ -138,14 +138,19 @@ final class PanelView: NSView {
         guard let previous else { return }
         if animated, Motion.fades {
             let offset = CGFloat(direction) * 14
-            if !leaving { Motion.enter(content, delay: 0.05, duration: 0.26, dx: offset) }
+            // About 150 ms with no delay: tab switches are frequent (spec/ui-conventions.md, Motion).
+            if !leaving { Motion.enter(content, duration: 0.15, dx: offset) }
             Motion.leave(previous, duration: 0.12, dx: -offset) { [weak self, weak previous] in
                 guard let previous, previous !== self?.current else { return }
                 previous.removeFromSuperview()
                 previous.layer?.removeAllAnimations()
             }
         } else {
-            previous.removeFromSuperview()
+            // Instant: every other tab view goes now, including one still leaving from an earlier switch.
+            for view in host.subviews where view !== content {
+                view.layer?.removeAllAnimations()
+                view.removeFromSuperview()
+            }
         }
     }
 }

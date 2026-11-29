@@ -616,7 +616,7 @@
     "settings.appearance.profile-image": "Immagine del profilo",
     "settings.appearance.profile-image.hint": "Un'immagine quadrata è l'ideale.",
     "settings.appearance.reduce-motion": "Riduci animazioni",
-    "settings.appearance.reduce-motion.hint": "Salta le animazioni. Sempre attivo quando gli effetti di animazione di Windows sono disattivati.",
+    "settings.appearance.reduce-motion.hint": "Sostituisce il movimento con rapide dissolvenze. Sempre attivo quando gli effetti di animazione di Windows sono disattivati.",
     "settings.appearance.remove": "Rimuovi",
     "settings.appearance.system": "Sistema",
     "settings.appearance.theme": "Tema",
