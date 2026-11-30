@@ -80,9 +80,12 @@ final class T3Watch {
             if running, FileManager.default.fileExists(atPath: database) {
                 let environment = (try? String(contentsOf: Self.folder.appendingPathComponent("environment-id"), encoding: .utf8))?
                     .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if let rows = Self.rows(database, T3Session.query) { sessions = rows.compactMap { T3Session.from(row: $0, environment: environment) }; health = "ready" }
-                for row in Self.rows(database, T3Session.titlesQuery) ?? [] where row.count == 2 && !row[0].isEmpty {
-                    titles[row[0]] = row[1].trimmingCharacters(in: .whitespacesAndNewlines)
+                // One connection for both queries: opening it parses T3's whole schema.
+                Self.open(database) { db in
+                    if let rows = Self.rows(db, T3Session.query) { sessions = rows.compactMap { T3Session.from(row: $0, environment: environment) }; health = "ready" }
+                    for row in Self.rows(db, T3Session.titlesQuery) ?? [] where row.count == 2 && !row[0].isEmpty {
+                        titles[row[0]] = row[1].trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
                 }
             }
             DispatchQueue.main.async {
@@ -93,16 +96,17 @@ final class T3Watch {
         }
     }
 
-    /// One short read-only snapshot; nil (not a partial result) on a busy or changed database.
-    static func rows(_ path: String, _ query: String) -> [[String]]? {
+    private static func open(_ path: String, _ body: (OpaquePointer?) -> Void) {
         var db: OpaquePointer?
-        // A plain path, not a file: URI, so `?`, `#` or `%` in the home folder cannot change which file opens.
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
-            sqlite3_close(db)
-            return nil
-        }
         defer { sqlite3_close_v2(db) }
+        // A plain path, not a file: URI, so `?`, `#` or `%` in the home folder cannot change which file opens.
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return }
         sqlite3_busy_timeout(db, 1000)
+        body(db)
+    }
+
+    /// One short read-only snapshot; nil (not a partial result) on a busy or changed database.
+    private static func rows(_ db: OpaquePointer?, _ query: String) -> [[String]]? {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(statement) }

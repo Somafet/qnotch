@@ -252,11 +252,23 @@ public struct T3Session: Equatable {
         return "t3code://threads/\(environment)/\(thread)"
     }
 
+    /// Parsing a date costs more than the rest of a row, and a read sees the same dates as the last one.
+    private static let parsedDates: NSCache<NSString, NSDate> = {
+        let cache = NSCache<NSString, NSDate>()
+        cache.countLimit = 1000
+        return cache
+    }()
+
     static func parseDate(_ text: String) -> Date? {
+        if let date = parsedDates.object(forKey: text as NSString) { return date as Date }
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: text) { return date }
-        iso.formatOptions = [.withInternetDateTime]
-        return iso.date(from: text)
+        var date = iso.date(from: text)
+        if date == nil {
+            iso.formatOptions = [.withInternetDateTime]
+            date = iso.date(from: text)
+        }
+        if let date { parsedDates.setObject(date as NSDate, forKey: text as NSString) }
+        return date
     }
 }
