@@ -40,7 +40,7 @@ const numbers = {
     { v: '0', l: 'disabled extensions loaded' },
   ],
   mac: [
-    { v: '11 MB', l: 'of memory, idle' },
+    { v: '20 MB', l: 'of memory, idle' },
     { v: `${MAC.mb} MB`, l: 'download, native AppKit' },
     { v: '0', l: 'disabled extensions loaded' },
   ],
@@ -132,7 +132,7 @@ const about: Record<OS, { eyebrow: string; h: string; p: string[]; facts: Fact[]
     h: 'A free, open source notch app for your MacBook.',
     p: [
       "QNotch puts the space around your MacBook's notch to work. The wings beside the camera show what's playing in Music or Spotify, your system stats, the weather and your Claude Code and Codex sessions. Hover over the notch and a panel opens with clipboard history, a file tray, notes, search and more.",
-      "It's native Swift and AppKit, signed and notarized by Apple, and uses about 11 MB of memory while idle. No notch? On other Macs and on external displays it floats as a pill under the menu bar.",
+      "It's native Swift and AppKit, signed and notarized by Apple, and uses about 20 MB of memory while idle. No notch? On other Macs and on external displays it floats as a pill under the menu bar.",
     ],
     facts: [
       { t: 'Runs on', d: 'Apple silicon Macs (M1 or newer) with macOS 13 Ventura or newer.' },
@@ -289,7 +289,7 @@ const jsonLd = {
           <p>Measured on Windows 11 with the panel closed. It's native WPF, not a browser in a trench coat.</p>
         </div>}
         {shows('mac') && <div class="numbers-head os-mac">
-          <h2 class="h2-sm">11 MB of memory while idle.</h2>
+          <h2 class="h2-sm">20 MB of memory while idle.</h2>
           <p>Activity Monitor's Memory column on a MacBook Air (M2), every feature on, panel closed. It's native Swift and AppKit, not a browser in a trench coat.</p>
         </div>}
         {(['win', 'mac'] as const).filter(shows).map(os => (

@@ -162,7 +162,7 @@ const steps = [
     for (const b of boxes) pill.querySelector<HTMLElement>(`[data-seg="${b.dataset.mod}"]`)!.classList.toggle('gone', !b.checked);
     const off = boxes.filter(b => !b.checked).map(b => b.parentElement!.textContent!.trim());
     mem.textContent = isMac()
-      ? off.length ? `QNotch stopped these extensions: ${off.join(', ')}.` : 'With all extensions on, QNotch uses about 11 MB of memory while idle.'
+      ? off.length ? `QNotch stopped these extensions: ${off.join(', ')}.` : 'With all extensions on, QNotch uses about 20 MB of memory while idle.'
       : off.length ? `QNotch skips these extensions at startup: ${off.join(', ')}.` : 'With all extensions on, QNotch uses about 42 MB while idle.';
   }
   boxes.forEach(b => b.addEventListener('change', sync));
