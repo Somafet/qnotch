@@ -55,13 +55,19 @@ public partial class NotchWindow : Window
         };
         Surface.SizeChanged += (_, _) => ClampShift();
         Glance.SizeChanged += (_, _) => ClampShift();
-        // OLE drag: mouse events are suspended during a drag, so the drag events stand in for hover. The preview (tunneling) events
-        // reach the surface even when a child (a drop screen tile) handles the drag, so hover keeping never depends on who takes it.
-        Surface.PreviewDragEnter += (_, e) => OnDragAlive(e, enter: true);
-        Surface.PreviewDragOver += (_, e) => OnDragAlive(e, enter: false);
-        Surface.DragEnter += (_, e) => OnDragEffects(e);
-        Surface.DragOver += (_, e) => OnDragEffects(e);
-        Surface.DragLeave += (_, _) =>
+        HookDrags(Surface, (enter, files) => FileDragOver?.Invoke(enter, files) == true);
+    }
+
+    /// <summary>OLE drag: mouse events are suspended during a drag, so the drag events stand in for hover. The preview (tunneling) events
+    /// reach the surface even when a child (a drop screen tile) handles the drag, so hover keeping never depends on who takes it.
+    /// A satellite's surface is hooked too: one drag crosses from window to window.</summary>
+    internal void HookDrags(UIElement surface, Func<bool, string[], bool> over)
+    {
+        surface.PreviewDragEnter += (_, e) => OnDragAlive(e, enter: true, over);
+        surface.PreviewDragOver += (_, e) => OnDragAlive(e, enter: false, over);
+        surface.DragEnter += (_, e) => OnDragEffects(e);
+        surface.DragOver += (_, e) => OnDragEffects(e);
+        surface.DragLeave += (_, _) =>
         {
             DragLeft?.Invoke();
             // Leaving one child for another raises DragLeave too: the drag only ended if no drag event follows soon.
@@ -69,7 +75,7 @@ public partial class NotchWindow : Window
             _dragGone.Stop();
             _dragGone.Start();
         };
-        Surface.AddHandler(DragDrop.DropEvent, new DragEventHandler((_, e) =>
+        surface.AddHandler(DragDrop.DropEvent, new DragEventHandler((_, e) =>
         {
             _dragGone?.Stop();
             if (!e.Handled && e.Data.GetData(DataFormats.FileDrop) is string[] files)
@@ -117,12 +123,12 @@ public partial class NotchWindow : Window
             if (child != DropHost) child.Visibility = cover ? Visibility.Hidden : Visibility.Visible;
     }
 
-    void OnDragAlive(DragEventArgs e, bool enter)
+    void OnDragAlive(DragEventArgs e, bool enter, Func<bool, string[], bool> over)
     {
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
         _dragGone?.Stop();
         var files = e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
-        _dragAccepted = FileDragOver?.Invoke(enter, files) == true;
+        _dragAccepted = over(enter, files);
     }
 
     void OnDragEffects(DragEventArgs e)
@@ -155,7 +161,12 @@ public partial class NotchWindow : Window
             case Native.WM_DPICHANGED:
             case Native.WM_DISPLAYCHANGE:
                 // WPF applies its own suggested rect first; re-anchor afterwards.
-                Dispatcher.BeginInvoke(DispatcherPriority.Send, () => { Reposition(); ReassertTopmost(); });
+                Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+                {
+                    if (msg == Native.WM_DISPLAYCHANGE) DisplaysChanged?.Invoke();
+                    Reposition();
+                    ReassertTopmost();
+                });
                 break;
             case Native.WM_MOUSEACTIVATE when !_kb:
                 handled = true;
@@ -170,7 +181,7 @@ public partial class NotchWindow : Window
     /// <summary>Re-reads the chosen monitor, then anchors the window on it (see <see cref="Place"/>).</summary>
     public void Reposition()
     {
-        _mon = Monitors.Get(_monitorIndex);
+        _mon = ActiveDisplay?.Invoke() ?? Monitors.Get(_monitorIndex);
         MonitorHandle = _mon.Handle;
         Place();
     }
@@ -209,6 +220,40 @@ public partial class NotchWindow : Window
     {
         double w = open ? PanelW : _pillW, h = open ? PanelH : PillH;
         return new Rect((Root.ActualWidth - w) / 2 + Fit(_shift, w), 0, w, h);
+    }
+
+    // ---------- all displays (AllDisplays) ----------
+
+    /// <summary>The display to use instead of the chosen monitor, when there is one.</summary>
+    internal Func<MonitorInfo?>? ActiveDisplay { get; set; }
+    /// <summary>Displays came, went or were rearranged; raised before the window is placed again.</summary>
+    internal event Action? DisplaysChanged;
+    internal double PillWidth => _pillW;
+    internal bool IsCloaked { get; private set; }
+    /// <summary>Out of sight and without input, but still drawn.</summary>
+    internal void Cloak(bool on) { IsCloaked = on; Native.Cloak(_hwnd, on); }
+
+    /// <summary>Moves the window to the active display as the collapsed pill, without motion. <paramref name="keepPanel"/> leaves the panel
+    /// in place but transparent, so it keeps its focus and state for the open that follows.</summary>
+    internal void MoveCollapsed(double pillWidth, bool keepPanel)
+    {
+        StopAnimation();
+        Surface.BeginAnimation(WidthProperty, null);
+        PanelLayer.BeginAnimation(OpacityProperty, null);
+        PillLayer.BeginAnimation(OpacityProperty, null);
+        _pillW = pillWidth;
+        _from = _to = 0;
+        PillLayer.Visibility = Visibility.Visible;
+        PanelLayer.Visibility = keepPanel ? Visibility.Visible : Visibility.Collapsed;
+        Apply(0);
+        // Another scale: move first, so the size Windows suggests for it is the right one (with both at once it scales the new size again).
+        _mon = ActiveDisplay?.Invoke() ?? Monitors.Get(_monitorIndex);
+        if (_mon.Scale != VisualTreeHelper.GetDpi(this).DpiScaleX)
+        {
+            Native.SetWindowPos(_hwnd, 0, _mon.Bounds.Left, _mon.Bounds.Top, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+            if (!keepPanel) WarmUpPanel(); // its layout at the new scale must not eat the open animation
+        }
+        Reposition();
     }
 
     public void SetMonitor(int index) { _monitorIndex = index; Reposition(); }
@@ -275,10 +320,12 @@ public partial class NotchWindow : Window
 
     // ---------- pill sizing ----------
 
-    double MeasurePill()
+    double MeasurePill() => MeasurePill(PillLayer);
+
+    internal static double MeasurePill(UIElement layer)
     {
-        PillLayer.Measure(new Size(double.PositiveInfinity, PillH));
-        return Math.Ceiling(PillLayer.DesiredSize.Width / 4) * 4 + 2;
+        layer.Measure(new Size(double.PositiveInfinity, PillH));
+        return Math.Ceiling(layer.DesiredSize.Width / 4) * 4 + 2;
     }
 
     /// <summary>Call once after the DataContext is set.</summary>
@@ -315,13 +362,15 @@ public partial class NotchWindow : Window
             PeekGlyph.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
             PeekText.Text = text;
             // Always a bit wider than the pill was, however full it is, so the change catches the eye.
-            if (PeekStrip.Visibility != Visibility.Visible) PeekStrip.MinWidth = Math.Clamp(PillStrip.ActualWidth + 48, 200, PanelW - 60);
+            if (PeekStrip.Visibility != Visibility.Visible) PeekStrip.MinWidth = PeekWidth(PillStrip.ActualWidth);
             if (PeekStrip.Visibility != Visibility.Visible) FadeIn(PeekStrip, 180);
         }
         PeekStrip.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         PillStrip.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         InvalidatePill(exact: !on);
     }
+
+    internal static double PeekWidth(double pill) => Math.Clamp(pill + 48, 200, PanelW - 60);
 
     void SetCollapsedWidth(double w, bool animate)
     {

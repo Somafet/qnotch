@@ -23,6 +23,13 @@ public struct MONITORINFO
 }
 
 [StructLayout(LayoutKind.Sequential)]
+public unsafe struct MONITORINFOEX
+{
+    public MONITORINFO Info;
+    public fixed char szDevice[32];
+}
+
+[StructLayout(LayoutKind.Sequential)]
 public unsafe struct NOTIFYICONDATAW
 {
     public uint cbSize;
@@ -119,6 +126,8 @@ public static unsafe partial class Native
     [LibraryImport("user32.dll")] public static partial nint MonitorFromPoint(POINT pt, uint flags);
     [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetMonitorInfo(nint monitor, ref MONITORINFO info);
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetMonitorInfoEx(nint monitor, ref MONITORINFOEX info);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool EnumDisplayMonitors(nint hdc, nint clip, delegate* unmanaged<nint, nint, nint, nint, int> proc, nint data);
     [LibraryImport("shcore.dll")] public static partial int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
@@ -148,8 +157,11 @@ public static unsafe partial class Native
     private static partial bool SystemParametersInfo(uint action, uint param, out int value, uint winIni);
     public static bool ClientAreaAnimation => !SystemParametersInfo(0x1042, 0, out var v, 0) || v != 0;
 
-    // DWM (dark title bar for the settings window)
+    // DWM (dark title bar for the settings window, cloaking)
     [LibraryImport("dwmapi.dll")] public static partial int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
+
+    /// <summary>Hides the window from screen and input, or shows it again, as one composition change; it keeps drawing meanwhile (DWMWA_CLOAK).</summary>
+    public static void Cloak(nint hwnd, bool on) { var value = on ? 1 : 0; DwmSetWindowAttribute(hwnd, 13, ref value, sizeof(int)); }
 
     public static string ClassNameOf(nint hwnd)
     {

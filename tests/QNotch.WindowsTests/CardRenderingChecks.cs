@@ -18,7 +18,7 @@ internal static class CardRenderingChecks
         {
             try
             {
-                var app = new Application();
+                var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary());
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/QNotch;component/Theme/Styles.xaml") });
                 app.Resources["AccentBrush"] = Brushes.CornflowerBlue;
@@ -60,6 +60,7 @@ internal static class CardRenderingChecks
                 }
                 MotionChecks.Run(app);
                 SegmentViewChecks.Run();
+                SatelliteChecks.Run();
                 app.Shutdown();
             }
             catch (Exception ex) { failure = ex; }

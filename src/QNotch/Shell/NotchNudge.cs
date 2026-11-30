@@ -20,7 +20,8 @@ namespace QNotch.Shell;
 /// </summary>
 internal sealed class NotchNudge
 {
-    const double Slop = 5, Magnet = 56, Throw = 0.16, HeaderH = 58, Edge = 10000;
+    internal const double Slop = 5;
+    const double Magnet = 56, Throw = 0.16, HeaderH = 58, Edge = 10000;
     // Parts of the Windows shell, not apps: switching to them must not move the notch.
     static readonly HashSet<string> ShellProcesses = new(StringComparer.OrdinalIgnoreCase)
         { "StartMenuExperienceHost.exe", "SearchHost.exe", "ShellExperienceHost.exe", "LockApp.exe" };
@@ -32,7 +33,7 @@ internal sealed class NotchNudge
     string _app = "";
     bool _armed, _dragging, _reopen;
     double _grabPx, _grabX, _x, _v, _target, _stiffness, _damping;
-    readonly List<(long T, double X)> _samples = new();
+    readonly Fling _fling = new();
     bool _animating;
     long _last;
 
@@ -59,12 +60,30 @@ internal sealed class NotchNudge
         Jump(_target = Spot(_app));
     }
 
+    /// <summary>The pill is pressed or being dragged.</summary>
+    internal bool Held => _armed;
+    /// <summary>Where the pill is or is going, in DIPs from its display's center.</summary>
+    internal double Target => _target;
+
+    /// <summary>The app whose spot the pill keeps with a spot per app.</summary>
+    internal string App => _app;
+
+    /// <summary>The window moved to another display: the pill sits at that display's spot, without motion.</summary>
+    internal void MoveTo(double x, string app)
+    {
+        _app = app;
+        StopSpring();
+        Jump(_target = x);
+        _shell.SuppressHover(false);
+    }
+
     /// <summary>Settings, General, Reset: centers the pill, and with a spot per app forgets every app's spot.</summary>
     public void ResetAll()
     {
         _gs.NotchX = 0;
         if (Mode == NotchPositionMode.PerApp) _gs.NotchSpots.Clear();
         _store.Save("general", _gs);
+        _shell.Displays.SpotChanged();
         Glide(0, fling: false);
     }
 
@@ -105,22 +124,19 @@ internal sealed class NotchNudge
     {
         if (!_armed) return;
         if (!Native.GetCursorPos(out var p)) return;
-        if (_dragging && Native.MonitorFromPoint(p, GameModeNative.MONITOR_DEFAULTTONEAREST) is var mon && mon != _w.MonitorHandle) Hop(mon, p.X);
+        if (_dragging && !_shell.Displays.On && Native.MonitorFromPoint(p, GameModeNative.MONITOR_DEFAULTTONEAREST) is var mon && mon != _w.MonitorHandle) Hop(mon, p.X);
         var dx = (p.X - _grabPx) / _w.Scale;
         if (!_dragging)
         {
             if (Math.Abs(dx) < Slop) return;
             _dragging = true;
-            _samples.Clear();
+            _fling.Clear();
             _reopen = _shell.Mode == ShellMode.Expanded && _gs.Pinned;
             _shell.ClosePanel(); // the panel folds back into the pill you are carrying
         }
         var max = _w.MaxNotchX;
         _x = Math.Clamp(_grabX + dx, -max, max);
-        var now = Stopwatch.GetTimestamp();
-        _samples.Add((now, _x));
-        _samples.RemoveAll(p => Ms(now - p.T) > 80);
-        _v = _samples.Count > 1 ? (_x - _samples[0].X) / Math.Max(1, Ms(now - _samples[0].T)) * 1000 : 0;
+        _v = _fling.Add(_x);
         _w.SetNotchX(_x, Squash(_v));
     }
 
@@ -144,19 +160,23 @@ internal sealed class NotchNudge
         _gs.MonitorIndex = index; // the shell saves it and re-anchors the window
         _grabPx = cursorPx;
         _grabX = _x = (cursorPx - _w.CenterPx) / _w.Scale - held;
-        _samples.Clear();
+        _fling.Clear();
     }
 
     void Drop()
     {
         _dragging = false;
-        var max = _w.MaxNotchX;
-        // Project the momentum, then let the magnets pull: center, or flush with an edge.
-        var land = Math.Clamp(_x + _v * Throw, -max, max);
-        if (Math.Abs(land) < Magnet) land = 0;
-        else if (max - Math.Abs(land) < Magnet) land = Math.Sign(land) * Edge;
+        var land = Land(_x, _v, _w.MaxNotchX);
         Remember(land);
         Glide(land, fling: true);
+    }
+
+    /// <summary>Where a pill let go at <paramref name="x"/> stays: project the momentum, then let the magnets pull (center, or flush with an edge).</summary>
+    internal static double Land(double x, double velocity, double max)
+    {
+        var land = Math.Clamp(x + velocity * Throw, -max, max);
+        if (Math.Abs(land) < Magnet) return 0;
+        return max - Math.Abs(land) < Magnet ? Math.Sign(land) * Edge : land;
     }
 
     double CursorPx() => Native.GetCursorPos(out var p) ? p.X : _grabPx;
@@ -167,7 +187,13 @@ internal sealed class NotchNudge
 
     void OnForeground(nint hwnd)
     {
-        if (_dragging || AppOf(hwnd) is not { } app || app == _app) return;
+        if (_dragging) return;
+        if (_shell.Displays.On && hwnd != 0 && Native.MonitorFromWindow(hwnd, GameModeNative.MONITOR_DEFAULTTONEAREST) is var mon && mon != _w.MonitorHandle)
+        {
+            if (NameOf(hwnd) is { } other) _shell.Displays.AppInFront(mon, other, Spot(other));
+            return;
+        }
+        if (AppOf(hwnd) is not { } app || app == _app) return;
         _app = app;
         if (Mode != NotchPositionMode.PerApp) return; // one spot: switching apps never moves it
         var to = Spot(app);
@@ -186,6 +212,11 @@ internal sealed class NotchNudge
     {
         if (hwnd == 0 || hwnd == _w.Hwnd) return null;
         if (_w.MonitorHandle != 0 && Native.MonitorFromWindow(hwnd, GameModeNative.MONITOR_DEFAULTTONEAREST) != _w.MonitorHandle) return null;
+        return NameOf(hwnd);
+    }
+
+    static string? NameOf(nint hwnd)
+    {
         var app = GameModeNative.ProcessNameOf(hwnd, out var pid);
         if (app.Length == 0 || pid == (uint)Environment.ProcessId || ShellProcesses.Contains(app)) return null;
         // Explorer is both the shell and the file manager: only its folder windows count as an app.
@@ -195,13 +226,24 @@ internal sealed class NotchNudge
 
     double Spot(string app) => NotchPlacement.Spot(Mode, _gs.NotchX, _gs.NotchSpots, app);
 
-    void Remember(double x)
+    /// <summary>A satellite was dropped at <paramref name="x"/>: with one spot for every app the notch window follows.</summary>
+    internal void DropElsewhere(Satellite s, double x)
+    {
+        Remember(x, s.App);
+        if (Mode == NotchPositionMode.Everywhere) Glide(x, fling: false);
+        else s.Glide(x);
+    }
+
+    void Remember(double x) => Remember(x, _app);
+
+    void Remember(double x, string app)
     { QNotch.Core.Analytics.Track("shell", "move_notch", "ui");
         if (Mode == NotchPositionMode.Everywhere) _gs.NotchX = x;
-        else if (_app.Length == 0) return;
-        else if (x == 0) _gs.NotchSpots.Remove(_app);
-        else _gs.NotchSpots[_app] = x;
+        else if (app.Length == 0) return;
+        else if (x == 0) _gs.NotchSpots.Remove(app);
+        else _gs.NotchSpots[app] = x;
         _store.Save("general", _gs);
+        _shell.Displays.SpotChanged();
     }
 
     // ---------- spring ----------
@@ -256,5 +298,22 @@ internal sealed class NotchNudge
         _armed = false;
         _shell.SuppressHover(false);
         if (_reopen) { _reopen = false; _shell.OpenPanel(); }
+    }
+}
+
+/// <summary>The momentum of a drag: where the pill was over the last 80 ms.</summary>
+internal sealed class Fling
+{
+    readonly List<(long T, double X)> _samples = [];
+
+    public void Clear() => _samples.Clear();
+
+    /// <summary>The pill is at <paramref name="x"/> now; returns its speed in DIPs per second.</summary>
+    public double Add(double x)
+    {
+        var now = Stopwatch.GetTimestamp();
+        _samples.Add((now, x));
+        _samples.RemoveAll(p => Stopwatch.GetElapsedTime(p.T, now).TotalMilliseconds > 80);
+        return _samples.Count > 1 ? (x - _samples[0].X) / Math.Max(1, Stopwatch.GetElapsedTime(_samples[0].T, now).TotalMilliseconds) * 1000 : 0;
     }
 }

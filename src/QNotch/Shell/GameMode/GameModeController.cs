@@ -29,7 +29,7 @@ internal sealed class GameModeController
     StackPanel? _bar;
     DispatcherTimer? _entry, _sizeDebounce;
     GameModeOverride _override;
-    bool _active;
+    bool _active, _barOn;
     string _reason = "Off";
 
     internal GameModeController(ShellController shell, SettingsStore store, ForegroundWatcher foreground, Registry<SegmentDescriptor> segments)
@@ -46,7 +46,7 @@ internal sealed class GameModeController
     public event Action<GameModeOverride>? OverrideChanged;
     public void CycleOverride() => Override = (GameModeOverride)(((int)_override + 1) % 3);
 
-    public bool IsActive => _active;
+    public bool IsActive => _barOn;
     /// <summary>Why the bar is (or is not) showing, for the settings page: "Fullscreen: game.exe", "Forced on", "Off".</summary>
     public string Reason => _reason;
     public event Action? StatusChanged;
@@ -68,6 +68,7 @@ internal sealed class GameModeController
         _foreground.Changed += _ => Request();
         OverrideChanged += _ => Request();
         _shell.AddHwndHook(OnHwndMessage);
+        _shell.Displays.Changed += () => Request();
         _size.Changed += OnSizeChanged;
 
         // The app may start while a game already owns the foreground.
@@ -160,14 +161,14 @@ internal sealed class GameModeController
 
             var fg = Native.GetForegroundWindow();
             if (fg == 0) return;
-            var facts = GameModeNative.Probe(fg, _shell.Hwnd, _shell.Monitor);
+            var facts = GameModeNative.Probe(fg, _shell.Hwnd, _shell.Displays.On ? 0 : _shell.Monitor); // 0: a game counts on any display
             var verdict = GameClassifier.Classify(facts, _s.AlwaysGame, _s.NeverGame, out var reason);
             if (verdict == GameVerdict.Ignore) return;
 
             _size.Watch(fg);
+            var monitor = Native.MonitorFromWindow(fg, GameModeNative.MONITOR_DEFAULTTONEAREST);
             if (verdict == GameVerdict.NotGame) { CancelEntry(); Apply(false, "Off"); }
-            else if (_active) { CancelEntry(); SetReason(reason); }
-            else if (confirmed) Apply(true, reason);
+            else if (_active || confirmed) { CancelEntry(); Apply(true, reason, monitor); }
             else if (_entry is not { IsEnabled: true }) StartEntry();
         }
         catch (Exception ex) { Log.Warn("Game mode evaluation failed", ex); }
@@ -205,14 +206,22 @@ internal sealed class GameModeController
         StatusChanged?.Invoke();
     }
 
-    void Apply(bool active, string reason)
+    /// <param name="monitor">The display a detected game is on.</param>
+    void Apply(bool active, string reason, nint monitor = 0)
     {
         SetReason(reason);
-        if (active == _active) return;
+        // With a pill on every display, a detected game only hides the one on its display (spec/all-displays.md, Delivery).
+        var display = active ? _shell.Displays.DeviceOf(monitor) : null;
+        var bar = active && display is null;
+        if (active != _active) Log.Info(active ? $"Game mode on ({reason})" : "Game mode off");
         _active = active;
-        if (active) EnsureBar();
-        StatusChanged?.Invoke();
-        _shell.SetGameBarActive(active);   // shell: click-through, hides pill and panel; leaving restores them with a short fade
-        Log.Info(active ? $"Game bar on ({reason})" : "Game bar off");
+        if (bar != _barOn)
+        {
+            _barOn = bar;
+            if (bar) EnsureBar();
+            StatusChanged?.Invoke();
+            _shell.SetGameBarActive(bar);   // shell: click-through, hides pill and panel; leaving restores them with a short fade
+        }
+        _shell.Displays.SetGame(display);
     }
 }

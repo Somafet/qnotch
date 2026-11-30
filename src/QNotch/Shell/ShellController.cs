@@ -56,6 +56,7 @@ public sealed class ShellController : IShell
         _editMode = new EditModeController(this, layout);
         _tabReorder = new TabReorderController(this, window);
         Nudge = new NotchNudge(window, this, settings, store, foreground);
+        Displays = new AllDisplays(window, this, settings, segments);
     }
 
     readonly ShellViewModel _vm;
@@ -82,6 +83,8 @@ public sealed class ShellController : IShell
     internal GameModeController GameMode { get; }
     /// <summary>Moving the notch sideways (grab and fling, remembered per app).</summary>
     internal NotchNudge Nudge { get; }
+    /// <summary>The pill on every display (spec/all-displays.md).</summary>
+    internal AllDisplays Displays { get; }
     internal System.Windows.Threading.Dispatcher Dispatcher => _w.Dispatcher;
 
     public bool IsPinned => _general.Pinned;
@@ -130,8 +133,7 @@ public sealed class ShellController : IShell
 
     public void Start()
     {
-        BuildPill();
-        BuildGlance();
+        _strips = new SegmentStrips(_segments, Presentation, _w.PillStrip, _w.GlanceStrip, any => { _anyGlance = any; UpdateGlance(); });
         _w.PillStrip.SizeChanged += (_, _) => _w.InvalidatePill(); // content changed (segment data): re-measure once, coalesced
         _w.InitPill();
         _w.SetMonitor(_general.MonitorIndex);
@@ -173,12 +175,17 @@ public sealed class ShellController : IShell
             if (!_vm.IsEditMode && !_hovering) StartLeave();
         };
         Motion.Changed += () => { _vm.MotionEnabled = Motion.Enabled; if (!Motion.Enabled) IsEditMode = false; };
-        _foreground.Changed += h => { if (h != _w.Hwnd) _w.ReassertTopmost(); };
+        _foreground.Changed += h =>
+        {
+            if (h != _w.Hwnd) { _w.ReassertTopmost(); Displays.ReassertTopmost(); }
+            if (!Ours(h)) _otherForeground = h;
+        };
         _w.Source.AddHook(SettingsHook);
         _started = true;
 
         _w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
+            Displays.Start();
             EnsurePanelBuilt();
             if (_general.Pinned) OpenPanel();
             MemoryTrim.Schedule(4000);
@@ -213,59 +220,15 @@ public sealed class ShellController : IShell
 
     // ---------- pill and glance: hosted segments ----------
 
-    /// <summary>Pill = PillLeft segments, then PillRight segments, each by Order. The shell owns the margins; a collapsed segment drops its margin, so nothing needs a wrapper.</summary>
-    void BuildPill()
-    {
-        var strip = _w.PillStrip;
-        strip.Children.Clear();
-        foreach (var slot in new[] { SegmentSlot.PillLeft, SegmentSlot.PillRight })
-        {
-            foreach (var d in _segments.Items)
-            {
-                if (d.Slot != slot || BuildPresentedSegment(d) is not { } el) continue;
-                el.Margin = new Thickness(0, 0, slot == SegmentSlot.PillLeft ? 18 : 12, 0);
-                strip.Children.Add(el);
-            }
-        }
-        if (strip.Children.Count > 0) ((FrameworkElement)strip.Children[^1]).Margin = new Thickness(0);
-    }
-
-    /// <summary>The glance strip shows while collapsed and at least one Glance segment is visible. Hooked once per element: no polling.</summary>
-    void BuildGlance()
-    {
-        var strip = _w.GlanceStrip;
-        strip.Children.Clear();
-        var vis = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(UIElement));
-        foreach (var d in _segments.Items)
-        {
-            if (d.Slot != SegmentSlot.Glance || BuildPresentedSegment(d) is not { } el) continue;
-            vis.AddValueChanged(el, (_, _) => UpdateGlance());
-            strip.Children.Add(el);
-        }
-        UpdateGlance();
-    }
-
-    readonly List<Action> _syncSegments = new();
-    FrameworkElement? BuildPresentedSegment(SegmentDescriptor d)
-    {
-        if (SegmentHost.Build(d) is not { } el) return null;
-        if (d.Slot is SegmentSlot.PillLeft or SegmentSlot.PillRight) el.Margin = new Thickness(0);
-        var host = new Border { Child = el, Tag = d.Id };
-        void Sync() => host.Visibility = (d.Presented is not null || Presentation.SegmentVisible(d.Id)) && el.Visibility == Visibility.Visible
-            ? Visibility.Visible : Visibility.Collapsed;
-        System.ComponentModel.DependencyPropertyDescriptor.FromProperty(UIElement.VisibilityProperty, typeof(UIElement))
-            .AddValueChanged(el, (_, _) => Sync());
-        _syncSegments.Add(Sync);
-        Sync();
-        return host;
-    }
+    SegmentStrips? _strips;
+    bool _anyGlance;
 
     void ApplyPresentation()
     {
         _store.Save("windows-presentation", Presentation);
         foreach (var (tab, key) in _tabKeys) _shortcuts.Enable(key, IsTabVisible(tab));
-        foreach (var sync in _syncSegments) sync();
-        UpdateGlance();
+        _strips?.Sync();
+        Displays.SyncSegments();
         _w.InvalidatePill(exact: true);
         if (!_built) return;
         foreach (var (id, button) in _tabButtons) button.Visibility = IsTabVisible(id) ? Visibility.Visible : Visibility.Collapsed;
@@ -275,18 +238,7 @@ public sealed class ShellController : IShell
         if (!IsTabVisible(_general.LastTab)) _general.LastTab = "home";
     }
 
-    void UpdateGlance()
-    {
-        // The shell owns the gap between glance segments: only between visible ones.
-        var any = false;
-        foreach (FrameworkElement e in _w.GlanceStrip.Children)
-        {
-            if (e.Visibility != Visibility.Visible) continue;
-            e.Margin = new Thickness(any ? 14 : 0, 0, 0, 0);
-            any = true;
-        }
-        _vm.ShowGlance = _mode == ShellMode.Collapsed && any;
-    }
+    void UpdateGlance() => _vm.ShowGlance = _mode == ShellMode.Collapsed && _anyGlance;
 
     // ---------- panel open / close ----------
 
@@ -301,8 +253,10 @@ public sealed class ShellController : IShell
         var now = DateTime.Now;
         _vm.DateText = now.ToString(L.T("shell.date-format"), UiCulture.Dates);
         SetMode(ShellMode.Expanded);
-        _w.SetOpen(true);
+        Displays.WhenArrived(AnimateOpen);
     }
+
+    void AnimateOpen() { if (_mode == ShellMode.Expanded) _w.SetOpen(true); }
 
     bool IsTabEmpty(string id)
     {
@@ -322,7 +276,9 @@ public sealed class ShellController : IShell
         MemoryTrim.AfterPanelClose();
     }
 
-    public bool TryOpenPanel(string? tabId = null, int lingerMs = 0)
+    public bool TryOpenPanel(string? tabId = null, int lingerMs = 0) => Open(Displays.UnderPointer, tabId, lingerMs);
+
+    bool Open(string? display, string? tabId, int lingerMs)
     {
         if (_mode == ShellMode.GameBar) return false;
         if (tabId is not null && !IsTabVisible(tabId)) return false;
@@ -330,6 +286,7 @@ public sealed class ShellController : IShell
         if (open) EnsurePanelBuilt();
         if (tabId is not null) SelectTab(tabId);
         if (!open) return true;
+        Displays.MoveTo(display);
         OpenPanel();
         // Nobody hovered: without this the panel would stay open until the pointer visits it.
         if (!_w.IsPointerOver()) StartLeave(Math.Max(lingerMs, _general.LeaveDelayMs));
@@ -347,7 +304,7 @@ public sealed class ShellController : IShell
             if (_peek != h) return;
             _peekTimer!.Stop();
             _peek = null;
-            _w.ShowPeek("", null, "");
+            ShowPeek("", null, "");
         });
         if (_peekTimer is null)
         {
@@ -356,9 +313,15 @@ public sealed class ShellController : IShell
         }
         _peekTimer.Stop();
         _peekTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(ms, 1000, 10000));
-        _w.ShowPeek(glyph, text, brushKey);
+        ShowPeek(glyph, text, brushKey);
         _peekTimer.Start();
         return h;
+    }
+
+    void ShowPeek(string glyph, string? text, string brushKey)
+    {
+        _w.ShowPeek(glyph, text, brushKey);
+        Displays.ShowPeek(glyph, text, brushKey);
     }
 
     PeekHandle? _peek;
@@ -370,9 +333,11 @@ public sealed class ShellController : IShell
         public void Dispose() { var e = _end; _end = null; e?.Invoke(); }
     }
 
-    public bool OpenPanelWithKeyboard(string? tabId = null)
+    public bool OpenPanelWithKeyboard(string? tabId = null) => OpenWithKeyboard(Displays.UnderPointer, tabId);
+
+    bool OpenWithKeyboard(string? display, string? tabId)
     {
-        if (!TryOpenPanel(tabId)) return false;
+        if (!Open(display, tabId, 0)) return false;
         _leave?.Stop();
         _w.EnableKeyboard();
         FocusActiveInput();
@@ -385,6 +350,7 @@ public sealed class ShellController : IShell
         if (!_started || _mode == ShellMode.GameBar) return;
         QNotch.Core.Analytics.Track("shell", "open_panel", "ui");
         if (_mode == ShellMode.Expanded) { QNotch.Core.Analytics.Track("shell", "close_panel", "ui"); ClosePanel(); return; }
+        Displays.MoveTo(Displays.UnderPointer);
         OpenPanel();
         _w.EnableKeyboard();
         FocusActiveInput();
@@ -455,8 +421,69 @@ public sealed class ShellController : IShell
     {
         if (!_started || _mode != ShellMode.Collapsed) return;
         QNotch.Core.Analytics.Track("shell", "open_panel", "ui");
-        if (OpensOnClick) OpenPanelWithKeyboard();
+        if (OpensOnClick) OpenWithKeyboard(null, null);
         else OpenPanel();
+    }
+
+    // ---------- satellites ----------
+
+    DispatcherTimer? _satelliteDwell;
+
+    internal void SatelliteHover(Satellite s, bool over)
+    {
+        _satelliteDwell?.Stop();
+        if (over && !_hoverQuiet && !OpensOnClick) Start(ref _satelliteDwell, _general.HoverDwellMs, () => UseSatellite(s, click: false, stay: !CanAutoClose));
+    }
+
+    internal void SatelliteClick(Satellite s) => UseSatellite(s, click: true, stay: false);
+
+    nint _otherForeground;
+    static bool Ours(nint hwnd) => Native.GetWindowThreadProcessId(hwnd, out var pid) != 0 && pid == Environment.ProcessId;
+
+    /// <summary>Assistive technology pressed a satellite. Windows made the satellite the foreground window for that: give it back first.</summary>
+    internal void SatellitePressed(Satellite s)
+    {
+        if (!_w.HasKeyboard && Ours(Native.GetForegroundWindow()) && Native.IsWindowVisible(_otherForeground)) Native.SetForegroundWindow(_otherForeground);
+        SatelliteClick(s);
+    }
+
+    /// <summary>Files are dragged over a satellite. A drag that started in the panel holds it where it is.</summary>
+    internal bool SatelliteDrag(Satellite s, bool enter, string[] files)
+    {
+        if (_holds > 0) return false;
+        var accepted = OnFileDragOver(enter, files, s);
+        if (_fileDrag && _satelliteDwell?.IsEnabled != true && !Displays.Moving) Start(ref _satelliteDwell, _general.HoverDwellMs, () => UseSatellite(s, click: false, stay: false));
+        return accepted;
+    }
+
+    internal void SatelliteDragLeft() => _satelliteDwell?.Stop();
+
+    /// <summary>Opens the panel on the satellite's display, or moves the open panel there (spec/all-displays.md, Opening and moving the panel).
+    /// <paramref name="stay"/>: an open panel stays where it is.</summary>
+    void UseSatellite(Satellite s, bool click, bool stay)
+    {
+        _satelliteDwell?.Stop();
+        if (!_started || _mode == ShellMode.GameBar || Nudge.Held) return;
+        var display = s.Display.Device;
+        if (_mode == ShellMode.Collapsed)
+        {
+            QNotch.Core.Analytics.Track("shell", "open_panel", "ui");
+            if (click && OpensOnClick) { OpenWithKeyboard(display, null); return; }
+            Displays.MoveTo(display);
+            OpenPanel();
+        }
+        else if (!stay && _holds == 0 && !_vm.IsEditMode)
+        {
+            Displays.MoveTo(display);
+            Displays.WhenArrived(AnimateOpen);
+        }
+    }
+
+    /// <summary>The panel arrived on another display: the pointer may have left meanwhile.</summary>
+    internal void Arrived()
+    {
+        _hovering = _w.IsPointerOver();
+        if (!_hovering && _leave?.IsEnabled != true) StartLeave();
     }
 
     void OnHoverEnter()
@@ -470,7 +497,9 @@ public sealed class ShellController : IShell
     internal void SuppressHover(bool on)
     {
         _hoverQuiet = on;
-        if (on) _dwell?.Stop();
+        if (!on) return;
+        _dwell?.Stop();
+        _satelliteDwell?.Stop();
     }
 
     /// <summary>Smoke test: the pointer entered or left the surface, as the window reports it.</summary>
@@ -485,13 +514,15 @@ public sealed class ShellController : IShell
 
     /// <summary>Files are over the notch. With drop sources registered the drop screen lists where they can go and only its tiles take the
     /// drop; without any, a drop anywhere goes to <see cref="FilesDropped"/>. Returns whether an untaken drop goes there.</summary>
-    bool OnFileDragOver(bool enter, string[] files)
+    bool OnFileDragOver(bool enter, string[] files) => OnFileDragOver(enter, files, null);
+
+    bool OnFileDragOver(bool enter, string[] files, Satellite? satellite)
     {
         var screen = Drops.Items.Count > 0;
         if ((!screen && FilesDropped is null) || _mode == ShellMode.GameBar) return false;
         _hovering = true;
         _leave?.Stop();
-        if (_mode == ShellMode.Collapsed && _dwell?.IsEnabled != true) Start(ref _dwell, _general.HoverDwellMs, () => { QNotch.Core.Analytics.Track("shell", "open_panel", "ui"); OpenPanel(); });
+        if (satellite is null && _mode == ShellMode.Collapsed && _dwell?.IsEnabled != true) Start(ref _dwell, _general.HoverDwellMs, () => { QNotch.Core.Analytics.Track("shell", "open_panel", "ui"); OpenPanel(); });
         if (!_fileDrag)
         {
             _fileDrag = true;
@@ -743,6 +774,7 @@ public sealed class ShellController : IShell
         _store.Save("general", _general);
         switch (e.PropertyName)
         {
+            case nameof(GeneralSettings.AllDisplays): Displays.Sync(); break;
             case nameof(GeneralSettings.MonitorIndex): _w.SetMonitor(_general.MonitorIndex); break;
             case nameof(GeneralSettings.AccentColor) or nameof(GeneralSettings.Theme): ThemeManager.Apply(_general); break;
             case nameof(GeneralSettings.ReduceMotion): Motion.Refresh(_general.ReduceMotion); break;

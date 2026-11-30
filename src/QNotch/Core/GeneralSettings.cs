@@ -16,6 +16,8 @@ public sealed partial class GeneralSettings : ObservableObject
 {
     /// <summary>Index into <c>Monitors.List()</c> (primary is always 0).</summary>
     [ObservableProperty] int _monitorIndex;
+    /// <summary>Every display shows the pill (spec/all-displays.md). A local preference: never in setup codes.</summary>
+    [ObservableProperty] bool _allDisplays;
     [ObservableProperty] int _hoverDwellMs = 120;
     [ObservableProperty] int _leaveDelayMs = 400;
     /// <summary>Click: only a click on the pill opens the panel, with the keyboard; the pointer leaving never closes it.</summary>

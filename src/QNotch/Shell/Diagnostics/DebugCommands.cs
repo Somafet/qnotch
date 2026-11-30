@@ -143,6 +143,7 @@ internal sealed class DebugCommands : IDisposable
             Entry("pill", w.IsVisible && s.Mode == ShellMode.Collapsed, InWindow(w, w.SettledFrame(open: false))),
             Entry("panel", s.Mode == ShellMode.Expanded && w.PanelLayer.IsVisible, InWindow(w, w.SettledFrame(open: true))),
         };
+        foreach (var satellite in s.Displays.Shown) windows.Add(Entry($"pill-{satellite.Number}", true, ElementFrame(satellite.Surface)));
         if (s.Mode == ShellMode.GameBar) windows.Add(Entry("gamebar", w.IsVisible, ElementFrame(w.Surface)));
         if (SettingsWindow.Current is { } sw) windows.Add(Entry("settings", sw.IsVisible && sw.WindowState != WindowState.Minimized, WindowFrame(sw)));
         if (Tour() is { } t) windows.Add(Entry("onboarding", t.IsVisible && t.WindowState != WindowState.Minimized, WindowFrame(t)));
@@ -274,11 +275,12 @@ internal sealed class DebugCommands : IDisposable
 
     // ---------- controls ----------
 
-    /// <summary>The windows <c>press</c> and <c>type</c> search, in order: the tour, the notch, Settings.</summary>
+    /// <summary>The windows <c>press</c> and <c>type</c> search, in order: the tour, the notch, the satellites, Settings.</summary>
     IEnumerable<Window> Windows()
     {
         if (Tour() is { IsVisible: true } t) yield return t;
         if (_h.Window.IsVisible) yield return _h.Window;
+        foreach (var satellite in _h.Shell.Displays.Shown) yield return satellite;
         if (SettingsWindow.Current is { IsVisible: true } s) yield return s;
     }
 

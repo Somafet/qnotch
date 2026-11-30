@@ -120,6 +120,7 @@ Other controls should get kebab-case ids prefixed with their module or area (`ti
 | Check | Passes when |
 |---|---|
 | `placement` | The surface sits where it should against the display edge (and the camera housing on the Mac) |
+| `all-displays` | Every display has one surface at its own top edge; opening from a satellite moves the panel there and leaves a surface behind; turning the choice off removes the satellites ([All displays](all-displays.md)). `skip: one display` with one |
 | `hover-keeps-focus` | Hovering opens the panel without taking keyboard focus from the foreground app |
 | `hotkey-toggle` | The toggle hotkey's action opens the panel with keyboard focus; pressed again it closes |
 | `hotkey-search` | The search hotkey's action opens Search with the cursor in `search-field` |
@@ -212,7 +213,7 @@ A local control channel for driving a running instance: read its state, switch t
 }
 ```
 
-`panel` is `collapsed` or `open`; `frame` is in screen points (DIPs on Windows) with the origin at the top left of the primary display on both platforms (on Windows, a window's device-pixel position divided by its own monitor's scale, since DIPs differ across mixed-scale monitors). Platforms may add keys and window entries (`game_bar`, a `gamebar` window on Windows). `windows` lists `pill`, `panel`, `settings` and `onboarding` when they exist; where the pill and panel are one window (the Mac), both entries appear and the one not shown has its settled layout frame. "Settled" means layout is done and no finite animation is running in a visible window, checked over consecutive frames or a short quiet window, capped at a few seconds; endless loops (the tour's glow, edit-mode jiggle) and timers (hover delays) are not waited for.
+`panel` is `collapsed` or `open`; `frame` is in screen points (DIPs on Windows) with the origin at the top left of the primary display on both platforms (on Windows, a window's device-pixel position divided by its own monitor's scale, since DIPs differ across mixed-scale monitors). Platforms may add keys and window entries (`game_bar`, a `gamebar` window on Windows). `windows` lists `pill`, `panel`, `settings` and `onboarding` when they exist, and each satellite as `pill-<n>` ([All displays](all-displays.md#accessibility-and-diagnostics)); where the pill and panel are one window (the Mac), both entries appear and the one not shown has its settled layout frame. "Settled" means layout is done and no finite animation is running in a visible window, checked over consecutive frames or a short quiet window, capped at a few seconds; endless loops (the tour's glow, edit-mode jiggle) and timers (hover delays) are not waited for.
 
 **Command line.** `QNotch debug <cmd> [--<arg> <value>…]` sends one request and prints the response's `result` as JSON on stdout (or `{"error": …}` on stderr). Argument values may be sent as strings; the channel accepts `"true"`, `"false"` and numeric strings where it expects booleans and numbers, and a bare `--flag` means `true`. It finds the instance the same way the app does: `--data-dir`/`QNOTCH_MAC_DATA_DIR` on the Mac, `QNOTCH_INSTANCE` on Windows. Exit codes: 0 ok, 1 the command failed, 3 no instance with the channel open, 4 bad usage.
 

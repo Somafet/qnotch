@@ -23,7 +23,7 @@ var tests = new List<(string Name, Action Run)>
     ("Collapsed network rates read the same interfaces as an open panel", IdleChecks.Network),
     ("Game mode location hook: own moves at once, other events pause it, a move in the pause still counts", IdleChecks.LocationHook),
     ("Drop screen targets: File tray and Taildrop tiles, and the reasons a tile is off", DropChecks.Run),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views can be built again and thrown away", CardRenderingChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away", CardRenderingChecks.Run),
     ("Home sizes preserve defaults, reject unsupported choices and survive reload", () =>
     {
         var cards = new Registry<CardDescriptor>();

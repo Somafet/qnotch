@@ -75,6 +75,7 @@ The report is `smoke.txt`: the snapshot lines, then `check <name>: ok`, `check <
 | Check | On Windows |
 | --- | --- |
 | `placement` | Window and pill top center of the chosen monitor (DIPs), 760 x 430 window, 38 DIP pill |
+| `all-displays` | Turns All displays on with the connected displays: one surface at the top edge of each, a satellite press moves the panel to its display, turning it off removes the satellites. With one display: `skip: one display` |
 | `hover-keeps-focus` | The hover path opens the panel; the foreground window stays the other app's |
 | `hotkey-toggle`, `hotkey-search` | The shortcut actions open the panel with the keyboard (Search with focus in `search-field`) and toggle closes it again, handing the foreground back. Windows lets a process take the foreground only in some cases (the real hotkey qualifies); when it refuses, the check reports a skip saying so |
 | `escape-collapses` | Escape through the window's key handling closes the panel and releases the keyboard |

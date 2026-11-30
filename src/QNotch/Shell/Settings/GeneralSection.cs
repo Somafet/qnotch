@@ -42,9 +42,12 @@ public static class GeneralSection
         var combo = new ComboBox { Width = 260 };
         var mons = Monitors.List();
         for (var i = 0; i < mons.Count; i++) combo.Items.Add(mons[i].Label(i));
-        combo.SelectedIndex = Math.Clamp(gs.MonitorIndex, 0, Math.Max(0, mons.Count - 1));
-        combo.SelectionChanged += (_, _) => { if (combo.IsKeyboardFocusWithin) { QNotch.Core.Analytics.Track("settings", "change", target: "display"); }  if (combo.SelectedIndex >= 0) gs.MonitorIndex = combo.SelectedIndex; };
-        page.Children.Add(UiKit.Row(L.T("settings.general.monitor"), L.T("settings.general.monitor.hint"), combo));
+        // spec/all-displays.md: one display, or the pill on every display.
+        if (mons.Count > 1 || gs.AllDisplays) combo.Items.Add(L.T("settings.general.all-displays"));
+        combo.SelectedIndex = gs.AllDisplays ? combo.Items.Count - 1 : Math.Clamp(gs.MonitorIndex, 0, Math.Max(0, mons.Count - 1));
+        System.Windows.Automation.AutomationProperties.SetAutomationId(combo, "display");
+        var monitorRow = UiKit.Row(L.T("settings.general.monitor"), "", combo);
+        page.Children.Add(monitorRow);
 
         // spec/notch-position.md: one spot for every app, or a spot per app; Reset centers it (and forgets the app spots).
         var position = new ComboBox { Width = 200, Items = { L.T("settings.general.same-for-every-app"), L.T("settings.general.each-app-has-its-own") },
@@ -55,16 +58,33 @@ public static class GeneralSection
         var positionControls = new StackPanel { Orientation = Orientation.Horizontal, Children = { position, reset } };
         var positionRow = UiKit.Row(L.T("settings.general.notch-position"), "", positionControls);
         page.Children.Add(positionRow);
-        void ShowPosition(bool perApp) => UiKit.SetRowHint(positionRow, perApp
-            ? L.T("settings.general.drag-the-pill-sideways-to-move")
-            : L.T("settings.general.drag-the-pill-sideways-to-move-it"));
-        ShowPosition(position.SelectedIndex == 1);
+        void ShowPosition()
+        {
+            UiKit.SetRowHint(monitorRow, gs.AllDisplays ? L.T("settings.general.all-displays.hint") : L.T("settings.general.monitor.hint"));
+            UiKit.SetRowHint(positionRow, (gs.AllDisplays, position.SelectedIndex == 1) switch
+            {
+                (false, true) => L.T("settings.general.drag-the-pill-sideways-to-move"),
+                (false, false) => L.T("settings.general.drag-the-pill-sideways-to-move-it"),
+                (true, true) => L.T("settings.general.all-displays.each-app-has-its-own"),
+                (true, false) => L.T("settings.general.all-displays.same-for-every-app"),
+            });
+        }
+        ShowPosition();
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.IsKeyboardFocusWithin) Analytics.Track("settings", "change", target: "display");
+            if (combo.SelectedIndex < 0) return;
+            var one = combo.SelectedIndex < mons.Count;
+            if (one) gs.MonitorIndex = combo.SelectedIndex;
+            gs.AllDisplays = !one;
+            ShowPosition();
+        };
         position.SelectionChanged += (_, _) =>
         {
             Analytics.Track("settings", "change", target: "notch_position");
             var perApp = position.SelectedIndex == 1;
             setNotchPosition(perApp ? NotchPositionMode.PerApp : NotchPositionMode.Everywhere);
-            ShowPosition(perApp);
+            ShowPosition();
         };
 
         var openOn = new ComboBox { Width = 160, Items = { L.T("settings.general.hover"), L.T("settings.general.click") }, SelectedIndex = gs.OpenOn == PanelOpenTrigger.Click ? 1 : 0 };

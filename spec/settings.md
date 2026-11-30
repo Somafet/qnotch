@@ -26,7 +26,7 @@ Behavior:
 
 ## General: display
 
-The All displays choice is defined in [All displays](all-displays.md#settings-display). Neither app has it yet.
+The All displays choice is defined in [All displays](all-displays.md#settings-display). Windows has it; macOS does not yet.
 
 ## General: notch position
 
