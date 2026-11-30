@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using QNotch.Core;
 
 namespace QNotch.Modules.Agents;
@@ -10,7 +11,18 @@ internal sealed record T3Session(string Thread, string Session, string Run, stri
 /// <summary>T3's durable run state, independent of whether its provider executes user hooks.</summary>
 internal static class T3Sessions
 {
-    internal const string Query = """
+    // T3 keeps every conversation. Only these can matter: a thread with a run that has not ended (T3 indexes exactly this list of statuses),
+    // a thread seen running before (?1, a JSON array), and the thread of a session that a hook reported (?2, only added when there is one:
+    // it reads every provider thread).
+    const string Live = """
+        SELECT thread_id FROM orchestration_v2_projection_runs WHERE status IN ('queued', 'preparing', 'starting', 'running', 'waiting')
+        UNION SELECT value FROM json_each(?1)
+        """;
+    const string HookThreads = """
+         UNION SELECT thread_id FROM orchestration_v2_projection_provider_threads
+        WHERE json_extract(payload_json, '$.nativeThreadRef.nativeId') IN (SELECT value FROM json_each(?2))
+        """;
+    const string Query = """
         SELECT t.thread_id, coalesce(json_extract(p.payload_json, '$.nativeThreadRef.nativeId'), ''),
                r.run_id, coalesce(json_extract(p.payload_json, '$.nativeThreadRef.driver'), r.provider), t.title,
                coalesce(json_extract(t.payload_json, '$.worktreePath'), project.workspace_root, ''),
@@ -19,7 +31,7 @@ internal static class T3Sessions
                          JOIN orchestration_v2_projection_nodes n ON n.node_id = q.node_id
                          WHERE q.thread_id = t.thread_id AND n.run_id = r.run_id AND q.status = 'pending'
                          ORDER BY q.created_at DESC LIMIT 1), '')
-        FROM orchestration_v2_projection_threads t
+        FROM live CROSS JOIN orchestration_v2_projection_threads t ON t.thread_id = live.thread_id
         JOIN orchestration_v2_projection_runs r ON r.thread_id = t.thread_id
              AND r.ordinal = (SELECT max(latest.ordinal) FROM orchestration_v2_projection_runs latest
                               WHERE latest.thread_id = t.thread_id AND latest.status <> 'queued')
@@ -28,13 +40,16 @@ internal static class T3Sessions
         WHERE t.deleted_at IS NULL AND t.archived_at IS NULL
         """;
 
-    public static List<T3Session> Read(string path)
+    /// <summary>Threads with a run that has not ended, those in <paramref name="threads"/>, and those of the native <paramref name="sessions"/>.</summary>
+    public static List<T3Session> Read(string path, IReadOnlyCollection<string> threads, IReadOnlyCollection<string> sessions)
     {
+        var query = $"WITH live(thread_id) AS ({Live}{(sessions.Count > 0 ? HookThreads : "")}) {Query}";
+        string[] values = sessions.Count > 0 ? [JsonSerializer.Serialize(threads), JsonSerializer.Serialize(sessions)] : [JsonSerializer.Serialize(threads)];
         // The first path component is T3's environment id, not its project or native provider session id.
         var environment = "";
         try { environment = File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "environment-id")).Trim(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* focus the app when its identity is unavailable */ }
-        return T3Titles.ReadRows(path, Query).Select(row =>
+        return T3Titles.ReadRows(path, query, values).Select(row =>
         {
             var active = row[6] is "preparing" or "starting" or "running" or "waiting";
             var status = active ? row[8].Length > 0 ? AgentStatus.NeedsYou : AgentStatus.Working : AgentStatus.Done;
@@ -61,6 +76,9 @@ internal static class T3Sessions
 internal sealed class T3SessionWatch
 {
     readonly Action<List<T3Session>, nint> _changed;
+    readonly Func<IReadOnlyCollection<string>> _hookSessions;
+    /// <summary>Threads seen running: a read keeps returning them when they are done. Only used by the read.</summary>
+    readonly HashSet<string> _seen = [];
     readonly Timer _timer;
     readonly object _gate = new();
     FileSystemWatcher? _watcher;
@@ -69,9 +87,11 @@ internal sealed class T3SessionWatch
     string _health = "initializing";
     public string Health => Volatile.Read(ref _health);
 
-    public T3SessionWatch(Action<List<T3Session>, nint> changed)
+    /// <param name="hookSessions">Any thread: the ids of sessions that hooks reported and no T3 thread claimed yet.</param>
+    public T3SessionWatch(Action<List<T3Session>, nint> changed, Func<IReadOnlyCollection<string>> hookSessions)
     {
         _changed = changed;
+        _hookSessions = hookSessions;
         _timer = new(_ => Read());
         Schedule(0);
     }
@@ -143,7 +163,8 @@ internal sealed class T3SessionWatch
         {
             WatchFiles();
             var window = AppWindow();
-            var sessions = window == 0 ? [] : T3Sessions.Read(Path.Combine(T3Titles.DataDir, "statev2.sqlite"));
+            var sessions = window == 0 ? [] : T3Sessions.Read(Path.Combine(T3Titles.DataDir, "statev2.sqlite"), _seen, _hookSessions());
+            foreach (var s in sessions) _seen.Add(s.Thread);
             Volatile.Write(ref _health, window == 0 ? "inactive" : File.Exists(Path.Combine(T3Titles.DataDir, "statev2.sqlite")) ? "ready" : "unavailable");
             _changed(sessions, window);
             _failed = false;

@@ -174,14 +174,15 @@ internal sealed class GameModeController
     }
 
     /// <summary>The location hook only wakes us; the probe (OpenProcess and friends) runs once after the window stopped moving.</summary>
-    void OnSizeChanged()
+    void OnSizeChanged(int ago)
     {
         if (_sizeDebounce is null)
         {
-            _sizeDebounce = new DispatcherTimer(DispatcherPriority.Normal, _shell.Dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
+            _sizeDebounce = new DispatcherTimer(DispatcherPriority.Normal, _shell.Dispatcher);
             _sizeDebounce.Tick += (_, _) => { _sizeDebounce.Stop(); Request(); };
         }
         _sizeDebounce.Stop();
+        _sizeDebounce.Interval = TimeSpan.FromMilliseconds(250 - ago);
         _sizeDebounce.Start();
     }
 

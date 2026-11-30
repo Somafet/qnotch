@@ -155,6 +155,7 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
     bool _fast, _walking, _again;
     CodexTitles? _codexTitles;
     T3SessionWatch? _t3Watch;
+    volatile string[] _hookSessions = [];
     readonly Dictionary<string, string> _t3Dismissed = [];
     bool _titlesPending, _titlesStale;
     /// <summary>The latest titles from the apps (T3 Code, Codex): they win over the one in a Claude Code transcript.</summary>
@@ -193,7 +194,8 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         ctx.Shell.TabChanged += _ => { if (Watching) Walk(); };
         Task.Run(Listen);
         if (!ctx.Diagnostic) Task.Run(UpgradeHooks);
-        _t3Watch = new((sessions, window) => _ctx.Bus.Run(() => ApplyT3(sessions, window)));
+        _st.Changed += () => _hookSessions = _st.Sessions.Where(s => s.T3Thread is null).Select(s => s.Id).ToArray();
+        _t3Watch = new((sessions, window) => _ctx.Bus.Run(() => ApplyT3(sessions, window)), () => _hookSessions);
     }
 
     /// <summary>"4m ago" goes stale only while someone looks: refresh it every 30 s while the panel is open.</summary>

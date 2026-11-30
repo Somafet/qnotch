@@ -17,7 +17,7 @@ internal struct SYSTEM_POWER_STATUS
 }
 
 /// <summary>P/Invoke used only by the Stats module.</summary>
-internal static partial class StatsNative
+internal static unsafe partial class StatsNative
 {
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetSystemTimes(out ulong idle, out ulong kernel, out ulong user);
@@ -26,5 +26,6 @@ internal static partial class StatsNative
     [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS status);
     [LibraryImport("iphlpapi.dll")] public static partial int GetIfTable2(out nint table);
+    [LibraryImport("iphlpapi.dll")] public static partial int GetIfEntry2(byte* row);
     [LibraryImport("iphlpapi.dll")] public static partial void FreeMibTable(nint table);
 }

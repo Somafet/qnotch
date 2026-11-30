@@ -108,6 +108,8 @@ QNotch is built to stay out of the way. Measured on Windows 11, collapsed and id
 | Memory | about 42 MB | under 80 MB |
 | Start to visible pill | about 500 ms | 300 ms |
 
+Idle CPU is the mean of nine `--measure` runs (0.073% to 0.091%) on 2026-11-30: Windows 11, Ryzen 9 5900X, 520 running processes, published build, every module on with demo data, the window off screen. It is nearly all System stats. A normal run also follows what the PC does. Over nine 100-second intervals on the same day, collapsed and with other apps running, it took 0.07% to 0.24% of one core: more while the mouse moves over the app in front, and while T3 Code agents run.
+
 Startup still misses its target, and copying a 4K screenshot briefly pushes memory to about 185 MB.
 
 ## Build

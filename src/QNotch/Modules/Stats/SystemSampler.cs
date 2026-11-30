@@ -12,23 +12,27 @@ public sealed record StatsSample(int Cpu, int? Gpu, long RamUsed, long RamTotal,
     public int? GpuTemp { get; init; }
 }
 
-/// <summary>Win32 sampling: GetSystemTimes, GlobalMemoryStatusEx, GetIfTable2, GetSystemPowerStatus. Thread-pool only, never on the UI thread.</summary>
+/// <summary>Win32 sampling: GetSystemTimes, GlobalMemoryStatusEx, GetIfTable2 or GetIfEntry2, GetSystemPowerStatus. Thread-pool only, never on the UI thread.</summary>
 internal sealed unsafe class SystemSampler
 {
     const int RowSize = 1352; // sizeof(MIB_IF_ROW2)
+    const int FullEvery = 12; // slow samples: a minute
     ulong _idle, _kernel, _user, _rx, _tx;
     long _netStamp;
     int _lastCpu;
     bool _netOk;
+    readonly List<ulong> _interfaces = [];
+    int _sinceFull;
 
     public SystemSampler()
     {
         StatsNative.GetSystemTimes(out _idle, out _kernel, out _user);
-        _netOk = ReadNet(out _rx, out _tx);
+        _netOk = ReadNet(true, out _rx, out _tx);
         _netStamp = Stopwatch.GetTimestamp();
     }
 
-    public StatsSample Sample(int? gpu)
+    /// <param name="fast">The panel is open: every sample looks at all network interfaces.</param>
+    public StatsSample Sample(int? gpu, bool fast)
     {
         // CPU: kernel time includes idle time.
         if (StatsNative.GetSystemTimes(out var i, out var k, out var u))
@@ -42,7 +46,7 @@ internal sealed unsafe class SystemSampler
         StatsNative.GlobalMemoryStatusEx(ref mem);
 
         double? down = null, up = null;
-        var ok = ReadNet(out var rx, out var tx);
+        var ok = ReadNet(fast, out var rx, out var tx);
         var now = Stopwatch.GetTimestamp();
         if (ok && _netOk)
         {
@@ -65,9 +69,16 @@ internal sealed unsafe class SystemSampler
         return new StatsSample(_lastCpu, gpu, (long)(mem.ullTotalPhys - mem.ullAvailPhys), (long)mem.ullTotalPhys, down, up, hasBattery, pct, charging);
     }
 
-    /// <summary>Sums octet counters of up, hardware (physical) interfaces. Skips loopback, tunnels and virtual adapters.</summary>
-    static bool ReadNet(out ulong rx, out ulong tx)
+    /// <summary>
+    /// Sums octet counters of up, hardware (physical) interfaces. Skips loopback, tunnels and virtual adapters. Reading the table of all
+    /// interfaces takes over a millisecond, so at the slow cadence the interfaces found last time are read one by one; the table is
+    /// read again once a minute and when one of them went away.
+    /// </summary>
+    bool ReadNet(bool full, out ulong rx, out ulong tx)
     {
+        if (!full && ++_sinceFull < FullEvery && ReadKnown(out rx, out tx)) return true;
+        _sinceFull = 0;
+        _interfaces.Clear();
         rx = tx = 0;
         if (StatsNative.GetIfTable2(out var table) != 0 || table == 0) return false;
         try
@@ -77,10 +88,8 @@ internal sealed unsafe class SystemSampler
             for (uint i = 0; i < n; i++)
             {
                 var r = rows + i * RowSize;
-                var type = *(uint*)(r + 1128);
-                var hardware = (r[1152] & 1) != 0;
-                var oper = *(int*)(r + 1156);
-                if (!hardware || oper != 1 || type == 24) continue;
+                if (!Counts(r)) continue;
+                _interfaces.Add(*(ulong*)r);
                 rx += *(ulong*)(r + 1208);
                 tx += *(ulong*)(r + 1280);
             }
@@ -88,4 +97,22 @@ internal sealed unsafe class SystemSampler
         }
         finally { StatsNative.FreeMibTable(table); }
     }
+
+    bool ReadKnown(out ulong rx, out ulong tx)
+    {
+        rx = tx = 0;
+        var row = stackalloc byte[RowSize];
+        foreach (var luid in _interfaces)
+        {
+            new Span<byte>(row, RowSize).Clear();
+            *(ulong*)row = luid;
+            if (StatsNative.GetIfEntry2(row) != 0 || !Counts(row)) return false;
+            rx += *(ulong*)(row + 1208);
+            tx += *(ulong*)(row + 1280);
+        }
+        return _interfaces.Count > 0;
+    }
+
+    /// <summary>An up, hardware interface that is not loopback.</summary>
+    static bool Counts(byte* row) => (row[1152] & 1) != 0 && *(int*)(row + 1156) == 1 && *(uint*)(row + 1128) != 24;
 }

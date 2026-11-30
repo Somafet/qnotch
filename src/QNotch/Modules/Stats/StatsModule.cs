@@ -77,7 +77,7 @@ public sealed class StatsModule : INotchModule, ICadenceAware
             // The PDH GPU query is the expensive part: only while the panel is open or a GPU segment shows.
             int? gpu = _gpu.Available && (_fast || _gpuPills > 0 || _gpuBars > 0) ? _gpu.Sample() : null;
             int? temp = _gpuBars > 0 ? (_gpuTemp ??= new GpuTemp()).Sample() : null;
-            _ctx.Bus.Post(_sampler.Sample(gpu) with { GpuAvailable = _gpu.Available, GpuTemp = temp });
+            _ctx.Bus.Post(_sampler.Sample(gpu, _fast) with { GpuAvailable = _gpu.Available, GpuTemp = temp });
         }
         catch (Exception ex) { Log.Warn("Stats sample failed", ex); }
         finally { _sampleTimer.Change(_intervalMs, Timeout.Infinite); }
