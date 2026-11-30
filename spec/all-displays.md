@@ -38,12 +38,14 @@ Behavior:
 | What the user does | Panel closed | Panel open on another display |
 | --- | --- | --- |
 | Rests the pointer on a satellite (Open on Hover) | Opens there after the hover delay | Moves there after the hover delay, only if the pointer leaving would close the panel. A panel that is pinned, opened by a click, or using the keyboard stays |
-| Clicks a satellite | Opens there, as a click on the `{surface}` does | Moves there |
+| Clicks a satellite, or a segment on it | Opens there, as a click on the `{surface}` does | Moves there and keeps the selected tab, also when a segment was clicked |
 | Drags files from another app onto a satellite | Opens there on the [drop screen](drop-screen.md), with the usual timing | Moves there |
 | Uses a hotkey, the tray or the menu-bar item | Opens on the display with the pointer | Does what it does today, where the panel is. The toggle closes it |
 | Nothing: a module opens the panel | Opens on the display with the pointer | Stays |
+| Nothing: Keep panel open at launch | Opens on the active display | Does not apply |
+| Presses a satellite with assistive technology (VoiceOver, UI Automation) | Opens on that satellite's display, as a click does | Moves there |
 
-- While something holds the panel open (edit mode, a drag that started in the panel, a dialog, menu or share sheet, the drop screen), nothing moves it.
+- While something holds the panel open (edit mode, a drag that started in the panel, a dialog, menu or share sheet, the drop screen), nothing moves it. The drop screen's own hold ends when the drag leaves it, so one drag from another app can cross from display to display.
 - Moving keeps the selected tab and all of its state: typed text, scroll position, running sessions.
 - A move makes the display it opens on the active one. Closing the panel leaves the active display as it is.
 - On a move, the old display shows its collapsed `{surface}` at once, with no close animation. The new display plays the normal open animation. No frame shows the `{surface}` missing on either display, or shown twice on one.
@@ -71,9 +73,9 @@ Behavior:
 ## Displays coming and going
 
 - A new display gets a satellite. A disconnected one loses it.
-- When the active display disconnects, the panel closes and the main display becomes active.
-- With one display left, the app behaves exactly as with a single choice, and All displays stays the saved choice. Displays that mirror each other count as one.
-- A change of resolution, scale, arrangement or main display re-places every `{surface}`. Sleep and wake keep the same displays showing.
+- When the active display disconnects, the panel closes and the main display becomes active. The panel closes first even when that leaves one display.
+- After that, with one display left, the app behaves exactly as with a single choice, and All displays stays the saved choice. Displays that mirror each other count as one.
+- A change of resolution, scale, arrangement or main display re-places every `{surface}`. Sleep and wake keep the same displays showing, and the active display stays active if it is still connected. A moment during wake when the system reports no displays does not reset it.
 
 ## Modules
 
@@ -84,7 +86,7 @@ Behavior:
 ## Resources
 
 - A satellite exists only while All displays is on and more than one display is connected. Its window is only as large as its collapsed content needs.
-- No polling. Satellites come and go on display events, and redraw only when their content changes.
+- No polling. Satellites come and go on display events, and measure and redraw only when their content changes.
 - Each platform's existing idle CPU and memory limits hold with three displays connected. Record the measurement with the PR.
 
 ## Accessibility and diagnostics
