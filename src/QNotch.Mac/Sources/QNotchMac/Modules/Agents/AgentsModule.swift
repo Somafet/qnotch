@@ -162,7 +162,8 @@ final class AgentsModule: NotchModule {
         })
         DispatchQueue.main.async { [weak self] in
             self?.startServer()
-            self?.t3 = T3Watch { sessions, titles in self?.applyT3(sessions, titles: titles) }
+            // Diagnostic runs never read T3 Code's database: what it does is not QNotch's to measure or show.
+            if !Runtime.diagnostics { self?.t3 = T3Watch { sessions, titles in self?.applyT3(sessions, titles: titles) } }
         }
         applySounds()
     }

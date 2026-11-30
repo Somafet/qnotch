@@ -45,6 +45,14 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertEqual(busy.map(\.ok), [false, false, false])
         XCTAssertEqual(busy[0].name, "stats_wings_interval.cpu_percent_one_core")
         XCTAssertTrue(PerformanceLimits.check(cpuPercent: 0.1, drawCallbacks: 0, residentBytes: 80 << 20).allSatisfy(\.ok))
+        XCTAssertFalse(PerformanceLimits.check(cpuPercent: 0.101, drawCallbacks: 0, residentBytes: 0)[0].ok)
+        func wings(_ cpu: Double) -> PerformanceLimit {
+            PerformanceLimits.check(cpuPercent: cpu, drawCallbacks: 0, residentBytes: 0, prefix: "stats_wings_interval.",
+                                    cpuLimit: PerformanceLimits.statsWingsCPUPercentOneCore)[0]
+        }
+        XCTAssertEqual(wings(0.15).limit, 0.15)
+        XCTAssertTrue(wings(0.15).ok)
+        XCTAssertFalse(wings(0.151).ok)
         XCTAssertFalse(PerformanceLimit(name: "x", limit: 1, measured: .nan).ok)
         XCTAssertEqual(busy[1].json["measured"] as? Double, 3)
     }

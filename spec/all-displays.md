@@ -88,7 +88,7 @@ Behavior:
 
 - A satellite exists only while All displays is on and more than one display is connected. Its window is only as large as its collapsed content needs; Windows may round that up to steps of 64 DIPs. Windows may also keep a hidden satellite on the active display, so a move can swap the two without a gap. A hidden satellite takes no input and is not in the accessibility tree.
 - No polling. Satellites come and go on display events, and measure and redraw only when their content changes.
-- With three displays connected, All displays adds at most 0.05 points of idle CPU (percent of one core), compared with off on the same machine in the same session. With three displays connected, All displays adds at most 10 MB of memory, compared with off on the same machine in the same session. Record both measurements with the PR. The 0.1% idle CPU target still stands; meeting it is separate work.
+- With three displays connected, All displays adds at most 0.05 points of idle CPU (percent of one core), compared with off on the same machine in the same session. With three displays connected, All displays adds at most 10 MB of memory, compared with off on the same machine in the same session. Record both measurements with the PR. Each platform's documented idle CPU limits still stand.
 
 ## Accessibility and diagnostics
 

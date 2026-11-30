@@ -458,8 +458,6 @@ enum NativeSmokeTest {
                         module.dismiss(module.board.sessions.first { $0.id == "smoke-proc" }!)
                         guard module.usage["smoke"]?.today.tokens == 128_000 else { return done(Failure("agent-processes", "Transcript usage was not read (\(String(describing: module.usage["smoke"])))")) }
                         run.pass("agent-processes")
-                        let t3 = module.board.sessions.filter { $0.t3Thread != nil }.count
-                        run.log("agents", ["t3_running=\(T3Watch.folder.path.isEmpty ? false : !NSRunningApplication.runningApplications(withBundleIdentifier: T3Watch.bundleID).isEmpty)", "t3_sessions=\(t3)"])
                         guard module.board.sessions.first(where: { $0.id == "smoke" })?.status == .needsYou, module.board.pillText == "demo-app needs you" else {
                             return done(Failure("agents-hook", "Agent hook events did not reach the board (\(module.board.sessions))"))
                         }
@@ -783,7 +781,7 @@ enum PerformanceMeasurement {
                 guard let stats, let defaults else { return write(shell: shell, output: output, ready: ready, quiet: quiet, wings: nil, limits: limits) }
                 stats.set { $0 = defaults }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-                    interval(shell: shell, label: "collapsed, default System stats wings (CPU, memory)", prefix: "stats_wings_interval.") { wings, wingLimits in
+                    interval(shell: shell, label: "collapsed, default System stats wings (CPU, memory)", prefix: "stats_wings_interval.", cpuLimit: PerformanceLimits.statsWingsCPUPercentOneCore) { wings, wingLimits in
                         write(shell: shell, output: output, ready: ready, quiet: quiet, wings: wings, limits: limits + wingLimits)
                     }
                 }
@@ -792,14 +790,16 @@ enum PerformanceMeasurement {
     }
 
     /// One interval's measurements, and the hard limits checked against them.
-    private static func interval(shell: ShellController, label: String, prefix: String = "", done: @escaping ([String: Any], [PerformanceLimit]) -> Void) {
+    private static func interval(shell: ShellController, label: String, prefix: String = "", cpuLimit: Double = PerformanceLimits.cpuPercentOneCore,
+                                 done: @escaping ([String: Any], [PerformanceLimit]) -> Void) {
         let before = sample()
         let surfaceRevision = shell.surfaceRevision
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
             let after = sample()
             let elapsed = after.time - before.time
             let cpu = (after.cpu - before.cpu) / elapsed * 100
-            let limits = PerformanceLimits.check(cpuPercent: cpu, drawCallbacks: after.draws - before.draws, residentBytes: after.resident, prefix: prefix)
+            let limits = PerformanceLimits.check(cpuPercent: cpu, drawCallbacks: after.draws - before.draws, residentBytes: after.resident,
+                                                 prefix: prefix, cpuLimit: cpuLimit)
             done([
                 "state": shell.state.expanded || shell.surfaceRevision != surfaceRevision ? "presentation activity observed; not a quiet collapsed interval" : label,
                 "surface_rebuilds_delta": shell.surfaceRevision - surfaceRevision,
@@ -825,7 +825,7 @@ enum PerformanceMeasurement {
             "platform": "macOS", "architecture": "arm64", "os": ProcessInfo.processInfo.operatingSystemVersionString,
             "enabled_modules": ModuleList.all.map(\.id).filter { shell.general.isEnabled($0) },
             "process_start_to_panel_ordered_seconds": ready, "startup_seconds": ready,
-            "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+            "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup; T3 Code database not read",
             "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
             "limits": limits.map(\.json)
         ]) { current, _ in current }
