@@ -11,6 +11,8 @@ final class TerminalSession {
     private var writer: DispatchSourceWrite?
     private var exitSource: DispatchSourceProcess?
     private var pending = Data()
+    /// The last resize and the size it replaced.
+    private var resized: (from: winsize, to: winsize)?
     var output: ((Data) -> Void)?
     var ended: ((Int32) -> Void)?
     private(set) var reaped = false
@@ -75,15 +77,27 @@ final class TerminalSession {
         // One bounded batch per main-run-loop event; the kernel PTY supplies backpressure.
         var bytes = [UInt8](repeating: 0, count: 16 * 1024)
         let count = Darwin.read(master, &bytes, bytes.count)
-        if count > 0 { output?(Data(bytes.prefix(count))) }
+        if count > 0 { repeatLostResize(); output?(Data(bytes.prefix(count))) }
         else if count == 0 || (count < 0 && errno != EAGAIN && errno != EINTR) { reader?.cancel(); reader = nil }
         return max(0, count)
     }
 
     func resize(columns: Int, rows: Int) {
         guard master >= 0 else { return }
+        var old = winsize()
         var size = winsize(ws_row: UInt16(clamping: rows), ws_col: UInt16(clamping: columns), ws_xpixel: 0, ws_ypixel: 0)
+        resized = ioctl(master, TIOCGWINSZ, &old) == 0 ? (old, size) : nil
         _ = ioctl(master, TIOCSWINSZ, &size) // Kernel sends SIGWINCH to the foreground group.
+    }
+
+    /// Readline (bash) reads the window size and writes it back before each prompt, so a resize in
+    /// between is undone. Its prompt is the next output: the old size there means the resize was lost.
+    private func repeatLostResize() {
+        guard let resized else { return }
+        var now = winsize()
+        guard ioctl(master, TIOCGWINSZ, &now) == 0, now.ws_row == resized.from.ws_row, now.ws_col == resized.from.ws_col else { return }
+        var size = resized.to
+        _ = ioctl(master, TIOCSWINSZ, &size)
     }
 
     private func finish() {
@@ -118,5 +132,6 @@ final class TerminalSession {
         if pid > 0, !reaped { qn_terminal_stop(pid, descriptor); reaped = true }
         else if descriptor >= 0 { Darwin.close(descriptor) }
         pending.removeAll()
+        resized = nil
     }
 }

@@ -105,18 +105,21 @@ final class TerminalTests: XCTestCase {
         let session = TerminalSession()
         defer { session.stop() }
         let initial = expectation(description: "real tty home and dimensions")
+        let prompt = expectation(description: "shell is ready for input")
         let resized = expectation(description: "PTY resize reaches shell")
-        var output = "", gotInitial = false, gotResize = false
+        var output = "", gotInitial = false, gotPrompt = false, gotResize = false
         session.output = { data in
             output += String(decoding: data, as: UTF8.self)
             if !gotInitial, output.contains("TTY_OK"), output.contains(home.path), output.contains("19 91") {
                 gotInitial = true; initial.fulfill()
             }
+            if !gotPrompt, output.contains("PTY_READY> ") { gotPrompt = true; prompt.fulfill() }
             if !gotResize, output.contains("23 101") { gotResize = true; resized.fulfill() }
         }
         try session.start(shell: "/bin/sh", home: home.path, columns: 91, rows: 19)
-        session.send(Data("test -t 0 && test -t 1 && test -t 2 && printf 'TTY_%s\\n' OK; pwd; stty size\r".utf8))
-        wait(for: [initial], timeout: 8)
+        session.send(Data("PS1='PTY_''READY> '; test -t 0 && test -t 1 && test -t 2 && printf 'TTY_%s\\n' OK; pwd; stty size\r".utf8))
+        // Resize at a prompt: while preparing one, readline can put the old size back (next test).
+        wait(for: [initial, prompt], timeout: 8)
         session.resize(columns: 101, rows: 23)
         session.send(Data("stty size\r".utf8))
         wait(for: [resized], timeout: 5)
@@ -129,6 +132,35 @@ final class TerminalTests: XCTestCase {
         XCTAssertEqual(waitpid(session.pid, &status, WNOHANG), -1)
         XCTAssertEqual(errno, ECHILD)
         session.stop() // Idempotent; never signals a reused pid.
+    }
+
+    /// Readline reads the window size and writes it back while preparing a prompt. A resize between
+    /// the two is undone in the kernel; the session notices at the next output and repeats it.
+    func testResizeUndoneByReadlineIsRepeated() throws {
+        let session = TerminalSession()
+        defer { session.stop() }
+        func kernelSize() -> [UInt16] {
+            var size = winsize()
+            ioctl(session.master, TIOCGWINSZ, &size)
+            return [size.ws_col, size.ws_row]
+        }
+        var output = ""
+        session.output = { output += String(decoding: $0, as: UTF8.self) }
+        func run(_ command: String, until marker: String) {
+            session.send(Data((command + "\r").utf8))
+            let done = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in output.contains(marker) }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: 8), .completed, "PTY output: \(output)")
+        }
+        try session.start(shell: "/bin/sh", home: NSTemporaryDirectory(), columns: 91, rows: 19)
+        run("PS1='PTY_''READY> '", until: "PTY_READY> ")
+        session.resize(columns: 101, rows: 23)
+        XCTAssertEqual(kernelSize(), [101, 23])
+        // What readline does, from the shell's side of the terminal.
+        run("stty cols 91 rows 19; printf 'OLD_%s\\n' SET", until: "OLD_SET")
+        XCTAssertEqual(kernelSize(), [101, 23])
+        // Any other size is the user's own choice and stays.
+        run("stty cols 70 rows 12; printf 'OTHER_%s\\n' SET", until: "OTHER_SET")
+        XCTAssertEqual(kernelSize(), [70, 12])
     }
 
     func testPTYControlCInterruptsForegroundJobAndKeepsShellAlive() throws {
