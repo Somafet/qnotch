@@ -2,6 +2,23 @@
 
 **CPU figures recorded before 2026-11-30 were withdrawn.** `proc_pid_rusage` reports CPU time in Mach ticks, and `--measure` read them as nanoseconds. One tick is 125/3 ns on Apple silicon, so `cpu_percent_one_core` came out 41.7 times too low and the 0.1% limit was not enforced. The old raw samples keep the value their run wrote, with a `cpu_note`; do not compare it with newer ones. Draw callbacks, wakeups, memory and launch times were not affected.
 
+## Where idle CPU goes
+
+Measured 2026-11-30 on the same Mac14,2, 8 GiB, macOS 26.3, screen locked, release/arm64, main at `5935af4`, with `--measure` and a separate home folder so the user's T3 Code database was not read. % of one core:
+
+| Modules on | Runs | Nothing active | Default stats wings |
+| --- | --- | --- | --- |
+| None | 3 | 0.009 to 0.011 | |
+| Clipboard only | 3 | 0.027 to 0.031 | |
+| System stats only | 3 | 0.008 to 0.010 | 0.046 to 0.103 |
+| All but Clipboard | 3 | 0.008 to 0.010 | 0.045 to 0.094 |
+| All | 4 | 0.031 to 0.037 | 0.050 to 0.107 |
+| All, display awake | 3 | 0.031 to 0.034 | 0.084 to 0.089 |
+
+- With nothing active, the clipboard check is the largest part and no other module adds a measurable cost.
+- The stats wings cost is QNotch drawing a changed number (about 4 ms per 5-second sample in a profile: layout, text, the Core Animation commit). It varies with how often the numbers change and with the processor's clock speed: with other processes keeping the machine busy, the same app measured 0.027% to 0.042%. It can still pass the 0.1% limit on an idle machine.
+- **T3 Code database reads** are work another app triggers, at most one read a second. With a copy of a 314 MB database (113 conversations) written four times a second, all modules on, two runs each: before, 4.42% to 4.67% of one core; with parsed dates kept and one connection per read, 1.09% to 1.33%. Without T3 Code writes the same change measured 0.029% and 0.031% (nothing active), 0.090% and 0.095% (stats wings). What is left is SQLite opening the database, reading its schema and running the two queries.
+
 ## CPU after the unit fix
 
 Measured 2026-11-30 with `measure.sh` on Mac14,2, 8 GiB, macOS 26.3 (25D125), release/arm64, source `4ce6eac1c2cc80bb42f9799800720af6d57655e9` (main at `b1c1dc9` plus the unit fix), clean when built. All 17 modules, built-in display only, on power, screen locked, with the installed QNotch and T3 Code running. Six consecutive runs. The T3 Code conversation that ran them was waiting on one command during runs 1 to 3 and 6, and was active during runs 4 and 5.
