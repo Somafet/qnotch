@@ -135,7 +135,8 @@ final class Satellite {
         notch.cancelDwell()
         guard !shell.general.openOnClick else { return }
         notch.dwell(milliseconds: shell.general.hoverDelayMs) { [weak self] in
-            guard let self, self.settledFrame.containsPointer(NSEvent.mouseLocation) else { return }
+            // A held press is dragging the notch; opening would take its window away.
+            guard let self, NSEvent.pressedMouseButtons == 0, self.settledFrame.containsPointer(NSEvent.mouseLocation) else { return }
             self.shell.satelliteDwelled(self, at: NSEvent.mouseLocation)
         }
     }
