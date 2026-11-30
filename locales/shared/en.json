@@ -311,6 +311,7 @@
     "settings.general.language.hint": "The language of QNotch's menus and text. Applies after a restart.",
     "settings.general.language.restart": "Restart now",
     "settings.general.language.system-default": "System default",
+    "settings.general.monitor.all": "All displays",
     "settings.general.open-on": "Open on",
     "settings.general.setup-code.appearance-and-features": "Appearance and features",
     "settings.general.setup-code.game-mode": "Game mode",

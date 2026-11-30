@@ -313,6 +313,7 @@
     "settings.general.milliseconds.one": "{0} millisecondo",
     "settings.general.milliseconds.other": "{0} millisecondi",
     "settings.general.monitor": "Schermo",
+    "settings.general.monitor.all.hint": "Ogni schermo mostra il notch. Il pannello si apre sullo schermo in cui lo usi.",
     "settings.general.monitor.hint": "Lo schermo che ospita il notch. Se lo schermo scelto viene scollegato, QNotch passa allo schermo principale.",
     "settings.general.open-hovered-feature": "Apri la funzionalità sotto il puntatore",
     "settings.general.open-hovered-feature.hint": "Dopo il ritardo di apertura, apre i dettagli dello stato sotto il puntatore. Passare da uno stato all'altro mentre è aperto non cambia la vista.",

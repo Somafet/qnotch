@@ -165,6 +165,7 @@ enum NativeSmokeTest {
         guard !shell.gameActive, !shell.panel.ignoresMouseEvents else { throw Failure("game-mode", "Game mode did not end") }
         shell.gameMode.override = .auto
         run.pass("game-mode")
+        try AllDisplaysSmoke.check(run)
         if let capture = shell.module(CaptureModule.self) {
             let real = capture.state
             capture.apply(CaptureState(microphone: true, microphoneApps: ["FaceTime"], camera: true))

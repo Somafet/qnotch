@@ -204,6 +204,10 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         return stack
     }
 
+    private static func displayDetail(all: Bool) -> String {
+        all ? L.t("settings.general.monitor.all.hint") : L.t("settings.general.monitor.hint")
+    }
+
     private func generalPage() -> NSView {
         let width = Self.contentWidth
         var titles = [L.t("settings.general.main-display")]
@@ -216,10 +220,24 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             titles.append(L.t("settings.general.disconnected-display"))
             ids.append(selected)
         }
-        let picker = ActionPopUp(L.t("settings.general.display-for-qnotch"), items: titles, selected: ids.firstIndex(where: { $0 == shell.general.displayID }) ?? 0) { [weak self] index in
-            Analytics.setting("display"); self?.shell.updateGeneral { $0.displayID = ids[index] }
+        var all: Int?
+        if NSScreen.screens.count > 1 || shell.general.allDisplays {
+            all = NSScreen.screens.count + 1
+            titles.insert(L.t("settings.general.monitor.all"), at: NSScreen.screens.count + 1)
+            ids.insert(nil, at: NSScreen.screens.count + 1)
+        }
+        let single = ids.firstIndex(where: { $0 == shell.general.displayID }) ?? 0
+        var displayDetail: NSTextField?
+        let picker = ActionPopUp(L.t("settings.general.display-for-qnotch"), items: titles, selected: shell.general.allDisplays ? all ?? single : single) { [weak self] index in
+            Analytics.setting("display")
+            self?.shell.updateGeneral {
+                $0.allDisplays = index == all
+                if index != all { $0.displayID = ids[index] }
+            }
+            displayDetail?.stringValue = Self.displayDetail(all: index == all)
             self?.refreshIssue()
         }
+        picker.identifier = NSUserInterfaceItemIdentifier("display")
         let hover = SettingsSlider(L.t("settings.general.hover-delay"), value: shell.general.hoverDelayMs, range: GeneralSettings.hoverRange, step: 10) { [weak self] value in
             Analytics.setting("hover_delay"); self?.shell.updateGeneral { $0.hoverDelayMs = value }
         }
@@ -258,7 +276,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             banner(),
             settingsGroup([
                 languageRow(width: width),
-                settingsRow(L.t("settings.general.monitor"), detail: L.t("settings.general.monitor.hint"), control: picker, width: width),
+                settingsRow(L.t("settings.general.monitor"), detail: Self.displayDetail(all: shell.general.allDisplays), control: picker, width: width) { displayDetail = $0 },
                 settingsRow(L.t("settings.general.show-menu-bar-icon"), detail: L.t("settings.general.show-menu-bar-icon.hint"), control: menuBar, width: width)
             ], width: width),
             settingsGroup([

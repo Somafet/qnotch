@@ -156,6 +156,9 @@ final class DebugCommands {
             ["id": "pill", "visible": shown && !expanded, "frame": frame(expanded ? layout?.surface(expanded: false, wing: shell.wing) ?? .zero : shell.panel.frame)],
             ["id": "panel", "visible": shown && expanded, "frame": frame(expanded ? shell.panel.frame : layout?.surface(expanded: true) ?? .zero)]
         ]
+        for satellite in shell.satellites.values.sorted(by: { $0.id < $1.id }) {
+            windows.append(["id": satellite.id, "visible": satellite.panel.isVisible && satellite.panel.alphaValue > 0, "frame": frame(satellite.panel.frame)])
+        }
         if let window = shell.settings?.window { windows.append(["id": "settings", "visible": window.isVisible, "frame": frame(window.frame)]) }
         if let window = shell.onboarding?.window { windows.append(["id": "onboarding", "visible": window.isVisible, "frame": frame(window.frame)]) }
         return [
@@ -291,6 +294,11 @@ final class DebugCommands {
         if id == "pill" {
             try requirePanel()
             _ = shell.panel.clicked?(shell.expectedFrame.map { shell.panel.convertPoint(fromScreen: CGPoint(x: $0.midX, y: $0.midY)) } ?? .zero)
+            return
+        }
+        if let satellite = shell.satellites.values.first(where: { $0.id == id }) {
+            try requirePanel()
+            satellite.press()
             return
         }
         let view = try find(id)

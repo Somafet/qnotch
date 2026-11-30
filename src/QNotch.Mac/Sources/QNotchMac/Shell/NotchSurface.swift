@@ -107,7 +107,6 @@ final class NotchSurface {
         let animated = animates(style)
         let moving = animated && Motion.moves
         let integrated = layout.integratesTopBand
-        let bottom: CGFloat = expanded ? PanelMetrics.bottomRadius : integrated ? 11 : 16
         var window = target
         if animated {
             let visible = view.visibleShapeBounds
@@ -129,8 +128,19 @@ final class NotchSurface {
         let wasHidden = status.pill.isHidden
         layoutStatus(layout, expanded: expanded, peeking: peeking)
         if moving, !integrated, wasHidden, !status.pill.isHidden { Motion.enter(status.pill, delay: 0.1, duration: 0.24) }
-        view.morph(to: target, bottom: bottom, top: expanded ? 20 : 16, circular: expanded, outlined: expanded, style: animated ? style : .none,
+        view.morph(to: target, bottom: Self.bottomRadius(layout, expanded: expanded), top: expanded ? 20 : 16, circular: expanded, outlined: expanded, style: animated ? style : .none,
                    velocity: velocity, completion: settled)
+    }
+
+    private static func bottomRadius(_ layout: DisplayLayout, expanded: Bool) -> CGFloat {
+        expanded ? PanelMetrics.bottomRadius : layout.integratesTopBand ? 11 : 16
+    }
+
+    /// Draws the collapsed notch as `shape` at once, where another window drew it.
+    func take(_ shape: CGRect, layout: DisplayLayout, expanded: Bool, peeking: Bool) {
+        setFrame(shape)
+        layoutStatus(layout, expanded: expanded, peeking: peeking)
+        view.morph(to: shape, bottom: Self.bottomRadius(layout, expanded: false), top: 16, outlined: false, style: .none) {}
     }
 
     func setFrame(_ rect: CGRect) {

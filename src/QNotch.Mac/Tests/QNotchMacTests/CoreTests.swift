@@ -198,6 +198,7 @@ final class CoreTests: XCTestCase {
         let store = SettingsStore(directory: directory)
         var settings = GeneralSettings()
         settings.displayID = 42
+        settings.allDisplays = true
         settings.reduceMotion = true
         XCTAssertTrue(store.save("general", settings))
         XCTAssertEqual(store.load("general", default: GeneralSettings()), settings)
@@ -207,6 +208,30 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(store.load("general", default: GeneralSettings()), GeneralSettings())
         XCTAssertNotNil(store.problem)
         XCTAssertEqual(try Data(contentsOf: url), corrupt)
+    }
+
+    func testAllDisplaysIsOffUnlessSaved() throws {
+        for (json, expected) in [("{}", false), (#"{"allDisplays":true,"displayID":7}"#, true), (#"{"allDisplays":"x"}"#, false)] {
+            XCTAssertEqual(try JSONDecoder().decode(GeneralSettings.self, from: Data(json.utf8)).allDisplays, expected, json)
+        }
+    }
+
+    func testGameCoversOnlyItsDisplay() {
+        let displays: [UInt32: CGRect] = [1: CGRect(x: 0, y: 0, width: 1470, height: 956), 2: CGRect(x: 1470, y: 0, width: 1920, height: 1080)]
+        func covered(_ windows: [CGRect], _ settings: GameModeSettings = GameModeSettings(), displays only: [UInt32: CGRect]? = nil) -> Set<UInt32> {
+            GameClassifier.covered(bundleID: "com.valve.game", isSelf: false, windows: windows, displays: only ?? displays, settings: settings, category: "public.app-category.games")
+        }
+        XCTAssertEqual(covered([displays[2]!]), [2])
+        XCTAssertEqual(covered([displays[1]!, displays[2]!]), [1, 2])
+        XCTAssertEqual(covered([CGRect(x: 1600, y: 100, width: 800, height: 600)]), [])
+        var always = GameModeSettings()
+        always.always = ["com.valve.game"]
+        XCTAssertEqual(covered([displays[1]!], always), [1])
+        XCTAssertEqual(covered([CGRect(x: 10, y: 50, width: 200, height: 200), CGRect(x: 1300, y: 100, width: 800, height: 600)], always), [2], "The display holding the largest window")
+        XCTAssertEqual(covered([], always), [])
+        XCTAssertEqual(covered([], always, displays: [0: displays[1]!]), [0], "With one display the app always counts")
+        always.never = ["com.valve.game"]
+        XCTAssertEqual(covered([displays[1]!], always), [])
     }
 
     func testUnavailableSettingsAreReported() throws {

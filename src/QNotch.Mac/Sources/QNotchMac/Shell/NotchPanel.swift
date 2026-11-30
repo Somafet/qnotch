@@ -167,6 +167,8 @@ final class NotchSurfaceView: NSView {
     var fileDragExited: (() -> Void)?
     var filesDropped: (([URL], NSPoint) -> Bool)?
     var fileDragEnded: (() -> Void)?
+    /// A press by assistive technology; nil offers none.
+    var pressed: (() -> Void)?
     let world = NSView()
     private let backdrop = ShapeView()
     private let outline = ShapeView()
@@ -210,6 +212,15 @@ final class NotchSurfaceView: NSView {
     }
     override func mouseEntered(with event: NSEvent) { entered?() }
     override func mouseExited(with event: NSEvent) { exited?() }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let pressed else { return false }
+        pressed()
+        return true
+    }
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        selector == #selector(accessibilityPerformPress) ? pressed != nil : super.isAccessibilitySelectorAllowed(selector)
+    }
 
     // MARK: File drops
 

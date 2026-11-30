@@ -320,6 +320,7 @@
     "settings.general.main-display": "Main display",
     "settings.general.milliseconds.other": "{0} milliseconds",
     "settings.general.monitor": "Display",
+    "settings.general.monitor.all.hint": "Every display shows the notch. The panel opens on the display where you use it.",
     "settings.general.monitor.hint": "Where the notch lives. If the chosen display is disconnected, QNotch moves to the main display.",
     "settings.general.open-hovered-feature": "Open hovered feature",
     "settings.general.open-hovered-feature.hint": "After the hover delay, open details for the status under the pointer. Moving across statuses while open does not change the view.",

@@ -13,6 +13,9 @@ public struct GeneralSettings: Codable, Equatable {
     public static let accents = ["#5B9DFF", "#7C83FF", "#B07CFF", "#FF7CB0", "#FF7A6B", "#FFB54D", "#4CD98C", "#3CC8D9"]
 
     public var displayID: UInt32?
+    /// All displays (spec/all-displays.md): every display shows the notch; `displayID` is kept. A
+    /// local preference, never part of setup codes.
+    public var allDisplays = false
     public var reduceMotion = false
     /// Local menu-bar visibility; absent keys preserve the visible default.
     public var showMenuBarIcon = true
@@ -94,11 +97,12 @@ public struct GeneralSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case shareUsageData, displayID, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone
+        case shareUsageData, displayID, allDisplays, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         displayID = c.value(.displayID, nil)
+        allDisplays = c.value(.allDisplays, false)
         reduceMotion = c.value(.reduceMotion, false)
         showMenuBarIcon = c.value(.showMenuBarIcon, true)
         shareUsageData = c.value(.shareUsageData, true)
@@ -128,6 +132,7 @@ public struct GeneralSettings: Codable, Equatable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(displayID, forKey: .displayID)
+        try c.encode(allDisplays, forKey: .allDisplays)
         try c.encode(reduceMotion, forKey: .reduceMotion)
         try c.encode(showMenuBarIcon, forKey: .showMenuBarIcon)
         try c.encode(shareUsageData, forKey: .shareUsageData)

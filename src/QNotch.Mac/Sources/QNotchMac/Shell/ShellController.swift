@@ -46,6 +46,14 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private var searchView: SearchView?
     private var status: StatusStrip { notch.status }
     private var screen: NSScreen?
+    /// The display the panel opens on. Not saved.
+    private(set) var activeID: UInt32?
+    /// The collapsed notch on every other display, by display id, while All displays is on.
+    private(set) var satellites: [UInt32: Satellite] = [:]
+    /// Displays that went missing and may still come back, by display id.
+    private var lost: [UInt32: DispatchWorkItem] = [:]
+    /// The active display's last layout, for while it is missing.
+    private var lastLayout: DisplayLayout?
     /// Native diagnostics can exercise an external display without requiring that hardware.
     private var diagnosticLayout: DisplayLayout?
     var statusChanged: (() -> Void)?
@@ -58,7 +66,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// `--snapshot`: the notch is drawn for the PNGs only. Its window stays transparent and lets the
     /// pointer through, and outside clicks do not close it.
     var renderOnly = false {
-        didSet { panel.alphaValue = renderOnly ? 0 : 1; panel.ignoresMouseEvents = renderOnly || gameActive }
+        didSet { updatePanelAccess() }
     }
 
     init(store: SettingsStore, deferModules: Bool = false, renderOnly: Bool = false) {
@@ -90,7 +98,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             if self.state.expanded, self.panel.canNudge?(point) == true { return true }
             let opening = !self.state.expanded
             let target = opening ? self.segmentID(at: NSEvent.mouseLocation) : nil
-            if !self.state.acceptsKeyboard { self.open(keyboard: true) }
+            if !self.state.acceptsKeyboard { self.open(keyboard: true, on: self.activeID) }
             if let target { self.routeSegment(target) }
             return opening
         }
@@ -111,9 +119,11 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             self?.gameMode.cycle()
         }
         gameMode = GameModeController(store: store)
-        gameMode.display = { [weak self] in
-            guard let screen = self?.screen else { return nil }
-            return CGDisplayBounds(Self.displayID(screen))
+        gameMode.displays = { [weak self] in
+            guard let self, let screen = self.screen else { return [:] }
+            // With one display chosen, which one it is makes no difference to the detection.
+            guard self.general.allDisplays else { return [0: CGDisplayBounds(Self.displayID(screen))] }
+            return Dictionary(NSScreen.screens.map { (Self.displayID($0), CGDisplayBounds(Self.displayID($0))) }) { first, _ in first }
         }
         gameMode.changed = { [weak self] in self?.applyGameMode() }
         shortcuts.changed = { [weak self] in self?.settingsController?.refreshShortcuts() }
@@ -129,7 +139,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             self.clickedOutside()
         }
         localClick = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            if event.window !== self?.panel { self?.clickedOutside() }
+            guard let self else { return event }
+            // A press on a satellite moves the panel; it never closes it first.
+            if event.window !== self.panel, !self.satellites.values.contains(where: { $0.panel === event.window }) { self.clickedOutside() }
             return event
         }
         // Event-driven: no polling while the pointer is stationary. Entering the menu bar
@@ -144,7 +156,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         }
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.resolveDisplay(); self?.rebuildSurface(); self?.updateVisibility(); self?.settingsController?.refreshDisplays()
+            self?.displaysChanged()
         })
         observers.append(center.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.accentChanged()
@@ -180,7 +192,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         }
         guard screen != nil else { return }
         panel.orderFrontRegardless()
-        if general.pinned { DispatchQueue.main.async { [weak self] in self?.open(keyboard: false, recordAction: false) } }
+        if general.pinned { DispatchQueue.main.async { [weak self] in self?.open(keyboard: false, recordAction: false, on: self?.activeID) } }
     }
 
     /// A pinned panel stays open; it only gives the keyboard back.
@@ -206,6 +218,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     func stop() {
         notch.cancelDwell(); leaveTask?.cancel()
+        lost.values.forEach { $0.cancel() }
+        satellites.values.forEach { $0.remove() }
+        satellites = [:]
         modules.forEach { $0.stop() }
         if let globalClick { NSEvent.removeMonitor(globalClick) }
         if let localClick { NSEvent.removeMonitor(localClick) }
@@ -243,7 +258,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         contentCache["tab.search"] = nil
         searchView = nil
         // The notch takes file drags only while some module offers a place for them.
-        surface.acceptFiles(!registries.dropSources.items.isEmpty)
+        for view in [surface] + satellites.values.map(\.surface) { view.acceptFiles(!registries.dropSources.items.isEmpty) }
         if registries.dropSources.items.isEmpty { endDropScreen() }
         if !tabs.contains(where: { $0.id == activeTab }) {
             activeTab = "home"
@@ -306,16 +321,15 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             discardPanel()
         }
         if previous.hiddenTabs != general.hiddenTabs || previous.tabOrder != general.tabOrder { syncTabShortcuts() }
+        if previous.allDisplays != general.allDisplays { forgetLostDisplays(); gameMode.schedule() }
         resolveDisplay()
         rebuildSurface()
         updateVisibility()
         statusChanged?()
     }
 
-    private func updateSurfaceLabel() {
-        surface.setAccessibilityLabel(general.openOnClick ? L.t("shell.qnotch-click-to-open-the-panel")
-                                                          : L.t("shell.qnotch-hover-or-click-to-open"))
-    }
+    var surfaceLabel: String { general.openOnClick ? L.t("shell.qnotch-click-to-open-the-panel") : L.t("shell.qnotch-hover-or-click-to-open") }
+    private func updateSurfaceLabel() { surface.setAccessibilityLabel(surfaceLabel) }
 
     /// Ends the first-run deferral: constructs the chosen modules and shows their status.
     func startModules() {
@@ -409,15 +423,15 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// still against the top edge of the screen makes the Dock open Mission Control.
     /// `requireNotch`: a closing morph's padded window is not the notch, so it must not reopen.
     @discardableResult
-    func fileDragEntered(_ files: [URL], at point: NSPoint, requireNotch: Bool = false) -> NSDragOperation {
+    func fileDragEntered(_ files: [URL], at point: NSPoint, requireNotch: Bool = false, on display: UInt32? = nil) -> NSDragOperation {
         dropEnd?.cancel(); dropEnd = nil
         dropApproached = false
         guard !files.isEmpty, acceptsFileDrags else { return [] }
         leaveTask?.cancel()
         dragFiles = files
-        if !state.expanded {
+        if !state.expanded || (display != nil && display != activeID) {
             if requireNotch, !onCollapsedNotch(NSEvent.mouseLocation) { return [] }
-            open(keyboard: false, recordAction: false)
+            open(keyboard: false, recordAction: false, on: display ?? activeID)
             showDropScreen()
             // `point` predates the window's resize; the next drag update hit-tests the tiles.
             return []
@@ -448,11 +462,18 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private var dragRise: CGFloat = 0
 
     /// Where a file drag opens the collapsed notch before touching it.
-    private var dropApproachZone: CGRect? {
-        guard let frame = layout?.surface(expanded: false, wing: wing) else { return nil }
+    private var dropApproachZone: CGRect? { layout.map { Self.dropApproachZone($0.surface(expanded: false, wing: wing)) } }
+    private static func dropApproachZone(_ frame: CGRect) -> CGRect {
         let reach = Self.dropApproachReach
         return CGRect(x: frame.minX - reach.width, y: frame.minY - reach.height,
                       width: frame.width + reach.width * 2, height: frame.height + reach.height)
+    }
+
+    /// The display whose collapsed notch a rising file drag at `point` is close to.
+    private func approachedDisplay(at point: NSPoint) -> UInt32? {
+        if !state.expanded, !menuBarRevealed, dropApproachZone?.containsPointer(point) == true { return activeID }
+        guard canMove else { return nil }
+        return satellites.values.first { !$0.menuBarRevealed && Self.dropApproachZone($0.settledFrame).containsPointer(point) }?.displayID
     }
 
     private func pointerEvent(_ type: NSEvent.EventType) {
@@ -483,15 +504,14 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 if !panel.frame.containsPointer(point), dropApproachZone?.containsPointer(point) != true { endDropScreen() }
                 return
             }
-            guard dragRise >= Self.dropApproachRise, dragFiles == nil, !state.expanded, !renderOnly, !menuBarRevealed,
-                  !general.openOnClick, acceptsFileDrags,
-                  dropApproachZone?.containsPointer(point) == true else { return }
+            guard dragRise >= Self.dropApproachRise, dragFiles == nil, !renderOnly, !general.openOnClick, acceptsFileDrags,
+                  let display = approachedDisplay(at: point) else { return }
             let board = NSPasteboard(name: .drag)
             guard board.changeCount != dragBoardHandled else { return }
             dragBoardHandled = board.changeCount
             let files = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
             guard !files.isEmpty else { return }
-            fileDragEntered(files, at: .zero)
+            fileDragEntered(files, at: .zero, on: display)
             dropApproached = dropScreen != nil
         case .leftMouseUp:
             guard lastDragPoint != nil else { return }
@@ -519,7 +539,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         dropEnd?.cancel(); dropEnd = nil
         // Refused in a closing morph's padding, then reached the notch or an opened panel.
         if dropScreen == nil, state.expanded || onCollapsedNotch(NSEvent.mouseLocation) {
-            if !state.expanded { open(keyboard: false, recordAction: false) }
+            if !state.expanded { open(keyboard: false, recordAction: false, on: activeID) }
             showDropScreen()
         }
         guard let dropScreen else { return [] }
@@ -635,10 +655,17 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private func resolveDisplay() {
         let displays = NSScreen.screens
         let selected = general.displayID.flatMap { wanted in displays.first { Self.displayID($0) == wanted } }
+        trackLostDisplays()
+        if activeLost {
+            statusChanged?()
+            return
+        }
+        let active = general.allDisplays && displays.count > 1 ? activeID.flatMap { wanted in displays.first { Self.displayID($0) == wanted } } : nil
         // The first NSScreen is the menu-bar display; NSScreen.main follows keyboard focus.
-        screen = selected ?? displays.first
+        screen = active ?? selected ?? displays.first
+        activeID = screen.map(Self.displayID)
         displayMessage = screen == nil ? L.t("shell.no-display-available-the-panel-is") :
-            general.displayID != nil && selected == nil ? L.t("shell.selected-display-unavailable-using-the-main") : ""
+            general.displayID != nil && selected == nil && !general.allDisplays ? L.t("shell.selected-display-unavailable-using-the-main") : ""
         if let layout, layout.hasCameraHousing, !layout.integratesCameraHousing {
             displayMessage += (displayMessage.isEmpty ? "" : " ") + L.t("shell.camera-geometry-unavailable-using-a-pill")
         }
@@ -648,15 +675,155 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     var layout: DisplayLayout? {
         guard let screen else { return nil }
+        guard var layout = activeLost ? lastLayout : layout(for: screen) else { return nil }
+        if let nudgeOffset {
+            layout.offset = nudgeOffset
+            layout.edgeStretch = 8
+        }
+        return layout
+    }
+
+    func layout(for screen: NSScreen) -> DisplayLayout {
         let gap: CGRect?
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             gap = CGRect(x: left.maxX, y: screen.frame.maxY - screen.safeAreaInsets.top,
                          width: max(0, right.minX - left.maxX), height: screen.safeAreaInsets.top)
         } else { gap = nil }
         var layout = diagnosticLayout ?? DisplayLayout(frame: screen.frame, visibleFrame: screen.visibleFrame, safeTop: screen.safeAreaInsets.top, cameraGap: gap)
-        layout.offset = nudgeOffset ?? CGFloat(general.pillOffsets[String(Self.displayID(screen))] ?? 0)
-        if nudgeOffset != nil { layout.edgeStretch = 8 }
+        layout.offset = pillOffset(on: Self.displayID(screen))
         return layout
+    }
+
+    // MARK: All displays
+
+    /// How long a display may be missing before it counts as disconnected: waking can list no
+    /// displays, or only some, for a moment.
+    static let lostGrace: TimeInterval = 2
+
+    /// The active display is missing and may come back: its notch is hidden and the panel stays open.
+    private var activeLost: Bool { activeID.map { lost[$0] != nil } ?? false }
+
+    private func displaysChanged() {
+        resolveDisplay(); rebuildSurface(); updateVisibility(); settingsController?.refreshDisplays()
+        if general.allDisplays { applyGameMode() }
+    }
+
+    private func trackLostDisplays() {
+        let present = Set(NSScreen.screens.map(Self.displayID))
+        for id in Array(lost.keys) where present.contains(id) { lost.removeValue(forKey: id)?.cancel() }
+        let known = Set(satellites.keys).union(activeID.map { [$0] } ?? [])
+        guard general.allDisplays, known.count > 1 else { return }
+        for id in known.subtracting(present) where lost[id] == nil {
+            let task = DispatchWorkItem { [weak self] in self?.displayGone(id) }
+            lost[id] = task
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.lostGrace, execute: task)
+        }
+        if activeLost { updatePanelAccess() }
+    }
+
+    private func displayGone(_ id: UInt32) {
+        if id == activeID { close() }
+        lost[id] = nil
+        // The main display takes over.
+        if id == activeID { activeID = NSScreen.screens.first.map(Self.displayID) }
+        displaysChanged()
+    }
+
+    private func forgetLostDisplays() {
+        lost.values.forEach { $0.cancel() }
+        lost = [:]
+    }
+
+    /// One satellite per display other than the active one, while All displays is on. Until per-display
+    /// game mode (spec/all-displays.md, Delivery) a display a game covers shows nothing.
+    private func syncSatellites() {
+        let shown = general.allDisplays && !renderOnly && !gameActive && screen != nil
+        let displays = shown ? NSScreen.screens.filter { screen in
+            let id = Self.displayID(screen)
+            return id != activeID && !gameMode.steppedAside.contains(id)
+        } : []
+        for (id, satellite) in satellites where !displays.contains(where: { Self.displayID($0) == id }) {
+            if shown, lost[id] != nil {
+                satellite.hide()
+            } else {
+                satellite.remove()
+                satellites[id] = nil
+            }
+        }
+        for screen in displays {
+            let id = Self.displayID(screen)
+            if let satellite = satellites[id] { satellite.update(layout: layout(for: screen)) } else { satellites[id] = Satellite(shell: self, displayID: id, layout: layout(for: screen)) }
+        }
+    }
+
+    /// A hold (edit mode, a drag from the panel, a dialog, the drop screen) keeps an open panel where it is.
+    var canMove: Bool { !state.expanded || holds == 0 }
+
+    private var pointerDisplay: UInt32? {
+        NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }.map(Self.displayID)
+    }
+
+    /// Makes `id` the active display: the real window goes there and a satellite takes its place. One
+    /// window always draws each display's notch: the leaving satellite is under the real window before
+    /// that moves, and the arriving one stays under it until it has drawn.
+    private func activate(_ id: UInt32) {
+        guard id != activeID, canMove, let arriving = satellites[id], lost[id] == nil, let old = screen,
+              let target = NSScreen.screens.first(where: { Self.displayID($0) == id }) else { return }
+        notch.cancelDwell(); leaveTask?.cancel()
+        if let closingPanel {
+            closingPanel.removeFromSuperview()
+            closingPanel.layer?.removeAllAnimations()
+            self.closingPanel = nil
+        }
+        notch.hovering = false
+        hoverSuppressed = false
+        let shape = arriving.surface.visibleShapeBounds
+        if let activeID, lost[activeID] == nil, !gameMode.steppedAside.contains(activeID) {
+            satellites[activeID] = Satellite(shell: self, displayID: activeID, layout: layout(for: old), under: panel)
+        }
+        screen = target
+        activeID = id
+        satellites[id] = nil
+        guard let layout else { return }
+        CATransaction.flush()
+        panel.alphaValue = 0
+        configureSurface(layout)
+        notch.take(shape, layout: layout, expanded: state.expanded, peeking: peekShown)
+        panel.displayIfNeeded()
+        CATransaction.flush()
+        updatePanelAccess()
+        arriving.retire()
+        statusChanged?()
+        guard state.expanded, let panelView else { return }
+        present(.open)
+        if notch.animates(.open), Motion.moves { Motion.enter(panelView, delay: 0.07, duration: 0.3, up: 10) }
+    }
+
+    /// The pointer rested on a satellite for the hover delay. An open panel follows only if the
+    /// pointer leaving would close it.
+    func satelliteDwelled(_ satellite: Satellite, at point: NSPoint) {
+        guard !gameActive, !general.openOnClick, canMove,
+              !state.expanded || (state.presentation == .hover && !general.pinned) else { return }
+        let target = !state.expanded && general.hoverOpensSegment ? satellite.segmentID(at: point) : nil
+        open(keyboard: false, on: satellite.displayID)
+        if let target, state.expanded { routeSegment(target) }
+    }
+
+    /// A click, or a press by assistive technology, on a satellite or one of its segments. A panel
+    /// that moves keeps its tab.
+    func satellitePressed(_ satellite: Satellite, segment: String?) {
+        guard !gameActive, canMove else { return }
+        let opening = !state.expanded
+        open(keyboard: true, on: satellite.displayID)
+        if opening, let segment, state.expanded { routeSegment(segment) }
+    }
+
+    /// A file drag is over a satellite. The panel's window is about to cover it and take over the
+    /// drag events; until then the pointer monitors end the screen.
+    func satelliteDragged(_ satellite: Satellite, files: [URL]) {
+        guard !files.isEmpty, acceptsFileDrags, canMove, satellites[satellite.displayID] === satellite else { return }
+        fileDragEntered(files, at: .zero, on: satellite.displayID)
+        dropApproached = dropScreen != nil
     }
 
     /// Render synthetic display geometry through the real shell, invisibly and with isolated
@@ -691,6 +858,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     func updateMenuBarAccess(at point: CGPoint) {
         guard !renderOnly, !gameActive, let layout else { return }
         notch.updateMenuBarAccess(at: point, layout: layout, expanded: state.expanded)
+        for satellite in satellites.values { satellite.updateMenuBarAccess(at: point) }
     }
 
     // MARK: Hover, open and close
@@ -738,7 +906,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         guard !state.expanded, !hoverSuppressed, !gameActive, !general.openOnClick,
               expectedFrame?.containsPointer(point) == true else { return }
         let target = general.hoverOpensSegment ? segmentID(at: point) : nil
-        open(keyboard: false)
+        open(keyboard: false, on: activeID)
         if let target, state.expanded { routeSegment(target) }
     }
 
@@ -751,7 +919,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// Explicit clicks and accessibility/keyboard presses route regardless of the hover preference.
     func activateSegment(_ id: String) {
         guard !gameActive else { return }
-        open(keyboard: true)
+        open(keyboard: true, on: activeID)
         if state.expanded { routeSegment(id) }
     }
 
@@ -824,11 +992,13 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(general.closeDelayMs), execute: task)
     }
 
-    func open(keyboard: Bool, recordAction: Bool = true) {
+    /// `display`: where the user asked for it; nil opens a closed panel on the display with the pointer.
+    func open(keyboard: Bool, recordAction: Bool = true, on display: UInt32? = nil) {
         if recordAction { Analytics.record("shell", "open_panel") }
         // During the first-run tour there is nothing to show yet.
         guard screen != nil, !gameActive, !modulesDeferred else { return }
         notch.cancelDwell(); leaveTask?.cancel()
+        if let display = display ?? (state.expanded ? nil : pointerDisplay) { activate(display) }
         let wasExpanded = state.expanded
         notch.hovering = false
         if keyboard, !state.acceptsKeyboard { previousApp = NSWorkspace.shared.frontmostApplication }
@@ -980,11 +1150,21 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private func applyGameMode() {
         let active = gameActive
         if active { close(restoreFocus: false); peekHandle?.end() }
-        panel.ignoresMouseEvents = active || renderOnly
+        updatePanelAccess()
+        syncSatellites()
+        leaveGame()
         for stack in status.clusters { stack.alphaValue = statusOpacity }
         segmentsChanged()
         statusChanged?()
         settingsController?.refreshGameMode()
+    }
+
+    /// A game covers the active display only: the panel closes and opens on another one from now on.
+    private func leaveGame() {
+        guard let activeID, gameMode.steppedAside.contains(activeID), !satellites.isEmpty else { return }
+        close(restoreFocus: false)
+        let free = NSScreen.screens.map(Self.displayID).filter { satellites[$0] != nil }
+        if let next = pointerDisplay.flatMap({ free.contains($0) ? $0 : nil }) ?? free.first { activate(next) }
     }
 
     /// ⌃⌥N: opens the panel for typing, or closes it when it already has the keyboard.
@@ -1081,13 +1261,16 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private func buildStatus() {
         status.build(registries.segments, opacity: statusOpacity) { [weak self] id in self?.activateSegment(id) }
         measureWing()
+        for satellite in satellites.values { satellite.buildStatus() }
     }
+
+    /// Module owners whose segments do not show beside the notch now.
+    var hiddenSegmentOwners: Set<String> { Set(general.hiddenNotchModules).union(gameActive ? Set(gameMode.settings.hiddenModules) : []) }
 
     /// Whether the wing changed.
     @discardableResult
     private func measureWing() -> Bool {
-        let hidden = Set(general.hiddenNotchModules).union(gameActive ? Set(gameMode.settings.hiddenModules) : [])
-        return notch.measureWing(layout, hidden: hidden, peeking: peekShown)
+        notch.measureWing(layout, hidden: hiddenSegmentOwners, peeking: peekShown)
     }
 
     private func layoutStatus() {
@@ -1098,7 +1281,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     // MARK: Peek
 
     private var peekHandle: PeekHandle?
-    private var peekShown: Bool { peekHandle != nil && !state.expanded }
+    private(set) var peekLine: PeekLine?
+    var peekShown: Bool { peekHandle != nil && !state.expanded }
+    private var strips: [StatusStrip] { [status] + satellites.values.map(\.status) }
 
     @discardableResult
     func peek(symbol name: String, tint: NSColor, leading: String, trailing: String, seconds: TimeInterval?) -> PeekHandle? {
@@ -1108,19 +1293,24 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             guard let self, self.peekHandle === handle else { return }
             self.peekHandle = nil
             // The line fades out the way it came, then the wings take their status back.
+            for views in self.strips.dropFirst().map({ [$0.peekLeft, $0.peekRight] }) {
+                for view in views { Motion.leave(view, duration: 0.12) { view.removeFromSuperview() } }
+            }
             let views = [self.status.peekLeft, self.status.peekRight]
             Motion.leave(views[1], duration: 0.12) { views[1].removeFromSuperview() }
             Motion.leave(views[0], duration: 0.12) { [weak self] in
                 views[0].removeFromSuperview()
                 guard let self, self.peekHandle == nil else { return }
                 self.segmentsChanged()
-                for view in [self.status.leading, self.status.trailing] where !view.isHidden { Motion.enter(view, duration: 0.2) }
+                for view in self.strips.flatMap({ [$0.leading, $0.trailing] }) where !view.isHidden { Motion.enter(view, duration: 0.2) }
             }
         }
         peekHandle = handle
-        status.buildPeek(symbol: name, tint: tint, leading: leading, trailing: trailing)
+        let line = PeekLine(symbol: name, tint: tint, leading: leading, trailing: trailing)
+        peekLine = line
+        for strip in strips { strip.buildPeek(line) }
         segmentsChanged()
-        for view in [status.peekLeft, status.peekRight] { Motion.enter(view, delay: 0.05, duration: 0.18) }
+        for view in strips.flatMap({ [$0.peekLeft, $0.peekRight] }) { Motion.enter(view, delay: 0.05, duration: 0.18) }
         if let seconds {
             DispatchQueue.main.asyncAfter(deadline: .now() + min(10, max(1, seconds))) { [weak handle] in handle?.end() }
         }
@@ -1128,6 +1318,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     func segmentsChanged() {
+        for satellite in satellites.values { satellite.segmentsChanged() }
         let appearing = wing == 0
         guard measureWing() else { layoutStatus(); return }
         if state.expanded { layoutStatus() } else { present(.status) }
@@ -1183,8 +1374,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     private func nudge(by dx: CGFloat) {
-        guard let screen, let layout else { return }
-        if nudgeStart == nil { nudgeStart = CGFloat(general.pillOffsets[String(Self.displayID(screen))] ?? 0) }
+        guard let activeID, let layout else { return }
+        if nudgeStart == nil { nudgeStart = pillOffset(on: activeID) }
         nudgeOffset = layout.dragged(offset: (nudgeStart ?? 0) + dx, width: layout.surface(expanded: false, wing: wing).width)
         // While the panel folds, the shape chases the pointer on a short spring; once it has caught
         // up it follows 1:1, as a drag of the collapsed notch does.
@@ -1199,7 +1390,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// Settles the pill at the center or an edge when it would coast close to one, and remembers
     /// the spot per display. A flick throws it and the spring carries on at the pointer's `velocity`.
     private func endNudge(center: Bool, velocity: CGFloat) { Analytics.withSurface("ui") { Analytics.record("shell", "move_notch") }
-        guard let screen, let layout else { return }
+        guard let activeID, let layout else { return }
         let width = layout.surface(expanded: false, wing: wing).width
         let current = layout.offset
         let target = center ? 0 : layout.snapped(offset: current, width: width, velocity: velocity)
@@ -1207,10 +1398,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         nudgeStart = nil
         nudgeOffset = nil
         nudgeFolding = false
-        // Saved without `updateGeneral`: its surface rebuild would jump the notch to its spot
-        // before the release spring starts from where it shows.
-        general.pillOffsets[String(Self.displayID(screen))] = target == 0 ? nil : Double(target)
-        store.save("general", general)
+        setPillOffset(target, on: activeID)
         // A double-click on the open panel's header: the panel glides along with its notch.
         if let panelView, let panelFrame, let moved = self.layout {
             surface.place(panelView, at: moved.panelBody)
@@ -1218,6 +1406,15 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         }
         // Lands, then opens again once settled when Keep panel open is on (`settle`).
         present(.release, velocity: center ? 0 : Fluid.relativeVelocity(velocity, from: current, to: target))
+    }
+
+    private func pillOffset(on display: UInt32) -> CGFloat { CGFloat(general.pillOffsets[String(display)] ?? 0) }
+
+    /// Saved without `updateGeneral`: its surface rebuild would jump the notch to its spot before
+    /// the release spring starts from where it shows.
+    func setPillOffset(_ offset: CGFloat, on display: UInt32) {
+        general.pillOffsets[String(display)] = offset == 0 ? nil : Double(offset)
+        store.save("general", general)
     }
 
     // MARK: Profile
@@ -1278,7 +1475,15 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     /// Full rebuild for a display, module, or accent change. No animation.
     private func rebuildSurface() {
-        guard let layout else { return }
+        syncSatellites()
+        guard !activeLost, let layout else { return }
+        configureSurface(layout)
+        present(.none)
+        updatePanelAccess()
+    }
+
+    private func configureSurface(_ layout: DisplayLayout) {
+        lastLayout = layout
         var world = layout.surface(expanded: true).union(layout.surface(expanded: false, wing: 120)).insetBy(dx: -40, dy: -40)
         // A floating pill moves sideways: spanning the display, the world stays put when it is
         // dropped somewhere new, so the release spring starts exactly where the pill shows.
@@ -1286,7 +1491,6 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         notch.configure(layout, world: world)
         measureWing()
         if let panelView { surface.place(panelView, at: layout.panelBody) }
-        present(.none)
     }
 
     /// Morphs the notch to the current presentation, with the panel on it.
@@ -1357,13 +1561,18 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         // A drag folded a pinned panel: it opens again once the dropped notch has landed.
         if reopensAfterNudge, nudgeOffset == nil {
             reopensAfterNudge = false
-            if general.pinned, !state.expanded { open(keyboard: false, recordAction: false) }
+            if general.pinned, !state.expanded { open(keyboard: false, recordAction: false, on: activeID) }
         }
     }
 
     private func systemDidWake() {
         resolveDisplay(); rebuildSurface()
         modules.forEach { $0.systemDidWake() }
+    }
+
+    private func updatePanelAccess() {
+        panel.alphaValue = renderOnly || activeLost ? 0 : 1
+        panel.ignoresMouseEvents = renderOnly || activeLost || gameActive
     }
 
     // MARK: Diagnostics

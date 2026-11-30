@@ -43,10 +43,27 @@ public enum GameClassifier {
         if bundleID == "com.apple.finder" || bundleID == "com.apple.dock" || bundleID == "com.apple.loginwindow" { return false }
         // Many people work in full-screen Spaces: by default only games count.
         guard settings.anyFullScreen || (category?.contains("games") ?? false) else { return false }
-        return windows.contains { window in
-            abs(window.minX - display.minX) <= 1 && abs(window.minY - display.minY) <= 1
-                && abs(window.width - display.width) <= 1 && abs(window.height - display.height) <= 1
-        }
+        return windows.contains { covers($0, display) }
+    }
+
+    private static func covers(_ window: CGRect, _ display: CGRect) -> Bool {
+        abs(window.minX - display.minX) <= 1 && abs(window.minY - display.minY) <= 1
+            && abs(window.width - display.width) <= 1 && abs(window.height - display.height) <= 1
+    }
+
+    /// The displays the frontmost app counts as a game on (spec/all-displays.md). With several, an
+    /// app on the "always" list that covers none counts on the one holding its largest window.
+    public static func covered(bundleID: String?, isSelf: Bool, windows: [CGRect], displays: [UInt32: CGRect], settings: GameModeSettings, category: String? = nil) -> Set<UInt32> {
+        let always = bundleID.map(settings.always.contains) == true
+        let games = displays.filter { isGame(bundleID: bundleID, isSelf: isSelf, windows: windows, display: $0.value, settings: settings, category: category) }
+        guard displays.count > 1, always, !games.isEmpty else { return Set(games.keys) }
+        let filled = games.filter { display in windows.contains { covers($0, display.value) } }
+        if !filled.isEmpty { return Set(filled.keys) }
+        func area(_ rect: CGRect) -> CGFloat { rect.isNull ? 0 : rect.width * rect.height }
+        guard let largest = windows.max(by: { area($0) < area($1) }),
+              let home = games.max(by: { area($0.value.intersection(largest)) < area($1.value.intersection(largest)) }),
+              area(home.value.intersection(largest)) > 0 else { return [] }
+        return [home.key]
     }
 
     public static func active(override: GameOverride, detected: Bool) -> Bool {

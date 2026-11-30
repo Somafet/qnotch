@@ -312,6 +312,7 @@
     "settings.general.language.hint": "La lingua dei menu e dei testi di QNotch. Si applica dopo un riavvio.",
     "settings.general.language.restart": "Riavvia ora",
     "settings.general.language.system-default": "Predefinita di sistema",
+    "settings.general.monitor.all": "Tutti gli schermi",
     "settings.general.open-on": "Apri con",
     "settings.general.setup-code.appearance-and-features": "Aspetto e funzionalità",
     "settings.general.setup-code.game-mode": "Modalità gioco",

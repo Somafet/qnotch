@@ -1,6 +1,14 @@
 import AppKit
 import QNotchMacCore
 
+/// What a peek says.
+struct PeekLine {
+    let symbol: String
+    let tint: NSColor
+    let leading: String
+    let trailing: String
+}
+
 /// The status views of one collapsed notch: the segments' slots in their wings or in the floating
 /// pill, and a peek's line. Building runs every contribution's `makeView`.
 final class StatusStrip {
@@ -54,11 +62,11 @@ final class StatusStrip {
         }
     }
 
-    func buildPeek(symbol name: String, tint: NSColor, leading: String, trailing: String) {
+    func buildPeek(_ peek: PeekLine) {
         peekLeft.removeFromSuperview(); peekRight.removeFromSuperview()
-        let icon = symbol(name, size: 12, weight: .semibold, color: tint)
-        let left = line(leading, size: 12, weight: .semibold, color: tint)
-        let right = line(trailing, size: 12, weight: .medium, color: Palette.textPrimary)
+        let icon = symbol(peek.symbol, size: 12, weight: .semibold, color: peek.tint)
+        let left = line(peek.leading, size: 12, weight: .semibold, color: peek.tint)
+        let right = line(peek.trailing, size: 12, weight: .medium, color: Palette.textPrimary)
         left.widthAnchor.constraint(lessThanOrEqualToConstant: 120).isActive = true
         right.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
         peekLeft = row([icon, left], spacing: 5)
@@ -69,7 +77,7 @@ final class StatusStrip {
         }
         peekLeft.setAccessibilityElement(true)
         peekLeft.setAccessibilityRole(.staticText)
-        peekLeft.setAccessibilityLabel("\(leading): \(trailing)")
+        peekLeft.setAccessibilityLabel("\(peek.leading): \(peek.trailing)")
     }
 
     /// The pressable segment at a point in window coordinates.
