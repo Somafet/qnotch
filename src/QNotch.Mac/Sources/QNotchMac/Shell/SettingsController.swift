@@ -205,7 +205,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     }
 
     private static func displayDetail(all: Bool) -> String {
-        all ? L.t("settings.general.monitor.all.hint") : L.t("settings.general.monitor.hint")
+        all ? L.t("settings.general.all-displays.hint") : L.t("settings.general.monitor.hint")
     }
 
     private func generalPage() -> NSView {
@@ -223,7 +223,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         var all: Int?
         if NSScreen.screens.count > 1 || shell.general.allDisplays {
             all = NSScreen.screens.count + 1
-            titles.insert(L.t("settings.general.monitor.all"), at: NSScreen.screens.count + 1)
+            titles.insert(L.t("settings.general.all-displays"), at: NSScreen.screens.count + 1)
             ids.insert(nil, at: NSScreen.screens.count + 1)
         }
         let single = ids.firstIndex(where: { $0 == shell.general.displayID }) ?? 0
