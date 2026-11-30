@@ -141,7 +141,7 @@ final class TerminalTests: XCTestCase {
         defer { session.stop() }
         func kernelSize() -> [UInt16] {
             var size = winsize()
-            ioctl(session.master, TIOCGWINSZ, &size)
+            XCTAssertEqual(ioctl(session.master, TIOCGWINSZ, &size), 0)
             return [size.ws_col, size.ws_row]
         }
         var output = ""
