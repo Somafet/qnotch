@@ -2,6 +2,27 @@
 
 **CPU figures recorded before 2026-11-30 were withdrawn.** `proc_pid_rusage` reports CPU time in Mach ticks, and `--measure` read them as nanoseconds. One tick is 125/3 ns on Apple silicon, so `cpu_percent_one_core` came out 41.7 times too low and the 0.1% limit was not enforced. The old raw samples keep the value their run wrote, with a `cpu_note`; do not compare it with newer ones. Draw callbacks, wakeups, memory and launch times were not affected.
 
+## CPU against the current limits
+
+Measured 2026-11-30 with `--measure` on Mac14,2, 8 GiB, macOS 26.3 (25D125), release/arm64, source `b70cb180116ef11321326f5079d01811d8c05e6d`, clean when built. All 17 modules, built-in display, screen locked, installed QNotch and T3 Code running. Eight consecutive runs, % of one core:
+
+| Run | Nothing active (limit 0.1) | Default stats wings (limit 0.15) | Resident at end, MiB | Result |
+| --- | --- | --- | --- | --- |
+| 1 | 0.034 | 0.087 | 71.6, 73.2 | Pass |
+| 2 | 0.031 | 0.085 | 76.4, 75.9 | Pass |
+| 3 | 0.030 | 0.054 | 76.4, 76.6 | Pass |
+| 4 | 0.031 | 0.085 | 76.5, 77.1 | Pass |
+| 5 | 0.031 | 0.075 | 76.3, 77.0 | Pass |
+| 6 | 0.029 | 0.087 | 76.3, 70.9 | Pass |
+| 7 | 0.030 | 0.072 | 76.3, 77.0 | Pass |
+| 8 | 0.029 | 0.092 | 76.4, 77.1 | Pass |
+
+App draw callbacks were 0 in all sixteen intervals. T3 Code changed its database in 3 seconds of run 1 and in none of the others. [Raw samples](performance-2026-11-30-limits.json).
+
+- **Independent of T3 Code:** in a separate home folder with the T3 Code write load below, two runs measured 0.029% and 0.030% (nothing active), 0.090% and 0.112% (stats wings). The version before, `4ec8c58`, measured 1.186% and 1.256% with the same load.
+- **Nothing else hidden:** in a separate home folder without a T3 Code database, three alternating runs each measured 0.030% to 0.031% (`4ec8c58`) and 0.029% to 0.031% (nothing active), with 32 to 34 interrupt wakeups in both, and 0.078% to 0.091% against 0.065% to 0.101% (stats wings).
+- **T3 Code writing** (limit 1.5, by hand): four 30-second samples of a running app with the write load measured 1.354%, 0.973%, 1.029% and 1.290%.
+
 ## Where idle CPU goes
 
 Measured 2026-11-30 on the same Mac14,2, 8 GiB, macOS 26.3, screen locked, release/arm64, main at `5935af4`, with `--measure` and a separate home folder so the user's T3 Code database was not read. % of one core:
@@ -94,7 +115,7 @@ Idle CPU limits while collapsed, in % of one core:
 | The same with the default stats wings (CPU, memory) | 0.15 | `--measure` |
 | T3 Code writing to its database | 1.5 | By hand |
 
-The last one is work T3 Code triggers, so `--measure` does not read its database, and its result does not depend on what T3 Code does. The load for it: a copy of a 314 MB database (113 conversations), written four times a second so that QNotch reads it about once a second, all modules on. Check it after a change to the T3 Code reader (`T3Watch`, `T3Session`) by measuring a running app's CPU time over 30 seconds with that load; recorded results are under [Where idle CPU goes](#where-idle-cpu-goes).
+The last one is work T3 Code triggers, so `--measure` does not read its database, and its result does not depend on what T3 Code does. The load for it: a copy of a 314 MB database (113 conversations), written four times a second so that QNotch reads it about once a second (each write also changes the file's permissions, because FSEvents does not report a write-ahead log that stays open), and all modules on except GitHub, AI apps and Weather, which use the network and the Keychain. Check it after a change to the T3 Code reader (`T3Watch`, `T3Session`): start the app with its own data directory and home folder (`CFFIXED_USER_HOME`) holding the copy, wait 10 seconds, and take its CPU time over 30 seconds. Results are under [CPU against the current limits](#cpu-against-the-current-limits).
 
 The other development targets are no repeating idle work, zero settled app draw callbacks, resident memory below 80 MiB, and process-start-to-panel-ordering below 500 ms. The sample meets the draw, memory and launch targets under the measured conditions.
 
