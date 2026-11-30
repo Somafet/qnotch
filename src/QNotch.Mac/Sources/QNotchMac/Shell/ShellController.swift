@@ -800,7 +800,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         statusChanged?()
         guard state.expanded, let panelView else { return }
         present(.open)
-        if notch.animates(.open), Motion.moves { Motion.enter(panelView, delay: 0.07, duration: 0.3, up: 10) }
+        if notch.animates(.open) { Motion.enter(panelView, delay: 0.07, duration: 0.3, up: 10) }
     }
 
     /// The pointer rested on a satellite for the hover delay. An open panel follows only if the
@@ -1531,7 +1531,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 view.layoutSubtreeIfNeeded()
                 showBody()
                 view.setDropScreen(dropScreen)
-                if moving { Motion.enter(view, delay: 0.07, duration: 0.3, up: 10) }
+                if animated { Motion.enter(view, delay: 0.07, duration: 0.3, up: 10) }
             }
         } else if !expanded, let view = panelView {
             panelView = nil
@@ -1541,8 +1541,6 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                     guard let self, let view, self.closingPanel === view else { return }
                     view.isHidden = true
                 }
-            } else if animated {
-                view.isHidden = true
             } else { view.removeFromSuperview(); closingPanel = nil }
         }
         notch.morph(layout, expanded: expanded, peeking: peekShown, style: style, velocity: velocity) { [weak self] in self?.settle() }

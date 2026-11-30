@@ -93,13 +93,13 @@ final class NotchSurface {
         panel.level = layout.integratesTopBand ? Self.attachedLevel : .floating
     }
 
-    /// With reduced motion the surface crossfades as a whole, panel content included.
-    /// A keyboard shortcut opens and closes at once.
+    /// Whether arriving content fades in. With reduced motion nothing else does: the shape changes at
+    /// once. A keyboard shortcut opens and closes at once.
     func animates(_ style: NotchSurfaceView.Morph) -> Bool {
         style != .none && Motion.fades && panel.isVisible && !Motion.instant
     }
 
-    /// Morphs to the settled surface. While animating, the window temporarily covers both shapes
+    /// Morphs to the settled surface. While moving, the window temporarily covers both shapes
     /// plus overshoot room; `settled` returns it to the exact surface.
     func morph(_ layout: DisplayLayout, expanded: Bool, peeking: Bool, style: NotchSurfaceView.Morph, velocity: CGFloat,
                settled: @escaping () -> Void) {
@@ -108,10 +108,10 @@ final class NotchSurface {
         let moving = animated && Motion.moves
         let integrated = layout.integratesTopBand
         var window = target
-        if animated {
+        if moving {
             let visible = view.visibleShapeBounds
             window = visible.union(target)
-            if moving, velocity != 0 {
+            if velocity != 0 {
                 // A thrown pill can overshoot its spot; keep the whole flight inside the window.
                 let spring = style.spring(momentum: true)
                 let reach = Fluid.springExtent(from: visible.midX, to: target.midX, velocity: velocity * (target.midX - visible.midX),
@@ -127,8 +127,8 @@ final class NotchSurface {
         setFrame(window)
         let wasHidden = status.pill.isHidden
         layoutStatus(layout, expanded: expanded, peeking: peeking)
-        if moving, !integrated, wasHidden, !status.pill.isHidden { Motion.enter(status.pill, delay: 0.1, duration: 0.24) }
-        view.morph(to: target, bottom: Self.bottomRadius(layout, expanded: expanded), top: expanded ? 20 : 16, circular: expanded, outlined: expanded, style: animated ? style : .none,
+        if animated, !integrated, wasHidden, !status.pill.isHidden { Motion.enter(status.pill, delay: 0.1, duration: 0.24) }
+        view.morph(to: target, bottom: Self.bottomRadius(layout, expanded: expanded), top: expanded ? 20 : 16, circular: expanded, outlined: expanded, style: moving ? style : .none,
                    velocity: velocity, completion: settled)
     }
 

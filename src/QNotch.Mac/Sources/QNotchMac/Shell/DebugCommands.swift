@@ -132,7 +132,7 @@ final class DebugCommands {
             let ids = ["toggle": "toggle", "search": "search", "game-mode": "gamemode"]
             guard let id = ids[action] else { throw Failure("action must be toggle, search or game-mode") }
             guard let shortcut = shell.shortcuts.shortcut(id) else { throw Failure("no \(action) hotkey (is its feature turned on?)") }
-            shortcut.action()
+            Motion.fromKeyboard(shortcut.action)
             return Step()
         case "game-mode":
             let raw = try args.required("mode", for: command)

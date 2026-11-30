@@ -55,7 +55,8 @@ extension Motion {
             animations.append(move)
         }
         for animation in animations {
-            animation.beginTime = start
+            // Without a delay it starts when it first shows, so drawing the view does not use up the fade.
+            if full { animation.beginTime = start }
             animation.duration = full ? duration : crossfadeDuration
             animation.timingFunction = easeOut
             animation.fillMode = .backwards

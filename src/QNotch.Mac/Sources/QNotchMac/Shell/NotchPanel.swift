@@ -301,7 +301,7 @@ final class NotchSurfaceView: NSView {
 
     /// Morphs to `rect` from the shape on screen, so a reversal mid-flight never jumps. `velocity`:
     /// the gesture's speed in Core Animation's spring units (`Fluid.relativeVelocity`). With reduced
-    /// motion the old and new surfaces crossfade instead.
+    /// motion the shape changes at once.
     func morph(to rect: CGRect, bottom: CGFloat, top: CGFloat, circular: Bool = false, outlined: Bool, style: Morph, velocity: CGFloat = 0,
                completion: @escaping () -> Void) {
         generation += 1
@@ -313,7 +313,7 @@ final class NotchSurfaceView: NSView {
         let fromShape = backdrop.shape.presentation()?.path ?? backdrop.shape.path
         let fromEdge = outline.shape.presentation()?.path ?? outline.shape.path
         let fromOpacity = outline.shape.presentation()?.opacity ?? outline.shape.opacity
-        let animated = style != .none && Motion.fades && fromShape != nil
+        let animated = style != .none && Motion.moves && fromShape != nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         backdrop.shape.path = shapePath
@@ -329,7 +329,7 @@ final class NotchSurfaceView: NSView {
                 completion()
             }
         }
-        if animated, Motion.moves {
+        if animated {
             world.layer?.mask = clip
             let parameters = style.spring(momentum: velocity != 0)
             func animation(from: Any?, to: Any) -> CAAnimation {
@@ -349,16 +349,7 @@ final class NotchSurfaceView: NSView {
         } else {
             for layer in [backdrop.shape, outline.shape, clip] { layer.removeAllAnimations() }
             world.layer?.mask = nil
-            if animated {
-                // Reduced motion: nothing grows or slides; the whole surface crossfades.
-                let crossfade = CATransition()
-                crossfade.type = .fade
-                crossfade.duration = Motion.crossfadeDuration
-                crossfade.timingFunction = Motion.easeOut
-                world.layer?.add(crossfade, forKey: "crossfade")
-            } else {
-                isMorphing = false
-            }
+            isMorphing = false
         }
         CATransaction.commit()
         if !animated { completion() }
