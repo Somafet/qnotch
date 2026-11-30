@@ -53,7 +53,7 @@ final class AgentsModule: NotchModule {
     // MARK: Processes
 
     private let tracker = ProcessTracker()
-    private var cpuSamples: [Int32: (cpu: UInt64, at: TimeInterval)] = [:]
+    private var cpuSamples: [Int32: (cpu: TimeInterval, at: TimeInterval)] = [:]
     private(set) var groups: [AgentProcessGroup] = []
     private var walking = false
     private var walkAgain = false
@@ -82,7 +82,7 @@ final class AgentsModule: NotchModule {
                     guard let usage = ProcessNative.usage(member.pid) else { continue }
                     memory += usage.resident
                     if let last = self.cpuSamples[member.pid], uptime > last.at, usage.cpu >= last.cpu {
-                        cpu += Double(usage.cpu - last.cpu) / 1e9 / (uptime - last.at) * 100
+                        cpu += (usage.cpu - last.cpu) / (uptime - last.at) * 100
                         sampled = true
                     }
                     self.cpuSamples[member.pid] = (usage.cpu, uptime)

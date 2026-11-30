@@ -49,6 +49,22 @@ final class DiagnosticsTests: XCTestCase {
         XCTAssertEqual(busy[1].json["measured"] as? Double, 3)
     }
 
+    /// Both libproc readings against `getrusage`, which is already in seconds, over a busy interval.
+    func testCPUTimeIsInSeconds() throws {
+        func reference() -> TimeInterval {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1_000_000
+        }
+        let start = reference()
+        let measured = PerformanceMeasurement.sample().cpu
+        let process = try XCTUnwrap(ProcessNative.usage(getpid())).cpu
+        while reference() - start < 0.5 {}
+        let expected = reference() - start
+        XCTAssertEqual(PerformanceMeasurement.sample().cpu - measured, expected, accuracy: expected * 0.2)
+        XCTAssertEqual(try XCTUnwrap(ProcessNative.usage(getpid())).cpu - process, expected, accuracy: expected * 0.2)
+    }
+
     func testPNGsAreTwiceTheSizeAndOpaqueOverABackground() throws {
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 30, height: 12))
         let plain = try XCTUnwrap(NSBitmapImageRep(data: try ShellController.png(of: view)))

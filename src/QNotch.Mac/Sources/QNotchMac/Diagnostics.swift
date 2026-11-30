@@ -742,9 +742,7 @@ enum PerformanceMeasurement {
             pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V2, $0) }
         }
         guard result == 0, usage.ri_proc_start_abstime > 0 else { return nil }
-        var timebase = mach_timebase_info_data_t()
-        guard mach_timebase_info(&timebase) == KERN_SUCCESS else { return nil }
-        return Double(mach_absolute_time() - usage.ri_proc_start_abstime) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000_000
+        return MachTime.seconds(mach_absolute_time() - usage.ri_proc_start_abstime)
     }
     private static func hardwareModel() -> String {
         var length = 0
@@ -753,7 +751,7 @@ enum PerformanceMeasurement {
         guard sysctlbyname("hw.model", &bytes, &length, nil, 0) == 0 else { return "unavailable" }
         return String(cString: bytes)
     }
-    private struct Sample {
+    struct Sample {
         let time: TimeInterval
         let cpu: TimeInterval
         let resident: UInt64
@@ -761,14 +759,14 @@ enum PerformanceMeasurement {
         let wakeups: UInt64
         let draws: Int
     }
-    private static func sample() -> Sample {
+    static func sample() -> Sample {
         var usage = rusage_info_v2()
         let result = withUnsafeMutablePointer(to: &usage) { pointer in
             pointer.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V2, $0) }
         }
         precondition(result == 0, "proc_pid_rusage failed")
         return Sample(time: ProcessInfo.processInfo.systemUptime,
-                      cpu: Double(usage.ri_user_time + usage.ri_system_time) / 1_000_000_000,
+                      cpu: MachTime.seconds(usage.ri_user_time + usage.ri_system_time),
                       resident: usage.ri_resident_size, footprint: usage.ri_phys_footprint, wakeups: usage.ri_interrupt_wkups,
                       draws: RenderDiagnostics.drawCount)
     }

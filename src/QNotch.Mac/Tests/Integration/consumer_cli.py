@@ -85,11 +85,14 @@ def main():
                 buf = (ctypes.c_ubyte * 512)()
                 assert lib.proc_pid_rusage(app.pid, 2, ctypes.byref(buf)) == 0
                 import struct
-                return struct.unpack_from('QQ', bytes(buf), 16), struct.unpack_from('Q', bytes(buf), 64)[0]
+                timebase = (ctypes.c_uint32 * 2)()
+                assert ctypes.CDLL(None).mach_timebase_info(timebase) == 0
+                # CPU times are Mach ticks, not nanoseconds.
+                return sum(struct.unpack_from('QQ', bytes(buf), 16)) * timebase[0] / timebase[1] / 1e9, struct.unpack_from('Q', bytes(buf), 64)[0]
             cpu0, rss0 = sample(); t0 = time.monotonic()
             time.sleep(10)
             cpu1, rss1 = sample(); elapsed = time.monotonic()-t0
-            idle = {'seconds':elapsed,'cpu_percent_one_core':(sum(cpu1)-sum(cpu0))/1e9/elapsed*100,'resident_bytes_start':rss0,'resident_bytes_end':rss1,'method':'proc_pid_rusage v2; two endpoints; collapsed, AI providers disabled, Agents enabled, T3 may observe this active conversation'}
+            idle = {'seconds':elapsed,'cpu_percent_one_core':(cpu1-cpu0)/elapsed*100,'resident_bytes_start':rss0,'resident_bytes_end':rss1,'method':'proc_pid_rusage v2; two endpoints; collapsed, AI providers disabled, Agents enabled, T3 may observe this active conversation'}
             samples=[]
             for _ in range(40):
                 start=time.perf_counter(); cli('agents','--json'); samples.append((time.perf_counter()-start)*1000)

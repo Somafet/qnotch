@@ -42,12 +42,12 @@ enum ProcessNative {
         return arguments
     }
 
-    /// Resident bytes and total CPU time (nanoseconds).
-    static func usage(_ pid: Int32) -> (resident: UInt64, cpu: UInt64)? {
+    /// Resident bytes and total CPU time (seconds).
+    static func usage(_ pid: Int32) -> (resident: UInt64, cpu: TimeInterval)? {
         var info = proc_taskinfo()
         let size = Int32(MemoryLayout<proc_taskinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info, size) == size else { return nil }
-        return (info.pti_resident_size, info.pti_total_user + info.pti_total_system)
+        return (info.pti_resident_size, MachTime.seconds(info.pti_total_user + info.pti_total_system))
     }
 
     /// TCP ports the process listens on.
