@@ -2,8 +2,9 @@ import AppKit
 import QNotchMacCore
 
 final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
-    let panel: NotchPanel
-    let surface = NotchSurfaceView()
+    private let notch = NotchSurface()
+    var panel: NotchPanel { notch.panel }
+    var surface: NotchSurfaceView { notch.view }
     let store: SettingsStore
     let registries = ModuleRegistries()
     let sounds: SoundRegistry
@@ -19,22 +20,20 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private(set) var displayMessage = ""
     private(set) var surfaceRevision = 0
     /// Width of each status wing beside the camera, or the floating pill's content width.
-    private(set) var wing: CGFloat = 0
+    var wing: CGFloat { notch.wing }
     /// Opt-in native smoke trace; nil in normal operation, with no scheduled work of its own.
     var hoverTrace: ((String) -> Void)?
     private func traceHover(_ event: String) {
         guard let hoverTrace else { return }
         let point = NSEvent.mouseLocation
-        hoverTrace("t=\(ProcessInfo.processInfo.systemUptime) \(event) pointer=\(point) expected=\(String(describing: expectedFrame)) segment=\(segmentID(at: point) ?? "none") suppressed=\(hoverSuppressed) state=\(state.presentation) task_cancelled=\(String(describing: hoverTask?.isCancelled))")
+        hoverTrace("t=\(ProcessInfo.processInfo.systemUptime) \(event) pointer=\(point) expected=\(String(describing: expectedFrame)) segment=\(segmentID(at: point) ?? "none") suppressed=\(hoverSuppressed) state=\(state.presentation) task_cancelled=\(String(describing: notch.dwellTask?.isCancelled))")
     }
-    private var hoverTask: DispatchWorkItem?
     private var leaveTask: DispatchWorkItem?
     private var globalClick: Any?
     private var localClick: Any?
     private var globalMenuPointer: Any?
     private var localMenuPointer: Any?
-    private(set) var menuBarRevealed = false
-    static let attachedLevel = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+    var menuBarRevealed: Bool { notch.menuBarRevealed }
     private var observers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
     private var previousApp: NSRunningApplication?
@@ -45,12 +44,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private var panelView: PanelView?
     private var closingPanel: PanelView?
     private var searchView: SearchView?
-    private var leading = NSStackView()
-    private var trailing = NSStackView()
-    /// Each wing's own segment slots, in contribution order, wherever they are shown now.
-    private var leadingSlots: [SegmentSlotView] = [], trailingSlots: [SegmentSlotView] = []
-    private var pill = NSStackView()
-    private var pillIdle = NSView()
+    private var status: StatusStrip { notch.status }
     private var screen: NSScreen?
     /// Native diagnostics can exercise an external display without requiring that hardware.
     private var diagnosticLayout: DisplayLayout?
@@ -76,26 +70,11 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
         sounds = SoundRegistry(store: store)
         shortcuts = ShortcutRegistry(store: store)
-        panel = NotchPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         super.init()
         panel.alphaValue = renderOnly ? 0 : 1
         panel.ignoresMouseEvents = renderOnly
-        panel.isFloatingPanel = true
-        panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = false
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.isMovable = false
-        panel.acceptsMouseMovedEvents = true
-        panel.isReleasedWhenClosed = false
-        panel.appearance = Palette.dark
         panel.delegate = self
-        panel.title = "QNotch"
         panel.setAccessibilityLabel(L.t("shell.qnotch-panel"))
-        panel.contentView = surface
         surface.entered = { [weak self] in self?.pointerEntered() }
         surface.exited = { [weak self] in self?.pointerLeft() }
         surface.fileDragEntered = { [weak self] files, point in self?.fileDragEntered(files, at: point, requireNotch: true) ?? [] }
@@ -103,8 +82,6 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         surface.fileDragExited = { [weak self] in self?.fileDragExited() }
         surface.filesDropped = { [weak self] files, point in self?.filesDropped(files, at: point) ?? false }
         surface.fileDragEnded = { [weak self] in self?.endDropScreen() }
-        surface.setAccessibilityElement(true)
-        surface.setAccessibilityRole(.group)
         updateSurfaceLabel()
         surface.identifier = NSUserInterfaceItemIdentifier("pill")
         panel.clicked = { [weak self] point in
@@ -228,7 +205,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     func actionsChanged() { statusChanged?() }
 
     func stop() {
-        hoverTask?.cancel(); leaveTask?.cancel()
+        notch.cancelDwell(); leaveTask?.cancel()
         modules.forEach { $0.stop() }
         if let globalClick { NSEvent.removeMonitor(globalClick) }
         if let localClick { NSEvent.removeMonitor(localClick) }
@@ -304,7 +281,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         }
         store.save("general", general)
         if previous.openOnClick != general.openOnClick {
-            hoverTask?.cancel()
+            notch.cancelDwell()
             updateSurfaceLabel()
         }
         if previous.cardSizes != general.cardSizes { homeView?.applySizes(general.cardSizes) }
@@ -699,41 +676,21 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     /// The settled window frame for the current presentation.
-    var expectedFrame: CGRect? { layout.map { surfaceRect($0) } }
-
-    /// The settled surface: the layout's, swollen a little while the pointer rests on the collapsed
-    /// notch, so hovering answers at once, before the hover delay opens the panel.
-    private func surfaceRect(_ layout: DisplayLayout, swollen: Bool? = nil) -> CGRect {
-        let rect = layout.surface(expanded: state.expanded, wing: wing)
-        guard swollen ?? hovering, !state.expanded, Motion.moves else { return rect }
-        // Attached to the bezel it grows sideways and down; a floating pill grows all round.
-        let swell: CGFloat = 2
-        return layout.integratesTopBand ? CGRect(x: rect.minX - swell, y: rect.minY - swell, width: rect.width + swell * 2, height: rect.height + swell)
-                                              : rect.insetBy(dx: -swell, dy: -swell / 2)
-    }
+    var expectedFrame: CGRect? { layout.map { notch.rect($0, expanded: state.expanded) } }
 
     /// Whether `point` is on the collapsed notch as hovering draws it. Hover decisions use this,
     /// never the window: a morph pads the window with transparent room for its spring, and a
     /// pointer in that padding is not on the notch.
     private func onCollapsedNotch(_ point: NSPoint) -> Bool {
         guard let layout, !state.expanded else { return false }
-        return surfaceRect(layout, swollen: true).containsPointer(point)
+        return notch.rect(layout, expanded: false, swollen: true).containsPointer(point)
     }
 
     /// Keep the menu bar in front while traversing it, even across QNotch's footprint.
     /// Approaching QNotch directly from below preserves its normal hover/click behavior.
     func updateMenuBarAccess(at point: CGPoint) {
-        guard !renderOnly, !gameActive, let layout, layout.integratesTopBand else { return }
-        let band = CGRect(x: layout.frame.minX, y: layout.frame.maxY - layout.topBandHeight,
-                          width: layout.frame.width, height: layout.topBandHeight)
-        let reveal = band.containsPointer(point) && (menuBarRevealed || !(expectedFrame?.containsPointer(point) ?? false))
-        guard reveal != menuBarRevealed else { return }
-        menuBarRevealed = reveal
-        if reveal {
-            hoverTask?.cancel()
-            hovering = false
-        }
-        panel.level = reveal ? .floating : Self.attachedLevel
+        guard !renderOnly, !gameActive, let layout else { return }
+        notch.updateMenuBarAccess(at: point, layout: layout, expanded: state.expanded)
     }
 
     // MARK: Hover, open and close
@@ -741,12 +698,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// After an explicit close (Escape, Settings, Show, a pick) with the pointer still on the
     /// notch, hover stays off until the pointer leaves, so the panel does not spring back open.
     private var hoverSuppressed = false
-    /// The pointer rests on the collapsed notch (see `surfaceRect`).
-    private var hovering = false
 
     private func setHovering(_ value: Bool) {
-        guard hovering != value else { return }
-        hovering = value
+        guard notch.hovering != value else { return }
+        notch.hovering = value
         if !state.expanded, Motion.moves { present(.hover) }
     }
 
@@ -763,19 +718,17 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             hoverSuppressed = false
         }
         setHovering(true)
-        hoverTask?.cancel()
+        notch.cancelDwell()
         // Open on Click: the hover glow still shows the notch is under the pointer, but only a click opens it.
         guard !general.openOnClick else { return }
         // The settled shape, not the window: while a close morph runs, the window still covers
         // the panel's old area, and a pointer there must not reopen it.
-        let task = DispatchWorkItem { [weak self] in
+        notch.dwell(milliseconds: general.hoverDelayMs) { [weak self] in
             self?.traceHover("dwell-fired")
             guard let self, !self.hoverSuppressed, self.expectedFrame?.containsPointer(NSEvent.mouseLocation) == true else { return }
             self.completeHover(at: NSEvent.mouseLocation)
         }
-        hoverTask = task
         traceHover("scheduled delay_ms=\(general.hoverDelayMs) deadline=\(ProcessInfo.processInfo.systemUptime + Double(general.hoverDelayMs) / 1000)")
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(general.hoverDelayMs), execute: task)
     }
 
     /// Resolve at the dwell deadline, in screen coordinates, before expansion changes the geometry.
@@ -792,11 +745,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// Live AppKit conversions account for negative display origins, world offsets and spill wings.
     func segmentID(at point: NSPoint) -> String? {
         guard !peekShown, !gameActive else { return nil }
-        let local = panel.convertPoint(fromScreen: point)
-        return (leadingSlots + trailingSlots).first { slot in
-            slot.activate != nil && !slot.isHiddenOrHasHiddenAncestor && slot.subviews.first?.isHidden == false &&
-                slot.bounds.contains(slot.convert(local, from: nil))
-        }?.segmentID
+        return status.segmentID(at: panel.convertPoint(fromScreen: point))
     }
 
     /// Explicit clicks and accessibility/keyboard presses route regardless of the hover preference.
@@ -854,7 +803,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     func pointerLeft() {
         traceHover("left; cancelling dwell")
-        hoverTask?.cancel()
+        notch.cancelDwell()
         leaveTask?.cancel()
         // The window shrinks to the pill when a close settles, and AppKit's tracking area may then
         // report an exit and entry with the pointer never having left. Only a pointer outside the
@@ -879,9 +828,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         if recordAction { Analytics.record("shell", "open_panel") }
         // During the first-run tour there is nothing to show yet.
         guard screen != nil, !gameActive, !modulesDeferred else { return }
-        hoverTask?.cancel(); leaveTask?.cancel()
+        notch.cancelDwell(); leaveTask?.cancel()
         let wasExpanded = state.expanded
-        hovering = false
+        notch.hovering = false
         if keyboard, !state.acceptsKeyboard { previousApp = NSWorkspace.shared.frontmostApplication }
         state.open(keyboard: keyboard)
         peekHandle?.end()
@@ -897,12 +846,12 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     func close(restoreFocus: Bool = true) {
-        hoverTask?.cancel(); leaveTask?.cancel()
+        notch.cancelDwell(); leaveTask?.cancel()
         guard state.expanded else { return }
         endDropScreen()
         let restore = restoreFocus && panel.isKeyWindow
         hoverSuppressed = panel.frame.containsPointer(NSEvent.mouseLocation)
-        hovering = false
+        notch.hovering = false
         setEditing(false)
         clearSegmentDetail()
         state.close()
@@ -1032,7 +981,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         let active = gameActive
         if active { close(restoreFocus: false); peekHandle?.end() }
         panel.ignoresMouseEvents = active || renderOnly
-        for stack in [leading, trailing, pill] { stack.alphaValue = active ? CGFloat(gameMode.settings.opacity) / 100 : 1 }
+        for stack in status.clusters { stack.alphaValue = statusOpacity }
         segmentsChanged()
         statusChanged?()
         settingsController?.refreshGameMode()
@@ -1127,51 +1076,28 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     // MARK: Status segments
 
+    private var statusOpacity: CGFloat { gameActive ? CGFloat(gameMode.settings.opacity) / 100 : 1 }
+
     private func buildStatus() {
-        for view in [leading, trailing, pill] { view.removeFromSuperview() }
-        let segments = registries.segments.items
-        func stack(_ slot: SegmentSlot) -> NSStackView {
-            // Each segment sits in a shell-owned slot, so a full wing can drop whole segments
-            // (farthest from the camera first) without touching the module's own visibility.
-            let slots = segments.filter { $0.slot == slot }.map { item -> SegmentSlotView in
-                let container = SegmentSlotView()
-                container.owner = registries.segments.owner(of: item.id)
-                container.segmentID = item.id
-                if item.destination != nil, let label = item.destinationLabel {
-                    container.activate = { [weak self] in self?.activateSegment(item.id) }
-                    container.toolTip = label
-                    container.setAccessibilityElement(true)
-                    container.setAccessibilityRole(.button)
-                    container.setAccessibilityLabel(label)
-                }
-                container.identifier = NSUserInterfaceItemIdentifier("segment-slot-" + item.id)
-                embed(item.makeView(), in: container, inset: 0, fill: true)
-                return container
-            }
-            if slot == .leading { leadingSlots = slots } else { trailingSlots = slots }
-            return row(slots, spacing: 6)
-        }
-        leading = stack(.leading)
-        trailing = stack(.trailing)
-        leading.identifier = NSUserInterfaceItemIdentifier("notch-left-wing")
-        trailing.identifier = NSUserInterfaceItemIdentifier("notch-right-wing")
-        let glyph = symbol("circle.lefthalf.filled", size: 13, weight: .medium, color: Palette.textSecondary)
-        pillIdle = row([glyph, line("QNotch", size: 12, weight: .semibold, color: Palette.textSecondary)], spacing: 6)
-        pill = NSStackView()
-        pill.orientation = .horizontal
-        pill.spacing = 8
-        for view in [leading, trailing, pill] {
-            view.detachesHiddenViews = true
-            view.wantsLayer = true
-            if gameActive { view.alphaValue = CGFloat(gameMode.settings.opacity) / 100 }
-        }
-        wing = measureWing()
+        status.build(registries.segments, opacity: statusOpacity) { [weak self] id in self?.activateSegment(id) }
+        measureWing()
+    }
+
+    /// Whether the wing changed.
+    @discardableResult
+    private func measureWing() -> Bool {
+        let hidden = Set(general.hiddenNotchModules).union(gameActive ? Set(gameMode.settings.hiddenModules) : [])
+        return notch.measureWing(layout, hidden: hidden, peeking: peekShown)
+    }
+
+    private func layoutStatus() {
+        guard let layout else { return }
+        notch.layoutStatus(layout, expanded: state.expanded, peeking: peekShown)
     }
 
     // MARK: Peek
 
     private var peekHandle: PeekHandle?
-    private var peekLeft = NSStackView(), peekRight = NSStackView()
     private var peekShown: Bool { peekHandle != nil && !state.expanded }
 
     @discardableResult
@@ -1182,136 +1108,31 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             guard let self, self.peekHandle === handle else { return }
             self.peekHandle = nil
             // The line fades out the way it came, then the wings take their status back.
-            let views = [self.peekLeft, self.peekRight]
+            let views = [self.status.peekLeft, self.status.peekRight]
             Motion.leave(views[1], duration: 0.12) { views[1].removeFromSuperview() }
             Motion.leave(views[0], duration: 0.12) { [weak self] in
                 views[0].removeFromSuperview()
                 guard let self, self.peekHandle == nil else { return }
                 self.segmentsChanged()
-                for view in [self.leading, self.trailing] where !view.isHidden { Motion.enter(view, duration: 0.2) }
+                for view in [self.status.leading, self.status.trailing] where !view.isHidden { Motion.enter(view, duration: 0.2) }
             }
         }
         peekHandle = handle
-        peekLeft.removeFromSuperview(); peekRight.removeFromSuperview()
-        let icon = symbol(name, size: 12, weight: .semibold, color: tint)
-        let left = line(leading, size: 12, weight: .semibold, color: tint)
-        let right = line(trailing, size: 12, weight: .medium, color: Palette.textPrimary)
-        left.widthAnchor.constraint(lessThanOrEqualToConstant: 120).isActive = true
-        right.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
-        peekLeft = row([icon, left], spacing: 5)
-        peekRight = row([right], spacing: 0)
-        for view in [peekLeft, peekRight] {
-            view.wantsLayer = true
-            view.identifier = NSUserInterfaceItemIdentifier(view === peekLeft ? "notch-left-wing" : "notch-right-wing")
-        }
-        peekLeft.setAccessibilityElement(true)
-        peekLeft.setAccessibilityRole(.staticText)
-        peekLeft.setAccessibilityLabel("\(leading): \(trailing)")
+        status.buildPeek(symbol: name, tint: tint, leading: leading, trailing: trailing)
         segmentsChanged()
-        for view in [peekLeft, peekRight] { Motion.enter(view, delay: 0.05, duration: 0.18) }
+        for view in [status.peekLeft, status.peekRight] { Motion.enter(view, delay: 0.05, duration: 0.18) }
         if let seconds {
             DispatchQueue.main.asyncAfter(deadline: .now() + min(10, max(1, seconds))) { [weak handle] in handle?.end() }
         }
         return handle
     }
 
-    private func visibleWidth(_ stack: NSStackView) -> CGFloat {
-        stack.arrangedSubviews.contains { !$0.isHidden } ? stack.fittingSize.width : 0
-    }
-
-    /// Shows each wing's visible segments while they fit, spilling over to the other wing (WingFit).
-    private func fitWings(maxWidth: CGFloat) {
-        let hidden = Set(general.hiddenNotchModules).union(gameActive ? Set(gameMode.settings.hiddenModules) : [])
-        func widths(_ slots: [SegmentSlotView]) -> [(ObjectIdentifier, Double?)] {
-            slots.map { slot in
-                guard let segment = slot.subviews.first, !segment.isHidden, !hidden.contains(slot.owner ?? "") else { return (ObjectIdentifier(slot), nil) }
-                return (ObjectIdentifier(slot), Double(segment.fittingSize.width))
-            }
-        }
-        let shown = WingFit.fit(leading: widths(leadingSlots), trailing: widths(trailingSlots), maxWidth: Double(maxWidth), spacing: Double(leading.spacing))
-        let all = leadingSlots + trailingSlots
-        func slots(_ ids: [ObjectIdentifier]) -> [SegmentSlotView] { ids.compactMap { id in all.first { ObjectIdentifier($0) == id } } }
-        let left = slots(shown.leading), right = slots(shown.trailing)
-        // Hidden slots stay in their own wing; spilled ones sit at the other wing's outer end.
-        let leftOrder = left.filter { !leadingSlots.contains($0) } + leadingSlots.filter { !right.contains($0) }
-        let rightOrder = trailingSlots.filter { !left.contains($0) } + right.filter { !trailingSlots.contains($0) }
-        for (stack, order, visible) in [(leading, leftOrder, left), (trailing, rightOrder, right)] {
-            if !stack.arrangedSubviews.elementsEqual(order, by: ===) {
-                stack.arrangedSubviews.forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
-                order.forEach(stack.addArrangedSubview)
-            }
-            for slot in order { slot.isHidden = !visible.contains(slot) }
-        }
-    }
-
-    private func measureWing() -> CGFloat {
-        let integrated = layout?.integratesTopBand == true
-        // The wing grows to at most 170 points (content plus 24 of margin); a pill to 300.
-        let virtual = integrated && layout?.integratesCameraHousing == false
-        // A virtual notch hides no camera, so its two clusters share the pill instead of each
-        // being held to half of it: a longer title may use the room a short right side leaves.
-        var capacity: CGFloat = virtual ? StatusGutters.virtualClusterLimit : integrated ? 146 : 150
-        if integrated, !virtual, let wings = layout?.wings(expanded: false, wing: 170) {
-            capacity = min(capacity, max(0, min(wings.left.width, wings.right.width) - StatusGutters.inset * 2))
-        }
-        fitWings(maxWidth: capacity)
-        let left = peekShown ? peekLeft.fittingSize.width : visibleWidth(leading)
-        let right = peekShown ? peekRight.fittingSize.width : visibleWidth(trailing)
-        guard left > 0 || right > 0 else { return 0 }
-        if virtual {
-            return min(peekShown ? 180 : StatusGutters.virtualWingLimit, StatusGutters.virtualWing(left: left, right: right, spacing: 8))
-        }
-        if layout?.integratesTopBand == true {
-            // Symmetric wings; rounded so a one-character change does not resize the notch.
-            return min(peekShown ? 180 : 170, ceil((max(left, right) + 24) / 8) * 8)
-        }
-        return min(300, left + right + (left > 0 && right > 0 ? 8 : 0))
-    }
-
     func segmentsChanged() {
-        let next = measureWing()
-        guard next != wing else { layoutStatus(); return }
         let appearing = wing == 0
-        wing = next
+        guard measureWing() else { layoutStatus(); return }
         if state.expanded { layoutStatus() } else { present(.status) }
         if appearing, !state.expanded {
-            for view in [leading, trailing, pill] { Motion.enter(view, delay: 0.08, duration: 0.28) }
-        }
-    }
-
-    /// Places status content. With a physical or virtual housing it sits in the side wings (also while expanded,
-    /// so nothing jumps); a floating pill shows it centered and hides it under the open panel.
-    private func layoutStatus() {
-        guard let layout else { return }
-        let active = wing > 0
-        let peeking = peekShown
-        if let wings = layout.wings(expanded: false, wing: wing) {
-            pill.isHidden = true
-            peekLeft.isHidden = !peeking; peekRight.isHidden = !peeking
-            // Beside a camera each cluster keeps to its wing; a virtual notch has no housing to
-            // clear, so both clusters span the whole pill and meet in the middle with a small gap.
-            let whole = layout.integratesCameraHousing ? nil : wings.left.union(wings.right)
-            for (stack, area, side) in [(leading, whole ?? wings.left, StatusGutters.Side.left), (trailing, whole ?? wings.right, .right),
-                                        (peekLeft, wings.left, .left), (peekRight, wings.right, .right)] {
-                if stack === leading || stack === trailing { stack.isHidden = !active || peeking }
-                guard !stack.isHidden else { continue }
-                guard let frame = StatusGutters.frame(size: stack.fittingSize, in: area, side: side) else {
-                    stack.isHidden = true
-                    continue
-                }
-                surface.place(stack, at: frame)
-            }
-        } else {
-            if pill.arrangedSubviews.isEmpty { [pillIdle, leading, trailing].forEach(pill.addArrangedSubview) }
-            if peeking, peekLeft.superview !== pill { [peekLeft, peekRight].forEach(pill.addArrangedSubview) }
-            peekLeft.isHidden = !peeking; peekRight.isHidden = !peeking
-            pillIdle.isHidden = active
-            leading.isHidden = !active || peeking || visibleWidth(leading) == 0
-            trailing.isHidden = !active || peeking || visibleWidth(trailing) == 0
-            pill.isHidden = state.expanded
-            let rect = layout.surface(expanded: false, wing: wing)
-            let size = pill.fittingSize
-            surface.place(pill, at: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2, width: size.width, height: size.height))
+            for view in status.clusters { Motion.enter(view, delay: 0.08, duration: 0.28) }
         }
     }
 
@@ -1367,7 +1188,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         nudgeOffset = layout.dragged(offset: (nudgeStart ?? 0) + dx, width: layout.surface(expanded: false, wing: wing).width)
         // While the panel folds, the shape chases the pointer on a short spring; once it has caught
         // up it follows 1:1, as a drag of the collapsed notch does.
-        if nudgeFolding, let target = self.layout.map({ surfaceRect($0) }) {
+        if nudgeFolding, let target = expectedFrame {
             let shown = surface.visibleShapeBounds
             nudgeFolding = max(abs(shown.minX - target.minX), abs(shown.maxX - target.maxX),
                                abs(shown.minY - target.minY), abs(shown.maxY - target.maxY)) > 1
@@ -1462,16 +1283,13 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         // A floating pill moves sideways: spanning the display, the world stays put when it is
         // dropped somewhere new, so the release spring starts exactly where the pill shows.
         if !layout.integratesCameraHousing { world = CGRect(x: layout.frame.minX - 40, y: world.minY, width: layout.frame.width + 80, height: world.height) }
-        surface.configure(world: world, integrated: layout.integratesTopBand, band: layout.topBandHeight)
-        menuBarRevealed = false
-        panel.level = layout.integratesTopBand ? Self.attachedLevel : .floating
-        wing = measureWing()
+        notch.configure(layout, world: world)
+        measureWing()
         if let panelView { surface.place(panelView, at: layout.panelBody) }
         present(.none)
     }
 
-    /// Morphs the surface to the current presentation. While animating, the window temporarily
-    /// covers both shapes plus overshoot room; it returns to the exact surface when settled.
+    /// Morphs the notch to the current presentation, with the panel on it.
     /// `velocity`: a released drag's speed in spring units (`Fluid.relativeVelocity`).
     private func present(_ style: NotchSurfaceView.Morph, velocity: CGFloat = 0) {
         // A drag out of the panel can end unseen; one the monitors are following is still live.
@@ -1479,10 +1297,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         guard let layout else { return }
         surfaceRevision += 1
         let expanded = state.expanded
-        let target = surfaceRect(layout)
-        // With reduced motion the surface crossfades as a whole, panel content included.
-        // A keyboard shortcut opens and closes at once.
-        let animated = style != .none && Motion.fades && panel.isVisible && !Motion.instant
+        let animated = notch.animates(style)
         let moving = animated && Motion.moves
         if expanded, panelView == nil {
             if let view = closingPanel {
@@ -1522,44 +1337,18 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 view.isHidden = true
             } else { view.removeFromSuperview(); closingPanel = nil }
         }
-        let integrated = layout.integratesTopBand
-        let bottom: CGFloat = expanded ? PanelMetrics.bottomRadius : integrated ? 11 : 16
-        var window = target
-        if animated {
-            let visible = surface.visibleShapeBounds
-            window = visible.union(target)
-            if moving, velocity != 0 {
-                // A thrown pill can overshoot its spot; keep the whole flight inside the window.
-                let spring = style.spring(momentum: true)
-                let reach = Fluid.springExtent(from: visible.midX, to: target.midX, velocity: velocity * (target.midX - visible.midX),
-                                               response: spring.response, dampingRatio: spring.dampingRatio)
-                window = window.union(target.offsetBy(dx: reach.lowerBound - target.midX, dy: 0))
-                    .union(target.offsetBy(dx: reach.upperBound - target.midX, dy: 0))
-            }
-            // The hover swell is critically damped and never overshoots. Padding it would leave a
-            // transparent band under the notch that still takes the pointer and its clicks.
-            if style != .hover { window = window.insetBy(dx: -28, dy: -28) }
-            window = window.intersection(layout.frame)
-        }
-        setFrame(window)
-        let wasHidden = pill.isHidden
-        layoutStatus()
-        if moving, !integrated, wasHidden, !pill.isHidden { Motion.enter(pill, delay: 0.1, duration: 0.24) }
-        surface.morph(to: target, bottom: bottom, top: expanded ? 20 : 16, circular: expanded, outlined: expanded, style: animated ? style : .none,
-                      velocity: velocity) { [weak self] in
-            self?.settle()
-        }
+        notch.morph(layout, expanded: expanded, peeking: peekShown, style: style, velocity: velocity) { [weak self] in self?.settle() }
     }
 
     private func settle() {
         guard let frame = expectedFrame else { return }
-        setFrame(frame)
+        notch.setFrame(frame)
         // The pointer may have been left outside the shrunken window without an exit event.
         if hoverSuppressed, !frame.containsPointer(NSEvent.mouseLocation) { hoverSuppressed = false }
         let pointer = NSEvent.mouseLocation
-        if hovering, !onCollapsedNotch(pointer) { setHovering(false) }
+        if notch.hovering, !onCollapsedNotch(pointer) { setHovering(false) }
         // Entered through a morph's padding and moved onto the notch without an exit and entry.
-        else if !hovering, !state.expanded, !hoverSuppressed, onCollapsedNotch(pointer) { pointerEntered() }
+        else if !notch.hovering, !state.expanded, !hoverSuppressed, onCollapsedNotch(pointer) { pointerEntered() }
         if !state.expanded, let closingPanel {
             closingPanel.removeFromSuperview()
             closingPanel.layer?.removeAllAnimations()
@@ -1570,15 +1359,6 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             reopensAfterNudge = false
             if general.pinned, !state.expanded { open(keyboard: false, recordAction: false) }
         }
-    }
-
-    private func setFrame(_ rect: CGRect) {
-        if panel.frame != rect {
-            panel.disableScreenUpdatesUntilFlush()
-            panel.setFrame(rect, display: true)
-        }
-        surface.syncToWindow()
-        if !panel.isVisible, screen != nil { panel.orderFrontRegardless() }
     }
 
     private func systemDidWake() {
