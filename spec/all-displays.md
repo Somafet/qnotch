@@ -28,7 +28,7 @@ Behavior:
 ## What a satellite shows
 
 - The same status segments, in the same order and with the same visibility, as the collapsed `{surface}` on the active display. On Windows that includes the glance strip.
-- Its own display's layout: scale on Windows, camera housing or virtual notch on macOS. A wing or pill that is narrower on one display drops segments there only.
+- Its own display's layout: scale on Windows, camera housing or virtual notch on macOS. On macOS, a wing that is narrower on one display drops segments there only. The Windows pill never drops segments.
 - The same hover feedback, menu-bar yielding (macOS) and position rules as the `{surface}` has today.
 - While the panel is open, satellites keep showing status.
 - A peek shows on every display at once and ends on all of them at once. As today, no peek shows anywhere while the panel is open.
@@ -37,8 +37,8 @@ Behavior:
 
 | What the user does | Panel closed | Panel open on another display |
 | --- | --- | --- |
-| Rests the pointer on a satellite (Open on Hover) | Opens there after the hover delay | Moves there after the hover delay, only if the pointer leaving would close the panel. A panel that is pinned, opened by a click, or using the keyboard stays |
-| Clicks a satellite, or a segment on it | Opens there, as a click on the `{surface}` does | Moves there and keeps the selected tab, also when a segment was clicked |
+| Rests the pointer on a satellite (Open on Hover) | Opens there after the hover delay | Moves there after the hover delay, only if the pointer leaving would close the panel. A pinned panel or one using the keyboard stays |
+| Clicks a satellite, or a segment on it | Opens there, as a click on the `{surface}` does | Moves there and keeps the selected tab, also when a segment was clicked. The Windows update button on a satellite opens Settings, as it does on the pill |
 | Drags files from another app onto a satellite | Opens there on the [drop screen](drop-screen.md), with the usual timing | Moves there |
 | Uses a hotkey, the tray or the menu-bar item | Opens on the display with the pointer | Does what it does today, where the panel is. The toggle closes it |
 | Nothing: a module opens the panel | Opens on the display with the pointer | Stays |
@@ -75,7 +75,8 @@ Behavior:
 - A new display gets a satellite. A disconnected one loses it.
 - When the active display disconnects, the panel closes and the main display becomes active. The panel closes first even when that leaves one display.
 - After that, with one display left, the app behaves exactly as with a single choice, and All displays stays the saved choice. Displays that mirror each other count as one.
-- A change of resolution, scale, arrangement or main display re-places every `{surface}`. Sleep and wake keep the same displays showing, and the active display stays active if it is still connected. A moment during wake when the system reports no displays does not reset it.
+- A display that goes missing from the system's list counts as disconnected after 2 seconds without coming back, because waking can list no displays, or only some, for a moment. Until then its satellite and the active display are kept, and a panel open on it is hidden, not closed.
+- A change of resolution, scale, arrangement or main display re-places every `{surface}`. Sleep and wake keep the same displays showing, and the active display stays active if it is still connected.
 
 ## Modules
 
@@ -85,13 +86,13 @@ Behavior:
 
 ## Resources
 
-- A satellite exists only while All displays is on and more than one display is connected. Its window is only as large as its collapsed content needs.
+- A satellite exists only while All displays is on and more than one display is connected. Its window is only as large as its collapsed content needs; Windows may round that up to steps of 64 DIPs. Windows may also keep a hidden satellite on the active display, so a move can swap the two without a gap. A hidden satellite takes no input and is not in the accessibility tree.
 - No polling. Satellites come and go on display events, and measure and redraw only when their content changes.
-- Each platform's existing idle CPU and memory limits hold with three displays connected. Record the measurement with the PR.
+- With three displays connected, All displays adds at most 0.05 points of idle CPU (percent of one core), compared with off on the same machine in the same session. Memory stays under 80 MB. Record both measurements with the PR. The 0.1% idle CPU target still stands; meeting it is separate work.
 
 ## Accessibility and diagnostics
 
-- The active display's surface keeps the identifier `pill`. A satellite is `pill-<n>`, where n is its 1-based place among the connected displays in the pop-up. Its accessible name is the one the collapsed `{surface}` has today.
+- The active display's surface keeps the identifier `pill`. A satellite is `pill-<n>`, where n is its 1-based place among the connected displays in the pop-up. Its accessible name is "QNotch" on Windows, where the pill has no name of its own, and the one the collapsed notch has today on macOS.
 - The debug channel's `windows` lists each satellite under the same id.
 - Smoke check `all-displays`: every display has one surface at its own top edge; opening from a satellite moves the panel there and leaves a surface behind; turning the choice off removes the satellites. With one display it reports `skip: one display`.
 
