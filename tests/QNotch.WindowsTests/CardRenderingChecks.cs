@@ -59,6 +59,7 @@ internal static class CardRenderingChecks
                     }
                 }
                 MotionChecks.Run(app);
+                SegmentViewChecks.Run();
                 app.Shutdown();
             }
             catch (Exception ex) { failure = ex; }

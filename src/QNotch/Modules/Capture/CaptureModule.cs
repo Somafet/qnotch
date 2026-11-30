@@ -65,7 +65,7 @@ public sealed class CaptureModule : INotchModule
     }
 
     /// <summary>Same element in the pill and the game bar.</summary>
-    FrameworkElement Segment()
+    internal FrameworkElement Segment()
     {
         var mic = UiKit.BindVisible(UiKit.Glyph(Mic, 12, "WarningBrush"), _st, nameof(CaptureState.MicInUse));
         var cam = UiKit.BindVisible(UiKit.Glyph(Cam, 12, "SuccessBrush"), _st, nameof(CaptureState.CameraInUse));

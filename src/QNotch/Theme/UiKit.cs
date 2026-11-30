@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -109,6 +110,21 @@ public static class UiKit
     /// <summary>Visible while the bool property <paramref name="path"/> of <paramref name="source"/> is true, otherwise Collapsed.</summary>
     public static T BindVisible<T>(T target, object source, string path) where T : UIElement =>
         Bind(target, UIElement.VisibilityProperty, source, path, Res<IValueConverter>("BoolToVis"));
+
+    // Holds a view's handlers, so they live exactly as long as the view.
+    static readonly DependencyProperty WatchesProperty = DependencyProperty.RegisterAttached("Watches", typeof(List<Delegate>), typeof(UiKit));
+
+    /// <summary>Runs <paramref name="update"/> now and whenever one of <paramref name="paths"/> of <paramref name="source"/> changes.
+    /// The source never keeps the view alive: a segment view can be thrown away.</summary>
+    public static T Watch<T>(T view, INotifyPropertyChanged source, Action update, params string[] paths) where T : DependencyObject
+    {
+        EventHandler<PropertyChangedEventArgs> changed = (_, e) => { if (paths.Contains(e.PropertyName)) update(); };
+        if (view.GetValue(WatchesProperty) is not List<Delegate> watches) view.SetValue(WatchesProperty, watches = []);
+        watches.Add(changed);
+        PropertyChangedEventManager.AddHandler(source, changed, "");
+        update();
+        return view;
+    }
 
     public static CheckBox Toggle() => new() { Style = Res<Style>("ToggleSwitch") };
 

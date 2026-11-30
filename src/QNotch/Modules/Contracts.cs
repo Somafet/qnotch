@@ -40,7 +40,8 @@ public enum SegmentSlot { PillLeft, PillRight, Glance, GameBar }
 /// <summary>
 /// A small view the shell hosts outside the panel. Segments are read once: pill and glance segments at startup, game bar segments on the
 /// first entry into game mode, so register them in <c>Initialize</c> of an Early module (pill, glance) or any module (game bar) and never
-/// later. Factory: called once, UI thread; it sets its own DataContext (or binds with Source).
+/// later. Factory: UI thread, can run more than once, and its views can be thrown away: the module updates every live view, holds none of
+/// them strongly and keeps no state that assumes one view. It sets its own DataContext (or binds with Source).
 /// The element owns its Visibility for data availability ("no battery" collapses the battery). The shell owns Margin and, in the game bar,
 /// the per-segment user toggle. Segments never set their own outer Margin. Ids are unique across slots (module.slot.name); game bar ids
 /// are persisted keys. Title and Hint: game bar only (Settings, Game mode, Segments).

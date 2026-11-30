@@ -209,7 +209,7 @@ public sealed partial class PomodoroModule : INotchModule, ICadenceAware
     }
 
     /// <summary>Pill and game bar: clock glyph and the time left, collapsed while no timer is active.</summary>
-    FrameworkElement Segment(bool gap)
+    internal FrameworkElement Segment(bool gap)
     {
         var glyph = UiKit.Glyph(Clock, 12, "AccentBrush");
         glyph.VerticalAlignment = VerticalAlignment.Center;

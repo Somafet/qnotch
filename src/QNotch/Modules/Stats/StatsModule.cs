@@ -19,17 +19,17 @@ public sealed class StatsModule : INotchModule, ICadenceAware
     Timer _sampleTimer = null!, _clockTimer = null!;
     volatile int _intervalMs = 5000;
     volatile bool _fast;
-    /// <summary>True while the pill or the game bar shows its GPU segment: the sampler then queries GPU at the slow cadence. Read on the thread pool.</summary>
-    volatile bool _gpuPill, _gpuGame;
+    /// <summary>How many pill and game bar views show the GPU: the sampler then queries it at the slow cadence. Written on the UI thread, read on the thread pool.</summary>
+    volatile int _gpuPills, _gpuBars;
     readonly StatsState _st = new();
 
     public void Initialize(ModuleContext ctx)
     {
         _ctx = ctx;
         ctx.Cards.Register(new CardDescriptor("stats", L.T("stats.system"), 10, () => new StatsCard { DataContext = _st }));
-        ctx.Segments.Register(new SegmentDescriptor("stats.pill", SegmentSlot.PillRight, 10, () => StatsSegments.Pill(_st, on => _gpuPill = on)));
+        ctx.Segments.Register(new SegmentDescriptor("stats.pill", SegmentSlot.PillRight, 10, () => StatsSegments.Pill(_st, on => _gpuPills += on ? 1 : -1)));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.cpu", SegmentSlot.GameBar, 20, () => StatsSegments.GameCpu(_st), "CPU"));
-        ctx.Segments.Register(new SegmentDescriptor("stats.game.gpu", SegmentSlot.GameBar, 30, () => StatsSegments.GameGpu(_st, on => _gpuGame = on), "GPU", L.T("stats.usage-and-temperature-only-when-the")));
+        ctx.Segments.Register(new SegmentDescriptor("stats.game.gpu", SegmentSlot.GameBar, 30, () => StatsSegments.GameGpu(_st, on => _gpuBars += on ? 1 : -1), "GPU", L.T("stats.usage-and-temperature-only-when-the")));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.ram", SegmentSlot.GameBar, 40, () => StatsSegments.GameRam(_st), L.T("stats.memory")));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.net", SegmentSlot.GameBar, 50, () => StatsSegments.GameNet(_st), L.T("stats.network")));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.battery", SegmentSlot.GameBar, 60, () => StatsSegments.GameBattery(_st), L.T("stats.battery"), L.T("stats.only-on-devices-with-a-battery")));
@@ -75,8 +75,8 @@ public sealed class StatsModule : INotchModule, ICadenceAware
             _sampler ??= new SystemSampler();
             _gpu ??= new GpuSampler();
             // The PDH GPU query is the expensive part: only while the panel is open or a GPU segment shows.
-            int? gpu = _gpu.Available && (_fast || _gpuPill || _gpuGame) ? _gpu.Sample() : null;
-            int? temp = _gpuGame ? (_gpuTemp ??= new GpuTemp()).Sample() : null;
+            int? gpu = _gpu.Available && (_fast || _gpuPills > 0 || _gpuBars > 0) ? _gpu.Sample() : null;
+            int? temp = _gpuBars > 0 ? (_gpuTemp ??= new GpuTemp()).Sample() : null;
             _ctx.Bus.Post(_sampler.Sample(gpu) with { GpuAvailable = _gpu.Available, GpuTemp = temp });
         }
         catch (Exception ex) { Log.Warn("Stats sample failed", ex); }

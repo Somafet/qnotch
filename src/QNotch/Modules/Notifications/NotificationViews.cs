@@ -37,9 +37,7 @@ internal static class NotificationSegments
             muted.Margin = new Thickness(st.HasUnread ? 6 : 0, 0, 0, 0);
             p.Visibility = st.HasUnread || st.Muted ? Visibility.Visible : Visibility.Collapsed;
         }
-        st.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(NotificationsState.HasUnread) or nameof(NotificationsState.Muted)) Sync(); };
-        Sync();
-        return p;
+        return UiKit.Watch(p, st, Sync, nameof(NotificationsState.HasUnread), nameof(NotificationsState.Muted));
     }
 
     /// <summary>Glance strip: icon and "App: Title" of the current toast. Resting the pointer on it opens the panel on the Notifications tab.</summary>
@@ -68,9 +66,7 @@ internal static class NotificationSegments
             glyph.Text = n.Glyph;
             glyph.SetResourceReference(TextBlock.ForegroundProperty, LevelBrush(n.Level));
         }
-        st.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NotificationsState.Toast)) Sync(); };
-        Sync();
-        return p;
+        return UiKit.Watch(p, st, Sync, nameof(NotificationsState.Toast));
     }
 }
 

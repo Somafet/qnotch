@@ -29,7 +29,7 @@ public sealed partial class NotificationsModule : INotchModule, ICadenceAware
     NotifyServer? _server;
     CaptureWatch? _micWatch; // only while Quiet during calls is on
     DispatcherTimer? _toastTimer, _ageTimer;
-    FrameworkElement? _glance;
+    readonly List<WeakReference<FrameworkElement>> _glances = [];
     Sound _sound = null!;
     Note? _transient;       // the toast that is on its timer; waiting notifications show without one
     volatile string _token = "";
@@ -52,7 +52,7 @@ public sealed partial class NotificationsModule : INotchModule, ICadenceAware
         ctx.SettingsSections.Register(new SettingsSectionDescriptor("notifications", L.T("notifications.name"), NotifyIcons.Bell, 60, () => NotificationsSettingsSection.Create(this, _st)));
         _sound = ctx.Sounds.Add("notifications.toast", L.T("notifications.new-notification"), L.T("notifications.a-notification-shows-a-toast-turn"), "Notification.Default", 10);
         ctx.Segments.Register(new SegmentDescriptor("notifications.pill", SegmentSlot.PillRight, 5, () => NotificationSegments.Unread(_st)));
-        ctx.Segments.Register(new SegmentDescriptor("notifications.glance", SegmentSlot.Glance, 20, () => _glance = NotificationSegments.Glance(_st)));
+        ctx.Segments.Register(new SegmentDescriptor("notifications.glance", SegmentSlot.Glance, 20, GlanceSegment));
         ctx.Segments.Register(new SegmentDescriptor("notifications.game", SegmentSlot.GameBar, 15, () => NotificationSegments.Unread(_st),
             L.T("notifications.name"), L.T("notifications.unread-count-only-while-something-is")));
         ctx.Search.Register(new SearchSource("notifications", L.T("notifications.name"), NotifyIcons.Bell, 40, q => _st.Items
@@ -79,6 +79,14 @@ public sealed partial class NotificationsModule : INotchModule, ICadenceAware
         });
     }
 
+    FrameworkElement GlanceSegment()
+    {
+        var view = NotificationSegments.Glance(_st);
+        _glances.RemoveAll(g => !g.TryGetTarget(out _));
+        _glances.Add(new(view));
+        return view;
+    }
+
     public void SetCadence(Cadence cadence)
     {
         var opened = cadence == Cadence.Fast && !_fast;
@@ -97,7 +105,7 @@ public sealed partial class NotificationsModule : INotchModule, ICadenceAware
         }
         else _ageTimer?.Stop();
         // The panel opened because the pointer rested on the toast: show what the toast was about.
-        if (opened && _glance?.IsMouseOver == true) _ctx.Shell.SelectTab(TabId);
+        if (opened && _glances.Any(g => g.TryGetTarget(out var view) && view.IsMouseOver)) _ctx.Shell.SelectTab(TabId);
         MarkReadIfVisible();
     }
 

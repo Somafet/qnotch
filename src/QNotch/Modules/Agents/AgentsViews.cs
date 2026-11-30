@@ -59,8 +59,7 @@ internal static class AgentsViews
             dot.SetResourceReference(Shape.FillProperty, st.NeedsYou ? "WarningBrush" : "AccentBrush");
             text.SetResourceReference(TextBlock.ForegroundProperty, st.NeedsYou ? "WarningBrush" : "TextPrimaryBrush");
         }
-        st.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(AgentsState.NeedsYou)) Sync(); };
-        Sync();
+        UiKit.Watch(p, st, Sync, nameof(AgentsState.NeedsYou));
         return UiKit.BindVisible(p, st, nameof(AgentsState.PillVisible));
     }
 
