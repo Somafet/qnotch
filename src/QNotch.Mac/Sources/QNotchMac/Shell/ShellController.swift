@@ -175,7 +175,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             self?.close(restoreFocus: false)
         })
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.close(restoreFocus: false); self?.resolveDisplay(); self?.rebuildSurface()
+            guard let self else { return }
+            // A display going missing also changes the Space; its hidden panel waits.
+            if !self.activeLost { self.close(restoreFocus: false) }
+            self.resolveDisplay(); self.rebuildSurface()
         })
         observers.append(center.addObserver(forName: Notification.Name("NSSystemClockDidChangeNotification"), object: nil, queue: .main) { [weak self] _ in
             self?.systemDidWake()
@@ -724,6 +727,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private func displayGone(_ id: UInt32) {
         if id == activeID { close() }
         lost[id] = nil
+        satellites.removeValue(forKey: id)?.remove()
         // The main display takes over.
         if id == activeID { activeID = NSScreen.screens.first.map(Self.displayID) }
         displaysChanged()

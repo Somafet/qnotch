@@ -75,6 +75,7 @@ final class Satellite {
         notch.configure(layout, world: CGRect(x: layout.frame.minX - 40, y: rect.minY - 40, width: layout.frame.width + 80, height: rect.height + 80))
         measure()
         present(.none)
+        hidden = false
         panel.alphaValue = 1
         panel.ignoresMouseEvents = false
     }
@@ -87,7 +88,9 @@ final class Satellite {
     private func measure() -> Bool { notch.measureWing(layout, hidden: shell.hiddenSegmentOwners, peeking: shell.peekShown) }
 
     /// The display is missing and may come back.
+    private(set) var hidden = false
     func hide() {
+        hidden = true
         notch.cancelDwell()
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
