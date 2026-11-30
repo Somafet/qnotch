@@ -40,7 +40,6 @@ const numbers = {
     { v: '0', l: 'disabled extensions loaded' },
   ],
   mac: [
-    { v: '<0.01%', l: 'of one core, idle' },
     { v: '11 MB', l: 'of memory, idle' },
     { v: `${MAC.mb} MB`, l: 'download, native AppKit' },
     { v: '0', l: 'disabled extensions loaded' },
@@ -492,7 +491,8 @@ const jsonLd = {
 
   .numbers {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -727,7 +727,7 @@ const jsonLd = {
   @media (max-width: 960px) {
     .keys-grid, .faq-grid { grid-template-columns: 1fr; gap: 32px; }
     .priv { grid-template-columns: repeat(2, 1fr); }
-    .numbers { grid-template-columns: repeat(2, 1fr); }
+    .numbers { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
     .numbers li:nth-child(3) { padding-left: 0; border-left: 0; }
   }
 
