@@ -192,6 +192,12 @@ final class AiUsageCardView: NSView, AiDisplay, NSGestureRecognizerDelegate {
     }
 }
 
+/// As large as its content, without squeezing a name.
+private func hug(_ stack: NSStackView) {
+    stack.setHuggingPriority(.init(600), for: .horizontal)
+    stack.setHuggingPriority(.init(600), for: .vertical)
+}
+
 /// App tiles: icon and slot number; click opens the app.
 final class AiAppsView: NSView, AiDisplay {
     private weak var module: AiModule?
@@ -204,19 +210,33 @@ final class AiAppsView: NSView, AiDisplay {
         self.compact = compact
         super.init(frame: .zero)
         tiles.orientation = .horizontal
-        tiles.spacing = compact ? 6 : 10
-        embed(column([tiles, empty], spacing: 0), in: self, inset: 0)
+        let content = column([tiles, empty], spacing: 0)
+        embed(content, in: self, inset: 0)
+        // The card's spare room goes to the right of the tiles and below them, never into a tile.
+        hug(tiles)
+        hug(content)
+        content.setHuggingPriority(.init(300), for: .horizontal)
+        let end = content.bottomAnchor.constraint(equalTo: bottomAnchor)
+        end.priority = .defaultLow
+        end.isActive = true
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func reload() {
         guard let module else { return }
-        tiles.arrangedSubviews.forEach { $0.removeFromSuperview() }
         var shown: [(AiModule.App, Int?)] = (1...6).compactMap { slot in module.app(inSlot: slot).map { ($0, slot) } }
         for app in module.apps where !shown.contains(where: { $0.0 == app }) { shown.append((app, nil)) }
+        show(shown)
+    }
+
+    func show(_ shown: [(AiModule.App, Int?)]) {
+        tiles.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        // Four tiles fit the card only side by side.
+        tiles.spacing = !compact ? 10 : shown.count < 4 ? 6 : 0
         for (app, slot) in shown.prefix(compact ? 4 : 8) {
             tiles.addArrangedSubview(AppTile(app: app, slot: slot, compact: compact) { [weak module] in module?.launch(app) })
         }
+        tiles.isHidden = shown.isEmpty
         empty.isHidden = !shown.isEmpty
     }
 }
@@ -232,7 +252,8 @@ private final class AppTile: FillView {
         var views: [NSView] = [icon]
         if !compact { views.append(line(app.name, size: 11, color: Palette.textSecondary)) }
         let stack = column(views, spacing: 4, alignment: .centerX)
-        embed(stack, in: self, inset: 6)
+        hug(stack)
+        embed(stack, in: self, inset: 6, fill: true)
         if let slot {
             let badge = line("\(slot)", size: 9, weight: .bold, color: Palette.onAccent)
             let pill = FillView(fill: Palette.accent, radius: 7)
