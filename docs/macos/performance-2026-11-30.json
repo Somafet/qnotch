@@ -1,0 +1,560 @@
+[
+  {
+    "app_draw_callbacks_delta": 0,
+    "app_version": "0.1.0",
+    "architecture": "arm64",
+    "cpu_percent_one_core": 0.058384683416597354,
+    "enabled_modules": [
+      "media",
+      "stats",
+      "timer",
+      "volume",
+      "search",
+      "calculator",
+      "note",
+      "colorpicker",
+      "capture",
+      "filetray",
+      "clipboard",
+      "notifications",
+      "agents",
+      "weather",
+      "github",
+      "ai",
+      "scheduled"
+    ],
+    "hardware_model": "Mac14,2",
+    "interrupt_wakeups_delta": 35,
+    "interval_seconds": 30.00180408335291,
+    "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
+    "limits": [
+      {
+        "limit": 0.1,
+        "measured": 0.058384683416597354,
+        "name": "cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 76611584,
+        "name": "resident_bytes_end",
+        "ok": true
+      },
+      {
+        "limit": 0.1,
+        "measured": 0.12136063267442453,
+        "name": "stats_wings_interval.cpu_percent_one_core",
+        "ok": false
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "stats_wings_interval.app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 74203136,
+        "name": "stats_wings_interval.resident_bytes_end",
+        "ok": true
+      }
+    ],
+    "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+    "os": "Version 26.3 (Build 25D125)",
+    "panel_expanded_at_end": false,
+    "phys_footprint_bytes_end": 20366176,
+    "physical_memory_bytes": 8589934592,
+    "platform": "macOS",
+    "process_start_to_panel_ordered_seconds": 1.472405958333333,
+    "resident_bytes_end": 76611584,
+    "resident_bytes_start": 79790080,
+    "source_dirty": false,
+    "source_revision": "4ce6eac1c2cc80bb42f9799800720af6d57655e9",
+    "startup_seconds": 1.472405958333333,
+    "state": "collapsed, all modules enabled, nothing active",
+    "stats_wings_interval": {
+      "app_draw_callbacks_delta": 0,
+      "cpu_percent_one_core": 0.12136063267442453,
+      "interrupt_wakeups_delta": 51,
+      "interval_seconds": 30.70490474998951,
+      "panel_expanded_at_end": false,
+      "phys_footprint_bytes_end": 19923784,
+      "resident_bytes_end": 74203136,
+      "resident_bytes_start": 74137600,
+      "state": "collapsed, default System stats wings (CPU, memory)",
+      "surface_rebuilds_delta": 0
+    },
+    "surface_rebuilds_delta": 0
+  },
+  {
+    "app_draw_callbacks_delta": 0,
+    "app_version": "0.1.0",
+    "architecture": "arm64",
+    "cpu_percent_one_core": 0.053478708210792855,
+    "enabled_modules": [
+      "media",
+      "stats",
+      "timer",
+      "volume",
+      "search",
+      "calculator",
+      "note",
+      "colorpicker",
+      "capture",
+      "filetray",
+      "clipboard",
+      "notifications",
+      "agents",
+      "weather",
+      "github",
+      "ai",
+      "scheduled"
+    ],
+    "hardware_model": "Mac14,2",
+    "interrupt_wakeups_delta": 33,
+    "interval_seconds": 30.259316666517407,
+    "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
+    "limits": [
+      {
+        "limit": 0.1,
+        "measured": 0.053478708210792855,
+        "name": "cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 75464704,
+        "name": "resident_bytes_end",
+        "ok": true
+      },
+      {
+        "limit": 0.1,
+        "measured": 0.08326907048637826,
+        "name": "stats_wings_interval.cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "stats_wings_interval.app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 78036992,
+        "name": "stats_wings_interval.resident_bytes_end",
+        "ok": true
+      }
+    ],
+    "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+    "os": "Version 26.3 (Build 25D125)",
+    "panel_expanded_at_end": false,
+    "phys_footprint_bytes_end": 20022064,
+    "physical_memory_bytes": 8589934592,
+    "platform": "macOS",
+    "process_start_to_panel_ordered_seconds": 0.21195941666666665,
+    "resident_bytes_end": 75464704,
+    "resident_bytes_start": 75137024,
+    "source_dirty": false,
+    "source_revision": "4ce6eac1c2cc80bb42f9799800720af6d57655e9",
+    "startup_seconds": 0.21195941666666665,
+    "state": "collapsed, all modules enabled, nothing active",
+    "stats_wings_interval": {
+      "app_draw_callbacks_delta": 0,
+      "cpu_percent_one_core": 0.08326907048637826,
+      "interrupt_wakeups_delta": 40,
+      "interval_seconds": 30.712784291477874,
+      "panel_expanded_at_end": false,
+      "phys_footprint_bytes_end": 20218672,
+      "resident_bytes_end": 78036992,
+      "resident_bytes_start": 78069760,
+      "state": "collapsed, default System stats wings (CPU, memory)",
+      "surface_rebuilds_delta": 0
+    },
+    "surface_rebuilds_delta": 0
+  },
+  {
+    "app_draw_callbacks_delta": 0,
+    "app_version": "0.1.0",
+    "architecture": "arm64",
+    "cpu_percent_one_core": 0.04888802064908325,
+    "enabled_modules": [
+      "media",
+      "stats",
+      "timer",
+      "volume",
+      "search",
+      "calculator",
+      "note",
+      "colorpicker",
+      "capture",
+      "filetray",
+      "clipboard",
+      "notifications",
+      "agents",
+      "weather",
+      "github",
+      "ai",
+      "scheduled"
+    ],
+    "hardware_model": "Mac14,2",
+    "interrupt_wakeups_delta": 34,
+    "interval_seconds": 30.280935500049964,
+    "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
+    "limits": [
+      {
+        "limit": 0.1,
+        "measured": 0.04888802064908325,
+        "name": "cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82198528,
+        "name": "resident_bytes_end",
+        "ok": true
+      },
+      {
+        "limit": 0.1,
+        "measured": 0.08715341856361165,
+        "name": "stats_wings_interval.cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "stats_wings_interval.app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82690048,
+        "name": "stats_wings_interval.resident_bytes_end",
+        "ok": true
+      }
+    ],
+    "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+    "os": "Version 26.3 (Build 25D125)",
+    "panel_expanded_at_end": false,
+    "phys_footprint_bytes_end": 20087648,
+    "physical_memory_bytes": 8589934592,
+    "platform": "macOS",
+    "process_start_to_panel_ordered_seconds": 0.20492141666666663,
+    "resident_bytes_end": 82198528,
+    "resident_bytes_start": 82231296,
+    "source_dirty": false,
+    "source_revision": "4ce6eac1c2cc80bb42f9799800720af6d57655e9",
+    "startup_seconds": 0.20492141666666663,
+    "state": "collapsed, all modules enabled, nothing active",
+    "stats_wings_interval": {
+      "app_draw_callbacks_delta": 0,
+      "cpu_percent_one_core": 0.08715341856361165,
+      "interrupt_wakeups_delta": 40,
+      "interval_seconds": 30.714037124998868,
+      "panel_expanded_at_end": false,
+      "phys_footprint_bytes_end": 20366176,
+      "resident_bytes_end": 82690048,
+      "resident_bytes_start": 82608128,
+      "state": "collapsed, default System stats wings (CPU, memory)",
+      "surface_rebuilds_delta": 0
+    },
+    "surface_rebuilds_delta": 0
+  },
+  {
+    "app_draw_callbacks_delta": 0,
+    "app_version": "0.1.0",
+    "architecture": "arm64",
+    "cpu_percent_one_core": 2.6031210811977843,
+    "enabled_modules": [
+      "media",
+      "stats",
+      "timer",
+      "volume",
+      "search",
+      "calculator",
+      "note",
+      "colorpicker",
+      "capture",
+      "filetray",
+      "clipboard",
+      "notifications",
+      "agents",
+      "weather",
+      "github",
+      "ai",
+      "scheduled"
+    ],
+    "hardware_model": "Mac14,2",
+    "interrupt_wakeups_delta": 34,
+    "interval_seconds": 30.29058741685003,
+    "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
+    "limits": [
+      {
+        "limit": 0.1,
+        "measured": 2.6031210811977843,
+        "name": "cpu_percent_one_core",
+        "ok": false
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82526208,
+        "name": "resident_bytes_end",
+        "ok": true
+      },
+      {
+        "limit": 0.1,
+        "measured": 0.7073278636978595,
+        "name": "stats_wings_interval.cpu_percent_one_core",
+        "ok": false
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "stats_wings_interval.app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 77430784,
+        "name": "stats_wings_interval.resident_bytes_end",
+        "ok": true
+      }
+    ],
+    "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+    "os": "Version 26.3 (Build 25D125)",
+    "panel_expanded_at_end": false,
+    "phys_footprint_bytes_end": 20202336,
+    "physical_memory_bytes": 8589934592,
+    "platform": "macOS",
+    "process_start_to_panel_ordered_seconds": 0.2054490833333333,
+    "resident_bytes_end": 82526208,
+    "resident_bytes_start": 82542592,
+    "source_dirty": false,
+    "source_revision": "4ce6eac1c2cc80bb42f9799800720af6d57655e9",
+    "startup_seconds": 0.2054490833333333,
+    "state": "collapsed, all modules enabled, nothing active",
+    "stats_wings_interval": {
+      "app_draw_callbacks_delta": 0,
+      "cpu_percent_one_core": 0.7073278636978595,
+      "interrupt_wakeups_delta": 46,
+      "interval_seconds": 30.692950583295897,
+      "panel_expanded_at_end": false,
+      "phys_footprint_bytes_end": 19727200,
+      "resident_bytes_end": 77430784,
+      "resident_bytes_start": 83001344,
+      "state": "collapsed, default System stats wings (CPU, memory)",
+      "surface_rebuilds_delta": 0
+    },
+    "surface_rebuilds_delta": 0
+  },
+  {
+    "app_draw_callbacks_delta": 0,
+    "app_version": "0.1.0",
+    "architecture": "arm64",
+    "cpu_percent_one_core": 0.7098997824838108,
+    "enabled_modules": [
+      "media",
+      "stats",
+      "timer",
+      "volume",
+      "search",
+      "calculator",
+      "note",
+      "colorpicker",
+      "capture",
+      "filetray",
+      "clipboard",
+      "notifications",
+      "agents",
+      "weather",
+      "github",
+      "ai",
+      "scheduled"
+    ],
+    "hardware_model": "Mac14,2",
+    "interrupt_wakeups_delta": 34,
+    "interval_seconds": 30.307746291626245,
+    "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
+    "limits": [
+      {
+        "limit": 0.1,
+        "measured": 0.7098997824838108,
+        "name": "cpu_percent_one_core",
+        "ok": false
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82427904,
+        "name": "resident_bytes_end",
+        "ok": true
+      },
+      {
+        "limit": 0.1,
+        "measured": 0.11118887135415079,
+        "name": "stats_wings_interval.cpu_percent_one_core",
+        "ok": false
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "stats_wings_interval.app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82903040,
+        "name": "stats_wings_interval.resident_bytes_end",
+        "ok": true
+      }
+    ],
+    "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+    "os": "Version 26.3 (Build 25D125)",
+    "panel_expanded_at_end": false,
+    "phys_footprint_bytes_end": 20267848,
+    "physical_memory_bytes": 8589934592,
+    "platform": "macOS",
+    "process_start_to_panel_ordered_seconds": 0.2085320833333333,
+    "resident_bytes_end": 82427904,
+    "resident_bytes_start": 82509824,
+    "source_dirty": false,
+    "source_revision": "4ce6eac1c2cc80bb42f9799800720af6d57655e9",
+    "startup_seconds": 0.2085320833333333,
+    "state": "collapsed, all modules enabled, nothing active",
+    "stats_wings_interval": {
+      "app_draw_callbacks_delta": 0,
+      "cpu_percent_one_core": 0.11118887135415079,
+      "interrupt_wakeups_delta": 51,
+      "interval_seconds": 30.71507929172367,
+      "panel_expanded_at_end": false,
+      "phys_footprint_bytes_end": 19678024,
+      "resident_bytes_end": 82903040,
+      "resident_bytes_start": 82837504,
+      "state": "collapsed, default System stats wings (CPU, memory)",
+      "surface_rebuilds_delta": 0
+    },
+    "surface_rebuilds_delta": 0
+  },
+  {
+    "app_draw_callbacks_delta": 0,
+    "app_version": "0.1.0",
+    "architecture": "arm64",
+    "cpu_percent_one_core": 0.04919011367874147,
+    "enabled_modules": [
+      "media",
+      "stats",
+      "timer",
+      "volume",
+      "search",
+      "calculator",
+      "note",
+      "colorpicker",
+      "capture",
+      "filetray",
+      "clipboard",
+      "notifications",
+      "agents",
+      "weather",
+      "github",
+      "ai",
+      "scheduled"
+    ],
+    "hardware_model": "Mac14,2",
+    "interrupt_wakeups_delta": 33,
+    "interval_seconds": 30.308258208213374,
+    "launch_method": "mach_absolute_time minus ri_proc_start_abstime; panel ordered front, before compositor presentation",
+    "limits": [
+      {
+        "limit": 0.1,
+        "measured": 0.04919011367874147,
+        "name": "cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82100224,
+        "name": "resident_bytes_end",
+        "ok": true
+      },
+      {
+        "limit": 0.1,
+        "measured": 0.08369881002293635,
+        "name": "stats_wings_interval.cpu_percent_one_core",
+        "ok": true
+      },
+      {
+        "limit": 0,
+        "measured": 0,
+        "name": "stats_wings_interval.app_draw_callbacks_delta",
+        "ok": true
+      },
+      {
+        "limit": 83886080,
+        "measured": 82575360,
+        "name": "stats_wings_interval.resident_bytes_end",
+        "ok": true
+      }
+    ],
+    "method": "proc_pid_rusage RUSAGE_INFO_V2; app draw counters; 30-second intervals after a warmup",
+    "os": "Version 26.3 (Build 25D125)",
+    "panel_expanded_at_end": false,
+    "phys_footprint_bytes_end": 19940168,
+    "physical_memory_bytes": 8589934592,
+    "platform": "macOS",
+    "process_start_to_panel_ordered_seconds": 0.19999929166666663,
+    "resident_bytes_end": 82100224,
+    "resident_bytes_start": 82132992,
+    "source_dirty": false,
+    "source_revision": "4ce6eac1c2cc80bb42f9799800720af6d57655e9",
+    "startup_seconds": 0.19999929166666663,
+    "state": "collapsed, all modules enabled, nothing active",
+    "stats_wings_interval": {
+      "app_draw_callbacks_delta": 0,
+      "cpu_percent_one_core": 0.08369881002293635,
+      "interrupt_wakeups_delta": 43,
+      "interval_seconds": 30.724998750025406,
+      "panel_expanded_at_end": false,
+      "phys_footprint_bytes_end": 19481416,
+      "resident_bytes_end": 82575360,
+      "resident_bytes_start": 82526208,
+      "state": "collapsed, default System stats wings (CPU, memory)",
+      "surface_rebuilds_delta": 0
+    },
+    "surface_rebuilds_delta": 0
+  }
+]

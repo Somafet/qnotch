@@ -1,4 +1,5 @@
 {
+  "cpu_note": "Too low: Mach ticks read as nanoseconds (41.7 times on Apple silicon). Withdrawn; see performance.md.",
   "platform": "macOS-26.3-arm64-arm-64bit-Mach-O",
   "machine": "arm64",
   "idle": {

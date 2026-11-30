@@ -1,4 +1,5 @@
 {
+  "cpu_note" : "Too low: Mach ticks read as nanoseconds (41.7 times on Apple silicon). Withdrawn; see performance.md.",
   "app_draw_callbacks_delta" : 0,
   "app_version" : "0.1.0",
   "architecture" : "arm64",
