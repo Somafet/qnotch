@@ -55,6 +55,8 @@ The first time the pill moves on its own because a different app came to the fro
 - It shows once per install. Changing the Notch position choice also counts as seeing it.
 - Storage: `NotchSpotHintShown` in `general.json`. It is local and setup codes do not carry it.
 
+[All displays](all-displays.md#position) changes dragging and spots while it is on.
+
 ## Known gaps
 
 - Carrying the `{surface}` onto another display: Windows does this. On macOS the dragged notch stays on its own display and settles flush with the edge.
