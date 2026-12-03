@@ -134,6 +134,7 @@ Other controls should get kebab-case ids prefixed with their module or area (`ti
 | `notify-transport` | The local transport (pipe or socket) accepts a request and answers |
 | `agents-hook` | An agent hook event updates the Agents board |
 | `filetray-paste` | With a stand-in clipboard, Paste adds copied files at the front of the File tray, does nothing without files, and a hovered panel takes no paste ([File tray](file-tray.md#identifiers-and-checks)) |
+| `battery-peeks` | On a stand-in battery, plugging in, unplugging and crossing 20% and 10% show the right peeks once, the starting reading and the turned-off switches show none, and without a battery the settings group is hidden ([Battery peeks](battery-peeks.md#checks)) |
 | `game-mode` | Forced game mode stops the panel opening and shows the game wings or bar |
 | `accessible-names` | Every interactive control in every view's outline has a name |
 | `onboarding` | The tour does not open by itself; opened on demand it steps through every step, Return continues, Esc skips |
