@@ -364,6 +364,11 @@ final class HeadphonesTests: XCTestCase {
         XCTAssertEqual(gauge?.charging, true, "charging when that pod charges")
     }
 
+    func testBatteryRingAccessibleName() {
+        XCTAssertEqual(HeadphonesText.batteryLabel(level: 80, charging: false), "Battery 80%")
+        XCTAssertEqual(HeadphonesText.batteryLabel(level: 70, charging: true), "Battery 70%, charging", "one sentence while charging")
+    }
+
     func testRowsPutConnectedFirstThenMostRecent() {
         var a = Headset(id: "a", name: "A", connected: false, kind: .generic); a.lastConnected = start
         var b = Headset(id: "b", name: "B", connected: false, kind: .generic); b.lastConnected = start.addingTimeInterval(5)

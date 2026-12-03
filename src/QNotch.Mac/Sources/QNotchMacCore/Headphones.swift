@@ -503,6 +503,12 @@ public enum HeadphonesText {
         }
     }
 
+    /// The battery ring's accessible name: "Battery 80%", or "Battery 80%, charging" as one sentence.
+    public static func batteryLabel(level: Int, charging: Bool) -> String {
+        let text = L.t("headphones.level", level)
+        return charging ? L.t("headphones.battery-level-charging", text) : L.t("headphones.battery-level", text)
+    }
+
     /// The connected peek's battery ring: `battery` (an AirPods' lower pod, else the OS level) and whether it
     /// charges. Nil for the other peeks and while the level is unknown ("Connected").
     public static func gauge(_ kind: HeadphonesPeekPlan.Kind, _ headset: Headset) -> (level: Int, charging: Bool)? {

@@ -18,10 +18,7 @@ struct PeekGauge: Equatable {
         return level >= 10 ? .systemOrange : .systemRed
     }
 
-    var accessibilityLabel: String {
-        let name = L.t("headphones.battery-level", L.t("headphones.level", level))
-        return charging ? name + ", " + L.t("headphones.charging") : name
-    }
+    var accessibilityLabel: String { HeadphonesText.batteryLabel(level: level, charging: charging) }
 }
 
 /// The ring: a track, an arc from the top running clockwise in proportion to the level, and the
