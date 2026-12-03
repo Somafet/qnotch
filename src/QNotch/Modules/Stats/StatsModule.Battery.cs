@@ -16,14 +16,19 @@ public sealed partial class StatsModule : ISmokeChecks
     readonly BatteryPeekRule _batteryRule = new();
     /// <summary>The line of the last peek this module asked for (smoke check), whether or not the shell showed it.</summary>
     string? _lastPeek;
+    IDisposable? _peek;
+    /// <summary>When the computer last woke (<see cref="Environment.TickCount64"/>). Readings in the next <see cref="WakeMs"/> are starting points.</summary>
+    long _resumedAt = long.MinValue / 2;
+    const int WakeMs = 10_000;
 
     void InitBatteryPeeks()
     {
         _set = _ctx.Settings.Get<StatsSettings>("stats");
         var demo = _ctx.Settings.ReadOnly;
-        // Without a battery the section would be empty, so it is not listed at all. The stand-in of a diagnostics run has one.
+        // Without a battery the section would be empty, so it is not listed at all. The stand-in of a diagnostics run has one. An
+        // unknown status (BatteryFlag 255, seen early at login) lists it: only "no system battery" hides it.
         if (demo || HasBattery())
-            _ctx.SettingsSections.Register(new SettingsSectionDescriptor("stats", L.T("stats.module.title"), "", 50, () => Section(hasBattery: true)));
+            _ctx.SettingsSections.Register(new SettingsSectionDescriptor("stats", L.T("stats.module.title"), "", 52, () => Section(hasBattery: true)));
         if (demo)
             _ctx.Demos.Register(new DemoState("stats.peek-battery", "battery-peek", 60, () =>
             {
@@ -33,17 +38,22 @@ public sealed partial class StatsModule : ISmokeChecks
             }, View: "peek-battery"));
     }
 
-    static bool HasBattery() => StatsNative.GetSystemPowerStatus(out var ps) && ps.BatteryFlag != 128 && ps.BatteryFlag != 255;
+    static bool HasBattery() => StatsNative.GetSystemPowerStatus(out var ps) && ps.BatteryFlag != 128;
 
     /// <summary>UI thread. With both switches off nothing is tracked, so turning one on starts from the next reading.</summary>
     void FeedBattery(BatteryReading r)
     {
         if (!_set.PowerPeek && !_set.LowBattery) { _batteryRule.Restart(); return; }
+        // After waking, the OS can report the power source and the level late or out of order: each reading in the window is a starting
+        // point, so a cable plugged in while asleep does not peek.
+        if (Environment.TickCount64 - _resumedAt < WakeMs) _batteryRule.Restart();
         var peek = _batteryRule.Next(r, _set.PowerPeek, _set.LowBattery);
+        // A pending plug-in samples again soon instead of at the next tick. Not in diagnostics, where no sampler feeds the rule.
+        if (_batteryRule.Pending && !_ctx.Settings.ReadOnly) _sampleTimer.Change(1500, Timeout.Infinite);
         if (peek == BatteryPeek.None || r.Percent is not { } level) return;
         var (glyph, text, brush) = BatteryPeekRule.Look(peek, level);
         _lastPeek = text;
-        _ctx.Shell.Peek(glyph, text, brush);
+        _peek = _ctx.Shell.Peek(glyph, text, brush);
     }
 
     void SetSwitch(bool power, bool value)
@@ -116,6 +126,8 @@ public sealed partial class StatsModule : ISmokeChecks
             {
                 (_set.PowerPeek, _set.LowBattery) = saved;
                 _batteryRule.Restart();
+                _peek?.Dispose();
+                _peek = null;
             }
     }
 

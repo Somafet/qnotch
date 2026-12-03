@@ -20,12 +20,17 @@ public readonly record struct BatteryReading(bool HasBattery, int? Percent, bool
 /// (start, wake, a switch turned on) only sets the starting point. A change of power source shows Charging, Plugged in or On battery; on
 /// battery, dropping to 20% and to 10% warns once each. Thresholds the level is already at or below when the computer goes on battery, or
 /// at a starting point, count as shown; plugging in arms both again. A switch that is off still moves the state, it only hides the peek.
+/// Windows reports the power source before the charging bit, so plugging in below 95% without charging waits one reading
+/// (<see cref="Pending"/>) before it picks Charging or Plugged in.
 /// </summary>
 public sealed class BatteryPeekRule
 {
-    bool _started, _external, _shown20, _shown10;
+    bool _started, _external, _shown20, _shown10, _pending;
 
-    public void Restart() => _started = false;
+    /// <summary>The power source just became external and the next reading decides between Charging and Plugged in.</summary>
+    public bool Pending => _pending;
+
+    public void Restart() => _started = _pending = false;
 
     public BatteryPeek Next(BatteryReading r, bool powerPeek, bool lowBattery)
     {
@@ -38,11 +43,20 @@ public sealed class BatteryPeekRule
             Arm(external, level);
             return BatteryPeek.None;
         }
+        if (_pending)
+        {
+            _pending = false;
+            // Unplugged again before the charging bit settled: a brief contact, no peek either way.
+            if (!external) { _external = false; Arm(false, level); return BatteryPeek.None; }
+            return !powerPeek ? BatteryPeek.None : r.Charging ? BatteryPeek.Charging : BatteryPeek.PluggedIn;
+        }
         if (external != _external)
         {
             _external = external;
             Arm(external, level);
-            return !powerPeek ? BatteryPeek.None : !external ? BatteryPeek.OnBattery : r.Charging ? BatteryPeek.Charging : BatteryPeek.PluggedIn;
+            if (!external) return powerPeek ? BatteryPeek.OnBattery : BatteryPeek.None;
+            if (!r.Charging && level < 95) { _pending = true; return BatteryPeek.None; }
+            return !powerPeek ? BatteryPeek.None : r.Charging ? BatteryPeek.Charging : BatteryPeek.PluggedIn;
         }
         if (external) return BatteryPeek.None;
         if (level <= 10 && !_shown10) { _shown10 = _shown20 = true; return lowBattery ? BatteryPeek.Low10 : BatteryPeek.None; }

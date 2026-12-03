@@ -19,6 +19,8 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
     Timer _sampleTimer = null!, _clockTimer = null!;
     volatile int _intervalMs = 5000;
     volatile bool _fast;
+    /// <summary>1 while a sample runs; <see cref="_again"/> asks it for another at once when it ends (a power event during a sample).</summary>
+    int _sampling, _again;
     /// <summary>How many pill and game bar views show the GPU: the sampler then queries it at the slow cadence. Written on the UI thread, read on the thread pool.</summary>
     volatile int _gpuPills, _gpuBars;
     readonly StatsState _st = new();
@@ -54,7 +56,7 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
     {
         // A cable change samples at once, so its peek does not wait for the next sample. After waking, the next reading is a new starting point.
         if (msg == WM_POWERBROADCAST && (int)w == PBT_APMPOWERSTATUSCHANGE) _sampleTimer.Change(0, Timeout.Infinite);
-        if (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC) _batteryRule.Restart();
+        if (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC) _resumedAt = Environment.TickCount64;
         if (msg == WM_TIMECHANGE || (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC))
         {
             _clockTimer.Change(0, Timeout.Infinite);
@@ -74,6 +76,8 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
 
     void SampleTick(object? _)
     {
+        // Immediate samples (power events, the panel opening) can land while one runs: never two at once, and none lost.
+        if (Interlocked.Exchange(ref _sampling, 1) == 1) { Volatile.Write(ref _again, 1); return; }
         try
         {
             _sampler ??= new SystemSampler();
@@ -84,7 +88,11 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
             _ctx.Bus.Post(_sampler.Sample(gpu, _fast) with { GpuAvailable = _gpu.Available, GpuTemp = temp });
         }
         catch (Exception ex) { Log.Warn("Stats sample failed", ex); }
-        finally { _sampleTimer.Change(_intervalMs, Timeout.Infinite); }
+        finally
+        {
+            Volatile.Write(ref _sampling, 0);
+            _sampleTimer.Change(Interlocked.Exchange(ref _again, 0) == 1 ? 0 : _intervalMs, Timeout.Infinite);
+        }
     }
 
     void ClockTickCb()

@@ -21,9 +21,11 @@ All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS), with its de
 
 ## When peeks fire
 
-- Only a computer with a battery gets them. A computer without one never shows them, and its settings rows are hidden.
+- Only a computer with a battery gets them. A computer without one never shows them, and its settings rows are hidden. A desktop on a UPS that the OS reports as a battery counts as having one.
 - The first reading after QNotch starts, after the computer wakes, and after either switch is turned on only sets the starting point. It shows nothing. A cable plugged in while the computer slept does not peek on wake.
 - A change in charging alone (the battery becomes full, or the OS pauses charging) shows nothing. Only a change of power source does.
+- The OS can report external power a moment before the battery starts charging. When the power source becomes external below 95% and the battery is not charging yet, the next reading decides between **Charging** and **Plugged in**. If that reading is on battery again (a brief contact), neither peek shows.
+- Readings in the first 10 seconds after a wake are all starting points: the OS can report a stale level or power source then.
 - **Battery low** fires once per threshold. It does not fire on external power. When the computer goes on battery, and at a starting point, a threshold the level is already at or below counts as shown: unplugging at 15% warns at 10%, not at 20%. Plugging in arms both thresholds again for the next time on battery.
 - A warning that comes while the panel is open or in game mode is not shown later. Windows and macOS show their own low-battery warnings as well.
 
@@ -43,8 +45,8 @@ The rows are in the System stats settings section (id `stats`, titled with the m
 | Show when plugged in or unplugged | Switch, default on; identifier `stats-power-peek` | With a battery | "Shows the battery level for a moment when the power connects or disconnects." |
 | Warn when the battery is low | Switch, default on; identifier `stats-low-battery` | With a battery | "Shows a warning at 20% and 10%." |
 
-- Without a battery the group is hidden. On Windows, where the section would then be empty, the section is not listed at all.
-- Storage: Windows saves `PowerPeek` and `LowBattery` in `stats.json`; macOS saves `powerPeek` and `lowBattery` in its stats settings. Both travel in setup codes.
+- Without a battery the group is hidden. On Windows, where the section would then be empty, the section is not listed at all. Windows decides this at start, and lists the section when the OS cannot yet say whether there is a battery.
+- Storage: Windows saves `PowerPeek` and `LowBattery` in `stats.json`; macOS saves `powerPeek` and `lowBattery` in its stats settings. Both travel in setup codes under module `stats`, with the Windows names `PowerPeek` and `LowBattery` on both platforms.
 - Analytics: `settings`/`change` with targets `stats_power_peek` and `stats_low_battery`; `enabled` carries the new value. Peeks and battery readings record nothing.
 
 ## Checks

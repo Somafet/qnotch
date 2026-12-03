@@ -41,8 +41,15 @@ var tests = new List<(string Name, Action Run)>
         Require(Next(100, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
         Require(Next(21, false) == None && Next(20, false) == QNotch.Modules.Stats.BatteryPeek.Low20 && Next(19, false) == None);
         Require(Next(8, false) == QNotch.Modules.Stats.BatteryPeek.Low10);                 // a jump past both thresholds warns once
-        Require(Next(8, true) == QNotch.Modules.Stats.BatteryPeek.PluggedIn);              // external power, not charging
+        Require(Next(8, true) == None && rule.Pending);                                    // not charging yet below 95%: wait one reading
+        Require(Next(8, true) == QNotch.Modules.Stats.BatteryPeek.PluggedIn && !rule.Pending);  // still not charging: Plugged in
         Require(Next(8, null) == None && Next(8, true) == None);                           // an unknown power source changes nothing
+        Require(Next(8, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
+        Require(Next(8, true) == None && Next(8, true, charging: true) == QNotch.Modules.Stats.BatteryPeek.Charging);  // the charging bit came late
+        Require(Next(9, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
+        Require(Next(9, true) == None && Next(9, false) == None && !rule.Pending);         // a brief contact shows nothing
+        Require(Next(9, true, charging: true) == QNotch.Modules.Stats.BatteryPeek.Charging);
+        Require(Next(100, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery && Next(98, true) == QNotch.Modules.Stats.BatteryPeek.PluggedIn);  // full: no wait
         rule.Restart();
         Require(Next(50, true) == None && Next(50, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
         Require(Next(18, false) == QNotch.Modules.Stats.BatteryPeek.Low20);
