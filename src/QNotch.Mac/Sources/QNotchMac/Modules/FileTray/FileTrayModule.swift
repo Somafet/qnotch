@@ -26,6 +26,10 @@ final class FileTrayModule: NSObject, NotchModule {
     private var quickLookHold: AnyObject?
     private var quickLookURL: URL?
     private let views = NSHashTable<AnyObject>.weakObjects()
+    /// Whether the Files tab is the page on screen in the open panel (keyboard paste only works there).
+    private(set) var tabShown = false
+    /// The pasteboard Paste reads: the general one, or a stand-in for the smoke check.
+    var pasteboard: NSPasteboard = .general
 
     var contextShell: ModuleShell? { context.shell }
     private var fileURL: URL { context.settings.directory.appendingPathComponent("filetray.json") }
@@ -72,6 +76,7 @@ final class FileTrayModule: NSObject, NotchModule {
     }
 
     func setVisibility(panel: Bool, activeTab: String) {
+        tabShown = panel && activeTab == "files"
         if panel == panelOpen { return }
         panelOpen = panel
         if panel {
@@ -88,7 +93,10 @@ final class FileTrayModule: NSObject, NotchModule {
 
     // MARK: List
 
-    func add(_ urls: [URL]) { Analytics.record("files", "add");
+    func add(_ urls: [URL]) { Analytics.record("files", "add"); insert(urls) }
+
+    /// Puts files at the front of the tray (ones already in it move there), saves and shows the add text.
+    private func insert(_ urls: [URL]) {
         let fresh = urls.map(\.standardizedFileURL)
         let paths = FileTrayList.adding(fresh.map(\.path), to: items.map(\.url.path))
         let known = Dictionary(items.map { ($0.url.path, $0) }, uniquingKeysWith: { first, _ in first })
@@ -100,6 +108,29 @@ final class FileTrayModule: NSObject, NotchModule {
         save()
         show(urls.count == 1 ? L.t("filetray.added", FileManager.default.displayName(atPath: urls[0].path)) : L.p("filetray.added-files", urls.count))
         refresh()
+    }
+
+    // MARK: Paste (spec/file-tray.md, Paste)
+
+    /// Whether the pasteboard names at least one file or folder. Looks at the types only, so it
+    /// never reads the contents or raises the system's paste privacy prompt.
+    var canPaste: Bool { pasteboard.types?.contains(.fileURL) == true }
+
+    /// Adds the files copied in Finder, exactly as Add files does. Reads only file URLs and never
+    /// writes the pasteboard. Without files, a keyboard paste says so; a menu paste (only offered
+    /// with files) does nothing.
+    func paste(keyboard: Bool) { Analytics.record("files", "paste");
+        guard canPaste else {
+            if keyboard { show(L.t("filetray.no-files-on-the-clipboard")) }
+            return
+        }
+        // Nothing read although the types name files: the read failed or macOS denied access.
+        let files = (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []).filter(\.isFileURL)
+        guard !files.isEmpty else {
+            show(L.t("filetray.could-not-read-the-clipboard"))
+            return
+        }
+        insert(files)
     }
 
     func remove(_ item: Item) { Analytics.record("files", "remove");

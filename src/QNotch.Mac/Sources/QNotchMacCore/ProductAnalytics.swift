@@ -11,7 +11,7 @@ public enum AnalyticsCatalog {
         "media": ["play_pause", "next", "previous", "select_session", "seek"],
         "clipboard": ["copy", "pin", "remove", "clear"],
         "notes": ["save"],
-        "files": ["select", "add", "open", "reveal", "export", "clear", "remove", "share_start", "share_stop", "copy_path", "quick_look", "choose_files"],
+        "files": ["select", "add", "open", "reveal", "export", "clear", "remove", "share_start", "share_stop", "copy_path", "quick_look", "choose_files", "paste"],
         "search": ["submit", "run_result"],
         "github": ["connect", "disconnect", "refresh", "cancel_connect", "open_authorization", "test_connection"],
         "ai": ["launch", "set_slot", "add_app", "remove_app", "select_account", "rename_account", "refresh", "scan"],

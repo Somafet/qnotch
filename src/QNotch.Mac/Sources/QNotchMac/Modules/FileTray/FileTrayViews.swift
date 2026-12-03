@@ -140,6 +140,48 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
         if event.charactersIgnoringModifiers == " ", let selected { module?.quickLook(selected) } else { super.keyDown(with: event) }
     }
     override var acceptsFirstResponder: Bool { true }
+
+    // MARK: Paste (spec/file-tray.md, Paste)
+
+    /// The tray's own menu, for a right-click outside a tile (also on the empty state): Paste.
+    func trayMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        if let module { menu.addItem(pasteMenuItem(module, id: "filetray-paste")) }
+        return menu
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        menuHold = module?.contextShell?.holdOpen()
+        return trayMenu()
+    }
+    private var menuHold: AnyObject?
+    override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
+        super.didCloseMenu(menu, with: event)
+        menuHold = nil
+    }
+
+    /// Cmd+V while this page is on screen and the panel has the keyboard. Key equivalents only
+    /// reach the key window, and a hovered panel can never become key; the check stands anyway, so
+    /// a hovered panel takes no paste. A focused text field keeps its own paste (Edit menu).
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "v", let module, module.tabShown,
+              let panel = window as? NotchPanel, panel.keyboardAllowed, !isHiddenOrHasHiddenAncestor,
+              !(panel.firstResponder is NSText) else { return super.performKeyEquivalent(with: event) }
+        module.paste(keyboard: true)
+        return true
+    }
+}
+
+/// Paste in a tray or tile menu: enabled when the pasteboard names files (types only), with ⌘V shown.
+private func pasteMenuItem(_ module: FileTrayModule, id: String) -> NSMenuItem {
+    let item = ClosureMenuItem(title: L.t("filetray.paste")) { [weak module] in module?.paste(keyboard: false) }
+    item.keyEquivalent = "v"
+    item.keyEquivalentModifierMask = .command
+    item.identifier = NSUserInterfaceItemIdentifier(id)
+    item.isEnabled = module.canPaste
+    return item
 }
 
 private final class FlippedStack: NSStackView {
@@ -220,6 +262,7 @@ private final class FileTile: FillView, NSDraggingSource {
         add(L.t("filetray.share-menu"), exists) { [weak self] in guard let self else { return }; self.module?.share([self.item.url], from: self) }
         add(L.t("filetray.export-to-folder-menu"), exists) { [weak self] in guard let self else { return }; self.module?.export([self.item.url]) }
         add(L.t("filetray.copy-path")) { [weak self] in guard let self else { return }; self.module?.copyPath(self.item.url) }
+        if let module { menu.addItem(pasteMenuItem(module, id: "filetray-paste-item")) }
         menu.addItem(.separator())
         add(L.t("filetray.remove-from-tray")) { [weak self] in guard let self else { return }; self.module?.remove(self.item) }
         menu.autoenablesItems = false
@@ -228,6 +271,8 @@ private final class FileTile: FillView, NSDraggingSource {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         menuHold = module?.contextShell?.holdOpen()
+        // Paste checks the pasteboard's types when the menu opens; nothing watches it.
+        if let module, let paste = menu?.items.first(where: { $0.identifier?.rawValue == "filetray-paste-item" }) { paste.isEnabled = module.canPaste }
         return super.menu(for: event)
     }
     private var menuHold: AnyObject?
