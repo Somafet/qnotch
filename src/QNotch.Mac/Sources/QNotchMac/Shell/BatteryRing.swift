@@ -28,12 +28,12 @@ final class BatteryRing: NSView {
     private let gauge: PeekGauge
     private let track = CAShapeLayer()
     private let arc = CAShapeLayer()
-    private let number: NSTextField
+    private let number: RingNumber
 
     /// `from`: the level the arc starts from (0 when the peek appears, the old level on an update).
     init(_ gauge: PeekGauge, from: Int?) {
         self.gauge = gauge
-        number = NSTextField(labelWithString: "\(gauge.level)")
+        number = RingNumber("\(gauge.level)")
         super.init(frame: NSRect(x: 0, y: 0, width: Self.diameter, height: Self.diameter))
         wantsLayer = true
         translatesAutoresizingMaskIntoConstraints = false
@@ -67,18 +67,9 @@ final class BatteryRing: NSView {
             arc.isHidden = false
             arc.add(sweep, forKey: "sweep")
         }
-        // Condensed tabular digits, one size for every level, so "100" sits inside the track with room to spare.
-        let condensed = NSFont.systemFont(ofSize: 8, weight: .semibold, width: .condensed)
-        let tabular = condensed.fontDescriptor.addingAttributes([.featureSettings: [[
-            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
-            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector]]])
-        number.font = NSFont(descriptor: tabular, size: 8) ?? condensed
-        number.textColor = Palette.textPrimary
-        number.alignment = .center
-        number.translatesAutoresizingMaskIntoConstraints = false
+        number.frame = bounds
+        number.autoresizingMask = [.width, .height]
         addSubview(number)
-        NSLayoutConstraint.activate([number.centerXAnchor.constraint(equalTo: centerXAnchor),
-                                     number.centerYAnchor.constraint(equalTo: centerYAnchor)])
         setAccessibilityElement(true)
         setAccessibilityRole(.levelIndicator)
         setAccessibilityLabel(gauge.accessibilityLabel)
@@ -87,4 +78,34 @@ final class BatteryRing: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+/// The level in the ring's middle, centred by the digits' ink rather than their text box: a label's box
+/// carries side bearings (a tabular "1" most of all), which left "100" visibly off centre.
+private final class RingNumber: NSView {
+    private let text: NSAttributedString
+
+    init(_ string: String) {
+        // Condensed tabular digits, one size for every level, so "100" sits inside the track with room to spare.
+        let condensed = NSFont.systemFont(ofSize: 8, weight: .semibold, width: .condensed)
+        let tabular = condensed.fontDescriptor.addingAttributes([.featureSettings: [[
+            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector]]])
+        text = NSAttributedString(string: string, attributes: [.font: NSFont(descriptor: tabular, size: 8) ?? condensed,
+                                                               .foregroundColor: Palette.textPrimary])
+        super.init(frame: .zero)
+        setAccessibilityElement(false)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        // Both relative to the baseline origin: the ink box, and where drawing puts the baseline.
+        let ink = text.boundingRect(with: .zero, options: [.usesDeviceMetrics])
+        // Whole points at 2x: the digits stay crisp.
+        let scale = window?.backingScaleFactor ?? 2
+        func snap(_ value: CGFloat) -> CGFloat { (value * scale).rounded() / scale }
+        let origin = NSPoint(x: snap(bounds.midX - ink.midX), y: snap(bounds.midY - ink.midY))
+        text.draw(with: NSRect(origin: origin, size: .zero), options: [])
+    }
 }
