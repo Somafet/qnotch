@@ -31,7 +31,7 @@ Both menu items show the shortcut the way the platform shows one (Windows: "Ctrl
 ### Identifiers and checks
 
 - The tray menu's item has the identifier `filetray-paste`. The tile menu's item has `filetray-paste-item`.
-- Analytics: module `files`, action `paste`, with no paths or names ([Analytics](analytics.md)).
+- Analytics: module `files`, action `paste`, with no paths or names ([Analytics](analytics.md)). A paste is not also counted as `add`.
 - Smoke check `filetray-paste` ([Diagnostics](diagnostics.md#smoke-checks)) uses a stand-in clipboard and never reads or writes the user's. With two demo paths on it, a paste adds both at the front of the tray and the status shows the add text; with no files, a keyboard paste leaves the tray as it was and shows "No files on the clipboard"; the tray menu's `filetray-paste` is enabled with files and disabled without; and Ctrl+V or Cmd+V on a panel opened by hover pastes nothing.
 
 ### Wording
