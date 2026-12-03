@@ -30,7 +30,7 @@ const { pin } = Astro.props as { pin?: OS };
 const shows = (os: OS) => !pin || pin === os;
 const OS_PAGE = { win: '/windows/', mac: '/mac/' } as const;
 
-const { mac: MAC, winget: WINGET, scoop: SCOOP, chocolatey: CHOCOLATEY } = await releases();
+const { mac: MAC, winget: WINGET, scoop: SCOOP, chocolatey: CHOCOLATEY, homebrew: HOMEBREW } = await releases();
 
 const numbers = {
   win: [
@@ -137,6 +137,7 @@ const about: Record<OS, { eyebrow: string; h: string; p: string[]; facts: Fact[]
     facts: [
       { t: 'Runs on', d: 'Apple silicon Macs (M1 or newer) with macOS 13 Ventura or newer.' },
       { t: 'Download', d: `QNotch-macos-arm64.dmg, ${MAC.mb} MB, signed with a Developer ID and notarized.` },
+      ...(HOMEBREW ? [{ t: 'Homebrew', d: 'From the QNotch tap.', code: ['brew install --cask somafet/tap/qnotch'] }] : []),
       { t: 'Updates', d: 'Built in, through Sparkle.' },
       { t: 'Permissions', d: 'None up front. macOS asks once before QNotch controls Music or Spotify.' },
       { t: 'Price', d: 'Free and open source under the MIT license. No account.' },
