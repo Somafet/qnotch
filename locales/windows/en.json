@@ -398,6 +398,7 @@
     "settings.general.drag-the-pill-sideways-to-move": "Drag the pill sideways to move it out of the way, or onto another display. Each app keeps its own spot, and the pill moves there when that app comes to the front. Double-click it to center it again.",
     "settings.general.drag-the-pill-sideways-to-move-it": "Drag the pill sideways to move it out of the way, or onto another display. It stays there whatever app is in front. Double-click it to center it again.",
     "settings.general.each-app-has-its-own": "Each app has its own",
+    "settings.general.hide-from-screen-sharing.hint": "Leaves the pill and its panel out of screen sharing, recordings and screenshots.",
     "settings.general.how-long-files-dragged-onto-the": "How long files dragged onto the pill rest there before the panel opens.",
     "settings.general.how-long-the-pointer-must-rest": "How long the pointer must rest on the pill before the panel opens.",
     "settings.general.keep-panel-open.hint": "Pinned: the panel stays open when the pointer leaves.",

@@ -399,6 +399,7 @@
     "settings.general.drag-the-pill-sideways-to-move": "Trascina la pillola di lato per toglierla di mezzo, o su un altro schermo. Ogni app mantiene la sua posizione e la pillola ci si sposta quando quell'app passa in primo piano. Fai doppio clic per centrarla di nuovo.",
     "settings.general.drag-the-pill-sideways-to-move-it": "Trascina la pillola di lato per toglierla di mezzo, o su un altro schermo. Resta lì qualunque app sia in primo piano. Fai doppio clic per centrarla di nuovo.",
     "settings.general.each-app-has-its-own": "Una per ogni app",
+    "settings.general.hide-from-screen-sharing.hint": "Esclude la pillola e il suo pannello da condivisioni dello schermo, registrazioni e screenshot.",
     "settings.general.how-long-files-dragged-onto-the": "Quanto devono restare sulla pillola i file trascinati prima che il pannello si apra.",
     "settings.general.how-long-the-pointer-must-rest": "Quanto deve restare il puntatore sulla pillola prima che il pannello si apra.",
     "settings.general.keep-panel-open.hint": "Fissato: il pannello resta aperto quando il puntatore esce.",

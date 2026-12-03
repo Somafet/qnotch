@@ -311,6 +311,7 @@
     "settings.general.copied-paste-it-into-qnotch-on": "Copiato. Incollalo in QNotch su un altro Mac o PC.",
     "settings.general.disconnected-display": "Schermo scollegato",
     "settings.general.display-for-qnotch": "Schermo per QNotch",
+    "settings.general.hide-from-screen-sharing.hint": "Esclude il notch e il suo pannello da condivisioni dello schermo, registrazioni e screenshot.",
     "settings.general.how-long-files-dragged-onto-the": "Quanto devono restare sul notch i file trascinati prima che il pannello si apra.",
     "settings.general.how-long-the-pointer-must-rest": "Quanto deve restare il puntatore sul notch prima che il pannello si apra.",
     "settings.general.keep-panel-open.hint": "Il pannello resta aperto finché non lo chiudi con Esc, la puntina o la scorciatoia di apertura. È anche la puntina nell'intestazione del pannello.",
