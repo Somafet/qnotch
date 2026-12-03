@@ -226,6 +226,7 @@ enum NativeSmokeTest {
         }
         try DropScreenSmoke.check(run)
         try FileTrayPasteSmoke.check(run)
+        try BatteryPeeksSmoke.check(run)
         guard let timer = shell.module(TimerModule.self) else { throw Failure("timer-wake", "Timer module was not constructed") }
         let note = shell.module(NoteModule.self)
         note?.edit("Smoke note\nsecond line")

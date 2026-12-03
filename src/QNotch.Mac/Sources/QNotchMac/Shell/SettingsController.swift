@@ -306,7 +306,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                                   timer: store.load("timer", default: TimerSettings()), weather: store.load("weather", default: WeatherSettings()),
                                   notifications: store.load("notifications", default: NotificationSettings()),
                                   ai: store.load("ai", default: AiSettings()), agents: store.load("agents", default: AgentsSettings()),
-                                  headphones: store.load("headphones", default: HeadphonesSettings()))
+                                  headphones: store.load("headphones", default: HeadphonesSettings()),
+                                  stats: store.load("stats", default: StatsSettings()))
     }
     /// The code Check accepted. Apply reads it again, against the settings as they are then.
     private var checkedSetupCode: String?
@@ -367,6 +368,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         store.save("ai", s.ai)
         store.save("agents", s.agents)
         store.save("headphones", s.headphones)
+        store.save("stats", s.stats)
         Self.relaunch()
     }
 

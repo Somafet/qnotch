@@ -191,6 +191,14 @@ enum SnapshotViews {
             if headphones.showDemoConnectedPeek() { run.notch("peek-headphones-connected") } else { run.fail("peek-headphones-connected", "the connected peek did not show") }
             shell.endPeek()
         }
+        if let stats = shell.module(StatsModule.self) {
+            // The stand-in battery (80%, on battery) is plugged in and charges, then goes back.
+            stats.battery.simulate(PowerReading(percent: 80, external: true, charging: true))
+            run.notch("peek-battery")
+            shell.endPeek()
+            stats.battery.simulate(BatteryWatch.standIn)
+            shell.endPeek()
+        }
         if let agents = shell.module(AgentsModule.self) {
             agents.seed()
             shell.endPeek()
