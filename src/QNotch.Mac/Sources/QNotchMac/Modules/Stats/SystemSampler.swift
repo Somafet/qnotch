@@ -133,34 +133,58 @@ final class SystemSampler {
     }
 }
 
-/// Battery level and charging state, pushed by IOKit power-source notifications (no polling).
+/// Battery level, power source and charging state, pushed by IOKit power-source notifications
+/// (no polling). Diagnostic runs never read the real battery: they get a stand-in (80%, on battery,
+/// not charging) that the smoke test changes with `simulate`.
 final class BatteryWatch {
-    struct State: Equatable { var percent: Int; var charging: Bool }
-    private(set) var state: State?
+    static let standIn = PowerReading(percent: 80, external: false, charging: false)
+    private(set) var state: PowerReading?
     private var source: CFRunLoopSource?
+    private var running = false
+    private let diagnostic: Bool
     var changed: (() -> Void)?
 
-    /// Machines without a battery report nothing and the battery segment stays hidden.
+    init(diagnostic: Bool = Runtime.diagnostics) {
+        self.diagnostic = diagnostic
+        if diagnostic { state = Self.standIn }
+    }
+
+    /// Machines without a battery report nothing: the battery segment, the battery peeks and their
+    /// settings stay hidden.
     func start() {
-        guard source == nil else { return }
-        let context = Unmanaged.passUnretained(self).toOpaque()
-        source = IOPSNotificationCreateRunLoopSource({ context in
-            guard let context else { return }
-            Unmanaged<BatteryWatch>.fromOpaque(context).takeUnretainedValue().read()
-        }, context)?.takeRetainedValue()
-        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode) }
+        guard !running else { return }
+        running = true
+        if !diagnostic {
+            let context = Unmanaged.passUnretained(self).toOpaque()
+            source = IOPSNotificationCreateRunLoopSource({ context in
+                guard let context else { return }
+                Unmanaged<BatteryWatch>.fromOpaque(context).takeUnretainedValue().read()
+            }, context)?.takeRetainedValue()
+            if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode) }
+        }
         read()
     }
 
     func stop() {
+        running = false
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .defaultMode) }
         source = nil
     }
 
     deinit { stop() }
 
+    /// Reads the battery once now (also while stopped, e.g. to learn whether there is one).
+    func refresh() { read() }
+
+    /// Diagnostics only: the stand-in battery changes to `reading` (nil: no battery).
+    func simulate(_ reading: PowerReading?) {
+        guard diagnostic else { return }
+        update(reading)
+    }
+
     private func read() {
-        var next: State?
+        guard !diagnostic else { return }
+        var next: PowerReading?
         if let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
            let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] {
             for item in list {
@@ -168,9 +192,14 @@ final class BatteryWatch {
                       description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
                       let current = description[kIOPSCurrentCapacityKey] as? Int, let max = description[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
                 let charging = description[kIOPSIsChargingKey] as? Bool ?? false
-                next = State(percent: Int((Double(current) / Double(max) * 100).rounded()), charging: charging)
+                let external = description[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
+                next = PowerReading(percent: Int((Double(current) / Double(max) * 100).rounded()), external: external, charging: charging)
             }
         }
+        update(next)
+    }
+
+    private func update(_ next: PowerReading?) {
         guard next != state else { return }
         state = next
         changed?()

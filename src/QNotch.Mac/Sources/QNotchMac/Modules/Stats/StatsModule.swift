@@ -4,7 +4,8 @@ import QNotchMacCore
 /// CPU, memory, GPU, network, battery and clock (Windows StatsModule): a System card on Home and
 /// optional status in the wings. Samples once a second while the card is on screen, every five
 /// seconds while collapsed only if a sampled stat is shown in the wings, and not at all otherwise.
-/// Battery is pushed by IOKit; the clock fires on minute boundaries.
+/// Battery is pushed by IOKit, and plugging in, unplugging and a low battery peek
+/// (spec/battery-peeks.md); the clock fires on minute boundaries.
 final class StatsModule: NotchModule {
     enum Kind: String, CaseIterable { case cpu, memory, gpu, network, battery, clock }
 
@@ -12,7 +13,17 @@ final class StatsModule: NotchModule {
     private(set) var settings = StatsSettings()
     private let sampler = SystemSampler()
     private let queue = DispatchQueue(label: "qnotch.stats", qos: .utility)
-    private let battery = BatteryWatch()
+    let battery = BatteryWatch()
+    private var peeks = BatteryPeekTracker()
+    private var powerObservers: [NSObjectProtocol] = []
+    /// From going to sleep until `wakeSettle` seconds after the wake, every reading is a starting point.
+    private var asleep = false
+    private var wokeAt: TimeInterval?
+    static let wakeSettle: TimeInterval = 10
+    /// A deferred plug-in reads again after this long: when charging never starts (a charge limit,
+    /// Optimized Battery Charging) no further notification may come for minutes.
+    static let pendingFollowUp: TimeInterval = 1.5
+    private var followUp: Timer?
     private(set) var sample: StatsSample?
     private var cardVisible = false
     private var wake: Timer?
@@ -58,8 +69,27 @@ final class StatsModule: NotchModule {
         context.registries.settingsSections.register(ViewContribution(id: "stats", title: L.t("stats.system-stats"), order: 20, symbol: "cpu", tint: .systemTeal) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
-        battery.changed = { [weak self] in self?.refreshSegments() }
+        battery.changed = { [weak self] in
+            self?.refreshSegments()
+            self?.batteryChanged()
+        }
+        // The OS can report a stale level or power source around a wake (spec/battery-peeks.md).
+        let workspace = NSWorkspace.shared.notificationCenter
+        powerObservers = [
+            workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.asleep = true
+                self?.peeks.reset()
+                self?.cancelFollowUp()
+            },
+            workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                self.asleep = false
+                self.wokeAt = ProcessInfo.processInfo.systemUptime
+                if self.settings.watchesPeeks { self.batteryBaseline() }
+            }
+        ]
         applySettings()
+        if settings.watchesPeeks { batteryBaseline() }
     }
 
     func setVisibility(panel: Bool, activeTab: String) {
@@ -79,16 +109,24 @@ final class StatsModule: NotchModule {
         wake?.invalidate(); wake = nil
         clock?.invalidate(); clock = nil
         battery.stop()
+        cancelFollowUp()
+        powerObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        powerObservers = []
     }
 
     func set(_ change: (inout StatsSettings) -> Void) {
+        let before = settings
         change(&settings)
         context.settings.save("stats", settings)
+        // A switch turned on starts from the reading it finds, never from one taken before it was off.
+        let switchedOn = settings.powerPeek && !before.powerPeek || settings.lowBattery && !before.lowBattery
+        if switchedOn { peeks.reset() }
         applySettings()
+        if switchedOn { batteryBaseline() }
     }
 
     private func applySettings() {
-        if settings.wingBattery { battery.start() } else { battery.stop() }
+        if settings.watchesBattery { battery.start() } else { battery.stop() }
         scheduleClock()
         schedule(immediately: true)
         refreshSegments()
@@ -158,6 +196,66 @@ final class StatsModule: NotchModule {
         scheduleClock()
     }
 
+    // MARK: Battery peeks
+
+    /// The next reading sets the starting point; the current one is it.
+    private func batteryBaseline(refresh: Bool = true) {
+        cancelFollowUp()
+        peeks.reset()
+        if refresh { battery.refresh() }
+        _ = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery)
+    }
+
+    private func batteryChanged() {
+        guard settings.watchesPeeks else { return }
+        if asleep || wokeAt.map({ ProcessInfo.processInfo.systemUptime - $0 < Self.wakeSettle }) == true {
+            return batteryBaseline(refresh: false)
+        }
+        observeBattery()
+    }
+
+    /// Feeds the current reading to the tracker and shows its peek; a deferred plug-in reads again soon.
+    private func observeBattery() {
+        cancelFollowUp()
+        let peek = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery)
+        if peeks.pending {
+            // One shot, gone once it fires or the tracker resets.
+            let timer = Timer(timeInterval: Self.pendingFollowUp, repeats: false) { [weak self] _ in
+                guard let self else { return }
+                self.followUp = nil
+                guard self.peeks.pending else { return }
+                // A changed reading arrives through `changed`; an unchanged one is fed here.
+                self.battery.refresh()
+                if self.peeks.pending, self.settings.watchesPeeks, !self.asleep { self.observeBattery() }
+            }
+            timer.tolerance = 0.2
+            RunLoop.main.add(timer, forMode: .common)
+            followUp = timer
+        }
+        guard let peek else { return }
+        let content = Self.peekContent(peek)
+        context.shell?.peek(symbol: content.symbol, tint: content.tint, leading: content.leading, trailing: content.trailing, seconds: Self.peekSeconds)
+    }
+
+    private func cancelFollowUp() {
+        followUp?.invalidate()
+        followUp = nil
+    }
+
+    /// The shell's usual peek length (Windows Peek's default of 4 seconds).
+    static let peekSeconds: TimeInterval = 4
+
+    static func peekContent(_ peek: BatteryPeek) -> (symbol: String, tint: NSColor, leading: String, trailing: String) {
+        switch peek {
+        case .charging(let percent): return ("battery.100.bolt", .systemGreen, L.t("stats.charging"), "\(percent)%")
+        case .pluggedIn(let percent): return ("battery.100.bolt", Palette.textPrimary, L.t("stats.plugged-in"), "\(percent)%")
+        case .onBattery(let percent):
+            return (SystemStats.batterySymbol(percent: percent, charging: false), Palette.textPrimary, L.t("stats.on-battery"), "\(percent)%")
+        case .low(let percent, let threshold):
+            return (SystemStats.batterySymbol(percent: percent, charging: false), threshold <= 10 ? .systemRed : .systemOrange, L.t("stats.battery-low"), "\(percent)%")
+        }
+    }
+
     // MARK: Wings
 
     private var segmentState = ""
@@ -200,11 +298,12 @@ final class StatsModule: NotchModule {
 
     private func makeSettings() -> NSView {
         let width = SettingsController.contentWidth
-        func toggle(_ title: String, _ detail: String, _ target: String, _ key: WritableKeyPath<StatsSettings, Bool>) -> NSView {
+        func toggle(_ title: String, _ detail: String, _ target: String, _ key: WritableKeyPath<StatsSettings, Bool>, id: String? = nil) -> NSView {
             let control = ActionSwitch(title, value: settings[keyPath: key]) { [weak self] value in Analytics.setting(target, enabled: value); self?.set { $0[keyPath: key] = value } }
+            if let id { control.identifier = NSUserInterfaceItemIdentifier(id) }
             return settingsRow(title, detail: detail, control: control, width: width)
         }
-        return settingsGroup([
+        let wings = settingsGroup([
             toggle("CPU", L.t("stats.cpu.hint"), "stats_cpu", \.wingCPU),
             toggle(L.t("stats.memory"), L.t("stats.memory.hint"), "stats_memory", \.wingMemory),
             toggle("GPU", L.t("stats.gpu.hint"), "stats_gpu", \.wingGPU),
@@ -213,6 +312,14 @@ final class StatsModule: NotchModule {
             toggle(L.t("stats.clock"), L.t("stats.clock.hint"), "stats_clock", \.wingClock)
         ], header: L.t("stats.settings.beside-the-notch"),
         footer: L.t("stats.settings.while-the-panel-is-closed-stats"), width: width)
+        // Only a computer with a battery gets battery peeks; one read tells, also while nothing watches.
+        if battery.state == nil { battery.refresh() }
+        guard battery.state != nil else { return wings }
+        let peeks = settingsGroup([
+            toggle(L.t("stats.show-when-plugged-in-or-unplugged"), L.t("stats.show-when-plugged-in-or-unplugged.hint"), "stats_power_peek", \.powerPeek, id: "stats-power-peek"),
+            toggle(L.t("stats.warn-when-the-battery-is-low"), L.t("stats.warn-when-the-battery-is-low.hint"), "stats_low_battery", \.lowBattery, id: "stats-low-battery")
+        ], header: L.t("stats.battery"), width: width)
+        return column([wings, peeks], spacing: 22)
     }
 }
 

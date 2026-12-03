@@ -1,6 +1,6 @@
 # Battery peeks
 
-Status: Windows implements it. macOS follows on its own branch.
+Status: Windows and macOS implement it.
 
 On a laptop, the `{surface}` shows a peek for a moment when the power cable is plugged in or pulled out, and warns when the battery runs low. The idea comes from boring.notch's charging indicator. QNotch already reads the battery for System stats, so these peeks belong to that feature: with System stats turned off there are none.
 
