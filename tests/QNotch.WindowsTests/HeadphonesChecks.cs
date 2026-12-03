@@ -102,6 +102,7 @@ static class HeadphonesChecks
 
         var pods = new Headset(2) { Name = "AirPods Pro", ProductId = 0x2014, Connected = true, Broadcast = b with { Left = new(30, false), Right = new(10, true) }, BroadcastAt = now };
         Require(pods.IsAirPods && pods.Battery(now) == 10 && pods.Charging(now), "AirPods battery is the lower pod; case never counts");
+        Require(HeadphonesText.ConnectedTrailing(pods, now) is ("", { Level: 10, Charging: true, Name: "Battery 10%, charging" }), "a charging ring says so");
         Require(pods.Live(now + Headset.Fresh) is null, "a broadcast shows for 2 minutes");
         Require(HeadphonesText.ConnectedTrailing(pods, now) is ("", { Level: 10, Charging: true }), "AirPods ring: the lower pod, charging when it charges");
         Require(HeadphonesText.CaseTrailing(pods, now) == "L 30% · R ⚡10% · Case ⚡40%", "the case-open peek keeps the parts line");

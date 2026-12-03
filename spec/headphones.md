@@ -169,7 +169,7 @@ The connected peek shows the level as a ring, drawn by QNotch on both platforms.
 - **Size:** the ring is as tall as the peek's text line allows on each platform (look). It never makes the peek taller.
 - **Colour:** the arc is the success colour at 20% and above, the warning colour from 10% to 19%, and the danger colour below 10%. The track is the same colour at low opacity. While charging, the arc is the success colour whatever the level, and the platform's charging glyph sits just before the ring.
 - **Motion:** when the peek appears the arc sweeps from empty to the level in about 400 ms, easing out. When the level changes while the peek shows, the arc moves from the old level to the new one in about 250 ms. With reduced motion there is no sweep: the ring arrives drawn, with the peek's 120 ms fade.
-- **Accessibility:** the ring's accessible name is "Battery 80%" (`headphones.battery-level`), followed by the platform's charging wording while charging.
+- **Accessibility:** the ring's accessible name is "Battery 80%" (`headphones.battery-level`), or "Battery 80%, charging" (`headphones.battery-level-charging`) while charging.
 - **Shell:** the ring is part of the shell's peek, not the module's drawing, so other features can use it. A peek takes an optional gauge (a level from 0 to 100, and whether it is charging) in place of its trailing text, and updating a shown peek can change the gauge. Each platform documents the call in its architecture notes.
 
 ### Icons
@@ -283,6 +283,7 @@ The shared identifiers are in `locales/shared/` (English and Italian). Both plat
 | `headphones.connected` | "Connected": the trailing text when the battery is unknown |
 | `headphones.peek.low-battery` | "Battery low · {0}" |
 | `headphones.battery-level` | "Battery {0}": the battery ring's accessible name, `{0}` being a level such as "80%" |
+| `headphones.battery-level-charging` | "Battery {0}, charging": the same while charging |
 | `headphones.not-connected`, `headphones.in-ear` | Card row text; the in-ear dot's accessible name |
 | `headphones.none-paired`, `headphones.bluetooth-off`, `headphones.bluetooth-settings` | Card states and their action |
 | `headphones.show-connected`, `headphones.show-case`, `headphones.low-battery`, each with `.hint` | Settings rows |

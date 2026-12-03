@@ -118,7 +118,9 @@ internal static class HeadphonesText
     /// <summary>The connected peek's trailing place: a ring with the headset's level (the lower pod for AirPods), else "Connected", or nothing
     /// once it disconnected.</summary>
     public static (string Text, PeekGauge? Gauge) ConnectedTrailing(Headset h, DateTime now) => h.Battery(now) is int level
-        ? ("", new PeekGauge(level, h.Charging(now), L.T("headphones.battery-level", Level(level))))
+        ? ("", new PeekGauge(level, h.Charging(now), h.Charging(now)
+            ? L.T("headphones.battery-level-charging", Level(level))
+            : L.T("headphones.battery-level", Level(level))))
         : (h.Connected ? L.T("headphones.connected") : "", null);
 
     /// <summary>The case-open peek's trailing text: the parts, else the level or "Connected" until the first broadcast.</summary>

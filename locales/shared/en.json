@@ -197,6 +197,7 @@
     "github.updated-min-ago": "Updated {0} min ago",
     "github.waiting-for-you-to-approve-qnotch": "Waiting for you to approve QNotch on GitHub…",
     "headphones.battery-level": "Battery {0}",
+    "headphones.battery-level-charging": "Battery {0}, charging",
     "headphones.bluetooth-off": "Bluetooth is off",
     "headphones.bluetooth-settings": "Bluetooth settings",
     "headphones.connected": "Connected",
