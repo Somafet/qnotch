@@ -15,7 +15,7 @@ On Windows the row is on the General page, after **Start with Windows**. On macO
 | Hide from screen sharing | Switch, default off; identifier `hide-from-capture` | Always | "Leaves the `{surface}` and its panel out of screen sharing, recordings and screenshots." |
 
 - The change applies at once, to windows already on screen and to windows that open later. No restart.
-- Storage: Windows saves `HideFromCapture` in `general.json`; macOS saves `hideFromCapture` in its general settings. It travels in setup codes with the other General settings.
+- Storage: Windows saves `HideFromCapture` in `general.json`; macOS saves `hideFromCapture` in its general settings. It travels in setup codes with the other General settings, under the Windows name `HideFromCapture` on both platforms.
 - Analytics: `settings`/`change` with target `hide_from_capture`; `enabled` carries the new value.
 
 ## What it covers
@@ -31,7 +31,7 @@ Covered, on every display:
 
 Not covered: the Settings window, the welcome tour, alerts and file dialogs, and anything the OS draws itself (the tray icon and its menu, the menu-bar item, system notifications). The user opens those on purpose, and a screenshot of Settings is how most bug reports start.
 
-The setting does not change how QNotch looks or behaves. It does not hide QNotch from the user. It only changes what other apps receive when they capture the screen: the area where a covered window is shows what is behind it.
+The setting does not change how QNotch looks or behaves. It does not hide QNotch from the user. It only changes what other apps receive when they capture the screen: the area where a covered window is shows what is behind it. One effect inside QNotch: the colour picker reads the screen the same way, so with the setting on, a colour picked over the `{surface}` or the panel is the colour behind it.
 
 QNotch's own diagnostics (`--snapshot`, `--smoke-test`) render their views themselves and are not affected. Recording the README GIFs with a screen recorder needs the setting off.
 
@@ -41,7 +41,7 @@ QNotch's own diagnostics (`--snapshot`, `--smoke-test`) render their views thems
 | --- | --- | --- |
 | API | `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`; off is `WDA_NONE`. Needs Windows 10 version 2004, QNotch's minimum. | `NSWindow.sharingType = .none`; off restores the default, `.readOnly`. |
 | Honored by | Every capture that goes through the desktop compositor: Windows.Graphics.Capture, desktop duplication, screen `BitBlt`, Print Screen, Snipping Tool, and the call and recording apps built on them. | Unknown on current macOS. See below. |
-| Menus and tooltips | Set on each pop-up window (context menus, tooltips, drop-downs) when it opens from a covered window. | `NSMenu` windows belong to the system and cannot be set. |
+| Menus and tooltips | Set on each pop-up window (context menus, tooltips, drop-downs) as it shows, so a capture can catch a pop-up's first frame. Covered windows get it before they first show. | `NSMenu` windows belong to the system and cannot be set. |
 
 ### macOS prototype first
 

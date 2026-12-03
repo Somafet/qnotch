@@ -26,13 +26,13 @@ internal static unsafe partial class CaptureExclusion
     static bool _on;
     static nint _hook;
 
-    public static bool IsOn => _on;
-
-    /// <summary>Marks a window as part of the notch. Call before it is shown; a window marked while the setting is on gets the flag when it shows.</summary>
+    /// <summary>Marks a window as part of the notch. Call before it is shown: the flag is set as soon as its handle exists, so its first frame
+    /// is already left out (the show hook alone would act a frame later).</summary>
     public static void Cover(Window w)
     {
         w.SetValue(CoveredProperty, true);
-        if (_on && new WindowInteropHelper(w).Handle is var h and not 0) Apply(h, true);
+        if (new WindowInteropHelper(w).Handle is var h and not 0) { if (_on) Apply(h, true); }
+        else w.SourceInitialized += (_, _) => { if (_on) Apply(new WindowInteropHelper(w).Handle, true); };
     }
 
     /// <summary>Turns the setting on or off for every covered window now and for the ones that open later.</summary>
@@ -41,7 +41,10 @@ internal static unsafe partial class CaptureExclusion
         if (on == _on) return;
         _on = on;
         if (on && _hook == 0)
+        {
             _hook = Native.SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, 0, &OnShow, (uint)Environment.ProcessId, 0, Native.WINEVENT_OUTOFCONTEXT);
+            if (_hook == 0) Log.Warn("Hide from screen sharing: the show hook failed, so menus and tooltips opened from now on stay capturable");
+        }
         else if (!on && _hook != 0) { Native.UnhookWinEvent(_hook); _hook = 0; }
         foreach (var source in PresentationSource.CurrentSources.OfType<HwndSource>().ToList())
             if (source.Handle != 0 && Covers(source.Handle)) Apply(source.Handle, on);
