@@ -24,7 +24,7 @@ struct PeekGauge: Equatable {
 /// The ring: a track, an arc from the top running clockwise in proportion to the level, and the
 /// number in the middle. As tall as the peek's text line, so the wing never grows.
 final class BatteryRing: NSView {
-    static let diameter: CGFloat = 17
+    static let diameter: CGFloat = 22
     private let gauge: PeekGauge
     private let track = CAShapeLayer()
     private let arc = CAShapeLayer()
@@ -67,8 +67,12 @@ final class BatteryRing: NSView {
             arc.isHidden = false
             arc.add(sweep, forKey: "sweep")
         }
-        // Tabular digits, small enough for "100" inside the track.
-        number.font = .monospacedDigitSystemFont(ofSize: gauge.level == 100 ? 6 : 7, weight: .semibold)
+        // Condensed tabular digits, one size for every level, so "100" sits inside the track with room to spare.
+        let condensed = NSFont.systemFont(ofSize: 8, weight: .semibold, width: .condensed)
+        let tabular = condensed.fontDescriptor.addingAttributes([.featureSettings: [[
+            NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+            NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector]]])
+        number.font = NSFont(descriptor: tabular, size: 8) ?? condensed
         number.textColor = Palette.textPrimary
         number.alignment = .center
         number.translatesAutoresizingMaskIntoConstraints = false
