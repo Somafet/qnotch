@@ -1,0 +1,129 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using QNotch.Core;
+using QNotch.Theme;
+
+namespace QNotch.Modules.Stats;
+
+/// <summary>
+/// Battery peeks (spec/battery-peeks.md): plugging in, unplugging and a low battery, decided by <see cref="BatteryPeekRule"/> from the
+/// readings the stats sampler already takes. No timer of its own. Snapshot and smoke runs feed a stand-in battery instead of the real one.
+/// </summary>
+public sealed partial class StatsModule : ISmokeChecks
+{
+    StatsSettings _set = new();
+    readonly BatteryPeekRule _batteryRule = new();
+    /// <summary>The line of the last peek this module asked for (smoke check), whether or not the shell showed it.</summary>
+    string? _lastPeek;
+
+    void InitBatteryPeeks()
+    {
+        _set = _ctx.Settings.Get<StatsSettings>("stats");
+        var demo = _ctx.Settings.ReadOnly;
+        // Without a battery the section would be empty, so it is not listed at all. The stand-in of a diagnostics run has one.
+        if (demo || HasBattery())
+            _ctx.SettingsSections.Register(new SettingsSectionDescriptor("stats", L.T("stats.module.title"), "", 50, () => Section(hasBattery: true)));
+        if (demo)
+            _ctx.Demos.Register(new DemoState("stats.peek-battery", "battery-peek", 60, () =>
+            {
+                var (glyph, text, brush) = BatteryPeekRule.Look(BatteryPeek.Charging, 80);
+                var handle = _ctx.Shell.Peek(glyph, text, brush);
+                return () => handle?.Dispose();
+            }, View: "peek-battery"));
+    }
+
+    static bool HasBattery() => StatsNative.GetSystemPowerStatus(out var ps) && ps.BatteryFlag != 128 && ps.BatteryFlag != 255;
+
+    /// <summary>UI thread. With both switches off nothing is tracked, so turning one on starts from the next reading.</summary>
+    void FeedBattery(BatteryReading r)
+    {
+        if (!_set.PowerPeek && !_set.LowBattery) { _batteryRule.Restart(); return; }
+        var peek = _batteryRule.Next(r, _set.PowerPeek, _set.LowBattery);
+        if (peek == BatteryPeek.None || r.Percent is not { } level) return;
+        var (glyph, text, brush) = BatteryPeekRule.Look(peek, level);
+        _lastPeek = text;
+        _ctx.Shell.Peek(glyph, text, brush);
+    }
+
+    void SetSwitch(bool power, bool value)
+    {
+        if (power) _set.PowerPeek = value; else _set.LowBattery = value;
+        _ctx.Settings.Save("stats", _set);
+        if (value) _batteryRule.Restart();
+    }
+
+    FrameworkElement Section(bool hasBattery)
+    {
+        var page = UiKit.Page(L.T("stats.module.title"));
+        var group = new StackPanel { Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed };
+        AutomationProperties.SetAutomationId(group, "stats-battery");
+        group.Children.Add(new TextBlock { Text = L.T("stats.battery"), Style = (Style)Application.Current.FindResource("Title"), Margin = new Thickness(0, 8, 0, 14) });
+        FrameworkElement Switch(string id, string label, string hint, string target, bool power, bool value)
+        {
+            var toggle = UiKit.Toggle(value, v => { Analytics.Track("settings", "change", target: target, enabled: v); SetSwitch(power, v); });
+            AutomationProperties.SetAutomationId(toggle, id);
+            return UiKit.Row(label, hint, toggle);
+        }
+        group.Children.Add(Switch("stats-power-peek", L.T("stats.show-when-plugged-in-or-unplugged"), L.T("stats.show-when-plugged-in-or-unplugged.hint"), "stats_power_peek", true, _set.PowerPeek));
+        group.Children.Add(Switch("stats-low-battery", L.T("stats.warn-when-the-battery-is-low"), L.T("stats.warn-when-the-battery-is-low.hint"), "stats_low_battery", false, _set.LowBattery));
+        page.Children.Add(group);
+        return page;
+    }
+
+    /// <summary>spec/battery-peeks.md, Checks: the stand-in battery through the module's own path, step by step.</summary>
+    public IEnumerable<SmokeCheck> SmokeChecks(SmokeContext ctx)
+    {
+        yield return new("battery-peeks", () => Task.FromResult(BatteryCheck(ctx)));
+    }
+
+    string? BatteryCheck(SmokeContext ctx)
+    {
+            var saved = (_set.PowerPeek, _set.LowBattery);
+            try
+            {
+                _set.PowerPeek = _set.LowBattery = true;
+                _batteryRule.Restart();
+                string? Step(int level, bool external, bool charging = false)
+                {
+                    _lastPeek = null;
+                    FeedBattery(new BatteryReading(true, level, external, charging));
+                    ctx.Log($"{level}% {(external ? charging ? "charging" : "plugged in" : "on battery")}: {_lastPeek ?? "no peek"}");
+                    return _lastPeek;
+                }
+                string Line(string id, int level) => $"{L.T(id)} · {level}%";
+                if (Step(80, false) is { } start) return $"the starting reading showed {start}";
+                if (Step(80, true, charging: true) != Line("stats.charging", 80)) return "plugging in did not show Charging";
+                if (Step(100, true) is { } full) return $"a full battery on external power showed {full}";
+                if (Step(80, false) != Line("stats.on-battery", 80)) return "unplugging did not show On battery";
+                if (Step(21, false) is { } at21) return $"21% showed {at21}";
+                if (Step(20, false) != Line("stats.battery-low", 20)) return "20% did not warn";
+                if (Step(15, false) is { } at15) return $"15% showed {at15}";
+                if (Step(10, false) != Line("stats.battery-low", 10)) return "10% did not warn";
+
+                _set.PowerPeek = false;
+                if (Step(10, true, charging: true) is { } off) return $"with the power peek off, plugging in showed {off}";
+                _set.PowerPeek = true;
+                _set.LowBattery = false;
+                Step(50, false);
+                if (Step(20, false) is { } low) return $"with the warning off, 20% showed {low}";
+
+                if (Find(Section(hasBattery: false), "stats-battery") is not { Visibility: Visibility.Collapsed }) return "without a battery the Battery group shows";
+                if (Find(Section(hasBattery: true), "stats-battery") is not { Visibility: Visibility.Visible }) return "with a battery the Battery group is hidden";
+                return null;
+            }
+            finally
+            {
+                (_set.PowerPeek, _set.LowBattery) = saved;
+                _batteryRule.Restart();
+            }
+    }
+
+    static FrameworkElement? Find(FrameworkElement root, string id)
+    {
+        if (AutomationProperties.GetAutomationId(root) == id) return root;
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<FrameworkElement>())
+            if (Find(child, id) is { } hit) return hit;
+        return null;
+    }
+}

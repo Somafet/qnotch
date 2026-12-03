@@ -10,7 +10,7 @@ internal sealed record ClockTick(string Text);
 /// Samples system stats on the thread pool (1 s at Cadence.Fast, 5 s at Cadence.Slow) and posts results through the EventBus.
 /// The state is updated with set-if-changed properties, so unchanged text never invalidates a visual.
 /// </summary>
-public sealed class StatsModule : INotchModule, ICadenceAware
+public sealed partial class StatsModule : INotchModule, ICadenceAware
 {
     ModuleContext _ctx = null!;
     SystemSampler? _sampler;
@@ -35,6 +35,7 @@ public sealed class StatsModule : INotchModule, ICadenceAware
         ctx.Segments.Register(new SegmentDescriptor("stats.game.battery", SegmentSlot.GameBar, 60, () => StatsSegments.GameBattery(_st), L.T("stats.battery"), L.T("stats.only-on-devices-with-a-battery")));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.clock", SegmentSlot.GameBar, 70, () => StatsSegments.GameClock(_st), L.T("stats.clock")));
         ctx.Bus.Subscribe<StatsSample>(Apply);
+        InitBatteryPeeks();
         ctx.Bus.Subscribe<ClockTick>(t => _st.Clock = t.Text);
 
         // Timers are created idle and armed after assignment: a callback must never see a null field.
@@ -47,10 +48,13 @@ public sealed class StatsModule : INotchModule, ICadenceAware
         ctx.Shell.AddHwndHook(OnHwndMessage);
     }
 
-    const int WM_TIMECHANGE = 0x1E, WM_POWERBROADCAST = 0x218, PBT_APMRESUMEAUTOMATIC = 0x12;
+    const int WM_TIMECHANGE = 0x1E, WM_POWERBROADCAST = 0x218, PBT_APMRESUMEAUTOMATIC = 0x12, PBT_APMPOWERSTATUSCHANGE = 0x0A;
 
     nint OnHwndMessage(nint hwnd, int msg, nint w, nint l, ref bool handled)
     {
+        // A cable change samples at once, so its peek does not wait for the next sample. After waking, the next reading is a new starting point.
+        if (msg == WM_POWERBROADCAST && (int)w == PBT_APMPOWERSTATUSCHANGE) _sampleTimer.Change(0, Timeout.Infinite);
+        if (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC) _batteryRule.Restart();
         if (msg == WM_TIMECHANGE || (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC))
         {
             _clockTimer.Change(0, Timeout.Infinite);
@@ -120,6 +124,7 @@ public sealed class StatsModule : INotchModule, ICadenceAware
         st.BatteryText = s.BatteryPercent is { } b ? $"{b}%" : "";
         st.BatteryGlyph = !s.HasBattery ? "" : s.Charging ? Glyphs.BatteryCharging
             : s.BatteryPercent is { } p ? (p >= 95 ? Glyphs.Battery : ((char)(0xE850 + p / 10)).ToString()) : Glyphs.Battery;
+        if (!_ctx.Settings.ReadOnly) FeedBattery(new BatteryReading(s.HasBattery, s.BatteryPercent, s.External, s.Charging));
     }
 
     static string Rate(double? bps) => bps switch

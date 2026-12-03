@@ -8,7 +8,7 @@ A notch for Windows 11. A slim pill at the top of your screen shows what is play
 
 ## What it does
 
-- **System stats:** CPU, GPU, RAM, network and battery.
+- **System stats:** CPU, GPU, RAM, network and battery. On a laptop the pill shows the battery for a moment when you plug in or unplug, and warns at 20% and 10% ([Battery peeks](../../spec/battery-peeks.md)).
 - **Now playing:** track, artwork and controls for anything that plays media.
 - **Clipboard history:** text, code, links and images you copied, with pins.
 - **Weather:** the [yr.no](https://www.yr.no/en) forecast for a place you pick: now and the next days on a Home card, and the temperature in the pill and the game bar.
