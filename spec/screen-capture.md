@@ -1,0 +1,73 @@
+# Hide from screen sharing
+
+Status: Windows implements it. macOS follows after its [prototype](#macos-prototype-first).
+
+The `{surface}` and its panel show agents, clipboard entries, notifications and file names. Someone who shares their screen in a call, records it, or takes a screenshot may not want those in the picture. This setting leaves QNotch's windows out of screen sharing, recordings and screenshots. The user still sees QNotch on their own display as usual.
+
+The idea comes from boring.notch's "Hide from screen recording" option. QNotch applies it to every window the notch shows, on every display.
+
+## Setting
+
+On Windows the row is on the General page, after **Start with Windows**. On macOS it is in its own group on General, after the group with **Open at login**.
+
+| Row | Control | Shown | Description |
+| --- | --- | --- | --- |
+| Hide from screen sharing | Switch, default off; identifier `hide-from-capture` | Always | "Leaves the `{surface}` and its panel out of screen sharing, recordings and screenshots." |
+
+- The change applies at once, to windows already on screen and to windows that open later. No restart.
+- Storage: Windows saves `HideFromCapture` in `general.json`; macOS saves `hideFromCapture` in its general settings. It travels in setup codes with the other General settings, under the Windows name `HideFromCapture` on both platforms.
+- Analytics: `settings`/`change` with target `hide_from_capture`; `enabled` carries the new value.
+
+## What it covers
+
+Covered, on every display:
+
+- The `{surface}`, its peek and glance strip, and the panel.
+- [All displays](all-displays.md) satellites.
+- The game bar or game wings.
+- The drop screen.
+- The colour picker's magnifier.
+- Menus, tooltips and pop-ups opened from any of these, where the platform lets an app set it on them. The [platform notes](#platform-notes) list the gaps.
+
+Not covered: the Settings window, the welcome tour, alerts and file dialogs, and anything the OS draws itself (the tray icon and its menu, the menu-bar item, system notifications). The user opens those on purpose, and a screenshot of Settings is how most bug reports start.
+
+The setting does not change how QNotch looks or behaves. It does not hide QNotch from the user. It only changes what other apps receive when they capture the screen: the area where a covered window is shows what is behind it. One effect inside QNotch: the colour picker reads the screen the same way, so with the setting on, a colour picked over the `{surface}` or the panel is the colour behind it.
+
+QNotch's own diagnostics (`--snapshot`, `--smoke-test`) render their views themselves and are not affected. Recording the README GIFs with a screen recorder needs the setting off.
+
+## Platform notes
+
+| | Windows | macOS |
+| --- | --- | --- |
+| API | `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`; off is `WDA_NONE`. Needs Windows 10 version 2004, QNotch's minimum. | `NSWindow.sharingType = .none`; off restores the default, `.readOnly`. |
+| Honored by | Every capture that goes through the desktop compositor: Windows.Graphics.Capture, desktop duplication, screen `BitBlt`, Print Screen, Snipping Tool, and the call and recording apps built on them. | Unknown on current macOS. See below. |
+| Menus and tooltips | Set on each pop-up window (context menus, tooltips, drop-downs) as it shows, so a capture can catch a pop-up's first frame. Covered windows get it before they first show. | `NSMenu` windows belong to the system and cannot be set. |
+
+### macOS prototype first
+
+There are reports that ScreenCaptureKit, which the system screenshot tools and most call apps use from macOS 15, ignores `sharingType`. Before building the row, the Mac work checks it on real hardware, with the setting forced on:
+
+1. Cmd-Shift-3 and Cmd-Shift-5 screenshots.
+2. A Cmd-Shift-5 screen recording.
+3. A browser's screen share (`getDisplayMedia` in Safari or Chrome).
+4. QuickTime screen recording, and Zoom or Teams when available.
+
+Record the macOS version and each result in this file. Then:
+
+- **All four leave QNotch out:** macOS shows the row with the shared text.
+- **Some do:** macOS shows the row, and its description adds one sentence that names what still captures QNotch. Put that sentence in this file as a deliberate difference.
+- **None do:** macOS does not show the row. List it under [Deliberate platform differences](ui-conventions.md#deliberate-platform-differences) as a capability.
+
+## Checks
+
+- Smoke check `hide-from-capture` ([Diagnostics](diagnostics.md#smoke-checks)). With the setting on, every covered window that exists reports itself excluded (Windows: `GetWindowDisplayAffinity` gives `WDA_EXCLUDEFROMCAPTURE`; macOS: `sharingType == .none`), and so does a covered window opened afterwards. The Settings window does not. Turned off, every covered window reports the default again. A platform that does not offer the setting reports `skip: not offered`.
+- The snapshot includes the row in `settings-general.png`.
+
+## Wording
+
+| Id | English |
+| --- | --- |
+| `settings.general.hide-from-screen-sharing` | Hide from screen sharing |
+| `settings.general.hide-from-screen-sharing.hint` | Leaves the `{surface}` and its panel out of screen sharing, recordings and screenshots. |
+
+The label is shared text. The hint names the surface, so it is platform text: Windows says "pill", macOS says "notch". Each lives in its platform's catalog under the same id, in English and Italian. The macOS hint is added with the macOS code, so the catalogs never hold a string no code uses.

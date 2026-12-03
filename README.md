@@ -86,7 +86,10 @@ The free downloads are not code-signed yet, so Windows may say "Windows protecte
 
 Apple silicon (M1 or newer), macOS 13 or newer. There is no Intel build.
 
-[Download the disk image](https://qnot.ch/mac/). It is signed with a Developer ID, notarized by Apple, and has built-in updates. [Mac guide](docs/macos/README.md).
+- **Free download:** [the disk image](https://qnot.ch/mac/). It is signed with a Developer ID, notarized by Apple, and has built-in updates.
+- **Homebrew:** `brew install --cask somafet/tap/qnotch`.
+
+[Mac guide](docs/macos/README.md).
 
 ## Privacy
 

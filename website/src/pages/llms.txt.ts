@@ -6,7 +6,7 @@ import { GH, DL, STORE, releases } from '../lib/releases';
 import { guides, guideUrl } from '../lib/guides';
 
 export const GET: APIRoute = async ({ site }) => {
-  const { mac, winget, scoop, chocolatey } = await releases();
+  const { mac, winget, scoop, chocolatey, homebrew } = await releases();
   const page = (path: string) => new URL(path, site).href;
   const install = [
     `- Microsoft Store: [QNotch](${STORE}), a paid copy of the same app that the Store installs and updates. Buying it funds development.`,
@@ -14,6 +14,10 @@ export const GET: APIRoute = async ({ site }) => {
     ...(winget ? ['- winget: `winget install Somafet.QNotch`'] : []),
     ...(scoop ? ['- Scoop: `scoop bucket add qnotch https://github.com/Somafet/scoop-bucket`, then `scoop install qnotch/qnotch`'] : []),
     ...(chocolatey ? ['- Chocolatey: `choco install qnotch` from an administrator terminal'] : []),
+  ];
+  const macInstall = [
+    `- [QNotch-macos-arm64.dmg](${mac.url}) (${mac.mb} MB). Updates arrive through Sparkle.`,
+    ...(homebrew ? ['- Homebrew: `brew install --cask somafet/tap/qnotch`'] : []),
   ];
 
   const guideLines = guides.map(g => `- [${g.title}](${page(guideUrl(g.slug))}): ${g.description}`).join('\n');
@@ -51,7 +55,7 @@ ${install.join('\n')}
 
 Apple silicon (M1 or newer), macOS 13 Ventura or newer. There is no Intel build.
 
-- [QNotch-macos-arm64.dmg](${mac.url}) (${mac.mb} MB). Updates arrive through Sparkle.
+${macInstall.join('\n')}
 
 ## Source and docs
 

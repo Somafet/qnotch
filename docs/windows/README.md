@@ -89,6 +89,8 @@ Settings, notes and logs live in `%APPDATA%\QNotch\`. Tokens (GitHub, notificati
 
 Settings, General, Share your setup copies your look, features, card layout, hotkeys and Game mode as one line of text, to paste on another PC. The code leaves out your name and picture, monitor, the Game mode app lists, history, app paths and tokens. Before a code is applied you see what it changes, including any feature it turns back on.
 
+Settings, General, **Hide from screen sharing** leaves the pill, the panel and the menus and tooltips opened from them out of screen sharing, recordings and screenshots, so a call or a recording doesn't show your agents, clipboard or notifications. You still see QNotch on your own display. Settings and the welcome tour stay visible to captures. It is off by default; see [Hide from screen sharing](../../spec/screen-capture.md).
+
 QNotch only goes online for these features, all visible in Settings:
 
 - **GitHub:** your contribution graph, once you sign in or add a token. **Sign in with GitHub** (in the welcome tour and Settings, GitHub) uses GitHub's device flow: it asks `github.com/login/device/code` for a code, opens GitHub in your browser where you approve QNotch, and polls `github.com/login/oauth/access_token` until you do. Only then, and only the `read:user` scope; the token goes to Windows Credential Manager. Paste a classic token with `repo` instead if you want private activity counted.

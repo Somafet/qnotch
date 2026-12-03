@@ -170,7 +170,7 @@ The `macos` CI job uses an Apple silicon `macos-14` runner to build the real tar
 
 The Mac update channel is `QNotchMacCore/UpdateChannel.swift`: the Sparkle appcast of `macos-vX.Y.Z` releases on the `macos-appcast` branch, never GitHub's global `/releases/latest`. See [Mac updates](../releases.md#mac-updates-sparkle) for how releases reach it.
 
-Mac releases are signed with Developer ID under the hardened runtime, notarized, stapled, and published as `QNotch-macos-arm64.dmg` by the `macos-v*` tag workflow; see [Releases](../releases.md#mac-channel) for the workflow, its credentials, and a local signed build. Windows tags, updater endpoint, filenames, ZIP layout, and publish profiles remain unchanged.
+Mac releases are signed with Developer ID under the hardened runtime, notarized, stapled, and published as `QNotch-macos-arm64.dmg` by the `macos-v*` tag workflow; see [Releases](../releases.md#mac-channel) for the workflow, its credentials, and a local signed build. Stable releases also update the Homebrew cask (`brew install --cask somafet/tap/qnotch`); see [Homebrew](../releases.md#homebrew). Windows tags, updater endpoint, filenames, ZIP layout, and publish profiles remain unchanged.
 
 Before the first public download, verify installation of the published disk image on a clean Mac and on macOS 13.
 

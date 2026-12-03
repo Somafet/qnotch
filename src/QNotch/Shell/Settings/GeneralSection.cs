@@ -114,6 +114,10 @@ public static class GeneralSection
 
         page.Children.Add(UiKit.Row(L.T("settings.general.keep-panel-open"), L.T("settings.general.keep-panel-open.hint"), BoundToggle(gs, nameof(GeneralSettings.Pinned))));
         page.Children.Add(UiKit.Row(L.T("settings.general.start-with-windows"), L.T("settings.general.start-with-windows.hint"), BoundToggle(gs, nameof(GeneralSettings.StartWithWindows))));
+        // spec/screen-capture.md: the pill, the panel and what opens from them stay out of screen sharing, recordings and screenshots.
+        var capture = BoundToggle(gs, nameof(GeneralSettings.HideFromCapture));
+        System.Windows.Automation.AutomationProperties.SetAutomationId(capture, "hide-from-capture");
+        page.Children.Add(UiKit.Row(L.T("settings.general.hide-from-screen-sharing"), L.T("settings.general.hide-from-screen-sharing.hint"), capture));
         Share(page, store, share, restart);
         var usage = BoundToggle(gs, nameof(GeneralSettings.ShareUsageData));
         usage.IsEnabled = Analytics.EnvironmentAllows;
@@ -189,7 +193,7 @@ public static class GeneralSection
     static CheckBox BoundToggle(GeneralSettings gs, string prop)
     {
         var t = UiKit.Toggle();
-        t.Click += (_, _) => { Analytics.Track("settings", "change", target: prop switch { nameof(GeneralSettings.Pinned) => "pinned", nameof(GeneralSettings.StartWithWindows) => "login", _ => "telemetry" }, enabled: t.IsChecked); };
+        t.Click += (_, _) => { Analytics.Track("settings", "change", target: prop switch { nameof(GeneralSettings.Pinned) => "pinned", nameof(GeneralSettings.StartWithWindows) => "login", nameof(GeneralSettings.HideFromCapture) => "hide_from_capture", _ => "telemetry" }, enabled: t.IsChecked); };
         t.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(prop) { Source = gs, Mode = BindingMode.TwoWay });
         return t;
     }

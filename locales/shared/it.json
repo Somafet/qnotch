@@ -331,6 +331,7 @@
     "settings.general.click": "Clic",
     "settings.general.close-delay": "Ritardo di chiusura",
     "settings.general.copy-code": "Copia codice",
+    "settings.general.hide-from-screen-sharing": "Nascondi dalla condivisione dello schermo",
     "settings.general.hover": "Passaggio",
     "settings.general.hover-delay": "Ritardo di apertura",
     "settings.general.keep-panel-open": "Tieni aperto il pannello",

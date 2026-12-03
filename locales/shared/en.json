@@ -330,6 +330,7 @@
     "settings.general.click": "Click",
     "settings.general.close-delay": "Close delay",
     "settings.general.copy-code": "Copy code",
+    "settings.general.hide-from-screen-sharing": "Hide from screen sharing",
     "settings.general.hover": "Hover",
     "settings.general.hover-delay": "Hover delay",
     "settings.general.keep-panel-open": "Keep panel open",
