@@ -4,7 +4,8 @@ import QNotchMacCore
 /// battery-peeks (spec/battery-peeks.md, Checks): on the stand-in battery, the starting reading
 /// shows nothing; plugging in while charging shows "Charging" and becoming full nothing new;
 /// unplugging shows "On battery"; 21% nothing, 20% "Battery low", 15% nothing, 10% "Battery low";
-/// with a switch off its peek is gone; without a battery the Battery settings group is hidden.
+/// a plug-in that never charges shows "Plugged in" after the follow-up read; with a switch off its
+/// peek is gone; without a battery the Battery settings group is hidden.
 enum BatteryPeeksSmoke {
     static func check(_ run: SnapshotRun) throws {
         let shell = run.shell
@@ -68,6 +69,14 @@ enum BatteryPeeksSmoke {
         try step("20% with the switch off", 20, external: false, nil)
         // Plugging in still works with only the warning off.
         try step("Plugging in again", 20, external: true, charging: true, (L.t("stats.charging"), "20%", .systemGreen))
+        // A plug-in below 95% without charging waits one reading; when charging never starts (a charge
+        // limit), the follow-up read 1.5 s later still shows Plugged in.
+        try step("Unplugging before a held charge", 20, external: false, (L.t("stats.on-battery"), "20%", Palette.textPrimary))
+        try step("Plugging in without charging", 20, external: true, charging: false, nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(StatsModule.pendingFollowUp + 0.4))
+        guard shell.peekShown, let held = shell.peekLine, held.leading == L.t("stats.plugged-in"), held.trailing == "20%", held.tint == Palette.textPrimary else {
+            throw NativeSmokeTest.Failure("battery-peeks", "The follow-up read did not show Plugged in: \(shell.peekLine.map { "\($0.leading) \($0.trailing)" } ?? "no peek")")
+        }
         // 6. Without a battery the group is hidden.
         battery.simulate(nil)
         let without = settingsIDs()

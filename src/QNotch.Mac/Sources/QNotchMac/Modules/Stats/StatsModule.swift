@@ -20,6 +20,10 @@ final class StatsModule: NotchModule {
     private var asleep = false
     private var wokeAt: TimeInterval?
     static let wakeSettle: TimeInterval = 10
+    /// A deferred plug-in reads again after this long: when charging never starts (a charge limit,
+    /// Optimized Battery Charging) no further notification may come for minutes.
+    static let pendingFollowUp: TimeInterval = 1.5
+    private var followUp: Timer?
     private(set) var sample: StatsSample?
     private var cardVisible = false
     private var wake: Timer?
@@ -75,6 +79,7 @@ final class StatsModule: NotchModule {
             workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.asleep = true
                 self?.peeks.reset()
+                self?.cancelFollowUp()
             },
             workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
                 guard let self else { return }
@@ -104,6 +109,7 @@ final class StatsModule: NotchModule {
         wake?.invalidate(); wake = nil
         clock?.invalidate(); clock = nil
         battery.stop()
+        cancelFollowUp()
         powerObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         powerObservers = []
     }
@@ -194,6 +200,7 @@ final class StatsModule: NotchModule {
 
     /// The next reading sets the starting point; the current one is it.
     private func batteryBaseline(refresh: Bool = true) {
+        cancelFollowUp()
         peeks.reset()
         if refresh { battery.refresh() }
         _ = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery)
@@ -204,9 +211,35 @@ final class StatsModule: NotchModule {
         if asleep || wokeAt.map({ ProcessInfo.processInfo.systemUptime - $0 < Self.wakeSettle }) == true {
             return batteryBaseline(refresh: false)
         }
-        guard let peek = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery) else { return }
+        observeBattery()
+    }
+
+    /// Feeds the current reading to the tracker and shows its peek; a deferred plug-in reads again soon.
+    private func observeBattery() {
+        cancelFollowUp()
+        let peek = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery)
+        if peeks.pending {
+            // One shot, gone once it fires or the tracker resets.
+            let timer = Timer(timeInterval: Self.pendingFollowUp, repeats: false) { [weak self] _ in
+                guard let self else { return }
+                self.followUp = nil
+                guard self.peeks.pending else { return }
+                // A changed reading arrives through `changed`; an unchanged one is fed here.
+                self.battery.refresh()
+                if self.peeks.pending, self.settings.watchesPeeks, !self.asleep { self.observeBattery() }
+            }
+            timer.tolerance = 0.2
+            RunLoop.main.add(timer, forMode: .common)
+            followUp = timer
+        }
+        guard let peek else { return }
         let content = Self.peekContent(peek)
         context.shell?.peek(symbol: content.symbol, tint: content.tint, leading: content.leading, trailing: content.trailing, seconds: Self.peekSeconds)
+    }
+
+    private func cancelFollowUp() {
+        followUp?.invalidate()
+        followUp = nil
     }
 
     /// The shell's usual peek length (Windows Peek's default of 4 seconds).
