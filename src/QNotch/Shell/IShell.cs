@@ -1,4 +1,5 @@
 using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace QNotch.Shell;
 
@@ -30,6 +31,14 @@ public interface IShell
     /// user should notice whatever app is in front. A newer peek replaces the shown one; disposing the handle ends it early. Shows
     /// nothing while the panel is open. Returns null in game mode, where the caller should stay quiet too (no sound).</summary>
     IDisposable? Peek(string glyph, string text, string brushKey, int ms = 4000);
+    /// <summary>A peek with a drawn icon or a battery ring (<see cref="PeekContent"/>); otherwise like the text peek. Calling it again while
+    /// the same caller's peek shows replaces it in place, and a ring then moves from its old level to the new one.</summary>
+    IDisposable? Peek(PeekContent content, int ms = 4000);
+
+    /// <summary>Game mode: the game bar replaces the pill while a fullscreen app is in front, and the event fires on entry (true) and exit
+    /// (false). Only for work a game should never pay for, such as a radio scan; refresh rates still follow <c>SetCadence</c>.</summary>
+    bool InGameMode { get; }
+    event Action<bool>? GameModeChanged;
 
     /// <summary>The panel is pinned open (Settings, General).</summary>
     bool IsPinned { get; }
@@ -45,3 +54,13 @@ public interface IShell
     /// <summary>Files dropped anywhere on the panel that no element handled. Absolute paths. While nobody subscribes, the panel refuses file drops.</summary>
     event Action<string[]>? FilesDropped;
 }
+
+/// <summary>
+/// What a peek shows: a glyph (or <paramref name="Icon"/>, a line icon drawn on a 16 px grid) in <paramref name="BrushKey"/>, the text, and
+/// an optional <paramref name="Gauge"/>: a battery ring after the text, in place of trailing text, with no separator before it.
+/// </summary>
+public sealed record PeekContent(string Glyph, string Text, string BrushKey, PeekGauge? Gauge = null, Geometry? Icon = null);
+
+/// <summary>A peek's ring: a level from 0 to 100, whether it charges (the arc is then the success colour, with a bolt before the ring),
+/// and the ring's accessible name ("Battery 80%").</summary>
+public sealed record PeekGauge(int Level, bool Charging, string Name);

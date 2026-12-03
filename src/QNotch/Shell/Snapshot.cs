@@ -86,8 +86,9 @@ internal static partial class Snapshot
         await Task.Delay(1800); // first stats sample, idle prebuild, AI app scan
 
         // The collapsed pill: idle, then each module state on top of idle (pill-running, pill-capture, ...).
-        var states = scene.Demos.Items.Select(d => d.State).Where(s => s != "idle").Distinct().ToList();
-        if (states.Select(s => "pill-" + s).Concat(["pill", "pill-peek"]).Any(Wants))
+        var states = scene.Demos.Items.Where(d => d.View is null).Select(d => d.State).Where(s => s != "idle").Distinct().ToList();
+        var views = scene.Demos.Items.Where(d => d.View is not null).ToList();
+        if (states.Select(s => "pill-" + s).Concat(views.Select(d => d.View!)).Concat(["pill", "pill-peek"]).Any(Wants))
         {
             var idle = Demo(scene.Demos, "idle");
             try
@@ -109,6 +110,14 @@ internal static partial class Snapshot
                         var undo = Demo(scene.Demos, state);
                         try { await Task.Delay(400); Notch(p, 84); }
                         finally { undo(); }
+                    });
+                // A module's own pill views (peek-headphones): same surface, the module's name. Long enough for a peek's ring to finish its sweep.
+                foreach (var d in views)
+                    await View(d.View!, async p =>
+                    {
+                        var undo = d.Show();
+                        try { await Task.Delay(700); Notch(p, 84); }
+                        finally { undo(); await Task.Delay(400); }
                     });
             }
             finally { idle(); }

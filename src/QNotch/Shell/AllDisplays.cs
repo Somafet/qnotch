@@ -244,7 +244,7 @@ internal sealed class AllDisplays
         if (_gs.NotchPosition == NotchPositionMode.PerApp) s.Glide(spot);
     }
 
-    public void ShowPeek(string glyph, string? text, string brushKey) { foreach (var s in _satellites.Values) s.ShowPeek(glyph, text, brushKey); }
+    public void ShowPeek(PeekContent? content) { foreach (var s in _satellites.Values) s.ShowPeek(content); }
 
     public void SyncSegments() { foreach (var s in _satellites.Values) s.Sync(); }
 

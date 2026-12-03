@@ -21,7 +21,7 @@ namespace QNotch.Shell.Diagnostics;
 
 /// <summary>What the debug channel drives: the running shell's parts. <paramref name="Running"/> is live (late modules join after the first frame).</summary>
 internal sealed record DebugHost(NotchWindow Window, ShellController Shell, Shortcuts Shortcuts, Registry<TabDescriptor> Tabs,
-    Registry<SettingsSectionDescriptor> Sections, IReadOnlySet<string> BootDisabled, IReadOnlySet<string> Running, Action ShowTour, Action Quit);
+    Registry<SettingsSectionDescriptor> Sections, Registry<DebugCommand> ModuleCommands, IReadOnlySet<string> BootDisabled, IReadOnlySet<string> Running, Action ShowTour, Action Quit);
 
 /// <summary>
 /// The debug channel's commands (spec/diagnostics.md, Debug channel table). UI thread only. Each answers once the UI has settled: the dispatcher
@@ -81,6 +81,7 @@ internal sealed class DebugCommands : IDisposable
             }
             case "quit": return (new JsonObject(), () => Dispatcher.BeginInvoke(_h.Quit));
         }
+        if (_h.ModuleCommands.Find(cmd) is { } module) return (await RunModule(module, args), null);
         Action act = cmd switch
         {
             "open" => () => Open(a.Str("tab")),
@@ -104,6 +105,21 @@ internal sealed class DebugCommands : IDisposable
         Changed();
         await Settle();
         return (new JsonObject(), null);
+    }
+
+    /// <summary>A module's own command (<see cref="DebugCommand"/>): string arguments in, a JSON object out.</summary>
+    async Task<JsonNode> RunModule(DebugCommand command, JsonElement args)
+    {
+        var input = new Dictionary<string, string>();
+        if (args.ValueKind == JsonValueKind.Object)
+            foreach (var p in args.EnumerateObject()) if (new Args(args).Str(p.Name) is { } v) input[p.Name] = v;
+        JsonObject output;
+        Changed();
+        try { output = command.Run(input); }
+        catch (ArgumentException ex) { throw new DebugException(ex.Message); }
+        Changed();
+        await Settle();
+        return output;
     }
 
     async Task Settle()

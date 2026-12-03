@@ -32,6 +32,10 @@ The All displays choice is defined in [All displays](all-displays.md#settings-di
 
 Windows only. The Notch position row is defined in [Notch position](notch-position.md#settings-notch-position-windows).
 
+## General: hide from screen sharing
+
+The Hide from screen sharing row is defined in [Hide from screen sharing](screen-capture.md#setting). Windows has it; macOS decides after its prototype.
+
 ## Known gaps
 
 These are places where the current apps don't follow this file yet. Fix them the next time you change the row.

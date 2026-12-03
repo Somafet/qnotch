@@ -147,3 +147,45 @@ jobs:
           LENGTH: ${{ needs.release.outputs.length }}
           BUILD: ${{ github.run_number }}
         run: bash scripts/macos/publish-appcast.sh "$GITHUB_REF_NAME" "$BUILD" "$SIGNATURE" "$LENGTH"
+
+  # Points the Homebrew cask at the published disk image. Stable tags only, and separate from release so a failed
+  # push can be rerun on its own. Skips with a warning until HOMEBREW_TAP_DEPLOY_KEY is set; see docs/releases.md.
+  homebrew:
+    needs: release
+    if: github.repository == 'Somafet/qnotch' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Write the Homebrew cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/macos/homebrew-cask.mjs --tag "$GITHUB_REF_NAME" --out dist/homebrew
+
+      - name: Update the Homebrew tap
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_DEPLOY_KEY" ]; then echo '::warning::HOMEBREW_TAP_DEPLOY_KEY is not set; skipped the Homebrew tap.'; exit 0; fi
+          set -euo pipefail
+          key="$RUNNER_TEMP/homebrew-tap-key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > "$key")
+          # GitHub's published host key (api.github.com/meta), so the push cannot go to anyone else.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          tap="$RUNNER_TEMP/homebrew-tap"
+          git clone --depth 1 git@github.com:Somafet/homebrew-tap.git "$tap"
+          mkdir -p "$tap/Casks"
+          cp dist/homebrew/Casks/qnotch.rb "$tap/Casks/qnotch.rb"
+          git -C "$tap" add Casks/qnotch.rb
+          if git -C "$tap" diff --cached --quiet; then echo 'The tap already has this version.'; exit 0; fi
+          git -C "$tap" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "qnotch: Update to $GITHUB_REF_NAME"
+          git -C "$tap" push

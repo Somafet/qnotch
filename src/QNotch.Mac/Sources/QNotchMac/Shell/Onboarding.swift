@@ -786,7 +786,14 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         toggle.setAccessibilityHelp(info.detail)
         toggle.identifier = NSUserInterfaceItemIdentifier("feature-" + info.id)
         featureSwitches[info.id] = toggle
-        let text = column([title, detail], spacing: 2)
+        var lines: [NSView] = [title, detail]
+        if let note = info.tourNote {
+            let noteLine = label(note, size: 10, color: Palette.textTertiary)
+            noteLine.preferredMaxLayoutWidth = 128
+            lines.append(noteLine)
+            toggle.setAccessibilityHelp(info.detail + " " + note)
+        }
+        let text = column(lines, spacing: 2)
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         let chip = iconTile(info.symbol, tint: info.tint, size: 24)
         let content = row([chip, text, spacer(), toggle], spacing: 8)
@@ -816,12 +823,16 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         shell.updateGeneral { $0.setEnabled(id, enabled) }
         refreshFeatures()
         setTileLook(id, on: enabled, delay: 0, animated: true)
+        // A feature that needs an OS permission asks now, over the tour (Headphones on the Mac).
+        if enabled { ModuleList.all.first { $0.id == id }?.turnedOn?() }
     }
 
     /// Turn all off/on ripples down the group, 30 ms per tile.
     private func toggleGroup(_ group: Onboarding.Group) {
         let on = !Onboarding.allEnabled(group, in: shell.general)
+        let wereOff = group.modules.filter { !shell.general.isEnabled($0) }
         shell.updateGeneral { Onboarding.setGroup(group, enabled: on, in: &$0) }
+        if on { for id in wereOff { ModuleList.all.first { $0.id == id }?.turnedOn?() } }
         refreshFeatures()
         for (offset, id) in group.modules.enumerated() { setTileLook(id, on: on, delay: 0.03 * Double(offset), animated: true) }
     }

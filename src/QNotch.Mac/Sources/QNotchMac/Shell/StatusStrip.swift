@@ -7,6 +7,8 @@ struct PeekLine {
     let tint: NSColor
     let leading: String
     let trailing: String
+    /// In place of the trailing text: a battery ring (spec/headphones.md, Battery ring).
+    var gauge: PeekGauge? = nil
 }
 
 /// The status views of one collapsed notch: the segments' slots in their wings or in the floating
@@ -62,22 +64,30 @@ final class StatusStrip {
         }
     }
 
-    func buildPeek(_ peek: PeekLine) {
+    /// `gaugeFrom`: where a ring's arc starts (0 as the peek appears, the old level on an update, nil drawn).
+    func buildPeek(_ peek: PeekLine, gaugeFrom: Int? = nil) {
         peekLeft.removeFromSuperview(); peekRight.removeFromSuperview()
         let icon = symbol(peek.symbol, size: 12, weight: .semibold, color: peek.tint)
         let left = line(peek.leading, size: 12, weight: .semibold, color: peek.tint)
-        let right = line(peek.trailing, size: 12, weight: .medium, color: Palette.textPrimary)
         left.widthAnchor.constraint(lessThanOrEqualToConstant: 120).isActive = true
-        right.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
         peekLeft = row([icon, left], spacing: 5)
-        peekRight = row([right], spacing: 0)
+        if let gauge = peek.gauge {
+            var views: [NSView] = []
+            if gauge.charging { views.append(symbol("bolt.fill", size: 9, weight: .semibold, color: gauge.color)) }
+            views.append(BatteryRing(gauge, from: gaugeFrom))
+            peekRight = row(views, spacing: 2)
+        } else {
+            let right = line(peek.trailing, size: 12, weight: .medium, color: Palette.textPrimary)
+            right.widthAnchor.constraint(lessThanOrEqualToConstant: 170).isActive = true
+            peekRight = row([right], spacing: 0)
+        }
         for view in [peekLeft, peekRight] {
             view.wantsLayer = true
             view.identifier = NSUserInterfaceItemIdentifier(view === peekLeft ? "notch-left-wing" : "notch-right-wing")
         }
         peekLeft.setAccessibilityElement(true)
         peekLeft.setAccessibilityRole(.staticText)
-        peekLeft.setAccessibilityLabel("\(peek.leading): \(peek.trailing)")
+        peekLeft.setAccessibilityLabel("\(peek.leading): \(peek.gauge?.accessibilityLabel ?? peek.trailing)")
     }
 
     /// The pressable segment at a point in window coordinates.
@@ -137,7 +147,7 @@ final class StatusStrip {
         }
         if layout?.integratesTopBand == true {
             // Symmetric wings; rounded so a one-character change does not resize the notch.
-            return min(peeking ? 180 : 170, ceil((max(left, right) + 24) / 8) * 8)
+            return min(peeking ? 200 : 170, ceil((max(left, right) + 24) / 8) * 8)
         }
         return min(300, left + right + (left > 0 && right > 0 ? 8 : 0))
     }

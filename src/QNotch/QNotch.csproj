@@ -48,6 +48,8 @@
     <EmbeddedResource Include="analytics-config.json" />
     <EmbeddedResource Include="../../locales/shared/*.json" LogicalName="QNotch.Locales.shared.%(Filename).json" Link="Locales/shared/%(Filename).json" />
     <EmbeddedResource Include="../../locales/windows/*.json" LogicalName="QNotch.Locales.windows.%(Filename).json" Link="Locales/windows/%(Filename).json" />
+    <!-- The shared AirPods broadcast fixtures, for the Headphones module's debug command and smoke check. -->
+    <EmbeddedResource Include="../../tests/fixtures/headphones/proximity-pairing.json" LogicalName="QNotch.Fixtures.headphones.json" Link="Modules/Headphones/proximity-pairing.json" />
     <Resource Include="Modules/Weather/Icons/*.png" />
     <InternalsVisibleTo Include="QNotch.UpdateTests" />
     <InternalsVisibleTo Include="QNotch.PhoneShareTests" />

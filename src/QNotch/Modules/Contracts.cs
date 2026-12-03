@@ -147,9 +147,21 @@ public sealed record QuickActionDescriptor(string Id, int Order, Func<FrameworkE
 /// <summary>
 /// A collapsed pill state a module shows with demo data in a snapshot run (spec/diagnostics.md, <c>pill-&lt;State&gt;.png</c>). State <c>idle</c>
 /// hides what the module adds to the resting pill; any other (<c>running</c>, <c>capture</c>, <c>waiting</c>, <c>agent</c>) shows it. Show
-/// applies the state and returns the action that undoes it. Register only when <c>Settings.ReadOnly</c>.
+/// applies the state and returns the action that undoes it. Register only when <c>Settings.ReadOnly</c>. With <paramref name="View"/> set the
+/// snapshot renders the collapsed pill in this state as <c>&lt;View&gt;.png</c> instead (<c>peek-headphones</c>): a module's own view of the
+/// pill that is not one of the contract's pill states.
 /// </summary>
-public sealed record DemoState(string Id, string State, int Order, Func<Action> Show) : IRegistryItem;
+public sealed record DemoState(string Id, string State, int Order, Func<Action> Show, string? View = null) : IRegistryItem;
+
+/// <summary>
+/// A module's own debug channel command (<c>QNotch.exe debug &lt;Id&gt; --name value</c>), registered only when <c>ModuleContext.Diagnostic</c>.
+/// Run gets the arguments as strings on the UI thread and returns the answer as a JSON object (empty for none); throw
+/// <see cref="ArgumentException"/> with a message for bad arguments. Ids never shadow the shell's own commands.
+/// </summary>
+public sealed record DebugCommand(string Id, Func<IReadOnlyDictionary<string, string>, System.Text.Json.Nodes.JsonObject> Run) : IRegistryItem
+{
+    public int Order => 0;
+}
 
 /// <summary>One search result. Run (UI thread) does the whole action when the user picks it, including SelectTab or ClosePanel.</summary>
 public sealed record SearchHit(string Title, string Subtitle, Action Run)
@@ -221,6 +233,8 @@ public sealed class ModuleContext
     public required Registry<SearchSource> Search { get; init; }
     /// <summary>Snapshot run only: pill states the snapshot shows one at a time, see <see cref="DemoState"/>.</summary>
     public Registry<DemoState> Demos { get; init; } = new();
+    /// <summary>Diagnostic runs only: module commands for the debug channel, see <see cref="DebugCommand"/>.</summary>
+    public Registry<DebugCommand> DebugCommands { get; init; } = new();
     public Registry<QuickActionDescriptor> QuickActions { get; init; } = new();
     /// <summary>Where files dragged onto the notch can go: the drop screen lists every source's targets. Register in <c>Initialize</c>.</summary>
     public Registry<DropSourceDescriptor> Drops { get; init; } = new();

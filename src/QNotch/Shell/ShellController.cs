@@ -74,6 +74,8 @@ public sealed class ShellController : IShell
     DropScreen? _drop;
     public bool IsTabVisible(string id) => _tabs.Find(id) is not null && Presentation.TabVisible(id);
     public event Action<ShellMode>? ModeChanged;
+    public event Action<bool>? GameModeChanged;
+    public bool InGameMode => _mode == ShellMode.GameBar;
     public event Action? EditModeChanged;
     public event Action<string>? TabChanged;
     public event Action? FileDragEntered;
@@ -211,11 +213,13 @@ public sealed class ShellController : IShell
     void SetMode(ShellMode m)
     {
         if (_mode == m) return;
+        var game = _mode == ShellMode.GameBar;
         _mode = m;
         if (m != ShellMode.Expanded) _shortcuts.InputCaptured = false;
         _peek?.Dispose(); // the panel or the game bar takes over the pill: a peek never comes back afterwards
         UpdateGlance();
         ModeChanged?.Invoke(m);
+        if (game != (m == ShellMode.GameBar)) GameModeChanged?.Invoke(!game);
         NotifyCadence();
     }
 
@@ -294,7 +298,9 @@ public sealed class ShellController : IShell
         return true;
     }
 
-    public IDisposable? Peek(string glyph, string text, string brushKey, int ms = 4000)
+    public IDisposable? Peek(string glyph, string text, string brushKey, int ms = 4000) => Peek(new PeekContent(glyph, text, brushKey), ms);
+
+    public IDisposable? Peek(PeekContent content, int ms = 4000)
     {
         if (_mode == ShellMode.GameBar) return null;
         if (_mode != ShellMode.Collapsed) return new PeekHandle(null);
@@ -305,7 +311,7 @@ public sealed class ShellController : IShell
             if (_peek != h) return;
             _peekTimer!.Stop();
             _peek = null;
-            ShowPeek("", null, "");
+            ShowPeek(null);
         });
         if (_peekTimer is null)
         {
@@ -314,15 +320,15 @@ public sealed class ShellController : IShell
         }
         _peekTimer.Stop();
         _peekTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(ms, 1000, 10000));
-        ShowPeek(glyph, text, brushKey);
+        ShowPeek(content);
         _peekTimer.Start();
         return h;
     }
 
-    void ShowPeek(string glyph, string? text, string brushKey)
+    void ShowPeek(PeekContent? content)
     {
-        _w.ShowPeek(glyph, text, brushKey);
-        Displays.ShowPeek(glyph, text, brushKey);
+        _w.ShowPeek(content);
+        Displays.ShowPeek(content);
     }
 
     PeekHandle? _peek;

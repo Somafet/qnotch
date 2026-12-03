@@ -8,7 +8,7 @@ A notch for Windows 11. A slim pill at the top of your screen shows what is play
 
 ## What it does
 
-- **System stats:** CPU, GPU, RAM, network and battery.
+- **System stats:** CPU, GPU, RAM, network and battery. On a laptop the pill shows the battery for a moment when you plug in or unplug, and warns at 20% and 10% ([Battery peeks](../../spec/battery-peeks.md)).
 - **Now playing:** track, artwork and controls for anything that plays media.
 - **Clipboard history:** text, code, links and images you copied, with pins.
 - **Weather:** the [yr.no](https://www.yr.no/en) forecast for a place you pick: now and the next days on a Home card, and the temperature in the pill and the game bar.
@@ -17,7 +17,7 @@ A notch for Windows 11. A slim pill at the top of your screen shows what is play
 - **Search** across clipboard, files, notes, notifications and settings.
 - **Agents:** every Claude Code and Codex session in the pill and the Agents tab (by the title Claude Code, the Codex app or T3 Code gives it): working, needs you or done, with the tokens each Claude Code session used today and what that would cost at API list prices, plus the dev servers and test runners it started (memory, CPU, ports) and any it left running after its session ended, each with a Stop button. Its Show button brings up the terminal or app it runs in, and in the Claude app or the Codex app opens that session. When one needs you or finishes, the pill widens for a moment with its name and plays a soft sound (never in Game mode or during a call). One click in Settings, Agents (or the welcome tour) connects Claude Code or Codex. Claude Code's hooks start `QNotch.exe` directly (its exec form, so Git Bash is not needed; a connection made by an older build is rewritten the next time QNotch starts). Adding the hooks is not enough: each row stays orange ("Hooks added") until the first event of that agent arrives, then says "Connected. Receiving events." Claude Code needs a new session, and Codex runs the hooks only once you trust them (`/hooks` in the CLI, or Settings, Hooks in the Codex app). Until then the Agents tab says "Waiting for the first event". That is saved per agent in `agents.json` and is not part of a setup code.
 - **AI apps:** launch them with Alt+1 to Alt+6 and see your Claude Code and Codex usage limits.
-- **Note, GitHub contribution graph, file tray, volume, timer, color picker** and your **scheduled tasks**.
+- **Note, GitHub contribution graph, file tray, volume, headphones battery, timer, color picker** and your **scheduled tasks**.
 - **Taildrop** (off by default; turn it on in Settings, Features): your devices on [Tailscale](https://tailscale.com) in the Taildrop tab and on a Home card. Drag files onto the notch and drop them on a device, or click a device to choose files, to send them, with progress and Cancel. Files waiting in the Tailscale inbox can be saved to Downloads. It talks to the local Tailscale service only while the panel is open or a transfer runs; without Tailscale installed, running or signed in, it says so.
 - **Drop screen:** drag files onto the notch and it opens on a screen listing every place they can go: the file tray and each Taildrop device. Drop them on the one you want.
 - **Make it yours:** the pencil in the header turns on Edit mode: drag the Home cards and the tabs into the order you like.
@@ -88,6 +88,8 @@ Agent alerts, the timer and (when you turn it on in Settings, Notifications) new
 Settings, notes and logs live in `%APPDATA%\QNotch\`. Tokens (GitHub, notifications) are kept in Windows Credential Manager, never in a file. Clipboard history stays in memory unless you choose to keep it.
 
 Settings, General, Share your setup copies your look, features, card layout, hotkeys and Game mode as one line of text, to paste on another PC. The code leaves out your name and picture, monitor, the Game mode app lists, history, app paths and tokens. Before a code is applied you see what it changes, including any feature it turns back on.
+
+Settings, General, **Hide from screen sharing** leaves the pill, the panel and the menus and tooltips opened from them out of screen sharing, recordings and screenshots, so a call or a recording doesn't show your agents, clipboard or notifications. You still see QNotch on your own display. Settings and the welcome tour stay visible to captures. It is off by default; see [Hide from screen sharing](../../spec/screen-capture.md).
 
 QNotch only goes online for these features, all visible in Settings:
 

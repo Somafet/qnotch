@@ -23,6 +23,18 @@ public static class UiKit
         return t;
     }
 
+    /// <summary>A line icon drawn on a 16 px grid (<see cref="Glyphs.Earbud"/>), in the Segoe Fluent style, at <paramref name="size"/>.</summary>
+    public static System.Windows.Shapes.Path LineIcon(Geometry? icon, double size = 16, string brushKey = "TextSecondaryBrush")
+    {
+        var p = new System.Windows.Shapes.Path
+        {
+            Data = icon, Width = 16, Height = 16, StrokeThickness = 1, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, LayoutTransform = new ScaleTransform(size / 16, size / 16),
+        };
+        p.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, brushKey);
+        return p;
+    }
+
     /// <summary>Section heading for a settings page.</summary>
     public static TextBlock Header(string text) => new() { Text = text, Style = Res<Style>("Title"), FontSize = 20, Margin = new Thickness(0, 0, 0, 16) };
 

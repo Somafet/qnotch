@@ -31,7 +31,7 @@ async function macDownload() {
   }
 }
 
-// winget, Scoop and Chocolatey show up only once they carry QNotch, so every command on the site works.
+// winget, Scoop, Chocolatey and Homebrew show up only once they carry QNotch, so every command on the site works.
 // If a source can't be reached, the channel stays hidden until the next build.
 async function liveOnGitHub(name: string, path: string) {
   try {
@@ -61,12 +61,13 @@ async function liveOnChocolatey() {
 
 let checked: ReturnType<typeof check> | undefined;
 async function check() {
-  const [mac, winget, scoop, chocolatey] = await Promise.all([
+  const [mac, winget, scoop, chocolatey, homebrew] = await Promise.all([
     macDownload(),
     liveOnGitHub('winget', 'microsoft/winget-pkgs/contents/manifests/s/Somafet/QNotch'),
     liveOnGitHub('Scoop', 'Somafet/scoop-bucket/contents/bucket/qnotch.json'),
     liveOnChocolatey(),
+    liveOnGitHub('Homebrew', 'Somafet/homebrew-tap/contents/Casks/qnotch.rb'),
   ]);
-  return { mac, winget, scoop, chocolatey };
+  return { mac, winget, scoop, chocolatey, homebrew };
 }
 export const releases = () => (checked ??= check());

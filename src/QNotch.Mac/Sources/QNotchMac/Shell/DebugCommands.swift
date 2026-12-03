@@ -139,6 +139,31 @@ final class DebugCommands {
             guard let mode = GameOverride(rawValue: raw) else { throw Failure("mode must be auto, on or off") }
             shell.gameMode.override = mode
             return Step()
+        case "headphones-event":
+            guard let headphones = shell.module(HeadphonesModule.self) else { throw Failure("Headphones is off; turn it on in Settings, Features") }
+            var counted: Bool?
+            if let fixture = try args.string("fixture") {
+                counted = try headphones.feed(fixture: fixture, rssi: Int(try args.number("rssi") ?? -50), sender: try args.string("address") ?? "debug")
+            } else if try args.bool("connected") {
+                let battery = try args.number("battery").map { Int($0) }
+                if let battery, !(0...100).contains(battery) { throw Failure("battery must be 0 to 100") }
+                var product: UInt16?
+                if let text = try args.string("product") {
+                    guard let value = UInt16(text.lowercased().hasPrefix("0x") ? String(text.dropFirst(2)) : text, radix: 16) else { throw Failure("product must be hex, like 0x2014") }
+                    product = value
+                }
+                headphones.simulateConnect(name: try args.required("name", for: command), battery: battery, product: product)
+            } else { throw Failure("headphones-event needs --fixture <case> or --connected --name <name>") }
+            return Step(result: { [unowned self] in
+                // The same answer on both platforms (spec/headphones.md, Diagnostics).
+                var result: [String: Any] = ["peek": NSNull()]
+                if let counted { result["counted"] = counted }
+                if self.shell.peekShown, let line = self.shell.peekLine {
+                    let gauge: Any = line.gauge.map { ["level": $0.level, "charging": $0.charging] as [String: Any] } ?? NSNull()
+                    result["peek"] = ["leading": line.leading, "trailing": line.trailing, "gauge": gauge] as [String: Any]
+                }
+                return result
+            })
         case "quit":
             return Step(settle: false, after: { NSApp.terminate(nil) })
         default:

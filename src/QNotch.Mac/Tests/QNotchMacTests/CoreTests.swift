@@ -1271,9 +1271,13 @@ final class OnboardingTests: XCTestCase {
         var settings = GeneralSettings()
         settings.setEnabled("clipboard", false)
         let glance = groups[0]
+        XCTAssertFalse(Onboarding.allEnabled(glance, in: settings), "Headphones starts off on the Mac")
+        Onboarding.setGroup(glance, enabled: true, in: &settings)
         XCTAssertTrue(Onboarding.allEnabled(glance, in: settings))
+        XCTAssertEqual(settings.enabledOptionalModules, ["headphones"])
         Onboarding.setGroup(glance, enabled: false, in: &settings)
         XCTAssertEqual(settings.disabledModules, (glance.modules + ["clipboard"]).sorted())
+        XCTAssertEqual(settings.enabledOptionalModules, [])
         XCTAssertFalse(Onboarding.allEnabled(glance, in: settings))
         Onboarding.setGroup(glance, enabled: true, in: &settings)
         XCTAssertEqual(settings.disabledModules, ["clipboard"], "Turn all on leaves other groups alone")

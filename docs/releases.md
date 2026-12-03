@@ -92,6 +92,16 @@ Sparkle compares `CFBundleVersion`, the run number, so a later stable release al
 
 The signing key lives in the login keychain of the release Mac (`generate_keys --account qnotch`, from `src/QNotch.Mac/.build/artifacts/sparkle/Sparkle/bin` after a build). `bash scripts/macos/setup-sparkle.sh` checks it against `SUPublicEDKey` and uploads it as `SPARKLE_PRIVATE_KEY`. Back it up (`src/QNotch.Mac/.build/artifacts/sparkle/Sparkle/bin/generate_keys --account qnotch -x <file>`) somewhere safe: without it, installed copies can never be updated again except by a manual download of a build with a new key.
 
+## Homebrew
+
+`brew install --cask somafet/tap/qnotch` installs the Mac app from the public `Somafet/homebrew-tap` repository, which holds `Casks/qnotch.rb` and nothing else of QNotch's. The cask installs the published `QNotch-macos-arm64.dmg` unchanged, so nothing about the Mac assets or their names changes. Homebrew 6 loads a third-party tap's casks only once the user trusts them; installing by the fully qualified name taps the repository and trusts that one cask, so the command needs no `brew trust` step. The cask is marked `auto_updates`: Sparkle updates installed copies, and `brew upgrade` leaves them alone unless run with `--greedy`. `brew uninstall --cask qnotch` quits QNotch first; `--zap` also removes its data folder, preferences and caches. The official `homebrew/cask` repository only accepts projects with a minimum of GitHub stars, forks and watchers. Until QNotch meets that, the cask stays in the tap.
+
+After a stable Mac release is public, the release workflow's separate `homebrew` job runs `scripts/macos/homebrew-cask.mjs`, which writes the cask from GitHub's metadata for the tag: version and the disk image's SHA-256 digest. It refuses a prerelease tag, a draft, a disk image that is not fully uploaded, and any tag older than the newest stable Mac release, so rerunning an old tag's job cannot downgrade users. The job does not run for prerelease tags. It then commits the cask to the tap with the `HOMEBREW_TAP_DEPLOY_KEY` secret: the private half of an SSH deploy key with write access to that repository only, used with GitHub's pinned host key. Without the secret the step skips with a warning; if it fails, rerun only that job. A rerun that finds the same cask commits nothing.
+
+The tap's own `Check cask` workflow runs on every push and pull request on a macOS runner: an install (on `main`, the exact command above, from GitHub; it fails on any Homebrew deprecation warning), a Gatekeeper assessment of the installed app, `brew style`, `brew audit --online --strict` and an uninstall with `--zap`.
+
+To replace the deploy key, generate a new one with `ssh-keygen -t ed25519`, add the public half to the tap under Settings, Deploy keys with write access, store the private half with `gh secret set HOMEBREW_TAP_DEPLOY_KEY -R Somafet/qnotch < key`, delete the old deploy key and the local private key. To produce the cask locally for a published release: `node scripts/macos/homebrew-cask.mjs --tag macos-v0.8.0 --out dist/homebrew`. That publishes nothing.
+
 ## Required checks
 
 The CI workflow runs on every pull request and every push to `main`, without top-level path filters:

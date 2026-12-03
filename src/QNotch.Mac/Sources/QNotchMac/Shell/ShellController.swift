@@ -44,7 +44,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private var panelView: PanelView?
     private var closingPanel: PanelView?
     private var searchView: SearchView?
-    private var status: StatusStrip { notch.status }
+    var status: StatusStrip { notch.status }
     private var screen: NSScreen?
     /// The display the panel opens on. Not saved.
     private(set) var activeID: UInt32?
@@ -1161,6 +1161,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         segmentsChanged()
         statusChanged?()
         settingsController?.refreshGameMode()
+        NotificationCenter.default.post(name: .qnotchGameModeChanged, object: self)
     }
 
     /// A game covers the active display only: the panel closes and opens on another one from now on.
@@ -1291,6 +1292,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     @discardableResult
     func peek(symbol name: String, tint: NSColor, leading: String, trailing: String, seconds: TimeInterval?) -> PeekHandle? {
+        peek(symbol: name, tint: tint, leading: leading, trailing: trailing, gauge: nil, seconds: seconds)
+    }
+
+    func peek(symbol name: String, tint: NSColor, leading: String, trailing: String, gauge: PeekGauge?, seconds: TimeInterval?) -> PeekHandle? {
         guard screen != nil, !state.expanded, !gameActive else { return nil }
         peekHandle?.end()
         let handle = PeekHandle { [weak self] handle in
@@ -1310,15 +1315,30 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             }
         }
         peekHandle = handle
-        let line = PeekLine(symbol: name, tint: tint, leading: leading, trailing: trailing)
+        let line = PeekLine(symbol: name, tint: tint, leading: leading, trailing: gauge == nil ? trailing : "", gauge: gauge)
         peekLine = line
-        for strip in strips { strip.buildPeek(line) }
+        for strip in strips { strip.buildPeek(line, gaugeFrom: 0) }
         segmentsChanged()
         for view in strips.flatMap({ [$0.peekLeft, $0.peekRight] }) { Motion.enter(view, delay: 0.05, duration: 0.18) }
         if let seconds {
             DispatchQueue.main.asyncAfter(deadline: .now() + min(10, max(1, seconds))) { [weak handle] in handle?.end() }
         }
         return handle
+    }
+
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String) {
+        updatePeek(handle, leading: leading, trailing: trailing, gauge: nil)
+    }
+
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String, gauge: PeekGauge?) {
+        let trailing = gauge == nil ? trailing : ""
+        guard peekHandle === handle, !handle.ended, let line = peekLine,
+              line.leading != leading || line.trailing != trailing || line.gauge != gauge else { return }
+        let next = PeekLine(symbol: line.symbol, tint: line.tint, leading: leading, trailing: trailing, gauge: gauge)
+        peekLine = next
+        // A ring that stays moves from its old level; a new one sweeps in.
+        for strip in strips { strip.buildPeek(next, gaugeFrom: line.gauge?.level ?? 0) }
+        segmentsChanged()
     }
 
     func segmentsChanged() {

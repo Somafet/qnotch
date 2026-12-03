@@ -125,6 +125,7 @@ internal sealed partial class SmokeTest
             await Check("module-toggle", () => Task.FromResult<string?>("skip: modules apply on restart on Windows (Settings, Features asks for one)"));
             await Check("edit-mode", EditMode);
             await Check("pin", Pin);
+            await Check("hide-from-capture", HideFromCapture);
             await Check("open-on-click", () => Foreground(OpenOnClick));
             await Check("drop-screen", DropScreenCheck);
             await Check("notify-cli", () => Module("notify-cli"));

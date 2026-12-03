@@ -13,6 +13,7 @@
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>QNotch uses Bluetooth to show your headphones' battery.</string>
     <key>NSAppleEventsUsageDescription</key><string>QNotch controls playback and reads the current position and artwork in Music and Spotify.</string>
     <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
     <!-- Sparkle: the feed URL comes from UpdateChannel. Feed and archives must carry an EdDSA

@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:QNotch.Core"
+        xmlns:shell="clr-namespace:QNotch.Shell"
         Title="QNotch" Width="760" Height="430"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" ResizeMode="NoResize"
@@ -24,10 +25,7 @@
                     <StackPanel x:Name="PillStrip" Orientation="Horizontal" Margin="16,0,18,1" VerticalAlignment="Center"/>
                     <!-- Peek (IShell.Peek): one line in place of the segments for a few seconds, wider than the pill usually is -->
                     <Border x:Name="PeekStrip" Margin="20,0,22,1" VerticalAlignment="Center" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <TextBlock x:Name="PeekGlyph" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="PeekText" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                        <shell:PeekLine x:Name="PeekLine"/>
                     </Border>
                 </Grid>
 

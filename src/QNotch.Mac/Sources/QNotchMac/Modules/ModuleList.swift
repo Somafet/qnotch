@@ -23,13 +23,19 @@ struct ModuleInfo {
     /// The welcome tour's Connect row: its status and action (the tour adds the icon and title).
     /// Static helpers, the settings store and the Keychain only; nil when there is nothing to set up.
     let setup: ((ModuleSetupContext) -> NSView?)?
+    /// The tour tile's second line (a catalog id), such as what turning it on asks for.
+    private let tourNoteID: String?
+    var tourNote: String? { tourNoteID.map { L.t($0) } }
+    /// Runs when the user turns the feature on in the tour or Settings, Features (not for a setup code):
+    /// where a feature asks for an OS permission, so the prompt follows the choice.
+    let turnedOn: (() -> Void)?
     let make: () -> NotchModule
 
-    /// `title` and `detail` are catalog ids (`L.id`).
-    init(id: String, title: String, detail: String, symbol: String, tint: NSColor,
-         setup: ((ModuleSetupContext) -> NSView?)? = nil, make: @escaping () -> NotchModule) {
+    /// `title`, `detail` and `tourNote` are catalog ids (`L.id`).
+    init(id: String, title: String, detail: String, symbol: String, tint: NSColor, tourNote: String? = nil,
+         setup: ((ModuleSetupContext) -> NSView?)? = nil, turnedOn: (() -> Void)? = nil, make: @escaping () -> NotchModule) {
         self.id = id; titleID = title; detailID = detail; self.symbol = symbol; self.tint = tint
-        self.setup = setup; self.make = make
+        tourNoteID = tourNote; self.setup = setup; self.turnedOn = turnedOn; self.make = make
     }
 }
 
@@ -44,6 +50,9 @@ enum ModuleList {
                    symbol: "timer", tint: .systemOrange) { TimerModule() },
         ModuleInfo(id: "volume", title: L.id("volume.module.title"), detail: L.id("volume.module.description"),
                    symbol: "speaker.wave.2.fill", tint: .systemPink) { VolumeModule() },
+        ModuleInfo(id: "headphones", title: L.id("headphones.module.title"), detail: L.id("headphones.module.description"),
+                   symbol: "headphones", tint: .systemBlue, tourNote: L.id("headphones.tour-note"),
+                   turnedOn: { HeadphonesAccess.request() }) { HeadphonesModule() },
         ModuleInfo(id: "search", title: L.id("search.module.title"), detail: L.id("search.module.description"),
                    symbol: "magnifyingglass", tint: .systemBlue) { SearchModule() },
         ModuleInfo(id: "calculator", title: L.id("calculator.module.title"), detail: L.id("calculator.module.description"),

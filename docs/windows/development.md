@@ -50,6 +50,8 @@ Every PNG is rendered at 2x and has a text outline with the same name (`.txt`):
 | `card-<id>.png` | Every registered Home card on its own |
 | `settings-<id>.png`, `settings-<id>-end.png` | Every settings section, and the bottom of a page taller than the window |
 | `onboarding-<step>.png`, `onboarding-features-ondemand.png` | Every welcome tour step, and the read-only Features step opened from Settings |
+| `peek-headphones.png` | The pill with the Headphones case-open peek and the demo AirPods (a module's own `DemoState` view) |
+| `peek-headphones-connected.png` | The pill with the Headphones connected peek of the demo AirPods: the earbud icon, the name and a battery ring at 70 |
 | `quit-question.png` | The first-week quit question (Windows only) |
 | `quit-question-missing.png` | Its what's-missing step, with the text box (Windows only) |
 
@@ -86,6 +88,7 @@ The report is `smoke.txt`: the snapshot lines, then `check <name>: ok`, `check <
 | `card-sizes` | Every card supports Small; edge drags snap in both directions, cancel restores the original size, UI Automation reports supported sizes, the same body is retained, saved sizes reload, and cards do not overlap. Resize anchors appear only in edit mode |
 | `notify-cli`, `notify-transport` | The real `QNotch.exe notify --action ... --wait` answered through the module; a raw pipe request and dismiss. Only the pipe starts, never the HTTP endpoint or its token |
 | `agents-hook` | The real `QNotch.exe agent` hook sends a prompt event; the board shows the session working |
+| `headphones-peek` | A simulated connect with a battery peeks "Smoke headset" with a ring at 80, and one without peeks "Connected" and no ring; the shared `case-open-left-sends` fixture opens the demo AirPods' case and peeks its line; with two same-model senders only the stronger one's state counts and the weaker one's open case peeks nothing. Read-only: no device watcher or scan |
 | `game-mode` | Forced on: the bar shows, `TryOpenPanel`, `OpenPanelWithKeyboard`, the toggle and hover do nothing; back to Auto |
 | `accessible-names` | Every interactive control line in every outline written has a name |
 | `onboarding` | No tour opened by itself; one opened on demand (off screen, settings copied) steps through every step with Return and finishes; another skips with Esc |
@@ -134,6 +137,7 @@ Then drive it with the `debug` verb from a shell with the same `QNOTCH_INSTANCE`
 
 Every command of the contract table is there: `ping`, `state`, `open [--tab]`, `close`, `select-tab --id`, `settings [--section] [--close]`, `onboarding [--close]`, `outline [--window panel|pill|settings|onboarding]`, `snapshot --path <absolute .png> [--window]`, `press --id [--button middle [--off]]`, `type --text [--id]`, `key --name Escape|Return|Tab|F1|F2|Space|Up|Down|Left|Right|Backspace|Delete|<char> [--modifiers ctrl,alt,shift,cmd]` (`Backspace` erases backwards, `Delete` forwards), `hotkey --action toggle|search|game-mode` and `game-mode --mode auto|on|off`. Windows has no `timer` tab (the timer is a Home card); `select-tab` lists the valid ids when it gets an unknown one.
 
+- Modules add their own commands (`ctx.DebugCommands`). Headphones has `headphones-event`: `--fixture <case> [--rssi -50] [--address <any text>]` feeds one broadcast from the shared [fixtures](../../tests/fixtures/headphones/proximity-pairing.json) through the scan's path (each `--address` is one sender); `--connected --name <name> [--battery 0..100] [--product 0x2014]` simulates a connect (an AirPods of that model with `--product`). Both answer `{ "counted": <bool>, "peek": { "leading", "trailing", "gauge": { "level", "charging" } } }`, with `peek` null when no peek shows, `gauge` null without a battery ring (`trailing` is empty with one) and no `counted` for `--connected`. A fixture counts only for a paired AirPods of its model.
 - Arguments are `--name value`; the verb sends every value as a JSON string and the channel reads `true`, `false` and numbers from strings, so `--close true` and a bare `--close` both work.
 - Exit codes: 0 ok, 1 the command failed (the error is printed), 3 no instance has the channel open, 4 bad usage.
 - Each answer waits until the UI has settled: the dispatcher is idle, the panel's open or close animation has ended and 300 ms have passed since the last tab or mode change (700 ms while the welcome tour shows; 150 ms with reduced motion, whose fades take 120 ms), at most 2 s. A following `outline` or `snapshot` sees the result.
