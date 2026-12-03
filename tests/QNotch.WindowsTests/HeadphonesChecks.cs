@@ -90,7 +90,10 @@ static class HeadphonesChecks
         Require(HeadphonesText.CardParts(b with { Left = new(null, false) })!.Select(p => p.InEar).SequenceEqual([false, true, false]), "in-ear dot only after a known level");
 
         var generic = new Headset(1) { Name = "WH-1000XM5", Connected = true };
-        Require(HeadphonesText.ConnectedTrailing(generic, now) == "Connected", "unknown battery reads Connected");
+        Require(HeadphonesText.ConnectedTrailing(generic, now) is ("Connected", null), "unknown battery reads Connected, no ring");
+        generic.OsBattery = 80;
+        Require(HeadphonesText.ConnectedTrailing(generic, now) is ("", { Level: 80, Charging: false, Name: "Battery 80%" }), "a level is a ring");
+        generic.OsBattery = null;
         Require(HeadphonesText.Row(generic, now).Trailing == "--", "unknown level is --, never 0%");
         generic.OsBattery = 0;
         Require(HeadphonesText.Row(generic, now).Trailing == "0%", "0 is a level");
@@ -100,6 +103,8 @@ static class HeadphonesChecks
         var pods = new Headset(2) { Name = "AirPods Pro", ProductId = 0x2014, Connected = true, Broadcast = b with { Left = new(30, false), Right = new(10, true) }, BroadcastAt = now };
         Require(pods.IsAirPods && pods.Battery(now) == 10 && pods.Charging(now), "AirPods battery is the lower pod; case never counts");
         Require(pods.Live(now + Headset.Fresh) is null, "a broadcast shows for 2 minutes");
+        Require(HeadphonesText.ConnectedTrailing(pods, now) is ("", { Level: 10, Charging: true }), "AirPods ring: the lower pod, charging when it charges");
+        Require(HeadphonesText.CaseTrailing(pods, now) == "L 30% · R ⚡10% · Case ⚡40%", "the case-open peek keeps the parts line");
 
         // AirPods card row: nothing trailing the name; the parts, else the OS level when connected, else Connected, else Not connected.
         var row = HeadphonesText.Row(pods, now);

@@ -352,15 +352,13 @@ public partial class NotchWindow : Window
         });
     }
 
-    /// <summary>Shows one line in place of the pill segments (<paramref name="text"/> set), or the segments again (null).</summary>
-    public void ShowPeek(string glyph, string? text, string brushKey)
+    /// <summary>Shows one line in place of the pill segments (<paramref name="content"/> set), or the segments again (null).</summary>
+    public void ShowPeek(PeekContent? content)
     {
-        var on = text is not null;
+        var on = content is not null;
         if (on)
         {
-            PeekGlyph.Text = glyph;
-            PeekGlyph.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
-            PeekText.Text = text;
+            PeekLine.Show(content!, appearing: PeekStrip.Visibility != Visibility.Visible);
             // Always a bit wider than the pill was, however full it is, so the change catches the eye.
             if (PeekStrip.Visibility != Visibility.Visible) PeekStrip.MinWidth = PeekWidth(PillStrip.ActualWidth);
             if (PeekStrip.Visibility != Visibility.Visible) FadeIn(PeekStrip, 180);

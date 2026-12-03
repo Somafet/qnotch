@@ -47,7 +47,7 @@ internal sealed class Satellite : Window
     double _width, _grabPx, _grabX, _velocity;
     int _number;
     Border? _peek;
-    TextBlock? _peekGlyph, _peekText;
+    PeekLine? _peekLine;
 
     public Satellite(NotchWindow main, MonitorInfo display, Registry<SegmentDescriptor> segments, WindowsPresentationSettings presentation)
     {
@@ -217,36 +217,29 @@ internal sealed class Satellite : Window
     }
 
     /// <summary>Shows one line in place of the segments, or the segments again (null), like <see cref="NotchWindow.ShowPeek"/>.</summary>
-    public void ShowPeek(string glyph, string? text, string brushKey)
+    public void ShowPeek(PeekContent? content)
     {
-        if (text is null && _peek is null) return;
+        if (content is null && _peek is null) return;
         if (_peek is null)
         {
-            _peekGlyph = UiKit.Glyph("", 14);
-            _peekGlyph.VerticalAlignment = VerticalAlignment.Center;
-            _peekGlyph.Margin = new Thickness(0, 0, 8, 0);
-            _peekText = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 320, TextTrimming = TextTrimming.CharacterEllipsis };
-            _peek = new Border
-            {
-                Margin = new Thickness(20, 0, 22, 1), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
-                Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Children = { _peekGlyph, _peekText } },
-            };
+            _peekLine = new PeekLine();
+            Typography.SetNumeralAlignment(_peekLine, FontNumeralAlignment.Tabular);
+            _peek = new Border { Margin = new Thickness(20, 0, 22, 1), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = _peekLine };
             _pillLayer.Children.Add(_peek);
         }
-        if (text is not null)
+        if (content is not null)
         {
-            _peekGlyph!.Text = glyph;
-            _peekGlyph.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
-            _peekText!.Text = text;
-            if (_peek.Visibility != Visibility.Visible)
+            var appearing = _peek.Visibility != Visibility.Visible;
+            _peekLine!.Show(content, appearing);
+            if (appearing)
             {
                 _peek.MinWidth = NotchWindow.PeekWidth(_pill.ActualWidth);
                 _peek.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Motion.Fade(180)) { FillBehavior = FillBehavior.Stop });
             }
         }
-        _peek.Visibility = text is not null ? Visibility.Visible : Visibility.Collapsed;
-        _pill.Visibility = text is not null ? Visibility.Collapsed : Visibility.Visible;
-        Invalidate(exact: text is null);
+        _peek.Visibility = content is not null ? Visibility.Visible : Visibility.Collapsed;
+        _pill.Visibility = content is not null ? Visibility.Collapsed : Visibility.Visible;
+        Invalidate(exact: content is null);
     }
 
     /// <summary>Applies the presentation settings again (Settings, Features).</summary>

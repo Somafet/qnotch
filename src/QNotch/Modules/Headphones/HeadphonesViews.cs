@@ -51,7 +51,7 @@ internal sealed class HeadphonesCard : Grid
 
     static FrameworkElement Row(HeadsetRow r, int index, bool gap)
     {
-        var glyph = UiKit.Glyph(HeadphonesModule.Icon, 14, "TextSecondaryBrush");
+        FrameworkElement glyph = r.AirPods ? UiKit.LineIcon(Glyphs.Earbud, 14, "TextSecondaryBrush") : UiKit.Glyph(HeadphonesModule.Icon, 14, "TextSecondaryBrush");
         glyph.VerticalAlignment = VerticalAlignment.Center;
         glyph.Margin = new Thickness(0, 0, 8, 0);
         var name = new TextBlock { Text = r.Name, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };

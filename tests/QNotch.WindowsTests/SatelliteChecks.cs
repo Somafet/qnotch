@@ -56,10 +56,22 @@ internal static class SatelliteChecks
         Require(AutomationPeer(kept).GetName() == "QNotch", "the satellite has another name");
 
         // A peek takes the place of the segments and gives it back.
-        kept.ShowPeek("", "Peek", "AccentBrush");
+        kept.ShowPeek(new PeekContent("", "Peek", "AccentBrush"));
         Settle();
         Require(Descendants(kept).OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).Contains("Peek") && !texts.Any(t => t.Text == "two" && t.IsVisible), "the peek does not replace the segments");
-        kept.ShowPeek("", null, "");
+        // A peek with a ring: the level's number, named for assistive technology, and no taller than the pill's line.
+        kept.ShowPeek(new PeekContent("", "Peek", "TextPrimaryBrush", new PeekGauge(70, false, "Battery 70%")));
+        Settle();
+        var number = Descendants(kept).OfType<TextBlock>().SingleOrDefault(t => t.Text == "70" && t.IsVisible);
+        var ringPeer = UIElementAutomationPeer.CreatePeerForElement(Descendants(kept).OfType<BatteryRing>().Single());
+        Require(number is not null && ringPeer.GetName() == "Battery 70%" && ringPeer.GetAutomationControlType() == AutomationControlType.ProgressBar
+            && ringPeer.GetPattern(PatternInterface.RangeValue) is IRangeValueProvider { Value: 70, IsReadOnly: true }, "the peek's ring has no number, or is not a named read-only progress bar");
+        Require(Descendants(kept).OfType<BatteryRing>().Single().ActualHeight <= NotchWindow.PillH - 12, "the ring is taller than the pill's line");
+        kept.ShowPeek(new PeekContent("", "Peek", "TextPrimaryBrush", new PeekGauge(100, true, "Battery 100%")));
+        Settle();
+        var full = Descendants(kept).OfType<TextBlock>().Single(t => t.Text == "100" && t.IsVisible);
+        Require(full.ActualWidth <= BatteryRing.Diameter - 7, "\"100\" does not fit inside the ring");
+        kept.ShowPeek(null);
         Settle();
         Require(!Descendants(kept).OfType<TextBlock>().Any(t => t.Text == "Peek" && t.IsVisible) && texts.Any(t => t.Text == "two" && t.IsVisible), "the peek stayed");
 

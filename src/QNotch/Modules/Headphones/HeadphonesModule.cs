@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using QNotch.Core;
+using QNotch.Shell;
+using QNotch.Theme;
 
 namespace QNotch.Modules.Headphones;
 
@@ -19,14 +21,17 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
     static readonly TimeSpan PeekWindow = TimeSpan.FromSeconds(10), BurstLength = TimeSpan.FromSeconds(10), BurstEvery = TimeSpan.FromMinutes(1);
 
     enum PeekKind { Connected, Case, Low }
-    sealed class Shown(DateTime at, DateTime ends, IDisposable handle, PeekKind kind, string leading, string trailing, string brush)
+    sealed class Shown(DateTime at, DateTime ends, IDisposable handle, PeekKind kind, PeekText text)
     {
         public readonly DateTime At = at;
         public DateTime Ends = ends;
         public IDisposable Handle = handle;
         public PeekKind Kind = kind;
-        public string Leading = leading, Trailing = trailing, Brush = brush;
+        public PeekText Text = text;
     }
+
+    /// <summary>What a peek says: the name, the trailing text ("" with a ring) and the ring.</summary>
+    internal sealed record PeekText(string Leading, string Trailing, PeekGauge? Gauge);
 
     readonly HeadphonesState _st = new();
     readonly Dictionary<ulong, Headset> _devices = [];
@@ -171,15 +176,26 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
 
     // ---------- peeks ----------
 
-    static string PeekTrailing(Headset h, PeekKind kind, DateTime now) => kind == PeekKind.Low
-        ? L.T("headphones.peek.low-battery", HeadphonesText.Level(h.Battery(now)))
-        : HeadphonesText.ConnectedTrailing(h, now);
+    static PeekText Text(Headset h, PeekKind kind, DateTime now)
+    {
+        switch (kind)
+        {
+            case PeekKind.Low: return new(h.Name, L.T("headphones.peek.low-battery", HeadphonesText.Level(h.Battery(now))), null);
+            case PeekKind.Case: return new(h.Name, HeadphonesText.CaseTrailing(h, now), null);
+            default:
+                var (text, gauge) = HeadphonesText.ConnectedTrailing(h, now);
+                return new(h.Name, text, gauge);
+        }
+    }
 
-    static string Brush(PeekKind kind) => kind == PeekKind.Low ? "WarningBrush" : "AccentBrush";
+    /// <summary>The peek as the shell shows it: the headset's icon (the earbud for AirPods) in the primary text colour for a connect, accent
+    /// for the case, warning for low battery; the name and trailing text on one line, or the name and a ring.</summary>
+    static PeekContent Content(Headset h, PeekKind kind, PeekText t) => new(Icon, HeadphonesText.Line(t.Leading, t.Trailing),
+        kind switch { PeekKind.Low => "WarningBrush", PeekKind.Case => "AccentBrush", _ => "TextPrimaryBrush" }, t.Gauge, h.IsAirPods ? Glyphs.Earbud : null);
 
     /// <summary>
-    /// One peek per headset within 10 seconds. A connect or a level inside them updates the shown peek's text; a case opening turns a
-    /// shown connected peek into the case-open peek, lasting until 6 seconds after the lid opened. Returns whether a new peek showed.
+    /// One peek per headset within 10 seconds. A connect or a level inside them updates the shown peek; a case opening turns a shown
+    /// connected peek into the case-open peek, lasting until 6 seconds after the lid opened. Returns whether a new peek showed.
     /// </summary>
     bool ShowPeek(Headset h, PeekKind kind)
     {
@@ -196,9 +212,9 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
             return false;
         }
         var ms = kind == PeekKind.Case ? CasePeekMs : DefaultPeekMs;
-        var trailing = PeekTrailing(h, kind, now);
-        if (_ctx.Shell.Peek(Icon, HeadphonesText.Line(h.Name, trailing), Brush(kind), ms) is not { } handle) return false; // game mode: stay quiet
-        _peeks[h.Address] = _current = new Shown(now, now.AddMilliseconds(ms), handle, kind, h.Name, trailing, Brush(kind));
+        var text = Text(h, kind, now);
+        if (_ctx.Shell.Peek(Content(h, kind, text), ms) is not { } handle) return false; // game mode: stay quiet
+        _peeks[h.Address] = _current = new Shown(now, now.AddMilliseconds(ms), handle, kind, text);
         return true;
     }
 
@@ -207,16 +223,15 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
         if (_peeks.TryGetValue(h.Address, out var shown) && now < shown.Ends) Replace(shown, h, now, force: false);
     }
 
-    /// <summary>Shows the peek's new text for the rest of its time, when it changed (or <paramref name="force"/>, for a new end).</summary>
+    /// <summary>Shows the peek's new text or level for the rest of its time, when it changed (or <paramref name="force"/>, for a new end).</summary>
     void Replace(Shown shown, Headset h, DateTime now, bool force)
     {
-        var trailing = PeekTrailing(h, shown.Kind, now);
-        if (!force && h.Name == shown.Leading && trailing == shown.Trailing) return;
+        var text = Text(h, shown.Kind, now);
+        if (!force && text == shown.Text) return;
         var left = (int)Math.Max(1000, (shown.Ends - now).TotalMilliseconds);
-        if (_ctx.Shell.Peek(Icon, HeadphonesText.Line(h.Name, trailing), shown.Brush, left) is not { } handle) return;
+        if (_ctx.Shell.Peek(Content(h, shown.Kind, text), left) is not { } handle) return;
         shown.Handle = handle;
-        shown.Leading = h.Name;
-        shown.Trailing = trailing;
+        shown.Text = text;
         _current = shown;
     }
 
@@ -228,7 +243,7 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
     }
 
     /// <summary>The shown peek's leading and trailing text, or null when none of this module's peeks is showing.</summary>
-    internal (string Leading, string Trailing)? CurrentPeek => _current is { } c && Now < c.Ends ? (c.Leading, c.Trailing) : null;
+    internal PeekText? CurrentPeek => _current is { } c && Now < c.Ends ? c.Text : null;
 
     // ---------- AirPods broadcasts ----------
 

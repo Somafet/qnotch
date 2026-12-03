@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using QNotch.Core;
+using QNotch.Shell;
 
 namespace QNotch.Modules.Headphones;
 
@@ -60,12 +61,13 @@ internal sealed class Headset(ulong address)
 internal sealed record PartText(string Text, bool InEar);
 
 /// <summary>A card row, ready to render. Generic: <see cref="Trailing"/> at the end of the name line. AirPods: nothing there, and a second
-/// line that is <see cref="Parts"/> or, when no part is known, <see cref="Detail"/> (the OS level, "Connected" or "Not connected").</summary>
-internal sealed record HeadsetRow(string Name, string? Trailing, IReadOnlyList<PartText>? Parts, string? Detail = null)
+/// line that is <see cref="Parts"/> or, when no part is known, <see cref="Detail"/> (the OS level, "Connected" or "Not connected").
+/// <see cref="AirPods"/> picks the earbud icon.</summary>
+internal sealed record HeadsetRow(string Name, string? Trailing, IReadOnlyList<PartText>? Parts, string? Detail = null, bool AirPods = false)
 {
-    public bool Equals(HeadsetRow? o) => o is not null && Name == o.Name && Trailing == o.Trailing && Detail == o.Detail &&
+    public bool Equals(HeadsetRow? o) => o is not null && Name == o.Name && Trailing == o.Trailing && Detail == o.Detail && AirPods == o.AirPods &&
         (Parts is null ? o.Parts is null : o.Parts is not null && Parts.SequenceEqual(o.Parts));
-    public override int GetHashCode() => HashCode.Combine(Name, Trailing, Detail);
+    public override int GetHashCode() => HashCode.Combine(Name, Trailing, Detail, AirPods);
 }
 
 internal enum HeadphonesStatus { Loading, NonePaired, BluetoothOff, Rows }
@@ -113,8 +115,14 @@ internal static class HeadphonesText
     /// <summary>Windows shows one line: leading and trailing joined by " · ", or just the name when there is no trailing text.</summary>
     public static string Line(string name, string trailing) => trailing.Length == 0 ? name : $"{name} · {trailing}";
 
-    /// <summary>The connected or case-open peek's trailing text.</summary>
-    public static string ConnectedTrailing(Headset h, DateTime now)
+    /// <summary>The connected peek's trailing place: a ring with the headset's level (the lower pod for AirPods), else "Connected", or nothing
+    /// once it disconnected.</summary>
+    public static (string Text, PeekGauge? Gauge) ConnectedTrailing(Headset h, DateTime now) => h.Battery(now) is int level
+        ? ("", new PeekGauge(level, h.Charging(now), L.T("headphones.battery-level", Level(level))))
+        : (h.Connected ? L.T("headphones.connected") : "", null);
+
+    /// <summary>The case-open peek's trailing text: the parts, else the level or "Connected" until the first broadcast.</summary>
+    public static string CaseTrailing(Headset h, DateTime now)
     {
         if (h.Live(now) is { } b && PeekParts(b) is { Length: > 0 } parts) return parts;
         if (h.IsAirPods && h.Live(now) is not null && !h.Connected) return "";
@@ -124,9 +132,9 @@ internal static class HeadphonesText
     public static HeadsetRow Row(Headset h, DateTime now)
     {
         if (h.IsAirPods)
-            return h.Live(now) is { } b && CardParts(b) is { } parts ? new(h.Name, null, parts)
+            return h.Live(now) is { } b && CardParts(b) is { } parts ? new(h.Name, null, parts, AirPods: true)
                 : new(h.Name, null, null, !h.Connected ? L.T("headphones.not-connected")
-                    : h.OsBattery is int level ? Level(level) : L.T("headphones.connected"));
+                    : h.OsBattery is int level ? Level(level) : L.T("headphones.connected"), AirPods: true);
         return new(h.Name, h.Connected ? Level(h.OsBattery) : L.T("headphones.not-connected"), null);
     }
 }

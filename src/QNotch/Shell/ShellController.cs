@@ -298,7 +298,9 @@ public sealed class ShellController : IShell
         return true;
     }
 
-    public IDisposable? Peek(string glyph, string text, string brushKey, int ms = 4000)
+    public IDisposable? Peek(string glyph, string text, string brushKey, int ms = 4000) => Peek(new PeekContent(glyph, text, brushKey), ms);
+
+    public IDisposable? Peek(PeekContent content, int ms = 4000)
     {
         if (_mode == ShellMode.GameBar) return null;
         if (_mode != ShellMode.Collapsed) return new PeekHandle(null);
@@ -309,7 +311,7 @@ public sealed class ShellController : IShell
             if (_peek != h) return;
             _peekTimer!.Stop();
             _peek = null;
-            ShowPeek("", null, "");
+            ShowPeek(null);
         });
         if (_peekTimer is null)
         {
@@ -318,15 +320,15 @@ public sealed class ShellController : IShell
         }
         _peekTimer.Stop();
         _peekTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(ms, 1000, 10000));
-        ShowPeek(glyph, text, brushKey);
+        ShowPeek(content);
         _peekTimer.Start();
         return h;
     }
 
-    void ShowPeek(string glyph, string? text, string brushKey)
+    void ShowPeek(PeekContent? content)
     {
-        _w.ShowPeek(glyph, text, brushKey);
-        Displays.ShowPeek(glyph, text, brushKey);
+        _w.ShowPeek(content);
+        Displays.ShowPeek(content);
     }
 
     PeekHandle? _peek;

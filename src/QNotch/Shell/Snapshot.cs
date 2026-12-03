@@ -111,12 +111,12 @@ internal static partial class Snapshot
                         try { await Task.Delay(400); Notch(p, 84); }
                         finally { undo(); }
                     });
-                // A module's own pill views (peek-headphones): same surface, the module's name.
+                // A module's own pill views (peek-headphones): same surface, the module's name. Long enough for a peek's ring to finish its sweep.
                 foreach (var d in views)
                     await View(d.View!, async p =>
                     {
                         var undo = d.Show();
-                        try { await Task.Delay(400); Notch(p, 84); }
+                        try { await Task.Delay(700); Notch(p, 84); }
                         finally { undo(); await Task.Delay(400); }
                     });
             }

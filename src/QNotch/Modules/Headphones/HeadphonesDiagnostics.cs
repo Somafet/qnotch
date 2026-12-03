@@ -19,9 +19,17 @@ public sealed partial class HeadphonesModule
         SeedDemo();
         _ctx.Demos.Register(new DemoState("headphones.peek", "headphones-peek", 50, () =>
         {
-            var handle = _ctx.Shell.Peek(Icon, HeadphonesText.Line(DemoAirPods, HeadphonesText.PeekParts(DemoBroadcast)), "AccentBrush", CasePeekMs);
+            var h = _devices[DemoPodsAddress];
+            var handle = _ctx.Shell.Peek(Content(h, PeekKind.Case, Text(h, PeekKind.Case, Now)), CasePeekMs);
             return () => handle?.Dispose();
         }, View: "peek-headphones"));
+        // The connected peek of the demo AirPods: its ring at 70, the lower pod.
+        _ctx.Demos.Register(new DemoState("headphones.peek-connected", "headphones-peek-connected", 51, () =>
+        {
+            var h = _devices[DemoPodsAddress];
+            var handle = _ctx.Shell.Peek(Content(h, PeekKind.Connected, Text(h, PeekKind.Connected, Now)), CasePeekMs);
+            return () => handle?.Dispose();
+        }, View: "peek-headphones-connected"));
     }
 
     void SeedDemo()
@@ -61,7 +69,11 @@ public sealed partial class HeadphonesModule
         throw new ArgumentException("use --fixture NAME [--rssi N] [--address TEXT] or --connected --name NAME [--battery N] [--product 0xHEX]");
     }
 
-    JsonObject? PeekJson() => CurrentPeek is { } p ? new JsonObject { ["leading"] = p.Leading, ["trailing"] = p.Trailing } : null;
+    JsonObject? PeekJson() => CurrentPeek is { } p ? new JsonObject
+    {
+        ["leading"] = p.Leading, ["trailing"] = p.Trailing,
+        ["gauge"] = p.Gauge is { } g ? new JsonObject { ["level"] = g.Level, ["charging"] = g.Charging } : null,
+    } : null;
 
     static int? Hex(string s)
     {
@@ -112,8 +124,14 @@ public sealed partial class HeadphonesModule
         {
             ClearPeeks();
             SimulateConnect("Smoke headset", 80, null);
-            log.Log($"connected: {ShownText()}");
-            if (ShownText() != "Smoke headset · 80%") return $"the connected peek showed {ShownText() ?? "nothing"}, not \"Smoke headset · 80%\"";
+            log.Log($"connected: {CurrentPeek}");
+            if (CurrentPeek is not { Leading: "Smoke headset", Trailing: "", Gauge: { Level: 80, Charging: false } })
+                return $"the connected peek showed {CurrentPeek?.ToString() ?? "nothing"}, not \"Smoke headset\" with a ring at 80";
+            ClearPeeks();
+            SimulateConnect("Smoke headset 2", null, null);
+            log.Log($"connected, battery unknown: {CurrentPeek}");
+            if (CurrentPeek is not { Leading: "Smoke headset 2", Gauge: null } p || p.Trailing != L.T("headphones.connected"))
+                return $"the connected peek showed {CurrentPeek?.ToString() ?? "nothing"}, not \"Smoke headset 2 · Connected\" without a ring";
 
             var open = Fixture("case-open-left-sends") ?? throw new InvalidOperationException("the embedded fixtures have no case-open-left-sends");
             SeedDemo();
