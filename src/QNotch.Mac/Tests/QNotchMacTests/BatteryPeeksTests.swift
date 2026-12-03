@@ -24,6 +24,20 @@ final class BatteryPeeksTests: XCTestCase {
         XCTAssertNil(tracker.observe(plugged(100, charging: true), power: true, low: true))
     }
 
+    func testChargingThatStartsJustAfterPluggingInBecomesCharging() {
+        var tracker = BatteryPeekTracker()
+        _ = tracker.observe(battery(50), power: true, low: true, now: 100)
+        XCTAssertEqual(tracker.observe(plugged(50, charging: false), power: true, low: true, now: 200), .pluggedIn(50))
+        XCTAssertEqual(tracker.observe(plugged(50, charging: true), power: true, low: true, now: 201.5), .charging(50))
+        XCTAssertNil(tracker.observe(plugged(51, charging: true), power: true, low: true, now: 202))
+        // Later than the window, or a second time, it is a change in charging alone.
+        XCTAssertNil(tracker.observe(plugged(100, charging: false), power: true, low: true, now: 300))
+        XCTAssertNil(tracker.observe(plugged(99, charging: true), power: true, low: true, now: 301))
+        _ = tracker.observe(battery(99), power: true, low: true, now: 400)
+        XCTAssertEqual(tracker.observe(plugged(99, charging: false), power: true, low: true, now: 500), .pluggedIn(99))
+        XCTAssertNil(tracker.observe(plugged(99, charging: true), power: true, low: true, now: 504))
+    }
+
     func testLowThresholdsFireOncePerTimeOnBattery() {
         var tracker = BatteryPeekTracker()
         _ = tracker.observe(battery(30), power: true, low: true)
