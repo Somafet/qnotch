@@ -41,6 +41,7 @@ The feature has a tile in the tour's **At a glance** group on both platforms ([O
 On macOS, Bluetooth access is asked for only when the user turns the feature on, so the prompt follows a choice they just made:
 
 - In the tour, ticking the tile asks at once. The OS prompt shows over the tour. The answer does not change the switch: denied access leaves the feature on and the card says what is missing.
+- **Turn all on** in the tile's group turns it on and asks the same way.
 - In Settings, Features, turning it on asks the same way.
 - It is never asked at launch, at the end of the tour, or for a feature turned on by a setup code. In those cases the card shows the **Allow** action, below.
 - A skipped tour leaves the feature off.
@@ -49,7 +50,7 @@ The Mac tile's description adds a second line: "Asks for Bluetooth access." Wind
 
 ## Devices
 
-A *headset* is a Bluetooth device paired with this computer whose OS device class is audio (headphones, headset, earbuds, speaker excluded where the OS can tell). Mice, keyboards, controllers and phones are never headsets.
+A *headset* is a Bluetooth device paired with this computer whose Class of Device has major class Audio/Video (`0x04`) and one of these minor classes: wearable headset (`1`), hands-free (`2`) or headphones (`6`). Loudspeakers, portable and car audio, HiFi and every other class are not headsets, and neither are mice, keyboards, controllers or phones. An AirPods (see `kind`) is a headset whatever its class.
 
 Each headset has:
 
@@ -68,7 +69,7 @@ Each headset has:
 Rules:
 
 - **Unknown is a state, not zero.** Many headsets report no battery at all. Text shows `--` for an unknown level and never `0%`.
-- **No stale levels.** Levels are shown only while the headset is connected, or for 2 minutes after an AirPods broadcast. After that a disconnected headset shows "Not connected" with no level. Windows can return the last known level after a disconnect; it is ignored.
+- **No stale levels.** An OS-reported level counts only while the headset is connected, and is read fresh on each connect: a level cached from before the connect (Windows' last known value, a `system_profiler` result from earlier) is never used. Everything that comes from a broadcast (`left`, `right`, `case`, `inEar`, `lidOpen`) expires 2 minutes after the last broadcast that counted, connected or not, and becomes unknown. A connected AirPods then falls back to its OS level. A disconnected headset with nothing left shows "Not connected". Expiry runs on a timer, not only on the next redraw.
 - **AirPods `battery`** is the lower of `left` and `right` that are known. `case` never counts towards it.
 - **Precision.** A level is shown as the platform gets it. AirPods levels from the broadcast come in steps of 10. See [Platform differences](#platform-differences).
 
@@ -84,7 +85,7 @@ The AirPods broadcast needs an active Bluetooth LE scan. It runs only while all 
 1. The module is on.
 2. At least one AirPods is paired with this computer, and either **Show when the AirPods case opens** is on or an AirPods is connected.
 3. Bluetooth is on and QNotch has access to it.
-4. QNotch is not in game mode, and the session is not locked or asleep.
+4. QNotch is not in game mode, and the session is not locked and the system not asleep. A display that is only off or asleep does not stop it: people listen with the screen off.
 
 The scan filters for Apple's company id (`0x004C`) and message type `0x07` as early as the platform allows (Windows: the watcher's advertisement filter; macOS: the first bytes in the delegate, before any allocation). Bursts are coalesced, and unchanged state is not published.
 
@@ -99,6 +100,8 @@ Among the broadcasts of that model that passed in the last 10 seconds, the one w
 
 - One pair sends many broadcasts a second, from both pods and from addresses that rotate. A sender (the platform's address or identifier for it) counts with the strongest signal it had in the window, and the winning sender's latest broadcast is the one used, so a pod's signal dipping for a moment does not hold back its newer state, such as the lid closing.
 - A sender that sent nothing for 10 seconds drops out.
+- When two senders have the same strongest signal, the one that sent most recently wins.
+- When more than one paired AirPods has that model id, the winning broadcast updates the connected one; with none or several connected, the most recently connected one.
 
 While the AirPods are connected, levels the OS gives directly (macOS: see [Platform differences](#platform-differences)) win over the broadcast.
 
@@ -143,7 +146,7 @@ All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS). As with eve
 
 | Peek | When | Glyph, tint | Leading | Trailing |
 | --- | --- | --- | --- | --- |
-| Connected | A headset connects | Headphones, accent | "WH-1000XM5" | "80%" |
+| Connected | A headset connects. A headset already connected when the module starts, or when Bluetooth access is granted, has not just connected and shows nothing | Headphones, accent | "WH-1000XM5" | "80%" |
 | Connected, battery unknown | A headset connects and reports no battery | Headphones, accent | "WH-1000XM5" | "Connected" |
 | Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true while a pod is in the case) | AirPods, accent | "AirPods Pro" | "L 80% · R 70% · Case 40%" |
 | Low battery | A connected headset's `battery` falls below 20%, and again below 10% | Headphones or AirPods, warning | "AirPods Pro" | "Battery low · 10%" |
@@ -153,8 +156,9 @@ All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS). As with eve
 - An unknown AirPods part is left out of the line: "AirPods Pro · L 80% · Case 40%". When every part is unknown, the line is just the name.
 - A connected AirPods shows the case-open line, not the generic one. Until its first broadcast arrives it shows the generic text, and the line replaces it within the 10 seconds below.
 - One peek per headset within 10 seconds: when the case opens and the AirPods then connect, only the case-open peek shows. When a level arrives during that time, the shown peek updates its text instead of starting again.
+- When the case opens within those 10 seconds while a connected peek is shown, that peek becomes the case-open peek: its text changes, it lasts until 6 seconds after the lid opened, and closing the lid ends it.
 - The case-open peek lasts 6 seconds and ends early when the lid closes. The others last the shell's default.
-- Low battery fires once per threshold per connection. It does not fire while that part is charging.
+- Low battery fires once per threshold per connection. It does not fire while that part is charging. A warning that comes up within another peek's 10 seconds waits and shows when they end, so it is never lost; it does not change the shown peek.
 - Disconnecting shows nothing.
 
 ## Home card
@@ -164,7 +168,13 @@ Card id `headphones`, title "Headphones", default size small.
 Rows, at most three, connected headsets first and then the most recently connected ones:
 
 - Generic: glyph, `name`, and on the trailing end the level ("80%", `--`) or "Not connected".
-- AirPods: glyph and `name` on the first line; under it "L 80% · R 70% · Case 40%" with charging marks, or "Not connected". When a pod is in the ear, its level is followed by a small in-ear dot, with the accessible name "in ear".
+- AirPods: glyph and `name` on the first line, nothing at its trailing end. The second line is one of:
+  - "L 80% · R 70% · Case 40%" with charging marks, when at least one part is known. Unknown parts show `--` here (peeks leave them out).
+  - The OS level ("80%") when it is connected and no part is known yet.
+  - "Connected" when it is connected and nothing is known.
+  - "Not connected".
+  
+  When a pod is in the ear and its level is known, the level is followed by a small in-ear dot, with the accessible name "in ear". An unknown level gets no dot.
 
 States that replace the rows, with the action at the trailing end of the caption, as in [Shared patterns](ui-conventions.md#shared-patterns):
 
@@ -234,7 +244,10 @@ The parser is written from the published byte layout, not copied: the open-sourc
 - **Demo data** (snapshot, smoke test): two headsets. "AirPods Pro" connected: left 80% in ear, right 70% in ear, case 40% charging. "WH-1000XM5" not connected. No scan and no Bluetooth access in diagnostics runs.
 - **Snapshot:** `card-headphones.png` and `settings-headphones.png` by registry, plus `peek-headphones.png`, the collapsed surface showing the case-open peek with the demo AirPods. It is not a `pill-<state>` name, because `scripts/check-snapshots.mjs` allows only the listed states there.
 - **Fixtures:** [`tests/fixtures/headphones/proximity-pairing.json`](../tests/fixtures/headphones/proximity-pairing.json) holds broadcast payloads (hex, in the [layout](#broadcast-layout)'s form) with the expected parse. Both platforms' parser tests consume every case, valid and invalid. Each case has a `source`: `synthetic` cases are built by hand from the layout; `capture` cases are recorded from our own AirPods and replace synthetic ones over time.
-- **Debug channel:** `headphones-event` with `fixture` (a fixture case name) and optional `rssi` feeds one broadcast through the same path as the scan; `connected` with `name` and `battery?` simulates a generic connect. Windows also takes `address` (hex, the sender's address, so two calls can be two AirPods) with `fixture`, and `product` (hex) with `connected`, which makes the simulated headset an AirPods of that model.
+- **Debug channel:** `headphones-event`, the same arguments and answer on both platforms.
+  - `fixture` (a fixture case name), optional `rssi` (default -50) and optional `address` (any string naming the sender, so two calls can be two senders) feed one broadcast through the same path as the scan.
+  - `connected` with `name`, optional `battery` and optional `product` (hex, `0x2014`) simulates a connect; with `product` the headset is an AirPods of that model.
+  - The answer is `{ "counted": <bool>, "peek": { "leading": <text>, "trailing": <text> } }`, with `peek` null when no peek is shown. `counted` says whether the broadcast passed the checks; it is absent for `connected`.
 - **Smoke check** `headphones-peek`: a simulated connect shows the connected peek with the expected text; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold from two senders: only the stronger one's state shows.
 - **Identifiers:** `headphones-bluetooth-settings`, `headphones-allow`, `headphones-show-connected`, `headphones-show-case`, `headphones-low-battery`. Card rows are `headphones-device-<index>`, from 0.
 
