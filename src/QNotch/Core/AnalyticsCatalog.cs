@@ -9,7 +9,7 @@ internal static class AnalyticsCatalog
         "ai" => action is "add_app" or "change" or "launch" or "refresh" or "remove_app" or "rename_account" or "scan" or "select_account" or "set_slot",
         "clipboard" => action is "change" or "clear" or "copy" or "pin" or "remove",
         "color_picker" => action is "copy" or "format" or "pick",
-        "files" => action is "add" or "choose_files" or "clear" or "copy_path" or "export" or "open" or "quick_look" or "remove" or "reveal" or "reveal_received" or "select" or "select_all" or "select_none" or "share_close" or "share_copy_link" or "share_extend" or "share_open" or "share_start" or "share_stop",
+        "files" => action is "add" or "choose_files" or "clear" or "copy_path" or "export" or "open" or "paste" or "quick_look" or "remove" or "reveal" or "reveal_received" or "select" or "select_all" or "select_none" or "share_close" or "share_copy_link" or "share_extend" or "share_open" or "share_start" or "share_stop",
         "github" => action is "cancel_connect" or "connect" or "disconnect" or "open_authorization" or "open_token_page" or "refresh" or "save" or "test_connection" or "use_token",
         "media" => action is "next" or "play_pause" or "previous" or "seek" or "select_session",
         "notes" => action is "save",

@@ -54,6 +54,7 @@
       "copy_path",
       "export",
       "open",
+      "paste",
       "quick_look",
       "remove",
       "reveal",

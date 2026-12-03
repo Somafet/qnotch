@@ -77,7 +77,7 @@ The [source-site inventory](../tests/fixtures/analytics/windows-sites.json) reco
 | AI | Launch/slots, custom apps, provider choices, account selection/rename, explicit usage refresh/scan; background usage polling silent |
 | Agents | Show, dismiss, stop process, hook connect/disconnect and first received CLI hook per agent session, each with the agent (`agents_claude`, `agents_codex`) as target; no transcript/tool contents |
 | Notes | Debounced save attempt; single note on Windows, no fabricated multi-note actions |
-| Files/phone share | Add/drop/open/reveal/remove/clear/export, copy path action, share open/back/start/stop/extend/link copy/select all/none/reveal received; no paths or names |
+| Files/phone share | Add/drop/paste/open/reveal/remove/clear/export, copy path action, share open/back/start/stop/extend/link copy/select all/none/reveal received; no paths or names |
 | Notifications | Invoke/dismiss/clear/mute, test/token renewal/copy, settings, external command receipt; no automatic alerts/read tracking |
 | Timer | Start/pause, user duration/reset through duration command, one per wheel gesture; no ticks/completion events |
 | Color picker | Pick and copy result/recent color; no color value |
