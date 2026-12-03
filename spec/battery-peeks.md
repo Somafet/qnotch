@@ -78,4 +78,4 @@ All are shared text. The shared catalogs already have the new strings in English
 
 ## Later
 
-The Headphones work (#182, #179) adds a battery ring to the shell's peek. Once it is on `main`, the Charging, Plugged in and On battery peeks can show the ring in place of the percentage. That is a separate change to this contract.
+[Headphones](headphones.md#battery-ring) added a battery ring to the shell's peek. The Charging, Plugged in and On battery peeks could show it in place of the percentage. That is a separate change to this contract.
