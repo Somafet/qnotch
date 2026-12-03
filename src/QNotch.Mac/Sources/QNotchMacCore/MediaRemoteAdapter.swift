@@ -87,9 +87,9 @@ public enum MediaRemoteAdapter {
         return controls
     }
 
-    /// The artwork bytes from base64, when the state has them.
+    /// The artwork bytes from base64, when the state has them (nothing decodable counts as none).
     public static func artwork(from state: [String: Any]) -> Data? {
-        (state["artworkData"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }
+        (state["artworkData"] as? String).flatMap { Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Splits a growing buffer into complete lines; the rest stays in the buffer.
