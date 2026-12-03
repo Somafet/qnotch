@@ -15,9 +15,11 @@ final class StatsModule: NotchModule {
     private let queue = DispatchQueue(label: "qnotch.stats", qos: .utility)
     let battery = BatteryWatch()
     private var peeks = BatteryPeekTracker()
-    private var sleepObserver: NSObjectProtocol?
-    /// From going to sleep until the wake sets a new starting point: readings never peek.
+    private var powerObservers: [NSObjectProtocol] = []
+    /// From going to sleep until `wakeSettle` seconds after the wake, every reading is a starting point.
     private var asleep = false
+    private var wokeAt: TimeInterval?
+    static let wakeSettle: TimeInterval = 10
     private(set) var sample: StatsSample?
     private var cardVisible = false
     private var wake: Timer?
@@ -67,11 +69,20 @@ final class StatsModule: NotchModule {
             self?.refreshSegments()
             self?.batteryChanged()
         }
-        // Readings while asleep or before the wake is handled never peek: the wake sets a new starting point.
-        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.asleep = true
-            self?.peeks.reset()
-        }
+        // The OS can report a stale level or power source around a wake (spec/battery-peeks.md).
+        let workspace = NSWorkspace.shared.notificationCenter
+        powerObservers = [
+            workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.asleep = true
+                self?.peeks.reset()
+            },
+            workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                self.asleep = false
+                self.wokeAt = ProcessInfo.processInfo.systemUptime
+                if self.settings.watchesPeeks { self.batteryBaseline() }
+            }
+        ]
         applySettings()
         if settings.watchesPeeks { batteryBaseline() }
     }
@@ -86,8 +97,6 @@ final class StatsModule: NotchModule {
     func systemDidWake() {
         schedule(immediately: true)
         scheduleClock()
-        asleep = false
-        if settings.watchesPeeks { batteryBaseline() }
     }
 
     func stop() {
@@ -95,8 +104,8 @@ final class StatsModule: NotchModule {
         wake?.invalidate(); wake = nil
         clock?.invalidate(); clock = nil
         battery.stop()
-        if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
-        sleepObserver = nil
+        powerObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        powerObservers = []
     }
 
     func set(_ change: (inout StatsSettings) -> Void) {
@@ -184,15 +193,18 @@ final class StatsModule: NotchModule {
     // MARK: Battery peeks
 
     /// The next reading sets the starting point; the current one is it.
-    private func batteryBaseline() {
+    private func batteryBaseline(refresh: Bool = true) {
         peeks.reset()
-        battery.refresh()
-        _ = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery, now: ProcessInfo.processInfo.systemUptime)
+        if refresh { battery.refresh() }
+        _ = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery)
     }
 
     private func batteryChanged() {
-        guard settings.watchesPeeks, !asleep,
-              let peek = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery, now: ProcessInfo.processInfo.systemUptime) else { return }
+        guard settings.watchesPeeks else { return }
+        if asleep || wokeAt.map({ ProcessInfo.processInfo.systemUptime - $0 < Self.wakeSettle }) == true {
+            return batteryBaseline(refresh: false)
+        }
+        guard let peek = peeks.observe(battery.state, power: settings.powerPeek, low: settings.lowBattery) else { return }
         let content = Self.peekContent(peek)
         context.shell?.peek(symbol: content.symbol, tint: content.tint, leading: content.leading, trailing: content.trailing, seconds: Self.peekSeconds)
     }
@@ -207,7 +219,7 @@ final class StatsModule: NotchModule {
         case .onBattery(let percent):
             return (SystemStats.batterySymbol(percent: percent, charging: false), Palette.textPrimary, L.t("stats.on-battery"), "\(percent)%")
         case .low(let percent, let threshold):
-            return (threshold <= 10 ? "battery.0" : "battery.25", threshold <= 10 ? .systemRed : .systemOrange, L.t("stats.battery-low"), "\(percent)%")
+            return (SystemStats.batterySymbol(percent: percent, charging: false), threshold <= 10 ? .systemRed : .systemOrange, L.t("stats.battery-low"), "\(percent)%")
         }
     }
 

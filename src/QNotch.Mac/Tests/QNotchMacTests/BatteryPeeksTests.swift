@@ -6,91 +6,51 @@ final class BatteryPeeksTests: XCTestCase {
     private func battery(_ percent: Int) -> PowerReading { PowerReading(percent: percent, external: false, charging: false) }
     private func plugged(_ percent: Int, charging: Bool = true) -> PowerReading { PowerReading(percent: percent, external: true, charging: charging) }
 
-    func testStartingPointShowsNothing() {
-        var tracker = BatteryPeekTracker()
-        XCTAssertNil(tracker.observe(battery(80), power: true, low: true))
-        XCTAssertNil(tracker.observe(battery(80), power: true, low: true))
-        var fresh = BatteryPeekTracker()
-        XCTAssertNil(fresh.observe(plugged(80), power: true, low: true), "A cable already in at the start does not peek")
+    /// The Windows sequence (tests/QNotch.WindowsTests/Program.cs, "Battery peeks"), step for step.
+    func testWindowsSequence() {
+        var rule = BatteryPeekTracker()
+        func next(_ level: Int, _ external: Bool, charging: Bool = false, power: Bool = true, low: Bool = true, battery: Bool = true) -> BatteryPeek? {
+            rule.observe(battery ? PowerReading(percent: level, external: external, charging: charging) : nil, power: power, low: low)
+        }
+        XCTAssertNil(next(15, false))                                                      // a starting point shows nothing; 20% counts as shown
+        XCTAssertNil(next(12, false)); XCTAssertEqual(next(10, false), .low(10, threshold: 10)); XCTAssertNil(next(5, false))
+        XCTAssertEqual(next(5, true, charging: true), .charging(5))
+        XCTAssertNil(next(100, true))                                                      // charging alone changing shows nothing
+        XCTAssertEqual(next(100, false), .onBattery(100))
+        XCTAssertNil(next(21, false)); XCTAssertEqual(next(20, false), .low(20, threshold: 20)); XCTAssertNil(next(19, false))
+        XCTAssertEqual(next(8, false), .low(8, threshold: 10))                             // a jump past both thresholds warns once
+        XCTAssertNil(next(8, true)); XCTAssertTrue(rule.pending)                           // not charging yet below 95%: wait one reading
+        XCTAssertEqual(next(8, true), .pluggedIn(8)); XCTAssertFalse(rule.pending)         // still not charging: Plugged in
+        XCTAssertEqual(next(8, false), .onBattery(8))
+        XCTAssertNil(next(8, true)); XCTAssertEqual(next(8, true, charging: true), .charging(8))  // the charging bit came late
+        XCTAssertEqual(next(9, false), .onBattery(9))
+        XCTAssertNil(next(9, true)); XCTAssertNil(next(9, false)); XCTAssertFalse(rule.pending)  // a brief contact shows nothing
+        XCTAssertEqual(next(9, true, charging: true), .charging(9))
+        XCTAssertEqual(next(100, false), .onBattery(100)); XCTAssertEqual(next(98, true), .pluggedIn(98))  // full: no wait
+        rule.reset()
+        XCTAssertNil(next(50, true)); XCTAssertEqual(next(50, false), .onBattery(50))
+        XCTAssertEqual(next(18, false), .low(18, threshold: 20))
+        XCTAssertNil(next(18, true, power: false)); XCTAssertNil(next(18, false, power: false))  // the switch only hides the peek
+        XCTAssertNil(next(15, false, low: false)); XCTAssertNil(next(9, false, low: false)); XCTAssertNil(next(5, false))
+        XCTAssertNil(next(50, false, battery: false)); XCTAssertNil(next(50, true))        // no battery: the next reading starts over
     }
 
-    func testPowerSourceChanges() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(battery(80), power: true, low: true)
-        XCTAssertEqual(tracker.observe(plugged(80), power: true, low: true), .charging(80))
-        XCTAssertNil(tracker.observe(plugged(100, charging: false), power: true, low: true), "Charging alone changing shows nothing")
-        XCTAssertEqual(tracker.observe(battery(100), power: true, low: true), .onBattery(100))
-        XCTAssertEqual(tracker.observe(plugged(100, charging: false), power: true, low: true), .pluggedIn(100))
-        XCTAssertNil(tracker.observe(plugged(100, charging: true), power: true, low: true))
+    func testUnpluggingAtFifteenWarnsAtTenNotTwenty() {
+        var rule = BatteryPeekTracker()
+        _ = rule.observe(PowerReading(percent: 15, external: true, charging: false), power: true, low: true)
+        XCTAssertEqual(rule.observe(PowerReading(percent: 15, external: false, charging: false), power: true, low: true), .onBattery(15))
+        XCTAssertNil(rule.observe(PowerReading(percent: 14, external: false, charging: false), power: true, low: true))
+        XCTAssertEqual(rule.observe(PowerReading(percent: 10, external: false, charging: false), power: true, low: true), .low(10, threshold: 10))
     }
 
-    func testChargingThatStartsJustAfterPluggingInBecomesCharging() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(battery(50), power: true, low: true, now: 100)
-        XCTAssertEqual(tracker.observe(plugged(50, charging: false), power: true, low: true, now: 200), .pluggedIn(50))
-        XCTAssertEqual(tracker.observe(plugged(50, charging: true), power: true, low: true, now: 201.5), .charging(50))
-        XCTAssertNil(tracker.observe(plugged(51, charging: true), power: true, low: true, now: 202))
-        // Later than the window, or a second time, it is a change in charging alone.
-        XCTAssertNil(tracker.observe(plugged(100, charging: false), power: true, low: true, now: 300))
-        XCTAssertNil(tracker.observe(plugged(99, charging: true), power: true, low: true, now: 301))
-        _ = tracker.observe(battery(99), power: true, low: true, now: 400)
-        XCTAssertEqual(tracker.observe(plugged(99, charging: false), power: true, low: true, now: 500), .pluggedIn(99))
-        XCTAssertNil(tracker.observe(plugged(99, charging: true), power: true, low: true, now: 504))
-    }
-
-    func testLowThresholdsFireOncePerTimeOnBattery() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(battery(30), power: true, low: true)
-        XCTAssertNil(tracker.observe(battery(21), power: true, low: true))
-        XCTAssertEqual(tracker.observe(battery(20), power: true, low: true), .low(20, threshold: 20))
-        XCTAssertNil(tracker.observe(battery(19), power: true, low: true))
-        XCTAssertNil(tracker.observe(battery(15), power: true, low: true))
-        XCTAssertEqual(tracker.observe(battery(10), power: true, low: true), .low(10, threshold: 10))
-        XCTAssertNil(tracker.observe(battery(9), power: true, low: true))
-        // Plugging in re-arms both.
-        XCTAssertEqual(tracker.observe(plugged(9), power: true, low: true), .charging(9))
-        XCTAssertNil(tracker.observe(plugged(25, charging: true), power: true, low: true), "No warning on external power")
-        XCTAssertEqual(tracker.observe(battery(25), power: true, low: true), .onBattery(25))
-        XCTAssertEqual(tracker.observe(battery(20), power: true, low: true), .low(20, threshold: 20))
-    }
-
-    func testThresholdsAlreadyReachedCountAsShown() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(plugged(15), power: true, low: true)
-        XCTAssertEqual(tracker.observe(battery(15), power: true, low: true), .onBattery(15))
-        XCTAssertNil(tracker.observe(battery(14), power: true, low: true), "Unplugging at 15% does not warn at 20%")
-        XCTAssertEqual(tracker.observe(battery(10), power: true, low: true), .low(10, threshold: 10))
-
-        var start = BatteryPeekTracker()
-        XCTAssertNil(start.observe(battery(18), power: true, low: true))
-        XCTAssertNil(start.observe(battery(17), power: true, low: true), "A starting point at 18% counts 20% as shown")
-        XCTAssertEqual(start.observe(battery(10), power: true, low: true), .low(10, threshold: 10))
-    }
-
-    func testDropPastBothThresholdsWarnsOnceAtTheLower() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(battery(25), power: true, low: true)
-        XCTAssertEqual(tracker.observe(battery(8), power: true, low: true), .low(8, threshold: 10))
-        XCTAssertNil(tracker.observe(battery(7), power: true, low: true))
-    }
-
-    func testSwitchesOffShowNothingButKeepTrack() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(battery(80), power: false, low: false)
-        XCTAssertNil(tracker.observe(plugged(80), power: false, low: true))
-        XCTAssertNil(tracker.observe(battery(80), power: false, low: true))
-        XCTAssertNil(tracker.observe(battery(20), power: true, low: false))
-        XCTAssertNil(tracker.observe(battery(19), power: true, low: true), "A threshold crossed with the warning off is not shown later")
-    }
-
-    func testResetAndNoBattery() {
-        var tracker = BatteryPeekTracker()
-        _ = tracker.observe(battery(80), power: true, low: true)
-        tracker.reset()
-        XCTAssertNil(tracker.observe(plugged(80), power: true, low: true), "The first reading after a wake only sets the starting point")
-        XCTAssertNil(tracker.observe(nil, power: true, low: true))
-        XCTAssertNil(tracker.last)
-        XCTAssertNil(tracker.observe(battery(80), power: true, low: true))
+    func testResetDuringAPendingPlugIn() {
+        var rule = BatteryPeekTracker()
+        _ = rule.observe(PowerReading(percent: 50, external: false, charging: false), power: true, low: true)
+        XCTAssertNil(rule.observe(PowerReading(percent: 50, external: true, charging: false), power: true, low: true))
+        XCTAssertTrue(rule.pending)
+        rule.reset()   // a wake or a switch turned on
+        XCTAssertFalse(rule.pending)
+        XCTAssertNil(rule.observe(PowerReading(percent: 50, external: true, charging: true), power: true, low: true), "After a reset the reading is a starting point")
     }
 
     func testSettingsDefaultsAndOlderFiles() throws {

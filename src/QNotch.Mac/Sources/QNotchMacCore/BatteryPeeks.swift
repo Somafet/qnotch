@@ -19,57 +19,66 @@ public enum BatteryPeek: Equatable {
     case low(Int, threshold: Int)
 }
 
-/// Decides which battery peek a new reading shows (spec/battery-peeks.md, When peeks fire). The
-/// first reading after `reset()` only sets the starting point; a change in charging alone shows
-/// nothing; each low threshold fires once per time on battery. macOS often reports external power
-/// a moment before the battery starts charging, so charging that starts within `chargingWindow`
-/// seconds of plugging in still counts as plugging in: the Plugged in peek becomes Charging.
+/// Decides which battery peek a new reading shows (spec/battery-peeks.md, When peeks fire; the same
+/// rule as Windows BatteryPeekRule). The first reading after `reset()` (start, wake, a switch turned
+/// on) only sets the starting point. A change of power source shows Charging, Plugged in or On
+/// battery; a change in charging alone shows nothing. On battery, dropping to 20% and to 10% warns
+/// once each. Thresholds the level is already at or below when going on battery, or at a starting
+/// point, count as shown; plugging in arms both again. The OS can report external power before
+/// charging starts, so plugging in below 95% without charging waits one reading (`pending`) before
+/// it picks Charging or Plugged in, and a reading back on battery then shows nothing. A switch that
+/// is off still moves the state, it only hides the peek.
 public struct BatteryPeekTracker {
-    public static let thresholds = [20, 10]
-    public static let chargingWindow: TimeInterval = 3
-    private(set) public var last: PowerReading?
-    /// Low thresholds that have fired (or count as fired) since the last time on external power.
-    private(set) public var shownLow: Set<Int> = []
-    /// When external power arrived without charging (uptime seconds), while a late start of charging still counts.
-    private var pluggedInAt: TimeInterval?
+    /// Below this level, external power without charging waits for the next reading.
+    public static let decideAtOnce = 95
+    private var started = false
+    private var external = false
+    private var shown20 = false
+    private var shown10 = false
+    /// The power source just became external and the next reading decides between Charging and Plugged in.
+    private(set) public var pending = false
 
     public init() {}
 
     /// The next reading sets the starting point.
-    public mutating func reset() { last = nil; shownLow = []; pluggedInAt = nil }
+    public mutating func reset() { started = false; pending = false }
 
-    /// The peek for `reading`, or nil. `power` and `low` are the two switches; a turned-off switch
-    /// still moves the starting point and the thresholds, it only shows nothing. `now` is a
-    /// monotonic time in seconds.
-    public mutating func observe(_ reading: PowerReading?, power: Bool, low: Bool, now: TimeInterval = 0) -> BatteryPeek? {
-        guard let reading else { reset(); return nil }
-        defer { last = reading }
-        guard let previous = last else {
-            shownLow = Self.reached(reading.percent)
+    /// The peek for `reading` (nil: no battery), or nil. `power` and `low` are the two switches.
+    public mutating func observe(_ reading: PowerReading?, power: Bool, low: Bool) -> BatteryPeek? {
+        guard let reading else { started = false; pending = false; return nil }
+        let level = reading.percent
+        guard started else {
+            started = true
+            external = reading.external
+            arm(level)
             return nil
         }
-        if previous.external != reading.external {
-            if reading.external {
-                shownLow = []
-                pluggedInAt = reading.charging ? nil : now
-                guard power else { return nil }
-                return reading.charging ? .charging(reading.percent) : .pluggedIn(reading.percent)
-            }
-            shownLow = Self.reached(reading.percent)
-            pluggedInAt = nil
-            return power ? .onBattery(reading.percent) : nil
+        if pending {
+            pending = false
+            // Unplugged again before charging settled: a brief contact, no peek either way.
+            guard reading.external else { external = false; arm(level); return nil }
+            return plugged(reading, power: power)
         }
-        if reading.external {
-            guard reading.charging, !previous.charging, let since = pluggedInAt else { return nil }
-            pluggedInAt = nil
-            return power && now - since <= Self.chargingWindow ? .charging(reading.percent) : nil
+        if reading.external != external {
+            external = reading.external
+            arm(level)
+            if !external { return power ? .onBattery(level) : nil }
+            if !reading.charging && level < Self.decideAtOnce { pending = true; return nil }
+            return plugged(reading, power: power)
         }
-        let crossed = Self.reached(reading.percent).subtracting(shownLow)
-        guard let threshold = crossed.min() else { return nil }
-        shownLow.formUnion(crossed)
-        return low ? .low(reading.percent, threshold: threshold) : nil
+        guard !external else { return nil }
+        if level <= 10 && !shown10 { shown10 = true; shown20 = true; return low ? .low(level, threshold: 10) : nil }
+        if level <= 20 && !shown20 { shown20 = true; return low ? .low(level, threshold: 20) : nil }
+        return nil
     }
 
-    /// The thresholds a level is at or below.
-    static func reached(_ percent: Int) -> Set<Int> { Set(thresholds.filter { percent <= $0 }) }
+    private func plugged(_ reading: PowerReading, power: Bool) -> BatteryPeek? {
+        guard power else { return nil }
+        return reading.charging ? .charging(reading.percent) : .pluggedIn(reading.percent)
+    }
+
+    private mutating func arm(_ level: Int) {
+        shown20 = !external && level <= 20
+        shown10 = !external && level <= 10
+    }
 }
