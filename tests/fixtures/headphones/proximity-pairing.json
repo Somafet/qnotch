@@ -1,0 +1,134 @@
+{
+  "description": "AirPods proximity-pairing broadcasts and their expected parse. Payloads start at the message type byte, after Apple's company id. See spec/headphones.md, Broadcast layout. Levels are percent, null when unknown. 'sender' is the pod that sent the broadcast.",
+  "cases": [
+    {
+      "name": "case-open-left-sends",
+      "source": "synthetic",
+      "payload": "071901142024783401000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x2014",
+        "sender": "left",
+        "left": { "level": 80, "charging": true, "inEar": false },
+        "right": { "level": 70, "charging": true, "inEar": false },
+        "case": { "level": 40, "charging": false },
+        "bothInCase": true,
+        "lidOpen": true
+      }
+    },
+    {
+      "name": "in-ears-right-sends",
+      "source": "synthetic",
+      "payload": "07190114200a690f08000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x2014",
+        "sender": "right",
+        "left": { "level": 60, "charging": false, "inEar": true },
+        "right": { "level": 90, "charging": false, "inEar": true },
+        "case": { "level": null, "charging": false },
+        "bothInCase": false,
+        "lidOpen": false
+      }
+    },
+    {
+      "name": "lid-closed-all-charging",
+      "source": "synthetic",
+      "payload": "0719010e2024aa750a000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x200E",
+        "sender": "left",
+        "left": { "level": 100, "charging": true, "inEar": false },
+        "right": { "level": 100, "charging": true, "inEar": false },
+        "case": { "level": 50, "charging": true },
+        "bothInCase": true,
+        "lidOpen": false
+      }
+    },
+    {
+      "name": "other-pod-unknown",
+      "source": "synthetic",
+      "payload": "071901192022f50f08000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x2019",
+        "sender": "left",
+        "left": { "level": 50, "charging": false, "inEar": true },
+        "right": { "level": null, "charging": false, "inEar": false },
+        "case": { "level": null, "charging": false },
+        "bothInCase": false,
+        "lidOpen": false
+      }
+    },
+    {
+      "name": "charging-pod-not-in-ear",
+      "source": "synthetic",
+      "payload": "07190114202a331f01000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x2014",
+        "sender": "left",
+        "left": { "level": 30, "charging": true, "inEar": false },
+        "right": { "level": 30, "charging": false, "inEar": true },
+        "case": { "level": null, "charging": false },
+        "bothInCase": false,
+        "lidOpen": true
+      }
+    },
+    {
+      "name": "values-above-ten-are-unknown",
+      "source": "synthetic",
+      "payload": "071901142020b40c00000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x2014",
+        "sender": "left",
+        "left": { "level": 40, "charging": false, "inEar": false },
+        "right": { "level": null, "charging": false, "inEar": false },
+        "case": { "level": null, "charging": false },
+        "bothInCase": false,
+        "lidOpen": true
+      }
+    },
+    {
+      "name": "zero-is-a-level",
+      "source": "synthetic",
+      "payload": "071901142020500a00000000112233445566778899aabbccddeeff",
+      "valid": true,
+      "expected": {
+        "modelId": "0x2014",
+        "sender": "left",
+        "left": { "level": 0, "charging": false, "inEar": false },
+        "right": { "level": 50, "charging": false, "inEar": false },
+        "case": { "level": 100, "charging": false },
+        "bothInCase": false,
+        "lidOpen": true
+      }
+    },
+    {
+      "name": "too-short",
+      "source": "synthetic",
+      "payload": "07190114202478",
+      "valid": false
+    },
+    {
+      "name": "wrong-type",
+      "source": "synthetic",
+      "payload": "101901142024783401000000112233445566778899aabbccddeeff",
+      "valid": false
+    },
+    {
+      "name": "wrong-length-byte",
+      "source": "synthetic",
+      "payload": "071801142024783401000000112233445566778899aabbccddeeff",
+      "valid": false
+    },
+    {
+      "name": "too-long",
+      "source": "synthetic",
+      "payload": "071901142024783401000000112233445566778899aabbccddeeff00",
+      "valid": false
+    }
+  ]
+}

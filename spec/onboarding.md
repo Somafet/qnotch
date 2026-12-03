@@ -58,10 +58,11 @@ The tour shows each step below in order and leaves out a step that has nothing t
 
 - Title: **Pick your features**. Subtitle: *You can change these any time in Settings, Features.*
 - One tile per `ModuleList` entry (its icon, title and description) with a switch, grouped in this order. A platform without one of the modules leaves it out.
-  - **At a glance**: stats, media, weather, capture, timer, volume
+  - **At a glance**: stats, media, weather, capture, timer, volume, headphones
   - **Get things done**: clipboard, search, note, filetray, colorpicker, scheduled
   - **For developers**: agents, ai, github, notifications
-- Every switch starts on (today's default). **Turn all off** / **Turn all on** per group. The result is written to `DisabledModules`.
+- Every switch starts at its feature's default: on, except features that are off by default, such as Headphones on the Mac. **Turn all off** / **Turn all on** per group. The result is written to `DisabledModules`.
+- A feature that needs an OS permission asks for it when its switch is turned on here, not when the tour ends. Today that is only Headphones on the Mac (Bluetooth); see [Headphones](headphones.md#welcome-tour-and-bluetooth-access). **Turn all on** turns it on and asks the same way.
 - When the tour was opened on demand, this step is read-only (see When it shows).
 
 ### 4. `connect`
