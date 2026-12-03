@@ -60,6 +60,9 @@ public struct GeneralSettings: Codable, Equatable {
     /// Interface language (spec/localization.md): "" for System default, else a code. Applies after a restart.
     /// A local preference, never part of setup codes.
     public var language = ""
+    /// Hide from screen sharing (spec/screen-capture.md): every window the notch shows is left out
+    /// of screen capture. Travels in setup codes as Windows' `HideFromCapture`.
+    public var hideFromCapture = false
     public init() {}
 
     public func isEnabled(_ module: String) -> Bool {
@@ -97,7 +100,7 @@ public struct GeneralSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case shareUsageData, displayID, allDisplays, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone
+        case shareUsageData, displayID, allDisplays, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone, hideFromCapture
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -128,6 +131,7 @@ public struct GeneralSettings: Codable, Equatable {
         onboardingDone = c.value(.onboardingDone, Bool?.none)
         // A value that is not text counts as System default; an unknown code is resolved the same way at startup.
         language = c.value(.language, "")
+        hideFromCapture = c.value(.hideFromCapture, false)
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -155,6 +159,7 @@ public struct GeneralSettings: Codable, Equatable {
         try c.encode(betaUpdates, forKey: .betaUpdates)
         try c.encodeIfPresent(onboardingDone, forKey: .onboardingDone)
         try c.encode(language, forKey: .language)
+        try c.encode(hideFromCapture, forKey: .hideFromCapture)
     }
 }
 

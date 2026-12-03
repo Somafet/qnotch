@@ -1147,6 +1147,22 @@ final class SetupCodeTests: XCTestCase {
         XCTAssertEqual(mac["hiddenTabs"] as? [String], ["terminal"])
     }
 
+    func testHideFromCaptureIsOffByDefaultAndTravelsAsTheWindowsName() throws {
+        func read(_ json: String) throws -> SetupCode.Plan {
+            try SetupCode.read(SetupCode.prefix + SetupCode.base64url(SetupCode.deflate(Data(json.utf8))), current: base, modules: [])
+        }
+        XCTAssertFalse(try JSONDecoder().decode(GeneralSettings.self, from: Data("{}".utf8)).hideFromCapture, "Existing settings stay captured")
+        var on = GeneralSettings()
+        on.hideFromCapture = true
+        XCTAssertTrue(try JSONDecoder().decode(GeneralSettings.self, from: JSONEncoder().encode(on)).hideFromCapture)
+        XCTAssertTrue(String(decoding: try JSONEncoder().encode(on), as: UTF8.self).contains(#""hideFromCapture":true"#))
+        var hidden = base
+        hidden.general.hideFromCapture = true
+        XCTAssertTrue(try SetupCode.read(SetupCode.export(hidden), current: base, modules: []).result.general.hideFromCapture)
+        XCTAssertTrue(try read(#"{"general":{"HideFromCapture":true}}"#).result.general.hideFromCapture, "Windows writes HideFromCapture")
+        XCTAssertThrowsError(try read(#"{"general":{"HideFromCapture":"yes"}}"#))
+    }
+
     func testOpenOnTravelsAsTheWindowsEnumName() throws {
         func read(_ json: String, current: SetupCode.Snapshot? = nil) throws -> SetupCode.Plan {
             try SetupCode.read(SetupCode.prefix + SetupCode.base64url(SetupCode.deflate(Data(json.utf8))), current: current ?? base, modules: [])

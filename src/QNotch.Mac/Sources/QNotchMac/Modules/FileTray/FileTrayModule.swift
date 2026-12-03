@@ -231,6 +231,8 @@ final class FileTrayModule: NSObject, NotchModule {
         quickLookHold = context.shell?.holdOpen()
         panel.dataSource = self
         panel.delegate = self
+        // A preview opened from the notch follows Hide from screen sharing (spec/screen-capture.md).
+        panel.sharingType = NotchPanel.sharing
         NSApp.activate(ignoringOtherApps: true)
         panel.reloadData()
         panel.makeKeyAndOrderFront(nil)

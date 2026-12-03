@@ -318,6 +318,7 @@
     "settings.general.copy-code": "Copy Code",
     "settings.general.disconnected-display": "Disconnected display",
     "settings.general.display-for-qnotch": "Display for QNotch",
+    "settings.general.hide-from-screen-sharing.hint": "Leaves the notch and its panel out of screen sharing, recordings and screenshots.",
     "settings.general.how-long-files-dragged-onto-the": "How long files dragged onto the notch rest there before the panel opens.",
     "settings.general.how-long-the-pointer-must-rest": "How long the pointer must rest on the notch before the panel opens.",
     "settings.general.keep-panel-open.hint": "The panel stays open until you close it with Escape, the pin, or the toggle hotkey. Also the pin in the panel header.",
