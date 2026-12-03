@@ -106,7 +106,7 @@ final class HeadphonesModule: NotchModule {
             self.updateScan()
             self.refreshViews()
         }
-        scanner.received = { [weak self] broadcast, rssi in self?.receive(broadcast, rssi: rssi) }
+        scanner.received = { [weak self] broadcast, rssi, sender in self?.receive(broadcast, rssi: rssi, sender: sender) }
         scanner.start()
         self.scanner = scanner
         let devices = BluetoothHeadsets()
@@ -131,8 +131,8 @@ final class HeadphonesModule: NotchModule {
         handle(state.apply(osReadings + simulated, now: Date()))
     }
 
-    private func receive(_ broadcast: Broadcast, rssi: Int) {
-        let events = state.apply(broadcast, rssi: rssi, now: Date())
+    private func receive(_ broadcast: Broadcast, rssi: Int, sender: String) {
+        let events = state.apply(broadcast, rssi: rssi, sender: sender, now: Date())
         handle(events)
         scheduleExpiry()
     }
@@ -278,10 +278,11 @@ final class HeadphonesModule: NotchModule {
     func showDemoCasePeek() -> Bool { showPeek(.caseOpen, id: "demo-airpods") }
 
     /// The debug channel and the smoke test: one fixture broadcast through the scan's path.
-    func feed(fixture name: String, rssi: Int) throws -> [String] {
+    /// `sender` stands for the advertiser, so two calls can be two pairs.
+    func feed(fixture name: String, rssi: Int, sender: String = "debug") throws -> [String] {
         guard let payload = Self.fixtures()[name] else { throw DebugCommands.Failure("no headphones fixture \(name); fixtures: " + Self.fixtures().keys.sorted().joined(separator: ", ")) }
         guard let broadcast = ProximityPairing.parse(payload) else { return [] }
-        let events = state.apply(broadcast, rssi: rssi, now: Date())
+        let events = state.apply(broadcast, rssi: rssi, sender: sender, now: Date())
         handle(events)
         scheduleExpiry()
         return events.map(Self.describe)

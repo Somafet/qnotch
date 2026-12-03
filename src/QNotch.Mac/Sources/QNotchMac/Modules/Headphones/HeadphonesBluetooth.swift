@@ -234,8 +234,9 @@ final class BluetoothHeadsets: NSObject {
 final class AirPodsScanner: NSObject, CBCentralManagerDelegate {
     /// Main thread: Bluetooth turned on or off (nil while unknown).
     var powerChanged: ((Bool?) -> Void)?
-    /// Main thread: one broadcast that passed the first checks, with its signal.
-    var received: ((Broadcast, Int) -> Void)?
+    /// Main thread: one broadcast that passed the first checks, with its signal and sender (the peripheral's
+    /// identifier, which rotates with the advertiser's address).
+    var received: ((Broadcast, Int, String) -> Void)?
     /// How many advertisements the delegate saw and how many it forwarded (diagnostics; read on the queue).
     private(set) var seen = 0, forwarded = 0
 
@@ -243,7 +244,7 @@ final class AirPodsScanner: NSObject, CBCentralManagerDelegate {
     private var central: CBCentralManager?
     private var wanted = false
     private var threshold = Headphones.rssiThreshold
-    /// Bytes 3–10 of a recent broadcast → when it was last forwarded.
+    /// Bytes 3–10 of a recent broadcast, mixed with its sender → when it was last forwarded.
     private var recent: [UInt64: TimeInterval] = [:]
 
     func start() {
@@ -295,7 +296,7 @@ final class AirPodsScanner: NSObject, CBCentralManagerDelegate {
         let key = data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> UInt64 in
             var value: UInt64 = 0
             for index in 5..<13 { value = value << 8 | UInt64(raw[index]) }
-            return value
+            return value ^ UInt64(bitPattern: Int64(peripheral.identifier.hashValue))
         }
         let now = ProcessInfo.processInfo.systemUptime
         if let last = recent[key], now - last < 1 { return }
@@ -303,6 +304,7 @@ final class AirPodsScanner: NSObject, CBCentralManagerDelegate {
         recent[key] = now
         guard let broadcast = ProximityPairing.parse(manufacturerData: data) else { return }
         forwarded &+= 1
-        DispatchQueue.main.async { [weak self] in self?.received?(broadcast, rssi) }
+        let sender = peripheral.identifier.uuidString
+        DispatchQueue.main.async { [weak self] in self?.received?(broadcast, rssi, sender) }
     }
 }

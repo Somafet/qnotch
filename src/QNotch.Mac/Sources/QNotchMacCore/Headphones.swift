@@ -175,7 +175,8 @@ public enum Headphones {
     public static let broadcastFreshness: TimeInterval = 120
     /// The starting threshold; the prototype sets the final one (spec, Which broadcast is yours).
     public static let rssiThreshold = -70
-    public static let ambiguityWindow: TimeInterval = 10
+    /// The strongest broadcast of a model within this window wins (spec, Which broadcast is yours).
+    public static let strongestWindow: TimeInterval = 10
     public static let peekWindow: TimeInterval = 10
     public static let caseSeconds: TimeInterval = 6
     public static let peekSeconds: TimeInterval = 4
@@ -209,8 +210,13 @@ public struct HeadphonesState {
     }
 
     public private(set) var headsets: [Headset] = []
-    /// Recent above-threshold broadcasts by model, for "a second pair nearby" (model → [(time, fingerprint)]).
-    private var recent: [UInt16: [(at: Date, sender: Bool, pods: Int)]] = [:]
+    /// Senders of matching, above-threshold broadcasts by model, then by sender: each signal of the last
+    /// 10 seconds. A sender with none drops out.
+    private var senders: [UInt16: [String: Sender]] = [:]
+    private struct Sender {
+        var signals: [(at: Date, rssi: Int)] = []
+        var strongest: Int { signals.map(\.rssi).max() ?? Int.min }
+    }
     private var lowFired: [String: Set<Int>] = [:]
 
     public init(headsets: [Headset] = []) { self.headsets = headsets }
@@ -262,18 +268,25 @@ public struct HeadphonesState {
         return events
     }
 
-    /// One broadcast with its signal. Returns nothing when it is not ours (spec, Which broadcast is yours).
-    public mutating func apply(_ broadcast: Broadcast, rssi: Int, now: Date, threshold: Int = Headphones.rssiThreshold) -> [Event] {
+    /// One broadcast with its signal and sender (the platform's identifier for the advertiser). Returns
+    /// nothing when it is not ours (spec, Which broadcast is yours).
+    public mutating func apply(_ broadcast: Broadcast, rssi: Int, sender: String, now: Date, threshold: Int = Headphones.rssiThreshold) -> [Event] {
         guard rssi >= threshold, rssi != 127, rssi > -127 else { return [] }
         let candidates = headsets.indices.filter { headsets[$0].kind == .airpods && headsets[$0].productId == broadcast.modelId }
         guard !candidates.isEmpty else { return [] }
-        // Two pods of one pair alternate as senders with the same levels; a different pair shows other levels.
-        let fingerprint = [broadcast.left.level, broadcast.right.level, broadcast.case.percent].map { $0.map { $0 / 10 } ?? 15 }.reduce(0) { $0 * 16 + $1 }
-        var seen = recent[broadcast.modelId, default: []].filter { now.timeIntervalSince($0.at) < Headphones.ambiguityWindow }
-        seen.append((now, broadcast.senderIsLeft, fingerprint))
-        recent[broadcast.modelId] = seen
-        // Another same-model broadcast with different levels in the last 10 s: two pairs nearby, use neither.
-        guard Set(seen.map(\.pods)).count == 1, candidates.count == 1 else { return [] }
+        // Among this model's senders of the last 10 seconds, the one with the strongest signal in the window wins,
+        // and its latest broadcast is used: a dip in its signal never holds back its newer state. A tie goes to the
+        // sender of this broadcast. Two paired AirPods of one model cannot be told apart, so neither is updated.
+        var model = senders[broadcast.modelId, default: [:]]
+        for (id, var entry) in model {
+            entry.signals.removeAll { now.timeIntervalSince($0.at) >= Headphones.strongestWindow }
+            model[id] = entry.signals.isEmpty ? nil : entry
+        }
+        var mine = model[sender] ?? Sender()
+        mine.signals.append((now, rssi))
+        model[sender] = mine
+        senders[broadcast.modelId] = model
+        guard model.values.allSatisfy({ $0.strongest <= mine.strongest }), candidates.count == 1 else { return [] }
         let index = candidates[0]
         var headset = headsets[index]
         let before = headset
@@ -292,11 +305,13 @@ public struct HeadphonesState {
         }
         headset.inEarLeft = broadcast.left.inEar
         headset.inEarRight = broadcast.right.inEar
+        // The lid bit means something only while a pod is in the case; out of it, it reads open.
         let wasOpen = before.lidOpen == true
-        headset.lidOpen = broadcast.lidOpen
+        let inCase = broadcast.bothInCase || broadcast.left.charging || broadcast.right.charging
+        headset.lidOpen = inCase ? broadcast.lidOpen : nil
         if headset.levelsDiffer(from: before) { headset.updated = now; events.append(.levels(headset.id)) }
-        if broadcast.lidOpen && !wasOpen { events.insert(.lidOpened(headset.id), at: 0) }
-        if !broadcast.lidOpen && wasOpen { events.append(.lidClosed(headset.id)) }
+        if headset.lidOpen == true && !wasOpen { events.insert(.lidOpened(headset.id), at: 0) }
+        if headset.lidOpen != true && wasOpen { events.append(.lidClosed(headset.id)) }
         headsets[index] = headset
         return events + lowBatteryEvents(now: now)
     }
@@ -419,7 +434,10 @@ public enum HeadphonesText {
         case .caseOpen:
             return parts(headset, omitUnknown: true)
         case .connected:
-            if headset.kind == .airpods { return parts(headset, omitUnknown: true) }
+            // A connected AirPods shows its parts; until the first broadcast or OS level, the generic text.
+            if headset.kind == .airpods, [headset.left, headset.right, headset.case].contains(where: { $0.percent != nil }) {
+                return parts(headset, omitUnknown: true)
+            }
             return headset.single.percent == nil ? L.t("headphones.connected") : level(headset.single)
         }
     }

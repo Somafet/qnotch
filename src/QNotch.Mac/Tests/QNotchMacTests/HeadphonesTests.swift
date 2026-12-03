@@ -92,12 +92,12 @@ final class HeadphonesTests: XCTestCase {
         _ = state.apply([airPods()], now: start)
         XCTAssertEqual(state.headset("a")?.kind, .airpods)
         let open = try broadcast("case-open-left-sends")
-        XCTAssertEqual(state.apply(open, rssi: -71, now: start), [], "below -70 dBm")
-        XCTAssertEqual(state.apply(open, rssi: -127, now: start, threshold: -200), [], "no reading never passes")
+        XCTAssertEqual(state.apply(open, rssi: -71, sender: "ours", now: start), [], "below -70 dBm")
+        XCTAssertEqual(state.apply(open, rssi: -127, sender: "ours", now: start, threshold: -200), [], "no reading never passes")
         var other = open
         other.modelId = 0x200E
-        XCTAssertEqual(state.apply(other, rssi: -40, now: start), [], "a model that is not paired")
-        let events = state.apply(open, rssi: -70, now: start)
+        XCTAssertEqual(state.apply(other, rssi: -40, sender: "ours", now: start), [], "a model that is not paired")
+        let events = state.apply(open, rssi: -70, sender: "ours", now: start)
         XCTAssertEqual(events.first, .lidOpened("a"))
         XCTAssertEqual(state.headset("a")?.left, Level(percent: 80, charging: true))
         XCTAssertEqual(state.headset("a")?.case, Level(percent: 40, charging: false))
@@ -108,14 +108,48 @@ final class HeadphonesTests: XCTestCase {
         XCTAssertNil(state.headset("a")?.left.percent)
     }
 
-    func testTwoSameModelPairsAreBothIgnored() throws {
+    func testStrongestSenderWinsWithinTenSeconds() throws {
         var state = HeadphonesState()
         _ = state.apply([airPods()], now: start)
-        XCTAssertFalse(state.apply(try broadcast("in-ears-right-sends"), rssi: -50, now: start).isEmpty)
-        XCTAssertEqual(state.apply(try broadcast("case-open-left-sends"), rssi: -50, now: start.addingTimeInterval(2)), [])
-        XCTAssertNotEqual(state.headset("a")?.lidOpen, true)
-        // The same pair again (the other pod sending) still counts once the other pair has gone for 10 s.
-        XCTAssertEqual(state.apply(try broadcast("case-open-left-sends"), rssi: -50, now: start.addingTimeInterval(13)).first, .lidOpened("a"))
+        let open = try broadcast("case-open-left-sends")        // ours: L 80, R 70, case 40, in the case, lid open
+        var closed = try broadcast("lid-closed-all-charging")    // ours later: all 100/100/50, in the case, lid closed
+        closed.modelId = 0x2014
+        let stranger = try broadcast("in-ears-right-sends")     // a stranger's pair: L 60, R 90, in ears
+        func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
+
+        XCTAssertEqual(state.apply(open, rssi: -50, sender: "ours", now: at(0)).first, .lidOpened("a"))
+        // A weaker sender of the same model is ignored within the window, whatever it says.
+        XCTAssertEqual(state.apply(stranger, rssi: -60, sender: "stranger", now: at(2)), [])
+        XCTAssertEqual(state.apply(stranger, rssi: -51, sender: "stranger", now: at(9)), [])
+        XCTAssertEqual(state.headset("a")?.left.percent, 80)
+        // Our sender keeps winning with its strongest signal in the window, so a dip still brings its newer state.
+        XCTAssertEqual(state.apply(closed, rssi: -58, sender: "ours", now: at(9.5)).last, .lidClosed("a"))
+        XCTAssertEqual(state.headset("a")?.left.percent, 100)
+        // A stronger sender wins at once; out of the case its lid bit means nothing.
+        XCTAssertFalse(state.apply(stranger, rssi: -45, sender: "stranger", now: at(10)).isEmpty)
+        XCTAssertEqual(state.headset("a")?.left.percent, 60)
+        XCTAssertNil(state.headset("a")?.lidOpen)
+        // Signals older than 10 s drop out: at 19 the stranger's -45 (from 10) still counts; at 20.5 it is gone,
+        // and ours (-50 at 0 and -58 at 9.5 gone too) wins with -65.
+        XCTAssertEqual(state.apply(open, rssi: -65, sender: "ours", now: at(19)), [])
+        XCTAssertEqual(state.apply(open, rssi: -65, sender: "ours", now: at(20.5)).first, .lidOpened("a"))
+        XCTAssertEqual(state.headset("a")?.left.percent, 80)
+        // Below the threshold never counts, so it never outranks anything.
+        XCTAssertEqual(state.apply(stranger, rssi: -71, sender: "stranger", now: at(21)), [])
+        XCTAssertEqual(state.headset("a")?.left.percent, 80)
+    }
+
+    func testLidMeansNothingOutOfTheCase() throws {
+        var state = HeadphonesState()
+        _ = state.apply([airPods()], now: start)
+        // In ears with the closed bit clear: reads open, but no pod is in the case.
+        var inEars = try broadcast("in-ears-right-sends")
+        XCTAssertTrue(ProximityPairing.parse([0x07, 0x19, 0x01, 0x14, 0x20, 0x0a, 0x69, 0x0f, 0x00] + [UInt8](repeating: 0, count: 18))!.lidOpen)
+        inEars.lidOpen = true
+        XCTAssertFalse(state.apply(inEars, rssi: -50, sender: "ours", now: start).contains(.lidOpened("a")))
+        XCTAssertNil(state.headset("a")?.lidOpen)
+        // A charging pod is in the case: the bit counts.
+        XCTAssertEqual(state.apply(try broadcast("charging-pod-not-in-ear"), rssi: -50, sender: "ours", now: start).first, .lidOpened("a"))
     }
 
     func testExactLevelsWinWhileConnected() throws {
@@ -124,7 +158,7 @@ final class HeadphonesTests: XCTestCase {
         reading.left = 83; reading.right = 77; reading.case = 0
         _ = state.apply([reading], now: start)
         XCTAssertEqual(state.headset("a")?.case.percent, nil, "0 for the case means unknown")
-        _ = state.apply(try broadcast("case-open-left-sends"), rssi: -50, now: start)
+        _ = state.apply(try broadcast("case-open-left-sends"), rssi: -50, sender: "ours", now: start)
         XCTAssertEqual(state.headset("a")?.left.percent, 83)
         XCTAssertEqual(state.headset("a")?.right.percent, 77)
         XCTAssertEqual(state.headset("a")?.case.percent, 40, "the broadcast fills a part the OS does not know")
@@ -152,7 +186,7 @@ final class HeadphonesTests: XCTestCase {
         var low = try! broadcast("lid-closed-all-charging")
         low.modelId = 0x2014
         reading.left = 8
-        XCTAssertFalse(pods.apply(low, rssi: -50, now: start).contains(.lowBattery("a", 10)))
+        XCTAssertFalse(pods.apply(low, rssi: -50, sender: "ours", now: start).contains(.lowBattery("a", 10)))
         XCTAssertFalse(pods.apply([reading], now: start).contains(.lowBattery("a", 10)))
     }
 
@@ -181,6 +215,7 @@ final class HeadphonesTests: XCTestCase {
         XCTAssertEqual(HeadphonesText.peek(.lowBattery(10), generic), "Battery low · 80%")
         var pods = Headset(id: "a", name: "AirPods Pro", connected: true, kind: .airpods, productId: 0x2014)
         XCTAssertEqual(HeadphonesText.peek(.caseOpen, pods), "", "every part unknown: just the name")
+        XCTAssertEqual(HeadphonesText.peek(.connected, pods), "Connected", "before its first broadcast, the generic text")
         pods.left = Level(percent: 80); pods.case = Level(percent: 40, charging: true)
         XCTAssertEqual(HeadphonesText.peek(.caseOpen, pods), "L 80% · Case \(HeadphonesText.charging)40%")
         XCTAssertEqual(HeadphonesText.peek(.connected, pods), "L 80% · Case \(HeadphonesText.charging)40%", "a connected AirPods shows the case-open line")

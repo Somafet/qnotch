@@ -38,11 +38,14 @@ enum HeadphonesSmoke {
         _ = try module.feed(fixture: "case-open-left-sends", rssi: Headphones.rssiThreshold - 10)
         guard !shell.peekShown else { throw Failure("a broadcast below the signal threshold showed a peek") }
 
-        // Two same-model pairs above the threshold within 10 seconds: neither counts.
+        // Two same-model senders within 10 seconds: the stronger one's state shows. A weaker lid opening shows nothing...
         module.resetDemo(); shell.endPeek()
-        _ = try module.feed(fixture: "in-ears-right-sends", rssi: -50)
-        let events = try module.feed(fixture: "case-open-left-sends", rssi: -50)
-        guard events.isEmpty, !shell.peekShown else { throw Failure("two same-model broadcasts showed a peek (\(events))") }
+        _ = try module.feed(fixture: "in-ears-right-sends", rssi: -45, sender: "smoke-near")
+        let events = try module.feed(fixture: "case-open-left-sends", rssi: -60, sender: "smoke-far")
+        guard events.isEmpty, !shell.peekShown else { throw Failure("a weaker same-model sender showed a peek (\(events))") }
+        // ...and a stronger one does.
+        _ = try module.feed(fixture: "case-open-left-sends", rssi: -40, sender: "smoke-far")
+        try expect(shell, "AirPods Pro", parts, "the strongest same-model broadcast")
         run.pass("headphones-peek")
     }
 

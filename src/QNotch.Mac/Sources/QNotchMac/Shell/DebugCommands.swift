@@ -143,7 +143,7 @@ final class DebugCommands {
             guard let headphones = shell.module(HeadphonesModule.self) else { throw Failure("Headphones is off; turn it on in Settings, Features") }
             let events: [String]
             if let fixture = try args.string("fixture") {
-                events = try headphones.feed(fixture: fixture, rssi: Int(try args.number("rssi") ?? -50))
+                events = try headphones.feed(fixture: fixture, rssi: Int(try args.number("rssi") ?? -50), sender: try args.string("address") ?? "debug")
             } else if try args.bool("connected") {
                 let battery = try args.number("battery").map { Int($0) }
                 if let battery, !(0...100).contains(battery) { throw Failure("battery must be 0 to 100") }
