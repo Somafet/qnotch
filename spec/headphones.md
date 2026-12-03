@@ -90,12 +90,15 @@ The scan filters for Apple's company id (`0x004C`) and message type `0x07` as ea
 
 ### Which broadcast is yours
 
-Without Apple's key a broadcast cannot prove whose AirPods sent it. A broadcast updates a paired AirPods only when all of these hold:
+Without Apple's key a broadcast cannot prove whose AirPods sent it. A broadcast can update a paired AirPods only when both of these hold:
 
 - Its model id equals a paired AirPods' `productId`.
 - Its signal is at least the threshold. The starting value is -70 dBm; the prototype sets the final one. Windows' "no reading" value (-127) never passes.
-- No other broadcast with the same model passed the threshold in the last 10 seconds. If two do, both are ignored until one goes away. A train full of AirPods Pro shows nothing rather than the wrong pair.
-- Each pod sends from its own address, so one pair shows up as two senders. Two senders are the same pair when their sender flags differ and each one's own level matches the other's "other pod" level, within one step; an unknown level matches anything. Any other second sender of the same model counts as another AirPods.
+
+Among the broadcasts of that model that passed in the last 10 seconds, the one with the strongest signal wins. Levels, in-ear and lid come from it; the others are ignored. A stranger's pair only wins when it is closer than yours and above the threshold.
+
+- One pair sends many broadcasts a second, from both pods and from addresses that rotate. A sender (the platform's address or identifier for it) counts with the strongest signal it had in the window, and the winning sender's latest broadcast is the one used, so a pod's signal dipping for a moment does not hold back its newer state, such as the lid closing.
+- A sender that sent nothing for 10 seconds drops out.
 
 While the AirPods are connected, levels the OS gives directly (macOS: see [Platform differences](#platform-differences)) win over the broadcast.
 
@@ -232,7 +235,7 @@ The parser is written from the published byte layout, not copied: the open-sourc
 - **Snapshot:** `card-headphones.png` and `settings-headphones.png` by registry, plus `peek-headphones.png`, the collapsed surface showing the case-open peek with the demo AirPods. It is not a `pill-<state>` name, because `scripts/check-snapshots.mjs` allows only the listed states there.
 - **Fixtures:** [`tests/fixtures/headphones/proximity-pairing.json`](../tests/fixtures/headphones/proximity-pairing.json) holds broadcast payloads (hex, in the [layout](#broadcast-layout)'s form) with the expected parse. Both platforms' parser tests consume every case, valid and invalid. Each case has a `source`: `synthetic` cases are built by hand from the layout; `capture` cases are recorded from our own AirPods and replace synthetic ones over time.
 - **Debug channel:** `headphones-event` with `fixture` (a fixture case name) and optional `rssi` feeds one broadcast through the same path as the scan; `connected` with `name` and `battery?` simulates a generic connect. Windows also takes `address` (hex, the sender's address, so two calls can be two AirPods) with `fixture`, and `product` (hex) with `connected`, which makes the simulated headset an AirPods of that model.
-- **Smoke check** `headphones-peek`: a simulated connect shows the connected peek with the expected text; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold show nothing.
+- **Smoke check** `headphones-peek`: a simulated connect shows the connected peek with the expected text; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold from two senders: only the stronger one's state shows.
 - **Identifiers:** `headphones-bluetooth-settings`, `headphones-allow`, `headphones-show-connected`, `headphones-show-case`, `headphones-low-battery`. Card rows are `headphones-device-<index>`, from 0.
 
 ## Strings
