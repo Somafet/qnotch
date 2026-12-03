@@ -95,6 +95,7 @@ Without Apple's key a broadcast cannot prove whose AirPods sent it. A broadcast 
 - Its model id equals a paired AirPods' `productId`.
 - Its signal is at least the threshold. The starting value is -70 dBm; the prototype sets the final one. Windows' "no reading" value (-127) never passes.
 - No other broadcast with the same model passed the threshold in the last 10 seconds. If two do, both are ignored until one goes away. A train full of AirPods Pro shows nothing rather than the wrong pair.
+- Each pod sends from its own address, so one pair shows up as two senders. Two senders are the same pair when their sender flags differ and each one's own level matches the other's "other pod" level, within one step; an unknown level matches anything. Any other second sender of the same model counts as another AirPods.
 
 While the AirPods are connected, levels the OS gives directly (macOS: see [Platform differences](#platform-differences)) win over the broadcast.
 
@@ -128,7 +129,7 @@ The payload is the Apple manufacturer data after the two-byte company id: Window
 
 - A battery value from 0 to 10 is that many tens of percent. 11 to 15 mean unknown.
 - A pod that is charging is not in an ear, whatever its in-ear bit says.
-- `lidOpen` is the inverse of the closed bit.
+- `lidOpen` is the inverse of the closed bit. The bit means something only while a pod is in the case: both-in-case is set, or a pod is charging. Out of the case it reads open (a capture of a pod in an ear shows it), so a case-open peek needs a pod in the case.
 - Model ids: `0x2002` AirPods, `0x200F` AirPods (2nd generation), `0x2013` AirPods (3rd generation), `0x2019` AirPods 4, `0x201B` AirPods 4 with ANC, `0x2030` and `0x2036` AirPods (5th generation), `0x200E` AirPods Pro, `0x2014` AirPods Pro 2, `0x2024` AirPods Pro 2 (USB-C), `0x2027` AirPods Pro 3, `0x200A` AirPods Max, `0x201F` and `0x202D` AirPods Max (USB-C), `0x2003` Powerbeats3, `0x2005` BeatsX, `0x2006` Beats Solo3, `0x2012` Beats Fit Pro. The name shown is always the OS device name; this list only decides `kind`.
 
 This layout is reverse-engineered by the community and was cross-checked against two independent open-source decoders. The fixtures below pin it down; our own captures replace the synthetic cases as soon as we have them.
@@ -141,13 +142,13 @@ All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS). As with eve
 | --- | --- | --- | --- | --- |
 | Connected | A headset connects | Headphones, accent | "WH-1000XM5" | "80%" |
 | Connected, battery unknown | A headset connects and reports no battery | Headphones, accent | "WH-1000XM5" | "Connected" |
-| Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true) | AirPods, accent | "AirPods Pro" | "L 80% · R 70% · Case 40%" |
+| Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true while a pod is in the case) | AirPods, accent | "AirPods Pro" | "L 80% · R 70% · Case 40%" |
 | Low battery | A connected headset's `battery` falls below 20%, and again below 10% | Headphones or AirPods, warning | "AirPods Pro" | "Battery low · 10%" |
 
 - The leading text is always the headset's `name`. macOS shows leading and trailing in its two wings. Windows shows one line, leading and trailing joined by " · ": "AirPods Pro · L 80% · R 70% · Case 40%".
 - A charging level reads with the charging mark before it: "Case ⚡40%" (each platform uses its own charging glyph in place of ⚡).
 - An unknown AirPods part is left out of the line: "AirPods Pro · L 80% · Case 40%". When every part is unknown, the line is just the name.
-- A connected AirPods shows the case-open line, not the generic one.
+- A connected AirPods shows the case-open line, not the generic one. Until its first broadcast arrives it shows the generic text, and the line replaces it within the 10 seconds below.
 - One peek per headset within 10 seconds: when the case opens and the AirPods then connect, only the case-open peek shows. When a level arrives during that time, the shown peek updates its text instead of starting again.
 - The case-open peek lasts 6 seconds and ends early when the lid closes. The others last the shell's default.
 - Low battery fires once per threshold per connection. It does not fire while that part is charging.
@@ -181,11 +182,11 @@ Section id `headphones`, title "Headphones". Rows, in order:
 | Row | Control | Shown | Description |
 | --- | --- | --- | --- |
 | Show when connected | Switch, default on; identifier `headphones-show-connected` | Always | "Shows the battery for a moment when headphones connect." |
-| Show when the AirPods case opens | Switch, default on; identifier `headphones-show-case` | While an AirPods is paired | "Shows your AirPods' battery when you open the case near this computer." |
+| Show when the AirPods case opens | Switch, default on (Windows: off, see [Platform differences](#platform-differences)); identifier `headphones-show-case` | While an AirPods is paired | "Shows your AirPods' battery when you open the case near this computer." |
 | Warn when the battery is low | Switch, default on; identifier `headphones-low-battery` | Always | "Shows a warning at 20% and 10%." |
 
 - The case row is hidden, not disabled, when no AirPods is paired, and comes back as soon as one is. Its value is kept.
-- With **Show when the AirPods case opens** off, the scan still runs while an AirPods is connected, so the card and the low-battery peek keep left, right and case. It stops while none is connected.
+- With **Show when the AirPods case opens** off, the scan still runs while an AirPods is connected, so the card and the low-battery peek keep left, right and case. It stops while none is connected. On Windows it then runs for up to 10 seconds once a minute, ending at the first broadcast that counts, and continuously while the panel is open (see [Platform differences](#platform-differences)).
 - macOS adds the access state as the section's first line when access is not granted, with the same action as the card.
 - Storage: `headphones.json` with `ShowConnected`, `ShowCase` and `LowBattery` on Windows, the camelCase forms on macOS. All three travel in setup codes. Device names, addresses and levels are never saved.
 
@@ -215,6 +216,8 @@ The parser is written from the published byte layout, not copied: the open-sourc
 | AirPods levels while connected | Steps of 10, from the broadcast | Exact, from the OS | Capability |
 | Bluetooth access row and states | None | Shown until access is granted | Capability |
 | AirPods glyph | Headphone glyph | May use the SF Symbols AirPods symbols | Look |
+| **Show when the AirPods case opens** default | Off: the case-open peek needs a continuous LE scan, which measured over the idle CPU limit ([Prototype results](#prototype-results)) | On | Capability |
+| Scan while an AirPods is connected and the case peek is off | Up to 10 seconds once a minute, ending at the first broadcast that counts; continuous while the panel is open | Continuous | Capability |
 
 ## Analytics and privacy
 
@@ -228,7 +231,7 @@ The parser is written from the published byte layout, not copied: the open-sourc
 - **Demo data** (snapshot, smoke test): two headsets. "AirPods Pro" connected: left 80% in ear, right 70% in ear, case 40% charging. "WH-1000XM5" not connected. No scan and no Bluetooth access in diagnostics runs.
 - **Snapshot:** `card-headphones.png` and `settings-headphones.png` by registry, plus `peek-headphones.png`, the collapsed surface showing the case-open peek with the demo AirPods. It is not a `pill-<state>` name, because `scripts/check-snapshots.mjs` allows only the listed states there.
 - **Fixtures:** [`tests/fixtures/headphones/proximity-pairing.json`](../tests/fixtures/headphones/proximity-pairing.json) holds broadcast payloads (hex, in the [layout](#broadcast-layout)'s form) with the expected parse. Both platforms' parser tests consume every case, valid and invalid. Each case has a `source`: `synthetic` cases are built by hand from the layout; `capture` cases are recorded from our own AirPods and replace synthetic ones over time.
-- **Debug channel:** `headphones-event` with `fixture` (a fixture case name) and optional `rssi` feeds one broadcast through the same path as the scan; `connected` with `name` and `battery?` simulates a generic connect.
+- **Debug channel:** `headphones-event` with `fixture` (a fixture case name) and optional `rssi` feeds one broadcast through the same path as the scan; `connected` with `name` and `battery?` simulates a generic connect. Windows also takes `address` (hex, the sender's address, so two calls can be two AirPods) with `fixture`, and `product` (hex) with `connected`, which makes the simulated headset an AirPods of that model.
 - **Smoke check** `headphones-peek`: a simulated connect shows the connected peek with the expected text; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold show nothing.
 - **Identifiers:** `headphones-bluetooth-settings`, `headphones-allow`, `headphones-show-connected`, `headphones-show-case`, `headphones-low-battery`. Card rows are `headphones-device-<index>`, from 0.
 
@@ -257,3 +260,16 @@ Before the contract is final, a throwaway prototype on each platform answers:
 2. **Signal threshold.** The weakest signal of a case opened at arm's length, and the strongest from AirPods across a room. Sets the -70 dBm starting value.
 3. **Windows battery changes.** Whether the device watcher reports changes of the battery property, or the one-minute re-read is needed.
 4. **Coverage.** Which of the headsets at hand report a generic battery at all, on each platform.
+
+## Prototype results
+
+### Windows
+
+Measured 2026-12-03 on a Windows 11 desktop (build 26200, Intel Bluetooth adapter) with an AirPods Pro (`0x200E`) and two other headsets paired, none of them connected, in a home with phones and other Apple devices nearby. No AirPods case could be opened for the run.
+
+1. **Idle CPU.** A process that does nothing but the filtered scan (Apple, `0x07`, passive) used 470 to 640 ms of CPU per minute, 0.8 to 1.1% of one core. Filtering on the whole `4C 00 07 19` prefix, or adding the watcher's signal filter at -70 dBm, did not lower it: the cost is the OS delivering every advertisement to the process before the filter, not the app's work. In the full app the scan added 50 to 125 ms per minute (0.08 to 0.2%) in a quieter period; the machine was busy with other work during that run, so treat that range as rough. Either way it does not stay within the 0.1% limit, so **Show when the AirPods case opens** is opt-in on Windows (default off), and a connected AirPods without it is scanned in short bursts.
+2. **Signal threshold.** Not settled. The scan heard another AirPods (2nd generation, `0x200F`, not paired here) at -73 to -80 dBm, below the -70 dBm start value, so none of them counted. Arm's length with an opened case is still to be measured.
+3. **Windows battery changes.** Not answered yet: no headset was connected during the run. The module watches the headset's device nodes for battery changes while it is connected, logs once when such a change event arrives, and re-reads once a minute either way.
+4. **Coverage.** Not answered yet for the same reason. Every paired headset above lists the device nodes the battery property lives on; none had a value while disconnected, as expected.
+
+The same scan also showed that the lid bit reads open while the pods are in ears (see [Broadcast layout](#broadcast-layout)).
