@@ -32,6 +32,8 @@ public sealed partial class GeneralSettings : ObservableObject
     [ObservableProperty] string _profileName = Environment.UserName;
     [ObservableProperty] string _profileImagePath = "";
     [ObservableProperty] bool _startWithWindows;
+    /// <summary>General, Hide from screen sharing (spec/screen-capture.md): the notch's windows are left out of screen capture.</summary>
+    [ObservableProperty] bool _hideFromCapture;
     // Local preferences only: setup codes never carry update choices or notification history.
     [ObservableProperty] bool _shareUsageData = true;
     [ObservableProperty] bool _checkForUpdates = true;

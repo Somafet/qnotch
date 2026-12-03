@@ -169,6 +169,7 @@ internal static unsafe partial class ScreenPick
             _previewHwnd = new WindowInteropHelper((Window)s!).Handle;
             SetWindowLong(_previewHwnd, GWL_EXSTYLE, GetWindowLong(_previewHwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
         };
+        QNotch.Shell.CaptureExclusion.Cover(_preview);
         _preview.Show();
     }
 

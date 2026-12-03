@@ -53,6 +53,7 @@ internal sealed class Satellite : Window
     {
         _main = main;
         Display = display;
+        CaptureExclusion.Cover(this);
         Title = "QNotch pill";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;

@@ -70,4 +70,4 @@ Record the macOS version and each result in this file. Then:
 | `settings.general.hide-from-screen-sharing` | Hide from screen sharing |
 | `settings.general.hide-from-screen-sharing.hint` | Leaves the `{surface}` and its panel out of screen sharing, recordings and screenshots. |
 
-The label is shared text. The hint names the surface, so it is platform text: Windows says "pill", macOS says "notch". Each lives in its platform's catalog under the same id. All three catalogs already have both strings in English and Italian.
+The label is shared text. The hint names the surface, so it is platform text: Windows says "pill", macOS says "notch". Each lives in its platform's catalog under the same id, in English and Italian. The macOS hint is added with the macOS code, so the catalogs never hold a string no code uses.

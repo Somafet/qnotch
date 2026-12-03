@@ -129,6 +129,9 @@ public partial class App : Application
 
         var window = new NotchWindow { Offscreen = snapDir is not null };
         window.InitHandle();
+        CaptureExclusion.Cover(window);
+        CaptureExclusion.Set(gs.HideFromCapture);
+        gs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(GeneralSettings.HideFromCapture)) CaptureExclusion.Set(gs.HideFromCapture); };
         _hotkeys = new HotkeyService(window.Source);
         _foreground = new ForegroundWatcher();
         _foreground.Start();
