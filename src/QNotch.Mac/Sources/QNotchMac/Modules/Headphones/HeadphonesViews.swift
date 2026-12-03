@@ -24,7 +24,7 @@ final class HeadphonesCardView: NSView {
         let rows = Headphones.rows(module.state.headsets)
         // Rebuilt only when what it shows changes.
         let key = ["\(module.cardState)"] + rows.map { headset in
-            [headset.name, "\(headset.connected)", headset.showsLevels(now: now) ? HeadphonesText.parts(headset, omitUnknown: false) : "",
+            [headset.name, "\(headset.connected)", "\(HeadphonesText.cardLine(headset))", HeadphonesText.parts(headset, omitUnknown: false),
              HeadphonesText.level(headset.single), "\(headset.inEarLeft == true)\(headset.inEarRight == true)"].joined(separator: "|")
         }
         guard key != rendered else { return }
@@ -85,13 +85,16 @@ final class HeadphonesCardView: NSView {
 
     private func airPodsRow(_ headset: Headset, now: Date) -> NSView {
         var detail: [NSView] = []
-        if headset.showsLevels(now: now) {
+        switch HeadphonesText.cardLine(headset) {
+        case .parts:
             for (index, part) in HeadphonesText.partList(headset, omitUnknown: false).enumerated() {
                 if index > 0 { detail.append(small(" · ")) }
                 detail.append(small(part.text))
                 if part.inEar { detail.append(InEarDot()) }
             }
-        } else {
+        case .text(let text):
+            detail.append(small(text))
+        case .notConnected:
             detail.append(small(L.t("headphones.not-connected"), color: Palette.textTertiary))
         }
         let parts = row(detail, spacing: 0)

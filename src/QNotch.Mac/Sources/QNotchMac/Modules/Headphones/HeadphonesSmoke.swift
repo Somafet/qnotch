@@ -18,11 +18,11 @@ enum HeadphonesSmoke {
 
         // A simulated connect shows the connected peek with the level.
         module.resetDemo(); shell.endPeek()
-        _ = module.simulateConnect(name: "WH-1000XM5", battery: 80)
+        module.simulateConnect(name: "WH-1000XM5", battery: 80)
         try expect(shell, "WH-1000XM5", L.t("headphones.level", 80), "a simulated connect")
         // One with no level says Connected.
         module.resetDemo(); shell.endPeek()
-        _ = module.simulateConnect(name: "Headset", battery: nil)
+        module.simulateConnect(name: "Headset", battery: nil)
         try expect(shell, "Headset", L.t("headphones.connected"), "a connect without a level")
 
         // A broadcast with the lid open shows the case-open peek; the exact OS levels win, the charge comes from it.
@@ -41,8 +41,8 @@ enum HeadphonesSmoke {
         // Two same-model senders within 10 seconds: the stronger one's state shows. A weaker lid opening shows nothing...
         module.resetDemo(); shell.endPeek()
         _ = try module.feed(fixture: "in-ears-right-sends", rssi: -45, sender: "smoke-near")
-        let events = try module.feed(fixture: "case-open-left-sends", rssi: -60, sender: "smoke-far")
-        guard events.isEmpty, !shell.peekShown else { throw Failure("a weaker same-model sender showed a peek (\(events))") }
+        let counted = try module.feed(fixture: "case-open-left-sends", rssi: -60, sender: "smoke-far")
+        guard !counted, !shell.peekShown else { throw Failure("a weaker same-model sender counted or showed a peek") }
         // ...and a stronger one does.
         _ = try module.feed(fixture: "case-open-left-sends", rssi: -40, sender: "smoke-far")
         try expect(shell, "AirPods Pro", parts, "the strongest same-model broadcast")

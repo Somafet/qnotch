@@ -25,6 +25,8 @@ final class HeadphonesModule: NotchModule {
     private var shown: (id: String, kind: HeadphonesPeekPlan.Kind, handle: PeekHandle)?
     private var pendingLow: [String: Int] = [:]
     private var expiry: Timer?
+    /// Ends the shown peek: the module owns its length, so a connected peek can become a case-open one.
+    private var peekEnd: DispatchWorkItem?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var locked = false, asleep = false
     private(set) var scanWanted = false
@@ -64,6 +66,7 @@ final class HeadphonesModule: NotchModule {
         devices?.stop(); devices = nil
         scanner?.stop(); scanner = nil
         expiry?.invalidate(); expiry = nil
+        peekEnd?.cancel(); peekEnd = nil
         shown?.handle.end(); shown = nil
     }
 
@@ -77,8 +80,7 @@ final class HeadphonesModule: NotchModule {
         add(center, .headphonesAccessChanged) { $0.refreshAccess() }
         add(center, .qnotchGameModeChanged) { $0.updateScan() }
         add(workspace, NSWorkspace.willSleepNotification) { $0.asleep = true; $0.updateScan() }
-        add(workspace, NSWorkspace.screensDidSleepNotification) { $0.asleep = true; $0.updateScan() }
-        add(workspace, NSWorkspace.screensDidWakeNotification) { $0.asleep = false; $0.updateScan() }
+        // A display that is only asleep keeps the scan: people listen with the screen off.
         add(workspace, NSWorkspace.sessionDidResignActiveNotification) { $0.locked = true; $0.updateScan() }
         add(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { $0.locked = false; $0.updateScan() }
         add(distributed, Notification.Name("com.apple.screenIsLocked")) { $0.locked = true; $0.updateScan() }
@@ -137,13 +139,15 @@ final class HeadphonesModule: NotchModule {
         scheduleExpiry()
     }
 
-    /// A disconnected headset's broadcast levels go after 2 minutes.
+    /// What a broadcast said goes 2 minutes after the last counted one, connected or not, on a timer.
     private func scheduleExpiry() {
-        guard state.headsets.contains(where: { !$0.connected && $0.lastBroadcast != nil }) else { return }
-        expiry?.invalidate()
-        let timer = Timer(timeInterval: Headphones.broadcastFreshness + 1, repeats: false) { [weak self] _ in
+        expiry?.invalidate(); expiry = nil
+        guard let due = state.nextExpiry else { return }
+        let timer = Timer(fire: due.addingTimeInterval(0.5), interval: 0, repeats: false) { [weak self] _ in
             guard let self else { return }
-            if self.state.expire(now: Date()) { self.refreshViews() }
+            self.expiry = nil
+            self.handle(self.state.expire(now: Date()))
+            self.scheduleExpiry()
         }
         timer.tolerance = 5
         RunLoop.main.add(timer, forMode: .common)
@@ -161,6 +165,11 @@ final class HeadphonesModule: NotchModule {
             case .show(let kind):
                 if case .lowBattery(let id, _) = event { pendingLow[id] = nil }
                 showPeek(kind, id: Self.headsetID(of: event))
+            case .become(let kind):
+                // The lid opened now: the peek lasts the case-open time from here.
+                if let current = shown { shown = (current.id, kind, current.handle) }
+                updatePeek()
+                endPeek(after: kind == .caseOpen ? Headphones.caseSeconds : Headphones.peekSeconds)
             case .update:
                 updatePeek()
                 if case .lowBattery(let id, let threshold) = event { deferLow(id, threshold) }
@@ -212,9 +221,18 @@ final class HeadphonesModule: NotchModule {
         if case .lowBattery = kind { warning = true } else { warning = false }
         let seconds = kind == .caseOpen ? Headphones.caseSeconds : Headphones.peekSeconds
         guard let handle = shell.peek(symbol: Self.symbol(for: headset), tint: warning ? .systemOrange : Palette.accent,
-                                      leading: headset.name, trailing: HeadphonesText.peek(kind, headset), seconds: seconds) else { return false }
+                                      leading: headset.name, trailing: HeadphonesText.peek(kind, headset), seconds: nil) else { return false }
         shown = (id, kind, handle)
+        endPeek(after: seconds)
         return true
+    }
+
+    private func endPeek(after seconds: TimeInterval) {
+        peekEnd?.cancel()
+        guard let handle = shown?.handle else { return }
+        let work = DispatchWorkItem { [weak handle] in handle?.end() }
+        peekEnd = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     private func updatePeek() {
@@ -277,26 +295,30 @@ final class HeadphonesModule: NotchModule {
     /// The case-open peek of the demo AirPods (`peek-headphones.png`).
     func showDemoCasePeek() -> Bool { showPeek(.caseOpen, id: "demo-airpods") }
 
-    /// The debug channel and the smoke test: one fixture broadcast through the scan's path.
-    /// `sender` stands for the advertiser, so two calls can be two pairs.
-    func feed(fixture name: String, rssi: Int, sender: String = "debug") throws -> [String] {
+    /// The debug channel and the smoke test: one fixture broadcast through the scan's path. `sender` stands
+    /// for the advertiser, so two calls can be two pairs. Returns whether the broadcast passed the checks.
+    @discardableResult
+    func feed(fixture name: String, rssi: Int, sender: String = "debug") throws -> Bool {
         guard let payload = Self.fixtures()[name] else { throw DebugCommands.Failure("no headphones fixture \(name); fixtures: " + Self.fixtures().keys.sorted().joined(separator: ", ")) }
-        guard let broadcast = ProximityPairing.parse(payload) else { return [] }
+        guard let broadcast = ProximityPairing.parse(payload) else { return false }
         let events = state.apply(broadcast, rssi: rssi, sender: sender, now: Date())
+        let counted = state.lastCounted
         handle(events)
         scheduleExpiry()
-        return events.map(Self.describe)
+        return counted
     }
 
-    /// The debug channel and the smoke test: a generic headset connects.
-    func simulateConnect(name: String, battery: Int?) -> [String] {
+    /// The debug channel and the smoke test: a headset connects; with `product`, an AirPods of that model.
+    func simulateConnect(name: String, battery: Int?, product: UInt16? = nil) {
         let id = "debug-" + name
         simulated.removeAll { $0.id == id }
-        simulated.append(DeviceReading(id: id, name: name, connected: true, single: battery))
+        simulated.append(DeviceReading(id: id, name: name, connected: true, vendorId: product == nil ? nil : ProximityPairing.appleCompanyID,
+                                       productId: product, single: battery))
+        // A simulated connect is a connect, even before Bluetooth gave the first (seeding) reading.
+        if !state.seeded { handle(state.apply(osReadings, now: Date())) }
         let readings = Runtime.diagnostics ? Self.demoReadings(state) + simulated : osReadings + simulated
-        let events = state.apply(readings, now: Date())
-        handle(events)
-        return events.map(Self.describe)
+        handle(state.apply(readings, now: Date()))
+        updateScan()
     }
 
     /// The demo headsets as readings, so a simulated connect keeps them.
@@ -305,16 +327,6 @@ final class HeadphonesModule: NotchModule {
             DeviceReading(id: headset.id, name: headset.name, connected: headset.connected,
                           vendorId: headset.kind == .airpods ? ProximityPairing.appleCompanyID : nil, productId: headset.productId,
                           single: headset.single.percent, left: headset.left.percent, right: headset.right.percent, case: headset.case.percent)
-        }
-    }
-
-    private static func describe(_ event: HeadphonesState.Event) -> String {
-        switch event {
-        case .connected: return "connected"
-        case .lidOpened: return "lid-opened"
-        case .lidClosed: return "lid-closed"
-        case .levels: return "levels"
-        case .lowBattery(_, let threshold): return "low-battery-\(threshold)"
         }
     }
 

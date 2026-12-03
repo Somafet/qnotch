@@ -104,8 +104,128 @@ final class HeadphonesTests: XCTestCase {
         XCTAssertEqual(state.headset("a")?.battery.percent, 70, "the lower pod; the case never counts")
         XCTAssertTrue(state.headset("a")!.showsLevels(now: start.addingTimeInterval(119)))
         XCTAssertFalse(state.headset("a")!.showsLevels(now: start.addingTimeInterval(121)))
-        XCTAssertTrue(state.expire(now: start.addingTimeInterval(121)))
+        XCTAssertEqual(state.nextExpiry, start.addingTimeInterval(120))
+        XCTAssertEqual(state.expire(now: start.addingTimeInterval(119)), [])
+        XCTAssertEqual(state.expire(now: start.addingTimeInterval(121)), [.levels("a"), .lidClosed("a")], "a lid that read open closes")
         XCTAssertNil(state.headset("a")?.left.percent)
+        XCTAssertNil(state.headset("a")?.lidOpen)
+        XCTAssertNil(state.nextExpiry)
+    }
+
+    func testBroadcastValuesExpireWhileConnectedToo() throws {
+        var state = HeadphonesState()
+        var reading = airPods(connected: true)
+        reading.single = 75
+        _ = state.apply([reading], now: start)
+        XCTAssertEqual(HeadphonesText.cardLine(state.headset("a")!), .text(L.t("headphones.level", 75)), "the OS level before any part is known")
+        _ = state.apply(try broadcast("case-open-left-sends"), rssi: -50, sender: "ours", now: start)
+        XCTAssertEqual(HeadphonesText.cardLine(state.headset("a")!), .parts)
+        XCTAssertEqual(state.expire(now: start.addingTimeInterval(121)), [.levels("a"), .lidClosed("a")])
+        let headset = try XCTUnwrap(state.headset("a"))
+        XCTAssertFalse(headset.partsKnown)
+        XCTAssertNil(headset.inEarLeft)
+        XCTAssertNil(headset.lidOpen, "a stuck open lid would block the next case-open peek")
+        XCTAssertEqual(headset.battery.percent, 75, "a connected AirPods falls back to its OS level")
+        // The next lid opening is an event again.
+        XCTAssertEqual(state.apply(try broadcast("case-open-left-sends"), rssi: -50, sender: "ours", now: start.addingTimeInterval(130)).first, .lidOpened("a"))
+
+        // Exact OS levels stay; what came from the broadcast goes.
+        var exact = HeadphonesState()
+        var pods = airPods(connected: true)
+        pods.left = 83; pods.right = 77
+        _ = exact.apply([pods], now: start)
+        _ = exact.apply(try broadcast("case-open-left-sends"), rssi: -50, sender: "ours", now: start)
+        _ = exact.expire(now: start.addingTimeInterval(121))
+        XCTAssertEqual(exact.headset("a")?.left, Level(percent: 83))
+        XCTAssertEqual(exact.headset("a")?.case, .unknown)
+        XCTAssertNil(exact.headset("a")?.lidOpen)
+    }
+
+    func testHeadsetsAlreadyConnectedAtStartAreSilent() {
+        var state = HeadphonesState()
+        let on = DeviceReading(id: "s", name: "WH-1000XM5", connected: true, single: 80)
+        XCTAssertEqual(state.apply([on, airPods(connected: true)], now: start), [], "already connected when the module starts or access is granted")
+        XCTAssertEqual(state.headset("s")?.battery.percent, 80)
+        _ = state.apply([DeviceReading(id: "s", name: "WH-1000XM5", connected: false)], now: start)
+        XCTAssertEqual(state.apply([on], now: start), [.connected("s")], "a later connect peeks")
+        // An empty first reading seeds too: a headset that connects afterwards has just connected.
+        var empty = HeadphonesState()
+        XCTAssertEqual(empty.apply([], now: start), [])
+        XCTAssertEqual(empty.apply([on], now: start), [.connected("s")])
+    }
+
+    func testTwoPairedAirPodsOfOneModel() throws {
+        func pair(_ id: String, connected: Bool) -> DeviceReading {
+            DeviceReading(id: id, name: id, connected: connected, vendorId: 0x004C, productId: 0x2014)
+        }
+        let open = try broadcast("case-open-left-sends")
+        // The connected one gets the broadcast.
+        var state = HeadphonesState()
+        _ = state.apply([pair("one", connected: false), pair("two", connected: true)], now: start)
+        _ = state.apply(open, rssi: -50, sender: "x", now: start)
+        XCTAssertTrue(state.lastCounted)
+        XCTAssertEqual(state.headset("two")?.left.percent, 80)
+        XCTAssertNil(state.headset("one")?.left.percent)
+        // None connected: the most recently connected.
+        var later = HeadphonesState()
+        _ = later.apply([pair("one", connected: false), pair("two", connected: false)], now: start)
+        _ = later.apply([pair("one", connected: true), pair("two", connected: false)], now: start.addingTimeInterval(1))
+        _ = later.apply([pair("one", connected: false), pair("two", connected: true)], now: start.addingTimeInterval(2))
+        _ = later.apply([pair("one", connected: false), pair("two", connected: false)], now: start.addingTimeInterval(3))
+        _ = later.apply(open, rssi: -50, sender: "x", now: start.addingTimeInterval(4))
+        XCTAssertEqual(later.headset("two")?.left.percent, 80)
+        XCTAssertNil(later.headset("one")?.left.percent)
+        // Both connected: the most recently connected too.
+        var both = HeadphonesState()
+        _ = both.apply([pair("one", connected: false), pair("two", connected: false)], now: start)
+        _ = both.apply([pair("one", connected: false), pair("two", connected: true)], now: start.addingTimeInterval(1))
+        _ = both.apply([pair("one", connected: true), pair("two", connected: true)], now: start.addingTimeInterval(2))
+        _ = both.apply(open, rssi: -50, sender: "x", now: start.addingTimeInterval(3))
+        XCTAssertEqual(both.headset("one")?.left.percent, 80)
+        XCTAssertNil(both.headset("two")?.left.percent)
+    }
+
+    func testCountedSaysWhetherTheBroadcastPassed() throws {
+        var state = HeadphonesState()
+        _ = state.apply([airPods()], now: start)
+        let open = try broadcast("case-open-left-sends")
+        _ = state.apply(open, rssi: -80, sender: "x", now: start)
+        XCTAssertFalse(state.lastCounted)
+        _ = state.apply(open, rssi: -50, sender: "x", now: start)
+        XCTAssertTrue(state.lastCounted)
+        _ = state.apply(open, rssi: -50, sender: "x", now: start)
+        XCTAssertTrue(state.lastCounted, "an unchanged broadcast still counts")
+        _ = state.apply(open, rssi: -60, sender: "y", now: start)
+        XCTAssertFalse(state.lastCounted, "a weaker sender")
+        _ = state.apply(open, rssi: -50, sender: "y", now: start)
+        XCTAssertTrue(state.lastCounted, "an equal signal: the most recent sender wins")
+    }
+
+    func testHeadsetClasses() {
+        XCTAssertTrue(Headphones.isHeadset(major: 0x04, minor: 1, vendor: nil, product: nil), "wearable headset")
+        XCTAssertTrue(Headphones.isHeadset(major: 0x04, minor: 2, vendor: nil, product: nil), "hands-free")
+        XCTAssertTrue(Headphones.isHeadset(major: 0x04, minor: 6, vendor: nil, product: nil), "headphones")
+        for minor in [0, 4, 5, 7, 8, 10] {
+            XCTAssertFalse(Headphones.isHeadset(major: 0x04, minor: minor, vendor: nil, product: nil), "audio minor \(minor)")
+        }
+        XCTAssertFalse(Headphones.isHeadset(major: 0x05, minor: 1, vendor: nil, product: nil), "a peripheral")
+        XCTAssertTrue(Headphones.isHeadset(major: 0x1F, minor: 0, vendor: 0x004C, product: 0x2014), "AirPods whatever the class")
+        XCTAssertFalse(Headphones.isHeadset(major: 0x05, minor: 1, vendor: 0x004C, product: 0x0267), "an Apple keyboard")
+    }
+
+    func testAirPodsCardLine() {
+        var headset = Headset(id: "a", name: "AirPods Pro", connected: false, kind: .airpods, productId: 0x2014)
+        XCTAssertEqual(HeadphonesText.cardLine(headset), .notConnected)
+        headset.connected = true
+        XCTAssertEqual(HeadphonesText.cardLine(headset), .text(L.t("headphones.connected")), "not L -- · R -- · Case --")
+        headset.single = Level(percent: 60)
+        XCTAssertEqual(HeadphonesText.cardLine(headset), .text(L.t("headphones.level", 60)))
+        headset.case = Level(percent: 40)
+        XCTAssertEqual(HeadphonesText.cardLine(headset), .parts)
+        headset.inEarLeft = true
+        XCTAssertEqual(HeadphonesText.partList(headset, omitUnknown: false).map(\.inEar), [false, false, false], "no dot on an unknown level")
+        headset.connected = false
+        XCTAssertEqual(HeadphonesText.cardLine(headset), .parts, "fresh broadcast parts show while disconnected")
     }
 
     func testStrongestSenderWinsWithinTenSeconds() throws {
@@ -170,6 +290,7 @@ final class HeadphonesTests: XCTestCase {
         func read(_ level: Int?, connected: Bool = true) -> [HeadphonesState.Event] {
             state.apply([DeviceReading(id: "s", name: "Buds", connected: connected, single: level)], now: start)
         }
+        _ = read(nil, connected: false)
         XCTAssertEqual(read(25), [.connected("s")])
         XCTAssertEqual(read(19), [.levels("s"), .lowBattery("s", 20)])
         XCTAssertEqual(read(18), [.levels("s")])
@@ -198,6 +319,11 @@ final class HeadphonesTests: XCTestCase {
         XCTAssertEqual(plan.decide(.levels("a"), settings: on, isShowing: { _ in true }, now: start.addingTimeInterval(4)), .update)
         XCTAssertEqual(plan.decide(.connected("b"), settings: on, isShowing: { _ in false }, now: start.addingTimeInterval(4)), .show(.connected))
         XCTAssertEqual(plan.decide(.connected("a"), settings: on, isShowing: { _ in false }, now: start.addingTimeInterval(11)), .show(.connected))
+        // The case opens while the connected peek shows: it becomes the case-open peek, once.
+        XCTAssertEqual(plan.decide(.lidOpened("a"), settings: on, isShowing: { _ in true }, now: start.addingTimeInterval(12)), .become(.caseOpen))
+        XCTAssertEqual(plan.decide(.lidOpened("a"), settings: on, isShowing: { _ in true }, now: start.addingTimeInterval(13)), .update)
+        // Not showing any more: nothing within the window.
+        XCTAssertEqual(plan.decide(.lidOpened("b"), settings: on, isShowing: { _ in false }, now: start.addingTimeInterval(5)), .nothing)
         var off = HeadphonesSettings()
         off.showConnected = false; off.showCase = false; off.lowBattery = false
         var quiet = HeadphonesPeekPlan()

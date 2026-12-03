@@ -73,8 +73,11 @@ final class BluetoothHeadsets: NSObject {
     private var connectNote: IOBluetoothUserNotification?
     private var disconnectNotes: [String: IOBluetoothUserNotification] = [:]
     private var reread: Timer?
-    /// What system_profiler said, by address: product ids and levels IOBluetooth did not give.
+    /// What system_profiler said, by address: product ids and levels IOBluetooth did not give, and when it ran.
     private var profiled: [String: DeviceReading] = [:]
+    private var profiledAt = Date.distantPast
+    /// When each connected headset connected, as this watcher first saw it: a profile from before then is stale.
+    private var connectedSince: [String: Date] = [:]
     private var profiling = false
     private var stopped = false
 
@@ -94,8 +97,9 @@ final class BluetoothHeadsets: NSObject {
     }
 
     @objc private func connected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        guard !stopped, Self.isHeadset(device) else { return }
+        guard !stopped, isHeadset(device) else { return }
         let id = device.addressString ?? ""
+        connectedSince[id] = Date()
         if disconnectNotes[id] == nil {
             disconnectNotes[id] = device.register(forDisconnectNotification: self, selector: #selector(disconnected(_:device:)))
         }
@@ -107,31 +111,34 @@ final class BluetoothHeadsets: NSObject {
     @objc private func disconnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         note.unregister()
         disconnectNotes[device.addressString ?? ""] = nil
+        connectedSince[device.addressString ?? ""] = nil
         read()
     }
 
     /// Reads every paired headset now (main thread; IOBluetooth's own cached properties, no radio traffic).
     func read() {
         guard !stopped else { return }
-        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).filter(Self.isHeadset)
+        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).filter(isHeadset)
+        let now = Date()
         let readings = devices.map { device -> DeviceReading in
             let id = device.addressString ?? ""
             let known = profiled[id]
             let connected = device.isConnected()
-            func number(_ key: String) -> Int? {
-                guard device.responds(to: NSSelectorFromString(key)) else { return nil }
-                return (device.value(forKey: key) as? NSNumber)?.intValue
-            }
+            if connected, connectedSince[id] == nil { connectedSince[id] = now }
+            if !connected { connectedSince[id] = nil }
+            // Levels from system_profiler count only from a run after this connect, that saw it connected.
+            let fresh = connected && known?.connected == true && connectedSince[id].map { profiledAt > $0 } == true ? known : nil
+            let number = { (key: String) in Self.number(device, key) }
             var reading = DeviceReading(id: id, name: device.nameOrAddress ?? id, connected: connected,
                                         vendorId: number("vendorID").map { UInt16(truncatingIfNeeded: $0) } ?? known?.vendorId,
                                         productId: number("productID").map { UInt16(truncatingIfNeeded: $0) } ?? known?.productId)
             if connected {
                 // 0 from these properties means "not reported".
                 func level(_ key: String) -> Int? { number(key).flatMap { $0 > 0 && $0 <= 100 ? $0 : nil } }
-                reading.single = level("batteryPercentSingle") ?? level("batteryPercentCombined") ?? known?.single
-                reading.left = level("batteryPercentLeft") ?? known?.left
-                reading.right = level("batteryPercentRight") ?? known?.right
-                reading.case = level("batteryPercentCase") ?? known?.case
+                reading.single = level("batteryPercentSingle") ?? level("batteryPercentCombined") ?? fresh?.single
+                reading.left = level("batteryPercentLeft") ?? fresh?.left
+                reading.right = level("batteryPercentRight") ?? fresh?.right
+                reading.case = level("batteryPercentCase") ?? fresh?.case
             }
             if connected, disconnectNotes[id] == nil {
                 disconnectNotes[id] = device.register(forDisconnectNotification: self, selector: #selector(disconnected(_:device:)))
@@ -153,7 +160,7 @@ final class BluetoothHeadsets: NSObject {
 
     /// A connected headset with no level from IOBluetooth: ask system_profiler (off the main thread).
     private func profileIfNeeded() {
-        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).filter { Self.isHeadset($0) && $0.isConnected() }
+        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice] ?? []).filter { isHeadset($0) && $0.isConnected() }
         let missing = devices.contains { device in
             ["batteryPercentSingle", "batteryPercentCombined", "batteryPercentLeft"].allSatisfy { key in
                 !device.responds(to: NSSelectorFromString(key)) || ((device.value(forKey: key) as? NSNumber)?.intValue ?? 0) == 0
@@ -165,6 +172,7 @@ final class BluetoothHeadsets: NSObject {
     private func profile() {
         guard !profiling else { return }
         profiling = true
+        let started = Date()
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let result = Self.systemProfiler()
             DispatchQueue.main.async {
@@ -172,6 +180,7 @@ final class BluetoothHeadsets: NSObject {
                 self.profiling = false
                 guard !self.stopped, let result else { return }
                 self.profiled = Dictionary(result.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                self.profiledAt = started
                 self.read()
             }
         }
@@ -217,11 +226,18 @@ final class BluetoothHeadsets: NSObject {
         return readings
     }
 
-    /// Audio devices: headphones, headsets, hands-free, portable audio. Loudspeakers, mice, keyboards,
-    /// controllers and phones are not headsets.
-    static func isHeadset(_ device: IOBluetoothDevice) -> Bool {
-        guard device.deviceClassMajor == BluetoothDeviceClassMajor(kBluetoothDeviceClassMajorAudio) else { return false }
-        return device.deviceClassMinor != BluetoothDeviceClassMinor(kBluetoothDeviceClassMinorAudioLoudspeaker)
+    /// Wearable headsets, hands-free devices and headphones, and any AirPods (spec, Devices).
+    private func isHeadset(_ device: IOBluetoothDevice) -> Bool {
+        let known = profiled[device.addressString ?? ""]
+        let vendor = Self.number(device, "vendorID").map { UInt16(truncatingIfNeeded: $0) } ?? known?.vendorId
+        let product = Self.number(device, "productID").map { UInt16(truncatingIfNeeded: $0) } ?? known?.productId
+        return Headphones.isHeadset(major: Int(device.deviceClassMajor), minor: Int(device.deviceClassMinor), vendor: vendor, product: product)
+    }
+
+    /// One of IOBluetoothDevice's private number properties; nil when this macOS doesn't have it.
+    private static func number(_ device: IOBluetoothDevice, _ key: String) -> Int? {
+        guard device.responds(to: NSSelectorFromString(key)) else { return nil }
+        return (device.value(forKey: key) as? NSNumber)?.intValue
     }
 }
 
@@ -247,9 +263,12 @@ final class AirPodsScanner: NSObject, CBCentralManagerDelegate {
     /// Bytes 3–10 of a recent broadcast, mixed with its sender → when it was last forwarded.
     private var recent: [UInt64: TimeInterval] = [:]
 
+    /// `central` and everything else below lives on `queue`.
     func start() {
-        guard central == nil else { return }
-        central = CBCentralManager(delegate: self, queue: queue, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+        queue.async { [self] in
+            guard central == nil else { return }
+            central = CBCentralManager(delegate: self, queue: queue, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+        }
     }
 
     func stop() {

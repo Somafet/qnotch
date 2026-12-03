@@ -137,6 +137,9 @@ public struct Headset: Equatable {
     public func showsLevels(now: Date) -> Bool {
         connected || lastBroadcast.map { now.timeIntervalSince($0) < Headphones.broadcastFreshness } == true
     }
+
+    /// Any of the AirPods parts has a level.
+    public var partsKnown: Bool { [left, right, self.case].contains { $0.percent != nil } }
 }
 
 /// What the OS says about one paired device (IOBluetooth, or system_profiler as the fallback).
@@ -184,6 +187,13 @@ public enum Headphones {
     /// Card rows: at most three.
     public static let maxRows = 3
 
+    /// Bluetooth Class of Device: major class Audio/Video with minor wearable headset (1), hands-free (2)
+    /// or headphones (6). An AirPods is a headset whatever its class (spec, Devices).
+    public static func isHeadset(major: Int, minor: Int, vendor: UInt16?, product: UInt16?) -> Bool {
+        if ProximityPairing.isAirPods(vendor: vendor, product: product) { return true }
+        return major == 0x04 && [1, 2, 6].contains(minor)
+    }
+
     /// Connected first, then the most recently connected; ties keep the OS order.
     public static func rows(_ headsets: [Headset]) -> [Headset] {
         let ordered = headsets.enumerated().sorted { a, b in
@@ -218,8 +228,16 @@ public struct HeadphonesState {
         var strongest: Int { signals.map(\.rssi).max() ?? Int.min }
     }
     private var lowFired: [String: Set<Int>] = [:]
+    /// The first reading only seeds the list: a headset already connected when the module starts, or when
+    /// access is granted, has not just connected.
+    public private(set) var seeded: Bool
+    /// Whether the last broadcast passed the checks and was applied (the debug channel's `counted`).
+    public private(set) var lastCounted = false
 
-    public init(headsets: [Headset] = []) { self.headsets = headsets }
+    public init(headsets: [Headset] = []) {
+        self.headsets = headsets
+        seeded = !headsets.isEmpty
+    }
 
     public var hasAirPods: Bool { headsets.contains { $0.kind == .airpods } }
     public var airPodsConnected: Bool { headsets.contains { $0.kind == .airpods && $0.connected } }
@@ -238,7 +256,7 @@ public struct HeadphonesState {
             headset.productId = reading.productId ?? headset.productId
             if reading.connected && !before.connected {
                 headset.lastConnected = now
-                events.append(.connected(headset.id))
+                if seeded { events.append(.connected(headset.id)) }
             }
             headset.connected = reading.connected
             if reading.connected {
@@ -264,6 +282,7 @@ public struct HeadphonesState {
             next.append(headset)
         }
         headsets = next
+        seeded = true
         events += lowBatteryEvents(now: now)
         return events
     }
@@ -271,12 +290,13 @@ public struct HeadphonesState {
     /// One broadcast with its signal and sender (the platform's identifier for the advertiser). Returns
     /// nothing when it is not ours (spec, Which broadcast is yours).
     public mutating func apply(_ broadcast: Broadcast, rssi: Int, sender: String, now: Date, threshold: Int = Headphones.rssiThreshold) -> [Event] {
+        lastCounted = false
         guard rssi >= threshold, rssi != 127, rssi > -127 else { return [] }
         let candidates = headsets.indices.filter { headsets[$0].kind == .airpods && headsets[$0].productId == broadcast.modelId }
         guard !candidates.isEmpty else { return [] }
         // Among this model's senders of the last 10 seconds, the one with the strongest signal in the window wins,
-        // and its latest broadcast is used: a dip in its signal never holds back its newer state. A tie goes to the
-        // sender of this broadcast. Two paired AirPods of one model cannot be told apart, so neither is updated.
+        // and its latest broadcast is used: a dip in its signal never holds back its newer state. On an equal
+        // signal the most recent sender, this one, wins.
         var model = senders[broadcast.modelId, default: [:]]
         for (id, var entry) in model {
             entry.signals.removeAll { now.timeIntervalSince($0.at) >= Headphones.strongestWindow }
@@ -286,8 +306,15 @@ public struct HeadphonesState {
         mine.signals.append((now, rssi))
         model[sender] = mine
         senders[broadcast.modelId] = model
-        guard model.values.allSatisfy({ $0.strongest <= mine.strongest }), candidates.count == 1 else { return [] }
-        let index = candidates[0]
+        guard model.values.allSatisfy({ $0.strongest <= mine.strongest }) else { return [] }
+        lastCounted = true
+        // Two paired AirPods of this model: the connected one; with none or several connected, the most recently connected.
+        let connected = candidates.filter { headsets[$0].connected }
+        let pool = connected.count == 1 ? connected : candidates
+        let index = pool.enumerated().max { a, b in
+            let ta = headsets[a.element].lastConnected ?? .distantPast, tb = headsets[b.element].lastConnected ?? .distantPast
+            return ta != tb ? ta < tb : a.offset > b.offset
+        }!.element
         var headset = headsets[index]
         let before = headset
         var events: [Event] = []
@@ -316,15 +343,34 @@ public struct HeadphonesState {
         return events + lowBatteryEvents(now: now)
     }
 
-    /// Drops levels whose broadcast went stale on a disconnected headset. Returns whether anything changed.
-    public mutating func expire(now: Date) -> Bool {
-        var changed = false
-        for index in headsets.indices where !headsets[index].connected && headsets[index].lastBroadcast != nil && !headsets[index].showsLevels(now: now) {
-            headsets[index].clearLevels()
-            headsets[index].lastBroadcast = nil
-            changed = true
+    /// Everything a broadcast said goes 2 minutes after the last counted one, connected or not; a connected
+    /// AirPods keeps only what the OS gives. A lid that read open closes.
+    public mutating func expire(now: Date) -> [Event] {
+        var events: [Event] = []
+        for index in headsets.indices {
+            guard let last = headsets[index].lastBroadcast, now.timeIntervalSince(last) >= Headphones.broadcastFreshness else { continue }
+            var headset = headsets[index]
+            let before = headset
+            headset.lastBroadcast = nil
+            if headset.connected && headset.exact {
+                // The OS levels stay; what charges, the case level and the ear and lid states came from the broadcast.
+                headset.left.charging = false; headset.right.charging = false; headset.case = .unknown
+                headset.inEarLeft = nil; headset.inEarRight = nil; headset.lidOpen = nil
+            } else {
+                let single = headset.single
+                headset.clearLevels()
+                headset.single = single
+            }
+            if headset.levelsDiffer(from: before) { headset.updated = now; events.append(.levels(headset.id)) }
+            if before.lidOpen == true { events.append(.lidClosed(headset.id)) }
+            headsets[index] = headset
         }
-        return changed
+        return events
+    }
+
+    /// When the next broadcast-derived value expires, if any.
+    public var nextExpiry: Date? {
+        headsets.compactMap(\.lastBroadcast).min().map { $0.addingTimeInterval(Headphones.broadcastFreshness) }
     }
 
     /// Below 20% and again below 10%, once per threshold per connection, never while charging.
@@ -367,6 +413,8 @@ public struct HeadphonesPeekPlan {
         case show(Kind)
         /// Rewrite the shown peek's text for this headset.
         case update
+        /// The shown peek becomes this kind: its text changes and it lasts as that kind does.
+        case become(Kind)
         case nothing
     }
 
@@ -384,7 +432,14 @@ public struct HeadphonesPeekPlan {
         }
         switch event {
         case .connected(let id): return settings.showConnected ? show(id, .connected) : .nothing
-        case .lidOpened(let id): return settings.showCase ? show(id, .caseOpen) : .nothing
+        case .lidOpened(let id):
+            guard settings.showCase else { return .nothing }
+            // The case opens while the connected peek shows: that peek becomes the case-open one.
+            if let last = recent(id), last.kind == .connected, isShowing(id) {
+                shown[id] = (last.at, .caseOpen)
+                return .become(.caseOpen)
+            }
+            return show(id, .caseOpen)
         case .lowBattery(let id, let threshold): return settings.lowBattery ? show(id, .lowBattery(threshold)) : .nothing
         case .levels(let id): return recent(id) != nil && isShowing(id) ? .update : .nothing
         case .lidClosed: return .nothing
@@ -426,6 +481,15 @@ public enum HeadphonesText {
         }
     }
 
+    /// The AirPods card row's second line (spec, Home card).
+    public enum CardLine: Equatable { case parts, text(String), notConnected }
+
+    public static func cardLine(_ headset: Headset) -> CardLine {
+        if headset.partsKnown { return .parts }
+        if headset.connected { return .text(headset.single.percent == nil ? L.t("headphones.connected") : level(headset.single)) }
+        return .notConnected
+    }
+
     /// The peek's trailing text.
     public static func peek(_ kind: HeadphonesPeekPlan.Kind, _ headset: Headset) -> String {
         switch kind {
@@ -435,7 +499,7 @@ public enum HeadphonesText {
             return parts(headset, omitUnknown: true)
         case .connected:
             // A connected AirPods shows its parts; until the first broadcast or OS level, the generic text.
-            if headset.kind == .airpods, [headset.left, headset.right, headset.case].contains(where: { $0.percent != nil }) {
+            if headset.kind == .airpods, headset.partsKnown {
                 return parts(headset, omitUnknown: true)
             }
             return headset.single.percent == nil ? L.t("headphones.connected") : level(headset.single)

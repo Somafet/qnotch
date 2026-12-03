@@ -184,7 +184,7 @@ public enum DebugCLI {
                                             Escape, Return, Tab, Space, Up, Down, Left, Right, Backspace, Delete or one character
           hotkey --action toggle|search|game-mode
           game-mode --mode auto|on|off
-          headphones-event --fixture <case> [--rssi <dBm>] [--address <sender>] | --connected --name <name> [--battery <0-100>]
+          headphones-event --fixture <case> [--rssi <dBm>] [--address <sender>] | --connected --name <name> [--battery <0-100>] [--product <hex>]
           quit
 
         Values: true/false become booleans and numbers numbers, except for text, id, path, name,
@@ -202,7 +202,7 @@ public enum DebugCLI {
     }
 
     /// Keys whose values are always sent as strings ("42" typed stays text).
-    public static let stringKeys: Set<String> = ["text", "id", "path", "name", "tab", "section", "window", "mode", "action", "modifiers", "fixture", "address"]
+    public static let stringKeys: Set<String> = ["text", "id", "path", "name", "tab", "section", "window", "mode", "action", "modifiers", "fixture", "address", "product"]
 
     public static func parse(_ args: [String]) throws -> Invocation {
         guard let command = args.first, !command.hasPrefix("-") else { throw UsageError(message: "A command is required. Try QNotch debug --help.") }
