@@ -158,7 +158,10 @@ final class DebugCommands {
                 // The same answer on both platforms (spec/headphones.md, Diagnostics).
                 var result: [String: Any] = ["peek": NSNull()]
                 if let counted { result["counted"] = counted }
-                if self.shell.peekShown, let line = self.shell.peekLine { result["peek"] = ["leading": line.leading, "trailing": line.trailing] }
+                if self.shell.peekShown, let line = self.shell.peekLine {
+                    let gauge: Any = line.gauge.map { ["level": $0.level, "charging": $0.charging] as [String: Any] } ?? NSNull()
+                    result["peek"] = ["leading": line.leading, "trailing": line.trailing, "gauge": gauge] as [String: Any]
+                }
                 return result
             })
         case "quit":

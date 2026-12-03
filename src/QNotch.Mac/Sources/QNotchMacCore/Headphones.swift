@@ -498,11 +498,15 @@ public enum HeadphonesText {
         case .caseOpen:
             return parts(headset, omitUnknown: true)
         case .connected:
-            // A connected AirPods shows its parts; until the first broadcast or OS level, the generic text.
-            if headset.kind == .airpods, headset.partsKnown {
-                return parts(headset, omitUnknown: true)
-            }
-            return headset.single.percent == nil ? L.t("headphones.connected") : level(headset.single)
+            // The ring's level as text, for a shell without the ring; "Connected" when unknown.
+            return headset.battery.percent == nil ? L.t("headphones.connected") : level(headset.battery)
         }
+    }
+
+    /// The connected peek's battery ring: `battery` (an AirPods' lower pod, else the OS level) and whether it
+    /// charges. Nil for the other peeks and while the level is unknown ("Connected").
+    public static func gauge(_ kind: HeadphonesPeekPlan.Kind, _ headset: Headset) -> (level: Int, charging: Bool)? {
+        guard kind == .connected, let percent = headset.battery.percent else { return nil }
+        return (percent, headset.battery.charging)
     }
 }

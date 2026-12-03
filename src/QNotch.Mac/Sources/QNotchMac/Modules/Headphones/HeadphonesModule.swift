@@ -220,8 +220,10 @@ final class HeadphonesModule: NotchModule {
         let warning: Bool
         if case .lowBattery = kind { warning = true } else { warning = false }
         let seconds = kind == .caseOpen ? Headphones.caseSeconds : Headphones.peekSeconds
-        guard let handle = shell.peek(symbol: Self.symbol(for: headset), tint: warning ? .systemOrange : Palette.accent,
-                                      leading: headset.name, trailing: HeadphonesText.peek(kind, headset), seconds: nil) else { return false }
+        // The connected peek's icon is in the primary text colour, with a battery ring when the level is known.
+        let tint: NSColor = warning ? .systemOrange : kind == .connected ? Palette.textPrimary : Palette.accent
+        guard let handle = shell.peek(symbol: Self.symbol(for: headset), tint: tint, leading: headset.name,
+                                      trailing: HeadphonesText.peek(kind, headset), gauge: Self.gauge(kind, headset), seconds: nil) else { return false }
         shown = (id, kind, handle)
         endPeek(after: seconds)
         return true
@@ -237,7 +239,12 @@ final class HeadphonesModule: NotchModule {
 
     private func updatePeek() {
         guard let shown, !shown.handle.ended, let headset = state.headset(shown.id) else { return }
-        context.shell?.updatePeek(shown.handle, leading: headset.name, trailing: HeadphonesText.peek(shown.kind, headset))
+        context.shell?.updatePeek(shown.handle, leading: headset.name, trailing: HeadphonesText.peek(shown.kind, headset),
+                                  gauge: Self.gauge(shown.kind, headset))
+    }
+
+    private static func gauge(_ kind: HeadphonesPeekPlan.Kind, _ headset: Headset) -> PeekGauge? {
+        HeadphonesText.gauge(kind, headset).map { PeekGauge(level: $0.level, charging: $0.charging) }
     }
 
     // MARK: Settings
@@ -294,6 +301,9 @@ final class HeadphonesModule: NotchModule {
 
     /// The case-open peek of the demo AirPods (`peek-headphones.png`).
     func showDemoCasePeek() -> Bool { showPeek(.caseOpen, id: "demo-airpods") }
+
+    /// The connected peek of the demo AirPods, its ring at the lower pod (`peek-headphones-connected.png`).
+    func showDemoConnectedPeek() -> Bool { showPeek(.connected, id: "demo-airpods") }
 
     /// The debug channel and the smoke test: one fixture broadcast through the scan's path. `sender` stands
     /// for the advertiser, so two calls can be two pairs. Returns whether the broadcast passed the checks.

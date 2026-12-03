@@ -157,8 +157,13 @@ protocol ModuleShell: AnyObject {
     /// while the panel is open. For something the user must notice now, never routine updates.
     @discardableResult
     func peek(symbol: String, tint: NSColor, leading: String, trailing: String, seconds: TimeInterval?) -> PeekHandle?
+    /// The same with a gauge (a battery ring) in place of the trailing text when `gauge` is set.
+    @discardableResult
+    func peek(symbol: String, tint: NSColor, leading: String, trailing: String, gauge: PeekGauge?, seconds: TimeInterval?) -> PeekHandle?
     /// Rewrites the text of a peek still on screen, without showing it again (a level that arrived meanwhile).
     func updatePeek(_ handle: PeekHandle, leading: String, trailing: String)
+    /// The same, setting or clearing its gauge; a changed level moves the arc.
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String, gauge: PeekGauge?)
     /// Game mode is on: the notch steps aside. `Notification.Name.qnotchGameModeChanged` follows changes.
     var gameActive: Bool { get }
     func selectTab(_ id: String)
@@ -190,6 +195,13 @@ protocol ModuleShell: AnyObject {
 
 extension ModuleShell {
     func updatePeek(_ handle: PeekHandle, leading: String, trailing: String) {}
+    @discardableResult
+    func peek(symbol: String, tint: NSColor, leading: String, trailing: String, gauge: PeekGauge?, seconds: TimeInterval?) -> PeekHandle? {
+        peek(symbol: symbol, tint: tint, leading: leading, trailing: trailing, seconds: seconds)
+    }
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String, gauge: PeekGauge?) {
+        updatePeek(handle, leading: leading, trailing: trailing)
+    }
     var gameActive: Bool { false }
 }
 

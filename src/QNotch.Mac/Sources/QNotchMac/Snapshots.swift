@@ -188,6 +188,8 @@ enum SnapshotViews {
             shell.endPeek()
             if headphones.showDemoCasePeek() { run.notch("peek-headphones") } else { run.fail("peek-headphones", "the case-open peek did not show") }
             shell.endPeek()
+            if headphones.showDemoConnectedPeek() { run.notch("peek-headphones-connected") } else { run.fail("peek-headphones-connected", "the connected peek did not show") }
+            shell.endPeek()
         }
         if let agents = shell.module(AgentsModule.self) {
             agents.seed()

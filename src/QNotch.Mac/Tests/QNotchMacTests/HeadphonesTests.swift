@@ -338,16 +338,30 @@ final class HeadphonesTests: XCTestCase {
         XCTAssertEqual(HeadphonesText.peek(.connected, generic), "Connected")
         generic.single = Level(percent: 80)
         XCTAssertEqual(HeadphonesText.peek(.connected, generic), "80%")
+        XCTAssertEqual(HeadphonesText.gauge(.connected, generic)?.level, 80)
+        XCTAssertNil(HeadphonesText.gauge(.connected, Headset(id: "u", name: "U", connected: true, kind: .generic)).map(\.level), "unknown: Connected, no ring")
         XCTAssertEqual(HeadphonesText.peek(.lowBattery(10), generic), "Battery low · 80%")
         var pods = Headset(id: "a", name: "AirPods Pro", connected: true, kind: .airpods, productId: 0x2014)
         XCTAssertEqual(HeadphonesText.peek(.caseOpen, pods), "", "every part unknown: just the name")
         XCTAssertEqual(HeadphonesText.peek(.connected, pods), "Connected", "before its first broadcast, the generic text")
         pods.left = Level(percent: 80); pods.case = Level(percent: 40, charging: true)
         XCTAssertEqual(HeadphonesText.peek(.caseOpen, pods), "L 80% · Case \(HeadphonesText.charging)40%")
-        XCTAssertEqual(HeadphonesText.peek(.connected, pods), "L 80% · Case \(HeadphonesText.charging)40%", "a connected AirPods shows the case-open line")
+        XCTAssertEqual(HeadphonesText.peek(.connected, pods), "80%", "the ring's level as text: the full line is the case-open peek's")
+        XCTAssertNil(HeadphonesText.gauge(.caseOpen, pods).map(\.level), "case-open and low battery stay text")
+        XCTAssertNil(HeadphonesText.gauge(.lowBattery(20), pods).map(\.level))
         XCTAssertEqual(HeadphonesText.parts(pods, omitUnknown: false), "L 80% · R -- · Case \(HeadphonesText.charging)40%")
         pods.inEarLeft = true
         XCTAssertEqual(HeadphonesText.partList(pods, omitUnknown: false).map(\.inEar), [true, false, false])
+    }
+
+    func testConnectedRingShowsTheLowerPod() {
+        var pods = Headset(id: "a", name: "AirPods Pro", connected: true, kind: .airpods, productId: 0x2014)
+        pods.single = Level(percent: 90)
+        XCTAssertEqual(HeadphonesText.gauge(.connected, pods)?.level, 90, "before the first broadcast, the OS level")
+        pods.left = Level(percent: 80); pods.right = Level(percent: 70, charging: true); pods.case = Level(percent: 10)
+        let gauge = HeadphonesText.gauge(.connected, pods)
+        XCTAssertEqual(gauge?.level, 70, "the lower pod; the case never counts")
+        XCTAssertEqual(gauge?.charging, true, "charging when that pod charges")
     }
 
     func testRowsPutConnectedFirstThenMostRecent() {

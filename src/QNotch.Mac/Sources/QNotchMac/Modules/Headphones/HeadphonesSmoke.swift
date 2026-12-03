@@ -16,11 +16,12 @@ enum HeadphonesSmoke {
         shell.close(restoreFocus: false)
         defer { module.resetDemo(); shell.endPeek() }
 
-        // A simulated connect shows the connected peek with the level.
+        // A simulated connect shows the connected peek with a battery ring at the level, and no text.
         module.resetDemo(); shell.endPeek()
         module.simulateConnect(name: "WH-1000XM5", battery: 80)
-        try expect(shell, "WH-1000XM5", L.t("headphones.level", 80), "a simulated connect")
-        // One with no level says Connected.
+        try expect(shell, "WH-1000XM5", "", "a simulated connect", gauge: PeekGauge(level: 80, charging: false))
+        guard shell.status.peekRight.arrangedSubviews.contains(where: { $0 is BatteryRing }) else { throw Failure("a simulated connect drew no battery ring") }
+        // One with no level says Connected, without a ring.
         module.resetDemo(); shell.endPeek()
         module.simulateConnect(name: "Headset", battery: nil)
         try expect(shell, "Headset", L.t("headphones.connected"), "a connect without a level")
@@ -49,10 +50,10 @@ enum HeadphonesSmoke {
         run.pass("headphones-peek")
     }
 
-    private static func expect(_ shell: ShellController, _ leading: String, _ trailing: String, _ what: String) throws {
+    private static func expect(_ shell: ShellController, _ leading: String, _ trailing: String, _ what: String, gauge: PeekGauge? = nil) throws {
         guard shell.peekShown, let line = shell.peekLine else { throw Failure("\(what) showed no peek") }
-        guard line.leading == leading, line.trailing == trailing else {
-            throw Failure("\(what) showed \"\(line.leading)\" / \"\(line.trailing)\", expected \"\(leading)\" / \"\(trailing)\"")
+        guard line.leading == leading, line.trailing == trailing, line.gauge == gauge else {
+            throw Failure("\(what) showed \"\(line.leading)\" / \"\(line.trailing)\" / \(String(describing: line.gauge)), expected \"\(leading)\" / \"\(trailing)\" / \(String(describing: gauge))")
         }
     }
 }
