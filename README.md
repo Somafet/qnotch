@@ -50,7 +50,7 @@ One search box covers clipboard history, files, notes, notifications, tasks, tab
 
 ## Control your music
 
-See the track and control playback without switching apps. Works with apps that appear in the Windows media controls, and with Music and Spotify on Mac.
+See the track and control playback without switching apps. Works with any app that shows up in the system's media controls: browsers, Spotify, Music, Podcasts and other players. On the Mac it follows the app macOS shows as now playing.
 
 ![The Media tab with the current track, a progress bar, and playback controls](docs/images/features/media.gif)
 

@@ -1,4 +1,6 @@
 bin/
+# The vendored MediaRemote adapter's script (Mac Now playing) is source.
+!src/QNotch.Mac/Vendor/mediaremote-adapter/bin/
 obj/
 dist/
 *.user

@@ -1,0 +1,4 @@
+Source: https://github.com/ungive/mediaremote-adapter
+Release: v0.9.1 (commit ca788dc4375c50433e64c7891a8002eda2018a3d)
+License: BSD-3-Clause (LICENSE)
+Vendored unchanged: bin/, include/, src/, LICENSE and CMakeLists.txt (the source list). scripts/macos/build-mediaremote-adapter.sh (run by build.sh) compiles it.

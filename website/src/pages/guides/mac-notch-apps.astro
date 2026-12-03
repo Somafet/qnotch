@@ -29,7 +29,7 @@ import { GH } from '../../lib/releases';
     <li><b>Notifications from scripts.</b> A build or a deploy can <a href="/guides/script-notifications/">post to the notch</a>, with buttons, and wait for your click.</li>
     <li><b>A panel under the notch.</b> Hover to open clipboard history, a file tray, notes, weather, a timer and one search box across all of it.</li>
     <li><b>Small.</b> About 20 MB of memory while idle with every feature on, measured in Activity Monitor on a MacBook Air (M2).</li>
-    <li><b>No permissions up front.</b> No Accessibility, Screen Recording or notification permission. macOS asks once before QNotch controls Music or Spotify.</li>
+    <li><b>No permissions up front.</b> No Accessibility, Screen Recording or notification permission. Now playing works with any app, browsers included, without a prompt.</li>
     <li><b>Signed and notarized.</b> It opens like any other app, and updates through Sparkle.</li>
     <li><b>Windows too.</b> The same app runs on Windows, and a setup code moves your layout between the two.</li>
   </ul>
@@ -37,7 +37,7 @@ import { GH } from '../../lib/releases';
   <h2>When another app is the better pick</h2>
   <p>QNotch is not the best choice for everyone, and these are the places it falls short today:</p>
   <ul>
-    <li><b>You play music from a browser or another player.</b> QNotch shows what is playing in Music and Spotify only. Reading every app's playback needs a private macOS framework, which QNotch does not use.</li>
+    <li><b>You switch between several players at once.</b> QNotch shows the app macOS picks as now playing, without a switcher for the others. It reads it through a private macOS framework, so a macOS update can break it; QNotch then falls back to Music and Spotify.</li>
     <li><b>You have an Intel Mac.</b> QNotch runs on Apple silicon only, with macOS 13 Ventura or newer.</li>
     <li><b>You mostly want a beautiful music display.</b> Alcove and NotchNook put more of their effort into animation and visual polish than QNotch does.</li>
     <li><b>You want widgets you can arrange in depth.</b> That is NotchNook's focus. QNotch lets you reorder and hide its cards and tabs, and no more.</li>

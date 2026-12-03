@@ -83,7 +83,7 @@ Installed copies use [Sparkle 2](https://sparkle-project.org). They read `https:
 
 The release workflow, after notarization:
 
-1. `release.sh` signs Sparkle's `Autoupdate`, `Updater.app` and framework inside out before the app (the build removes Sparkle's XPC services, which only sandboxed apps use), and zips the stapled app as `QNotch-macos-arm64.zip`.
+1. `release.sh` signs Sparkle's `Autoupdate`, `Updater.app` and framework, then Now playing's `MediaRemoteAdapter.framework` and `Helpers/MediaRemoteAdapterTestClient`, inside out before the app (the build removes Sparkle's XPC services, which only sandboxed apps use; the adapter's script is a sealed resource), and zips the stapled app as `QNotch-macos-arm64.zip`.
 2. **Sign the Sparkle update** checks that the `SPARKLE_PRIVATE_KEY` secret belongs to `SUPublicEDKey` (`appcast.mjs check-key`; a mismatch would make every installed copy reject the update), signs the zip with Sparkle's `sign_update` and verifies the signature. Only this step and the appcast job receive the key.
 3. The guarded publisher publishes the disk image and the zip.
 4. The separate `appcast` job runs `scripts/macos/publish-appcast.sh`: it checks that GitHub serves the published zip with the signed length, adds an item (newest first, at most 30) with `sparkle:version` = the workflow run number (`CFBundleVersion`), the tag's short version, macOS 13 and arm64 requirements, the release notes as Markdown and a link to the release, signs the whole feed, verifies it, and pushes the branch. Prerelease tags go to Sparkle's `beta` channel, which only copies with **Beta versions** on read. Rerunning the job for the same tag replaces its item. If it fails, rerun only that job; the release is already public.

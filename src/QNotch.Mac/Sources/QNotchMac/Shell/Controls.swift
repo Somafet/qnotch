@@ -240,9 +240,17 @@ final class HoverButton: NSButton, OutlineRoleProviding {
         addTrackingArea(area)
         super.updateTrackingAreas()
     }
-    override func mouseEntered(with event: NSEvent) { hovering = true; refresh(animated: true) }
+    override func mouseEntered(with event: NSEvent) { hovering = isEnabled; refresh(animated: true) } // a disabled button does not light up
+    override var isEnabled: Bool {
+        didSet {
+            guard oldValue != isEnabled else { return }
+            if let window { hovering = isEnabled && bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)) } else { hovering = false }
+            refresh(animated: false)
+        }
+    }
     override func mouseExited(with event: NSEvent) { hovering = false; refresh(animated: true) }
     override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return } // a disabled button gives no press feedback either
         pressing = true
         refresh(animated: false)
         if pressScale != 1 { Motion.press(self, down: true, scale: pressScale) }
@@ -706,6 +714,8 @@ final class LevelSlider: NSControl {
     var maxValue: Double = 100
     var step: Double = 2
     var changed: ((Double) -> Void)?
+    /// True while the mouse holds the knob.
+    private(set) var tracking = false
     var dimmed = false { didSet { if oldValue != dimmed { Motion.animate(0.14) { fill.animator().alphaValue = dimmed ? 0.4 : 1 } } } }
     private let track = FillView(fill: Palette.control, radius: 2)
     private let fill = FillView(fill: Palette.accent, radius: 2)
@@ -745,6 +755,8 @@ final class LevelSlider: NSControl {
         guard isEnabled else { return }
         // The knob swells while held, so the grip reads before anything moves.
         Motion.press(knob, down: true, scale: 1.15)
+        tracking = true
+        defer { tracking = false }
         track(event)
         while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             track(next)

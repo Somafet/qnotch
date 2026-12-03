@@ -57,11 +57,15 @@ notarize() {
     echo "Notarization $id accepted"
 }
 
-# 1. Sparkle's helpers, inside out, then the app: hardened runtime, secure timestamp, Now playing's
+# 1. Sparkle's helpers and the MediaRemote adapter, inside out, then the app: hardened runtime, secure timestamp, Now playing's
 #    Apple Events entitlement. Under the hardened runtime the app only loads its own team's code.
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 [[ -d "$sparkle" ]] || { echo "Sparkle.framework is missing from $app." >&2; exit 1; }
-for nested in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle"; do
+# The MediaRemote adapter (Now playing from any app) is loaded by /usr/bin/perl, not by QNotch.
+adapter="$app/Contents/Frameworks/MediaRemoteAdapter.framework"
+adapter_test="$app/Contents/Helpers/MediaRemoteAdapterTestClient"
+[[ -d "$adapter" && -f "$adapter_test" ]] || { echo "The MediaRemote adapter is missing from $app." >&2; exit 1; }
+for nested in "$sparkle/Versions/B/Autoupdate" "$sparkle/Versions/B/Updater.app" "$sparkle" "$adapter" "$adapter_test"; do
     codesign --force --sign "$identity" --options runtime --timestamp "$nested"
 done
 codesign --force --sign "$identity" --options runtime --timestamp --entitlements "$entitlements" "$app"

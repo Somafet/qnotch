@@ -24,6 +24,9 @@ rm -rf "$frameworks"
 mkdir -p "$frameworks"
 ditto "$binary_dir/Sparkle.framework" "$frameworks/Sparkle.framework"
 rm -rf "$frameworks/Sparkle.framework/Versions/B/XPCServices" "$frameworks/Sparkle.framework/XPCServices"
+# Now playing from any app (spec/media.md): the vendored MediaRemote adapter, built from source.
+# /usr/bin/perl loads the framework; QNotch never links it. release.sh signs it with the app.
+bash "$repo_root/scripts/macos/build-mediaremote-adapter.sh" "$app"
 cp "$package/Info.plist" "$app/Contents/Info.plist"
 # SwiftPM resources must live inside the app for Finder launches and signed releases.
 analytics_bundle="$binary_dir/QNotchMac_QNotchMac.bundle"
