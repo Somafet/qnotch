@@ -146,20 +146,40 @@ All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS). As with eve
 
 | Peek | When | Glyph, tint | Leading | Trailing |
 | --- | --- | --- | --- | --- |
-| Connected | A headset connects. A headset already connected when the module starts, or when Bluetooth access is granted, has not just connected and shows nothing | Headphones, accent | "WH-1000XM5" | "80%" |
-| Connected, battery unknown | A headset connects and reports no battery | Headphones, accent | "WH-1000XM5" | "Connected" |
+| Connected | A headset connects. A headset already connected when the module starts, or when Bluetooth access is granted, has not just connected and shows nothing | The headset's [icon](#icons), primary text colour | "WH-1000XM5" | A [battery ring](#battery-ring) showing 80 |
+| Connected, battery unknown | A headset connects and reports no battery | The headset's icon, primary text colour | "WH-1000XM5" | "Connected" |
 | Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true while a pod is in the case) | AirPods, accent | "AirPods Pro" | "L 80% · R 70% · Case 40%" |
 | Low battery | A connected headset's `battery` falls below 20%, and again below 10% | Headphones or AirPods, warning | "AirPods Pro" | "Battery low · 10%" |
 
-- The leading text is always the headset's `name`. macOS shows leading and trailing in its two wings. Windows shows one line, leading and trailing joined by " · ": "AirPods Pro · L 80% · R 70% · Case 40%".
+- The leading text is always the headset's `name`. macOS shows leading and trailing in its two wings. Windows shows one line, leading and trailing text joined by " · ": "AirPods Pro · L 80% · R 70% · Case 40%". A ring takes the trailing place with no " · " before it: "WH-1000XM5" then the ring.
 - A charging level reads with the charging mark before it: "Case ⚡40%" (each platform uses its own charging glyph in place of ⚡).
 - An unknown AirPods part is left out of the line: "AirPods Pro · L 80% · Case 40%". When every part is unknown, the line is just the name.
-- A connected AirPods shows the case-open line, not the generic one. Until its first broadcast arrives it shows the generic text, and the line replaces it within the 10 seconds below.
+- A connected AirPods gets the connected peek too: its icon, its name and one ring with `battery` (the lower pod), charging when that pod is charging. Until its first broadcast arrives the ring shows the OS level, or "Connected" without one. The full L/R/Case line belongs to the case-open peek.
 - One peek per headset within 10 seconds: when the case opens and the AirPods then connect, only the case-open peek shows. When a level arrives during that time, the shown peek updates its text instead of starting again.
 - When the case opens within those 10 seconds while a connected peek is shown, that peek becomes the case-open peek: its text changes, it lasts until 6 seconds after the lid opened, and closing the lid ends it.
 - The case-open peek lasts 6 seconds and ends early when the lid closes. The others last the shell's default.
 - Low battery fires once per threshold per connection. It does not fire while that part is charging. A warning that comes up within another peek's 10 seconds waits and shows when they end, so it is never lost; it does not change the shown peek.
 - Disconnecting shows nothing.
+
+### Battery ring
+
+The connected peek shows the level as a ring, drawn by QNotch on both platforms. The case-open and low-battery peeks stay text.
+
+- **Shape:** a circular track with an arc over it. The arc starts at the top and runs clockwise, its length proportional to the level (0 draws no arc, 100 a full circle). The level's number sits in the centre, without "%", in tabular digits, sized so "100" fits.
+- **Size:** the ring is as tall as the peek's text line allows on each platform (look). It never makes the peek taller.
+- **Colour:** the arc is the success colour at 20% and above, the warning colour from 10% to 19%, and the danger colour below 10%. The track is the same colour at low opacity. While charging, the arc is the success colour whatever the level, and the platform's charging glyph sits just before the ring.
+- **Motion:** when the peek appears the arc sweeps from empty to the level in about 400 ms, easing out. When the level changes while the peek shows, the arc moves from the old level to the new one in about 250 ms. With reduced motion there is no sweep: the ring arrives drawn, with the peek's 120 ms fade.
+- **Accessibility:** the ring's accessible name is "Battery 80%" (`headphones.battery-level`), followed by the platform's charging wording while charging.
+- **Shell:** the ring is part of the shell's peek, not the module's drawing, so other features can use it. A peek takes an optional gauge (a level from 0 to 100, and whether it is charging) in place of its trailing text, and updating a shown peek can change the gauge. Each platform documents the call in its architecture notes.
+
+### Icons
+
+| Headset | Windows | macOS |
+| --- | --- | --- |
+| Generic | The Segoe Fluent headphone glyph | SF Symbols `headphones` |
+| AirPods, AirPods Pro, AirPods Max | QNotch's own earbud glyph: a rounded bud with a short straight stem, drawn as a line icon in the Segoe Fluent style at 16 px. It is our drawing, not a trace of Apple's product | SF Symbols `airpods`, `airpodspro` or `airpodsmax` by model, falling back to `headphones` when the symbol is missing |
+
+The same icon is used in the peeks and on the Home card rows.
 
 ## Home card
 
@@ -205,7 +225,7 @@ Section id `headphones`, title "Headphones". Rows, in order:
 
 ## Look
 
-- Windows uses its headphone glyph for every headset. macOS uses SF Symbols `headphones` for generic headsets, and may use the AirPods symbols for AirPods, since they refer to the product. This is a look difference.
+- Icons are listed under [Icons](#icons). The SF Symbols AirPods symbols may be used on macOS only, since Apple's licence limits them to Apple platforms and to referring to the product. This is a look difference.
 - No renders, photos or 3D models of Apple products, and no copy of Apple's case-open card. The case-open peek is an ordinary QNotch peek.
 - AirPods is named only to describe compatibility ("Works with AirPods", "AirPods Pro" from the OS device name). The feature is called Headphones on both platforms and in store listings.
 
@@ -242,13 +262,13 @@ The parser is written from the published byte layout, not copied: the open-sourc
 ## Diagnostics
 
 - **Demo data** (snapshot, smoke test): two headsets. "AirPods Pro" connected: left 80% in ear, right 70% in ear, case 40% charging. "WH-1000XM5" not connected. No scan and no Bluetooth access in diagnostics runs.
-- **Snapshot:** `card-headphones.png` and `settings-headphones.png` by registry, plus `peek-headphones.png`, the collapsed surface showing the case-open peek with the demo AirPods. It is not a `pill-<state>` name, because `scripts/check-snapshots.mjs` allows only the listed states there.
+- **Snapshot:** `card-headphones.png` and `settings-headphones.png` by registry, plus `peek-headphones.png`, the collapsed surface showing the case-open peek with the demo AirPods, and `peek-headphones-connected.png`, the connected peek of the demo AirPods with its ring at 70 (the lower pod). It is not a `pill-<state>` name, because `scripts/check-snapshots.mjs` allows only the listed states there.
 - **Fixtures:** [`tests/fixtures/headphones/proximity-pairing.json`](../tests/fixtures/headphones/proximity-pairing.json) holds broadcast payloads (hex, in the [layout](#broadcast-layout)'s form) with the expected parse. Both platforms' parser tests consume every case, valid and invalid. Each case has a `source`: `synthetic` cases are built by hand from the layout; `capture` cases are recorded from our own AirPods and replace synthetic ones over time.
 - **Debug channel:** `headphones-event`, the same arguments and answer on both platforms.
   - `fixture` (a fixture case name), optional `rssi` (default -50) and optional `address` (any string naming the sender, so two calls can be two senders) feed one broadcast through the same path as the scan.
   - `connected` with `name`, optional `battery` and optional `product` (hex, `0x2014`) simulates a connect; with `product` the headset is an AirPods of that model.
-  - The answer is `{ "counted": <bool>, "peek": { "leading": <text>, "trailing": <text> } }`, with `peek` null when no peek is shown. `counted` says whether the broadcast passed the checks; it is absent for `connected`.
-- **Smoke check** `headphones-peek`: a simulated connect shows the connected peek with the expected text; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold from two senders: only the stronger one's state shows.
+  - The answer is `{ "counted": <bool>, "peek": { "leading": <text>, "trailing": <text>, "gauge": { "level": <0–100>, "charging": <bool> } } }`, with `peek` null when no peek is shown, `gauge` null when the peek has no ring, and `trailing` empty when it has one. `counted` says whether the broadcast passed the checks; it is absent for `connected`.
+- **Smoke check** `headphones-peek`: a simulated connect with a battery shows the connected peek with the name and a gauge at that level, and one without a battery shows "Connected" and no gauge; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold from two senders: only the stronger one's state shows.
 - **Identifiers:** `headphones-bluetooth-settings`, `headphones-allow`, `headphones-show-connected`, `headphones-show-case`, `headphones-low-battery`. Card rows are `headphones-device-<index>`, from 0.
 
 ## Strings
@@ -262,6 +282,7 @@ The shared identifiers are in `locales/shared/` (English and Italian). Both plat
 | `headphones.part.left`, `headphones.part.right`, `headphones.part.case` | "L {0}", "R {0}", "Case {0}", where `{0}` is a level (with its charging mark) or "--". Parts are joined with " · " |
 | `headphones.connected` | "Connected": the trailing text when the battery is unknown |
 | `headphones.peek.low-battery` | "Battery low · {0}" |
+| `headphones.battery-level` | "Battery {0}": the battery ring's accessible name, `{0}` being a level such as "80%" |
 | `headphones.not-connected`, `headphones.in-ear` | Card row text; the in-ear dot's accessible name |
 | `headphones.none-paired`, `headphones.bluetooth-off`, `headphones.bluetooth-settings` | Card states and their action |
 | `headphones.show-connected`, `headphones.show-case`, `headphones.low-battery`, each with `.hint` | Settings rows |
