@@ -19,13 +19,13 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
     static readonly TimeSpan PeekWindow = TimeSpan.FromSeconds(10), BurstLength = TimeSpan.FromSeconds(10), BurstEvery = TimeSpan.FromMinutes(1);
 
     enum PeekKind { Connected, Case, Low }
-    sealed class Shown(DateTime at, DateTime ends, IDisposable handle, PeekKind kind, string text, string brush)
+    sealed class Shown(DateTime at, DateTime ends, IDisposable handle, PeekKind kind, string leading, string trailing, string brush)
     {
         public readonly DateTime At = at;
         public DateTime Ends = ends;
         public IDisposable Handle = handle;
         public PeekKind Kind = kind;
-        public string Text = text, Brush = brush;
+        public string Leading = leading, Trailing = trailing, Brush = brush;
     }
 
     readonly HeadphonesState _st = new();
@@ -37,13 +37,13 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
     HeadphonesSettings _set = new();
     HeadsetWatcher? _watcher;
     AirPodsScanner? _scanner;
-    Timer? _burst, _expiry;
+    Timer? _burst, _expiry, _lowWait;
+    DateTime _lowDue = DateTime.MaxValue;
+    /// <summary>The peek this module shows now, for the debug answer; null once it ended.</summary>
+    Shown? _current;
     DateTime _burstUntil, _expiryDue = DateTime.MaxValue;
     bool _ready, _fast, _locked, _asleep, _drainScheduled, _sessionHook;
     bool? _radio = true;
-
-    /// <summary>The text of the last peek this module showed, for the smoke check and the debug channel.</summary>
-    internal string? LastPeek { get; private set; }
 
     static DateTime Now => DateTime.UtcNow;
 
@@ -64,6 +64,8 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
 
         _scanner = new AirPodsScanner();
         _scanner.Received += Received;
+        // The OS stopped the scan by itself: try again in a minute, if it should still run then.
+        _scanner.Aborted += () => Task.Delay(BurstEvery).ContinueWith(_ => ctx.Bus.Run(UpdateScan));
         _watcher = new HeadsetWatcher();
         _watcher.Changed += i => ctx.Bus.Run(() => OnInfo(i, simulated: false));
         _watcher.Removed += a => ctx.Bus.Run(() => { _devices.Remove(a); _peeks.Remove(a); Publish(); UpdateScan(); });
@@ -133,14 +135,24 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
         ArmExpiry(now);
     }
 
-    /// <summary>Below 20%, and again below 10%, once per threshold per connection, never while that part charges.</summary>
+    /// <summary>Below 20%, and again below 10%, once per threshold per connection, never while that part charges. Within another peek's
+    /// 10 seconds it waits and shows when they end; a threshold counts as shown only once its peek showed.</summary>
     void LowBattery(Headset h, DateTime now)
     {
         if (!_set.LowBattery || !h.Connected || h.Battery(now) is not int level || h.Charging(now)) return;
         var threshold = level < 10 ? 10 : level < 20 ? 20 : 100;
         if (threshold >= h.LowShown) return;
-        h.LowShown = threshold;
-        ShowPeek(h, PeekKind.Low);
+        if (_peeks.TryGetValue(h.Address, out var shown) && now - shown.At < PeekWindow) { WaitForLow(shown.At + PeekWindow, now); return; }
+        if (ShowPeek(h, PeekKind.Low)) h.LowShown = threshold;
+    }
+
+    /// <summary>Runs <see cref="Publish"/> again when a waiting low-battery warning may show.</summary>
+    void WaitForLow(DateTime due, DateTime now)
+    {
+        if (due >= _lowDue && _lowWait is not null) return;
+        _lowDue = due;
+        _lowWait ??= new Timer(_ => _ctx.Bus.Run(() => { _lowDue = DateTime.MaxValue; Publish(); }));
+        _lowWait.Change(Max(due - now + TimeSpan.FromMilliseconds(50), TimeSpan.Zero), Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>A broadcast level shows for 2 minutes; after that the row goes back to "Not connected" or the OS level.</summary>
@@ -159,43 +171,53 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
 
     // ---------- peeks ----------
 
-    string PeekText(Headset h, PeekKind kind, DateTime now) => kind == PeekKind.Low
-        ? HeadphonesText.Line(h.Name, L.T("headphones.peek.low-battery", HeadphonesText.Level(h.Battery(now))))
-        : HeadphonesText.Line(h.Name, HeadphonesText.ConnectedTrailing(h, now));
+    static string PeekTrailing(Headset h, PeekKind kind, DateTime now) => kind == PeekKind.Low
+        ? L.T("headphones.peek.low-battery", HeadphonesText.Level(h.Battery(now)))
+        : HeadphonesText.ConnectedTrailing(h, now);
 
-    /// <summary>One peek per headset within 10 seconds: a later one updates the shown peek's text instead of starting again.</summary>
-    void ShowPeek(Headset h, PeekKind kind)
+    static string Brush(PeekKind kind) => kind == PeekKind.Low ? "WarningBrush" : "AccentBrush";
+
+    /// <summary>
+    /// One peek per headset within 10 seconds. A connect or a level inside them updates the shown peek's text; a case opening turns a
+    /// shown connected peek into the case-open peek, lasting until 6 seconds after the lid opened. Returns whether a new peek showed.
+    /// </summary>
+    bool ShowPeek(Headset h, PeekKind kind)
     {
         var now = Now;
-        var text = PeekText(h, kind, now);
-        var brush = kind == PeekKind.Low ? "WarningBrush" : "AccentBrush";
         if (_peeks.TryGetValue(h.Address, out var shown) && now - shown.At < PeekWindow)
         {
-            if (kind == PeekKind.Low || shown.Kind == PeekKind.Connected && kind == PeekKind.Case) shown.Kind = kind;
-            if (now < shown.Ends) Replace(shown, text, brush, now);
-            return;
+            if (kind == PeekKind.Case && shown.Kind == PeekKind.Connected && now < shown.Ends)
+            {
+                shown.Kind = PeekKind.Case;
+                if (now.AddMilliseconds(CasePeekMs) > shown.Ends) shown.Ends = now.AddMilliseconds(CasePeekMs);
+                Replace(shown, h, now, force: true);
+            }
+            else RefreshPeek(h, now);
+            return false;
         }
         var ms = kind == PeekKind.Case ? CasePeekMs : DefaultPeekMs;
-        if (_ctx.Shell.Peek(Icon, text, brush, ms) is not { } handle) return; // game mode: stay quiet
-        _peeks[h.Address] = new Shown(now, now.AddMilliseconds(ms), handle, kind, text, brush);
-        LastPeek = text;
+        var trailing = PeekTrailing(h, kind, now);
+        if (_ctx.Shell.Peek(Icon, HeadphonesText.Line(h.Name, trailing), Brush(kind), ms) is not { } handle) return false; // game mode: stay quiet
+        _peeks[h.Address] = _current = new Shown(now, now.AddMilliseconds(ms), handle, kind, h.Name, trailing, Brush(kind));
+        return true;
     }
 
     void RefreshPeek(Headset h, DateTime now)
     {
-        if (!_peeks.TryGetValue(h.Address, out var shown) || now >= shown.Ends) return;
-        Replace(shown, PeekText(h, shown.Kind, now), shown.Kind == PeekKind.Low ? "WarningBrush" : "AccentBrush", now);
+        if (_peeks.TryGetValue(h.Address, out var shown) && now < shown.Ends) Replace(shown, h, now, force: false);
     }
 
-    void Replace(Shown shown, string text, string brush, DateTime now)
+    /// <summary>Shows the peek's new text for the rest of its time, when it changed (or <paramref name="force"/>, for a new end).</summary>
+    void Replace(Shown shown, Headset h, DateTime now, bool force)
     {
-        if (text == shown.Text && brush == shown.Brush) return;
+        var trailing = PeekTrailing(h, shown.Kind, now);
+        if (!force && h.Name == shown.Leading && trailing == shown.Trailing) return;
         var left = (int)Math.Max(1000, (shown.Ends - now).TotalMilliseconds);
-        if (_ctx.Shell.Peek(Icon, text, brush, left) is not { } handle) return;
+        if (_ctx.Shell.Peek(Icon, HeadphonesText.Line(h.Name, trailing), shown.Brush, left) is not { } handle) return;
         shown.Handle = handle;
-        shown.Text = text;
-        shown.Brush = brush;
-        LastPeek = text;
+        shown.Leading = h.Name;
+        shown.Trailing = trailing;
+        _current = shown;
     }
 
     void EndCasePeek(Headset h)
@@ -204,6 +226,9 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
         shown.Ends = Now;
         shown.Handle.Dispose();
     }
+
+    /// <summary>The shown peek's leading and trailing text, or null when none of this module's peeks is showing.</summary>
+    internal (string Leading, string Trailing)? CurrentPeek => _current is { } c && Now < c.Ends ? (c.Leading, c.Trailing) : null;
 
     // ---------- AirPods broadcasts ----------
 
@@ -339,6 +364,7 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
         _scanner?.Dispose();
         _burst?.Dispose();
         _expiry?.Dispose();
+        _lowWait?.Dispose();
         if (_sessionHook) WTSUnRegisterSessionNotification(_ctx.Shell.Hwnd);
     }
 }

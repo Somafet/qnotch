@@ -107,21 +107,19 @@ internal sealed class DebugCommands : IDisposable
         return (new JsonObject(), null);
     }
 
-    /// <summary>A module's own command (<see cref="DebugCommand"/>): string arguments in, string fields out.</summary>
+    /// <summary>A module's own command (<see cref="DebugCommand"/>): string arguments in, a JSON object out.</summary>
     async Task<JsonNode> RunModule(DebugCommand command, JsonElement args)
     {
         var input = new Dictionary<string, string>();
         if (args.ValueKind == JsonValueKind.Object)
             foreach (var p in args.EnumerateObject()) if (new Args(args).Str(p.Name) is { } v) input[p.Name] = v;
-        IReadOnlyDictionary<string, string> output;
+        JsonObject output;
         Changed();
         try { output = command.Run(input); }
         catch (ArgumentException ex) { throw new DebugException(ex.Message); }
         Changed();
         await Settle();
-        var result = new JsonObject();
-        foreach (var (k, v) in output) result[k] = v;
-        return result;
+        return output;
     }
 
     async Task Settle()

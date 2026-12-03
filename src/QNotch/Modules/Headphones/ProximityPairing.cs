@@ -72,7 +72,8 @@ internal static class ProximityPairing
 /// Which broadcast is yours (spec/headphones.md). A broadcast can count when its model is a paired AirPods' product id and its signal is
 /// at least <see cref="Threshold"/> (never -127, Windows' "no reading"). Among the senders of that model that passed in the last
 /// 10 seconds, the one with the strongest signal wins: only its broadcasts are used. A sender counts with the strongest signal it had in
-/// the window, so its own signal dipping for a moment does not hold back its newer state. Knows nothing of the payload. One thread.
+/// the window, so its own signal dipping for a moment does not hold back its newer state; on equal signals the sender heard most recently
+/// wins. Knows nothing of the payload. One thread.
 /// </summary>
 internal sealed class BroadcastGate
 {
@@ -98,12 +99,15 @@ internal sealed class BroadcastGate
         if (!_models.TryGetValue(model, out var senders)) return null;
         ulong? best = null;
         var bestRssi = short.MinValue;
+        var bestLast = DateTime.MinValue;
         foreach (var (sender, heard) in senders.ToList())
         {
             heard.RemoveAll(h => now - h.At > Window);
             if (heard.Count == 0) { senders.Remove(sender); continue; }
             var strongest = heard.Max(h => h.Rssi);
-            if (strongest > bestRssi || strongest == bestRssi && sender < best) (best, bestRssi) = (sender, strongest);
+            var last = heard[^1].At;
+            // Equal strongest signals: the sender that sent most recently wins.
+            if (best is null || strongest > bestRssi || strongest == bestRssi && last > bestLast) (best, bestRssi, bestLast) = (sender, strongest, last);
         }
         return best;
     }

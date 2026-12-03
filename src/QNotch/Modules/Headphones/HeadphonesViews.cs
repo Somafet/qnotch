@@ -58,7 +58,7 @@ internal sealed class HeadphonesCard : Grid
         var top = new DockPanel();
         DockPanel.SetDock(glyph, Dock.Left);
         top.Children.Add(glyph);
-        if (r.Parts is null && r.Trailing is { } t)
+        if (r.Trailing is { } t)
         {
             var trailing = new TextBlock { Text = t, FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             trailing.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
@@ -78,6 +78,12 @@ internal sealed class HeadphonesCard : Grid
                 foreach (var piece in Part((i > 0 ? " · " : "") + parts[i].Text)) line.Children.Add(piece);
                 if (parts[i].InEar) line.Children.Add(Dot());
             }
+            row.Children.Add(line);
+        }
+        else if (r.Detail is { } detail)
+        {
+            var line = Muted(detail);
+            line.Margin = new Thickness(22, 1, 0, 0);
             row.Children.Add(line);
         }
         return row;

@@ -155,10 +155,10 @@ public sealed record DemoState(string Id, string State, int Order, Func<Action> 
 
 /// <summary>
 /// A module's own debug channel command (<c>QNotch.exe debug &lt;Id&gt; --name value</c>), registered only when <c>ModuleContext.Diagnostic</c>.
-/// Run gets the arguments as strings on the UI thread and returns the answer's fields (empty for none); throw
+/// Run gets the arguments as strings on the UI thread and returns the answer as a JSON object (empty for none); throw
 /// <see cref="ArgumentException"/> with a message for bad arguments. Ids never shadow the shell's own commands.
 /// </summary>
-public sealed record DebugCommand(string Id, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> Run) : IRegistryItem
+public sealed record DebugCommand(string Id, Func<IReadOnlyDictionary<string, string>, System.Text.Json.Nodes.JsonObject> Run) : IRegistryItem
 {
     public int Order => 0;
 }

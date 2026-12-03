@@ -59,12 +59,13 @@ internal sealed class Headset(ulong address)
 /// <summary>One part of an AirPods line on the card: "L 80%", and whether the in-ear dot follows it.</summary>
 internal sealed record PartText(string Text, bool InEar);
 
-/// <summary>A card row, ready to render. Generic: <see cref="Trailing"/>. AirPods: <see cref="Parts"/>, or <see cref="Trailing"/> "Not connected".</summary>
-internal sealed record HeadsetRow(string Name, string? Trailing, IReadOnlyList<PartText>? Parts)
+/// <summary>A card row, ready to render. Generic: <see cref="Trailing"/> at the end of the name line. AirPods: nothing there, and a second
+/// line that is <see cref="Parts"/> or, when no part is known, <see cref="Detail"/> (the OS level, "Connected" or "Not connected").</summary>
+internal sealed record HeadsetRow(string Name, string? Trailing, IReadOnlyList<PartText>? Parts, string? Detail = null)
 {
-    public bool Equals(HeadsetRow? o) => o is not null && Name == o.Name && Trailing == o.Trailing &&
+    public bool Equals(HeadsetRow? o) => o is not null && Name == o.Name && Trailing == o.Trailing && Detail == o.Detail &&
         (Parts is null ? o.Parts is null : o.Parts is not null && Parts.SequenceEqual(o.Parts));
-    public override int GetHashCode() => HashCode.Combine(Name, Trailing);
+    public override int GetHashCode() => HashCode.Combine(Name, Trailing, Detail);
 }
 
 internal enum HeadphonesStatus { Loading, NonePaired, BluetoothOff, Rows }
@@ -91,11 +92,11 @@ internal static class HeadphonesText
 
     static string Part(Part p) => (p.Charging && p.Level is not null ? Charging : "") + Level(p.Level);
 
-    /// <summary>The card's AirPods line: every part, unknown ones as "--".</summary>
-    public static IReadOnlyList<PartText> CardParts(ProximityBroadcast b) =>
+    /// <summary>The card's AirPods line: every part, unknown ones as "--", or null when no part is known. The in-ear dot follows a known level only.</summary>
+    public static IReadOnlyList<PartText>? CardParts(ProximityBroadcast b) => b.Left.Level is null && b.Right.Level is null && b.Case.Level is null ? null :
     [
-        new(L.T("headphones.part.left", Part(b.Left)), b.LeftInEar),
-        new(L.T("headphones.part.right", Part(b.Right)), b.RightInEar),
+        new(L.T("headphones.part.left", Part(b.Left)), b.LeftInEar && b.Left.Level is not null),
+        new(L.T("headphones.part.right", Part(b.Right)), b.RightInEar && b.Right.Level is not null),
         new(L.T("headphones.part.case", Part(b.Case)), false),
     ];
 
@@ -123,9 +124,9 @@ internal static class HeadphonesText
     public static HeadsetRow Row(Headset h, DateTime now)
     {
         if (h.IsAirPods)
-            return h.Live(now) is { } b ? new(h.Name, null, CardParts(b))
-                : h.Connected ? new(h.Name, Level(h.OsBattery), null)
-                : new(h.Name, L.T("headphones.not-connected"), null);
+            return h.Live(now) is { } b && CardParts(b) is { } parts ? new(h.Name, null, parts)
+                : new(h.Name, null, null, !h.Connected ? L.T("headphones.not-connected")
+                    : h.OsBattery is int level ? Level(level) : L.T("headphones.connected"));
         return new(h.Name, h.Connected ? Level(h.OsBattery) : L.T("headphones.not-connected"), null);
     }
 }

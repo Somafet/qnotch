@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using QNotch.Core;
 
 namespace QNotch.Modules.Headphones;
@@ -36,27 +37,44 @@ public sealed partial class HeadphonesModule
 
     // ---------- debug channel ----------
 
-    /// <summary><c>headphones-event --fixture NAME [--rssi N] [--address HEX]</c> feeds one broadcast through the scan's path;
-    /// <c>headphones-event --connected --name NAME [--battery N] [--product HEX]</c> simulates a connect.</summary>
-    IReadOnlyDictionary<string, string> DebugEvent(IReadOnlyDictionary<string, string> a)
+    /// <summary><c>headphones-event --fixture NAME [--rssi N] [--address TEXT]</c> feeds one broadcast through the scan's path;
+    /// <c>headphones-event --connected --name NAME [--battery N] [--product 0xHEX]</c> simulates a connect. The answer is
+    /// <c>{ "counted": bool, "peek": { "leading", "trailing" } | null }</c>, with no <c>counted</c> for a connect.</summary>
+    JsonObject DebugEvent(IReadOnlyDictionary<string, string> a)
     {
         if (a.TryGetValue("fixture", out var name))
         {
             var payload = Fixture(name) ?? throw new ArgumentException($"unknown fixture {name}");
             var rssi = a.TryGetValue("rssi", out var r) ? short.TryParse(r, CultureInfo.InvariantCulture, out var v) ? v : throw new ArgumentException("rssi must be a whole number") : (short)-50;
-            var address = a.TryGetValue("address", out var ad) ? ulong.TryParse(ad, NumberStyles.HexNumber, null, out var x) ? x : throw new ArgumentException("address must be hex") : FixtureAddress;
+            var address = a.TryGetValue("address", out var ad) ? SenderAddress(ad) : FixtureAddress;
             var counted = Feed([(address, rssi, payload)]);
-            return new Dictionary<string, string> { ["counted"] = counted ? "true" : "false", ["peek"] = LastPeek ?? "" };
+            return new JsonObject { ["counted"] = counted, ["peek"] = PeekJson() };
         }
         if (a.ContainsKey("connected"))
         {
             var label = a.TryGetValue("name", out var n) && n.Length > 0 ? n : throw new ArgumentException("missing arg name");
             int? battery = a.TryGetValue("battery", out var b) ? int.TryParse(b, out var lv) && lv is >= 0 and <= 100 ? lv : throw new ArgumentException("battery must be 0 to 100") : null;
-            int? product = a.TryGetValue("product", out var p) ? int.TryParse(p, NumberStyles.HexNumber, null, out var pid) ? pid : throw new ArgumentException("product must be hex") : null;
+            int? product = a.TryGetValue("product", out var p) ? Hex(p) is int pid ? pid : throw new ArgumentException("product must be hex, like 0x2014") : null;
             SimulateConnect(label, battery, product);
-            return new Dictionary<string, string> { ["peek"] = LastPeek ?? "" };
+            return new JsonObject { ["peek"] = PeekJson() };
         }
-        throw new ArgumentException("use --fixture NAME [--rssi N] or --connected --name NAME [--battery N]");
+        throw new ArgumentException("use --fixture NAME [--rssi N] [--address TEXT] or --connected --name NAME [--battery N] [--product 0xHEX]");
+    }
+
+    JsonObject? PeekJson() => CurrentPeek is { } p ? new JsonObject { ["leading"] = p.Leading, ["trailing"] = p.Trailing } : null;
+
+    static int? Hex(string s)
+    {
+        var t = s.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? s[2..] : s;
+        return int.TryParse(t, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v) ? v : null;
+    }
+
+    /// <summary>Any text names a sender: the same text is the same sender (FNV-1a, stable across runs).</summary>
+    static ulong SenderAddress(string text)
+    {
+        var h = 14695981039346656037UL;
+        foreach (var c in text) { h ^= c; h *= 1099511628211UL; }
+        return h;
     }
 
     void SimulateConnect(string name, int? battery, int? product)
@@ -92,37 +110,48 @@ public sealed partial class HeadphonesModule
         _set.ShowCase = true; // in memory only: the run's settings are read-only
         try
         {
-            LastPeek = null;
+            ClearPeeks();
             SimulateConnect("Smoke headset", 80, null);
-            log.Log($"connected: {LastPeek}");
-            if (LastPeek != "Smoke headset · 80%") return $"the connected peek showed {LastPeek ?? "nothing"}, not \"Smoke headset · 80%\"";
+            log.Log($"connected: {ShownText()}");
+            if (ShownText() != "Smoke headset · 80%") return $"the connected peek showed {ShownText() ?? "nothing"}, not \"Smoke headset · 80%\"";
 
             var open = Fixture("case-open-left-sends") ?? throw new InvalidOperationException("the embedded fixtures have no case-open-left-sends");
             SeedDemo();
             _devices[DemoPodsAddress].Broadcast = DemoBroadcast with { BothInCase = true, LidOpen = false };
             _devices[DemoPodsAddress].BroadcastAt = Now;
-            LastPeek = null;
+            ClearPeeks();
             Feed([(0xA1, -50, open)]);
             var expected = HeadphonesText.Line(DemoAirPods, HeadphonesText.PeekParts(ProximityPairing.Parse(open)!));
-            log.Log($"case open: {LastPeek}");
-            if (LastPeek != expected) return $"the case-open peek showed {LastPeek ?? "nothing"}, not \"{expected}\"";
+            log.Log($"case open: {ShownText()}");
+            if (ShownText() != expected) return $"the case-open peek showed {ShownText() ?? "nothing"}, not \"{expected}\"";
 
             // Two senders of one model: the stronger one's state shows (pods in ears), the weaker one's open case does not.
             var inEars = Fixture("in-ears-right-sends") ?? throw new InvalidOperationException("the embedded fixtures have no in-ears-right-sends");
             SeedDemo();
             _devices[DemoPodsAddress].Broadcast = DemoBroadcast with { BothInCase = true, LidOpen = false };
             _devices[DemoPodsAddress].BroadcastAt = Now;
-            LastPeek = null;
+            ClearPeeks();
             Feed([(0xB1, -45, inEars), (0xC1, -60, open)]);
-            log.Log($"two senders: {LastPeek ?? "nothing"}");
-            if (LastPeek is not null) return $"a weaker AirPods of the same model showed \"{LastPeek}\"";
+            log.Log($"two senders: {ShownText() ?? "nothing"}");
+            if (ShownText() is { } shown) return $"a weaker AirPods of the same model showed \"{shown}\"";
             if (_devices[DemoPodsAddress].Broadcast != ProximityPairing.Parse(inEars)) return "the stronger sender's state was not used";
             return null;
         }
         finally
         {
             _set.ShowCase = showCase;
+            ClearPeeks();
             SeedDemo();
         }
+    }
+
+    string? ShownText() => CurrentPeek is { } p ? HeadphonesText.Line(p.Leading, p.Trailing) : null;
+
+    /// <summary>Ends this module's shown peek, so the next step starts from none.</summary>
+    void ClearPeeks()
+    {
+        _current?.Handle.Dispose();
+        _current = null;
+        _peeks.Clear();
     }
 }

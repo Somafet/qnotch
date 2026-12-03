@@ -38,6 +38,8 @@ internal sealed class HeadsetWatcher : IDisposable
         public readonly ulong Address = address;
         public readonly Guid? Container = container;
         public int? ProductId;
+        /// <summary>The product id lookup finished and the entry is a headset: only then is it reported.</summary>
+        public bool Resolved;
         public bool Connected;
         public DeviceWatcher? Nodes;
     }
@@ -48,7 +50,8 @@ internal sealed class HeadsetWatcher : IDisposable
     Radio? _radio;
     Timer? _reread;
     string _local = "";
-    bool _disposed, _loggedEvent;
+    int _lookups;
+    bool _disposed, _loggedEvent, _listed, _ready;
 
     public void Start() => Task.Run(async () =>
     {
@@ -68,42 +71,66 @@ internal sealed class HeadsetWatcher : IDisposable
             lock (_gate)
             {
                 if (_disposed) return;
-                _aep = DeviceInformation.CreateWatcher(Selector, [IsConnectedKey, ContainerKey, MajorKey, MinorKey, AddressKey, BatteryKey],
+                _aep = DeviceInformation.CreateWatcher(Selector, [IsConnectedKey, ContainerKey, MajorKey, MinorKey, AddressKey],
                     DeviceInformationKind.AssociationEndpoint);
                 _aep.Added += (_, d) => Added(d).ContinueWith(static _ => { });
                 _aep.Updated += (_, u) => Updated(u);
                 _aep.Removed += (_, u) => Gone(u.Id);
-                _aep.EnumerationCompleted += (_, _) => { Ready?.Invoke(); Log.Info($"Headphones: {Count()} paired headsets"); };
+                _aep.EnumerationCompleted += (_, _) => { lock (_gate) _listed = true; TryReady(); };
                 _aep.Start();
             }
         }
         catch (Exception ex) { Log.Warn("Headphones: the device watcher did not start", ex); Radio?.Invoke(null); Ready?.Invoke(); }
     });
 
-    int Count() { lock (_gate) return _byId.Count; }
+    /// <summary>Ready once the first listing finished and every product id lookup it started is done, so the count is complete.</summary>
+    void TryReady()
+    {
+        int count;
+        lock (_gate)
+        {
+            if (_ready || !_listed || _lookups > 0) return;
+            _ready = true;
+            count = _byId.Values.Count(e => e.Resolved);
+        }
+        Ready?.Invoke();
+        Log.Info($"Headphones: {count} paired headsets");
+    }
 
     async Task Added(DeviceInformation d)
     {
-        try
+        Entry e;
+        bool audio;
+        lock (_gate)
         {
             // Pairings of an adapter that is gone stay listed under its address: only this adapter's count.
-            if (_local.Length > 0 && !d.Id.Contains(_local, StringComparison.OrdinalIgnoreCase)) return;
-            if (!IsHeadset(d)) return;
+            if (_disposed || _local.Length > 0 && !d.Id.Contains(_local, StringComparison.OrdinalIgnoreCase)) return;
             if (Prop(d, AddressKey) is not string addr || !TryAddress(addr, out var address)) return;
-            var e = new Entry(d, address, Prop(d, ContainerKey) as Guid?);
-            e.ProductId = await ProductId(e.Container);
-            lock (_gate)
-            {
-                if (_disposed) return;
-                _byId[d.Id] = e;
-            }
-            Report(e);
+            audio = IsHeadsetClass(d);
+            // Known at once, so updates and a removal during the lookup apply to it; reported once the lookup is done.
+            _byId[d.Id] = e = new Entry(d, address, Prop(d, ContainerKey) as Guid?);
+            _lookups++;
         }
+        int? pid = null;
+        try { pid = await ProductId(e.Container); }
         catch (Exception ex) { Log.Warn("Headphones: reading a paired device failed", ex); }
+        bool report;
+        lock (_gate)
+        {
+            _lookups--;
+            e.ProductId = pid;
+            // An AirPods is a headset whatever its class.
+            var headset = audio || pid is int p && ProximityPairing.Models.Contains(p);
+            if (!headset && _byId.TryGetValue(d.Id, out var same) && same == e) _byId.Remove(d.Id);
+            report = headset && !_disposed && _byId.TryGetValue(d.Id, out var still) && still == e;
+            e.Resolved = report;
+        }
+        if (report) Report(e);
+        TryReady();
     }
 
-    /// <summary>Audio class (headphones, headset, hands-free). Speakers, mice, keyboards, controllers and phones are never headsets.</summary>
-    static bool IsHeadset(DeviceInformation d) => Int(Prop(d, MajorKey)) == 4 && Int(Prop(d, MinorKey)) is 1 or 2 or 6;
+    /// <summary>Audio/Video with minor class wearable headset, hands-free or headphones. Speakers, mice, keyboards, controllers and phones are not.</summary>
+    static bool IsHeadsetClass(DeviceInformation d) => Int(Prop(d, MajorKey)) == 4 && Int(Prop(d, MinorKey)) is 1 or 2 or 6;
 
     static int? Int(object? v) => v is IConvertible c ? c.ToInt32(null) : null;
 
@@ -114,6 +141,7 @@ internal sealed class HeadsetWatcher : IDisposable
         {
             if (!_byId.TryGetValue(u.Id, out e)) return;
             e.Info.Update(u);
+            if (!e.Resolved) return; // the lookup reports the updated state when it finishes
         }
         Report(e);
     }
@@ -125,6 +153,7 @@ internal sealed class HeadsetWatcher : IDisposable
         {
             if (!_byId.Remove(id, out e)) return;
             StopNodes(e);
+            if (!e.Resolved) return; // never reported, nothing to remove
         }
         Removed?.Invoke(e.Address);
         ArmReread();
@@ -183,8 +212,8 @@ internal sealed class HeadsetWatcher : IDisposable
         int? level = null;
         try
         {
-            if (Int(Prop(e.Info, BatteryKey)) is int b) level = b;
-            else if (e.Container is Guid g)
+            // Read fresh from the device nodes: the endpoint's copy can be the last value from before this connection.
+            if (e.Container is Guid g)
             {
                 var nodes = await DeviceInformation.FindAllAsync($"System.Devices.ContainerId:=\"{{{g}}}\"", [BatteryKey], DeviceInformationKind.Device);
                 level = nodes.Select(n => Int(Prop(n, BatteryKey))).FirstOrDefault(v => v is not null);

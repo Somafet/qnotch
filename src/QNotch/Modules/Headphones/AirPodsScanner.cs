@@ -16,14 +16,17 @@ internal sealed class AirPodsScanner : IDisposable
 
     /// <summary>Address, signal and the manufacturer payload after the company id. Thread pool.</summary>
     public event Action<ulong, short, byte[]>? Received;
+    /// <summary>The OS stopped the scan by itself (radio off, an error). The next <see cref="Start"/> starts it again. Thread pool.</summary>
+    public event Action? Aborted;
 
-    public bool Running { get { lock (_gate) return _w is not null; } }
+    public bool Running { get { lock (_gate) return _w is { Status: BluetoothLEAdvertisementWatcherStatus.Started or BluetoothLEAdvertisementWatcherStatus.Created }; } }
 
     public void Start()
     {
         lock (_gate)
         {
-            if (_w is not null) return;
+            if (_w is { Status: BluetoothLEAdvertisementWatcherStatus.Started or BluetoothLEAdvertisementWatcherStatus.Created }) return;
+            if (_w is { } dead) { dead.Received -= OnReceived; _w = null; } // stopped or aborted on its own: start a new one
             try
             {
                 var w = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Passive };
@@ -31,7 +34,7 @@ internal sealed class AirPodsScanner : IDisposable
                 writer.WriteByte(ProximityPairing.MessageType);
                 w.AdvertisementFilter.Advertisement.ManufacturerData.Add(new BluetoothLEManufacturerData { CompanyId = ProximityPairing.AppleCompanyId, Data = writer.DetachBuffer() });
                 w.Received += OnReceived;
-                w.Stopped += (s, e) => { if (e.Error != Windows.Devices.Bluetooth.BluetoothError.Success) Log.Info($"Headphones: the scan stopped ({e.Error})"); };
+                w.Stopped += OnStopped;
                 w.Start();
                 _w = w;
                 Log.Info("Headphones: scan started");
@@ -47,9 +50,22 @@ internal sealed class AirPodsScanner : IDisposable
             if (_w is not { } w) return;
             _w = null;
             w.Received -= OnReceived;
+            w.Stopped -= OnStopped;
             try { w.Stop(); } catch { }
             Log.Info("Headphones: scan stopped");
         }
+    }
+
+    void OnStopped(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementWatcherStoppedEventArgs e)
+    {
+        lock (_gate)
+        {
+            if (_w != sender) return; // our own Stop
+            sender.Received -= OnReceived;
+            _w = null;
+        }
+        Log.Info($"Headphones: the scan stopped by itself ({e.Error})");
+        Aborted?.Invoke();
     }
 
     void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs e)

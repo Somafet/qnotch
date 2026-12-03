@@ -71,6 +71,10 @@ static class HeadphonesChecks
         Require(g.Accept(Pro2, 2, -62, t.AddSeconds(14.5), paired), "sender 3 dropped out");
         Require(g.Winner(Pro2, t.AddSeconds(30)) is null, "everyone dropped out");
         Require(g.Accept(Pro2, 4, -68, t.AddSeconds(31), paired), "a new sender after a quiet window");
+        // Equal strongest signals: the sender heard most recently wins, whatever its address.
+        Require(g.Accept(Pro2, 9, -55, t.AddSeconds(32), paired), "first at -55");
+        Require(g.Accept(Pro2, 5, -55, t.AddSeconds(33), paired), "a later sender at the same signal wins");
+        Require(g.Accept(Pro2, 9, -58, t.AddSeconds(34), paired) && g.Winner(Pro2, t.AddSeconds(34)) == 9, "then the first again, heard last");
     }
 
     public static void Text()
@@ -81,7 +85,9 @@ static class HeadphonesChecks
         Require(HeadphonesText.PeekParts(b with { Right = new(null, false) }) == "L 80% · Case ⚡40%", "unknown parts are left out");
         Require(HeadphonesText.PeekParts(b with { Left = new(null, false), Right = new(null, false), Case = new(null, false) }) == "", "all unknown");
         Require(HeadphonesText.Line("AirPods Pro", "") == "AirPods Pro", "just the name");
-        Require(HeadphonesText.CardParts(b with { Case = new(null, true) }).Select(p => p.Text).SequenceEqual(["L 80%", "R 70%", "Case --"]), "card parts");
+        Require(HeadphonesText.CardParts(b with { Case = new(null, true) })!.Select(p => p.Text).SequenceEqual(["L 80%", "R 70%", "Case --"]), "card parts");
+        Require(HeadphonesText.CardParts(b with { Left = new(null, false), Right = new(null, false), Case = new(null, false) }) is null, "no part known: no parts line");
+        Require(HeadphonesText.CardParts(b with { Left = new(null, false) })!.Select(p => p.InEar).SequenceEqual([false, true, false]), "in-ear dot only after a known level");
 
         var generic = new Headset(1) { Name = "WH-1000XM5", Connected = true };
         Require(HeadphonesText.ConnectedTrailing(generic, now) == "Connected", "unknown battery reads Connected");
@@ -94,6 +100,17 @@ static class HeadphonesChecks
         var pods = new Headset(2) { Name = "AirPods Pro", ProductId = 0x2014, Connected = true, Broadcast = b with { Left = new(30, false), Right = new(10, true) }, BroadcastAt = now };
         Require(pods.IsAirPods && pods.Battery(now) == 10 && pods.Charging(now), "AirPods battery is the lower pod; case never counts");
         Require(pods.Live(now + Headset.Fresh) is null, "a broadcast shows for 2 minutes");
+
+        // AirPods card row: nothing trailing the name; the parts, else the OS level when connected, else Connected, else Not connected.
+        var row = HeadphonesText.Row(pods, now);
+        Require(row.Trailing is null && row.Parts!.Select(p => p.Text).SequenceEqual(["L 30%", "R ⚡10%", "Case ⚡40%"]), "AirPods row with parts");
+        var later = now + Headset.Fresh;
+        pods.OsBattery = 60;
+        Require(HeadphonesText.Row(pods, later) is { Trailing: null, Parts: null, Detail: "60%" }, "no broadcast: the OS level");
+        pods.OsBattery = null;
+        Require(HeadphonesText.Row(pods, later).Detail == "Connected", "no level: Connected");
+        pods.Connected = false;
+        Require(HeadphonesText.Row(pods, later).Detail == "Not connected", "not connected");
 
         // Settings: defaults, and the three fields travel in setup codes.
         var s = new HeadphonesSettings();
