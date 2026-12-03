@@ -27,6 +27,38 @@ var tests = new List<(string Name, Action Run)>
     ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),
     ("Headphones: peek and card text, unknown and stale levels, settings and catalog", HeadphonesChecks.Text),
     ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away", CardRenderingChecks.Run),
+    ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
+    {
+        // spec/battery-peeks.md, When peeks fire.
+        var rule = new QNotch.Modules.Stats.BatteryPeekRule();
+        QNotch.Modules.Stats.BatteryPeek Next(int level, bool? external, bool charging = false, bool power = true, bool low = true, bool battery = true) =>
+            rule.Next(new QNotch.Modules.Stats.BatteryReading(battery, level, external, charging), power, low);
+        const QNotch.Modules.Stats.BatteryPeek None = QNotch.Modules.Stats.BatteryPeek.None;
+        Require(Next(15, false) == None);                                                  // a starting point shows nothing; 20% counts as shown
+        Require(Next(12, false) == None && Next(10, false) == QNotch.Modules.Stats.BatteryPeek.Low10 && Next(5, false) == None);
+        Require(Next(5, true, charging: true) == QNotch.Modules.Stats.BatteryPeek.Charging);
+        Require(Next(100, true) == None);                                                  // charging alone changing shows nothing
+        Require(Next(100, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
+        Require(Next(21, false) == None && Next(20, false) == QNotch.Modules.Stats.BatteryPeek.Low20 && Next(19, false) == None);
+        Require(Next(8, false) == QNotch.Modules.Stats.BatteryPeek.Low10);                 // a jump past both thresholds warns once
+        Require(Next(8, true) == None && rule.Pending);                                    // not charging yet below 95%: wait one reading
+        Require(Next(8, true) == QNotch.Modules.Stats.BatteryPeek.PluggedIn && !rule.Pending);  // still not charging: Plugged in
+        Require(Next(8, null) == None && Next(8, true) == None);                           // an unknown power source changes nothing
+        Require(Next(8, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
+        Require(Next(8, true) == None && Next(8, true, charging: true) == QNotch.Modules.Stats.BatteryPeek.Charging);  // the charging bit came late
+        Require(Next(9, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
+        Require(Next(9, true) == None && Next(9, false) == None && !rule.Pending);         // a brief contact shows nothing
+        Require(Next(9, true, charging: true) == QNotch.Modules.Stats.BatteryPeek.Charging);
+        Require(Next(100, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery && Next(98, true) == QNotch.Modules.Stats.BatteryPeek.PluggedIn);  // full: no wait
+        rule.Restart();
+        Require(Next(50, true) == None && Next(50, false) == QNotch.Modules.Stats.BatteryPeek.OnBattery);
+        Require(Next(18, false) == QNotch.Modules.Stats.BatteryPeek.Low20);
+        Require(Next(18, true, power: false) == None && Next(18, false, power: false) == None);  // the switch only hides the peek
+        Require(Next(15, false, low: false) == None && Next(9, false, low: false) == None && Next(5, false) == None);
+        Require(Next(50, false, battery: false) == None && Next(50, true) == None);        // no battery: the next reading starts over
+        Require(QNotch.Modules.Stats.BatteryPeekRule.Look(QNotch.Modules.Stats.BatteryPeek.Charging, 80).Text == "Charging · 80%");
+        Require(QNotch.Modules.Stats.BatteryPeekRule.Look(QNotch.Modules.Stats.BatteryPeek.Low10, 10) is { Text: "Battery low · 10%", Brush: "DangerBrush" });
+    }),
     ("Home sizes preserve defaults, reject unsupported choices and survive reload", () =>
     {
         var cards = new Registry<CardDescriptor>();

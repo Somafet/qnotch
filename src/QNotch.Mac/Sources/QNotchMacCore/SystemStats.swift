@@ -65,7 +65,8 @@ public enum SystemStats {
     }
 }
 
-/// Which stats show beside the notch. Menu-bar duplicates (battery, clock) are off by default.
+/// Which stats show beside the notch, and the battery peeks. Menu-bar duplicates (battery, clock)
+/// are off by default.
 public struct StatsSettings: Codable, Equatable {
     public var wingCPU = true
     public var wingMemory = true
@@ -73,16 +74,23 @@ public struct StatsSettings: Codable, Equatable {
     public var wingNetwork = false
     public var wingBattery = false
     public var wingClock = false
+    /// Battery peeks (spec/battery-peeks.md): plugging in or unplugging, and a low battery.
+    public var powerPeek = true
+    public var lowBattery = true
     public init() {}
 
     public var anyWing: Bool { wingCPU || wingMemory || wingGPU || wingNetwork || wingBattery || wingClock }
     public var sampledWing: Bool { wingCPU || wingMemory || wingGPU || wingNetwork }
+    /// Whether the battery is watched: either peek switch, or the battery beside the notch.
+    public var watchesBattery: Bool { wingBattery || watchesPeeks }
+    public var watchesPeeks: Bool { powerPeek || lowBattery }
 
-    private enum CodingKeys: String, CodingKey { case wingCPU, wingMemory, wingGPU, wingNetwork, wingBattery, wingClock }
+    private enum CodingKeys: String, CodingKey { case wingCPU, wingMemory, wingGPU, wingNetwork, wingBattery, wingClock, powerPeek, lowBattery }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = StatsSettings()
         wingCPU = c.value(.wingCPU, d.wingCPU); wingMemory = c.value(.wingMemory, d.wingMemory); wingGPU = c.value(.wingGPU, d.wingGPU)
         wingNetwork = c.value(.wingNetwork, d.wingNetwork); wingBattery = c.value(.wingBattery, d.wingBattery); wingClock = c.value(.wingClock, d.wingClock)
+        powerPeek = c.value(.powerPeek, d.powerPeek); lowBattery = c.value(.lowBattery, d.lowBattery)
     }
 }

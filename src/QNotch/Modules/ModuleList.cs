@@ -29,7 +29,7 @@ public static class ModuleList
     public static readonly IReadOnlyList<ModuleInfo> All =
     [
         new("stats", L.Id("stats.module.title"), L.Id("stats.module.description"), () => new StatsModule(), Early: true,
-            Glyph: ""),
+            Shared: new(typeof(StatsSettings), "PowerPeek", "LowBattery"), Glyph: ""),
         new("media", L.Id("media.module.title"), L.Id("media.module.description"), () => new MediaModule(), Early: true, Glyph: Glyphs.Music),
         new("clipboard", L.Id("clipboard.module.title"), L.Id("clipboard.module.description"), () => new ClipboardModule(), Glyph: Glyphs.Clipboard),
         new("ai", L.Id("ai.module.title"), L.Id("ai.module.description"), () => new AiModule(), Shared: new(typeof(AiSettings), "RefreshMinutes:5..60"),
