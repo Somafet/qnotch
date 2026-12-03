@@ -32,6 +32,8 @@ enum NativeSmokeTest {
                                       "collapsed_status_frame=\(layout.surface(expanded: false, wing: 56))", "expanded_frame=\(layout.surface(expanded: true))",
                                       "panel_body=\(layout.panelBody)"])
                 SnapshotViews.render(run)
+                // Peeks only, no pointer: before hover, so an environment that blocks hover still reports it.
+                try HeadphonesSmoke.check(run)
             } catch { return finish(error) }
             // Exercise hover before unrelated module checks, so a later environmental failure
             // cannot conceal whether the production dwell path passed.

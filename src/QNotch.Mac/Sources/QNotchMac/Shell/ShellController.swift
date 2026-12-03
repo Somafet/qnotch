@@ -1161,6 +1161,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         segmentsChanged()
         statusChanged?()
         settingsController?.refreshGameMode()
+        NotificationCenter.default.post(name: .qnotchGameModeChanged, object: self)
     }
 
     /// A game covers the active display only: the panel closes and opens on another one from now on.
@@ -1319,6 +1320,14 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + min(10, max(1, seconds))) { [weak handle] in handle?.end() }
         }
         return handle
+    }
+
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String) {
+        guard peekHandle === handle, !handle.ended, let line = peekLine, line.leading != leading || line.trailing != trailing else { return }
+        let next = PeekLine(symbol: line.symbol, tint: line.tint, leading: leading, trailing: trailing)
+        peekLine = next
+        for strip in strips { strip.buildPeek(next) }
+        segmentsChanged()
     }
 
     func segmentsChanged() {

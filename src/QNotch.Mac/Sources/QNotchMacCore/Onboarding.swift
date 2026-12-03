@@ -41,7 +41,7 @@ public enum Onboarding {
 
     /// The Features step's groups, in order, with every module id either platform has.
     public static let groups: [Group] = [
-        Group(title: L.t("tour.group.at-a-glance"), modules: ["stats", "media", "weather", "capture", "timer", "volume"]),
+        Group(title: L.t("tour.group.at-a-glance"), modules: ["stats", "media", "weather", "capture", "timer", "volume", "headphones"]),
         Group(title: L.t("tour.group.get-things-done"), modules: ["clipboard", "search", "calculator", "note", "filetray", "taildrop", "colorpicker", "scheduled"]),
         Group(title: L.t("tour.group.for-developers"), modules: ["agents", "ai", "github", "notifications", "terminal"])
     ]

@@ -141,7 +141,7 @@ enum SnapshotViews {
 
     static func render(_ run: SnapshotRun) {
         let shell = run.shell
-        shell.updateGeneral { $0.reduceMotion = true; $0.setEnabled("terminal", true); $0.setEnabled("taildrop", true) }
+        shell.updateGeneral { $0.reduceMotion = true; $0.setEnabled("terminal", true); $0.setEnabled("taildrop", true); $0.setEnabled("headphones", true) }
         shell.module(ColorPickerModule.self)?.seedRecent(["#3CC8D9", "#4CD98C", "#FFB54D", "#FF7A6B", "#B07CFF", "#5B9DFF"])
         shell.module(StatsModule.self)?.sampleNow()
         shell.close(restoreFocus: false)
@@ -182,6 +182,12 @@ enum SnapshotViews {
             // The waiting one replaced the first toast; answered, no toast is left. The last shows none.
             if let note = notifications.items.first(where: { $0.pending }), let approve = note.actions.first { notifications.invoke(approve, on: note) }
             post(#"{"id":"demo-backup","title":"Backup failed","body":"The disk Archive is full.","app":"Time Machine","level":"warning","ttl":0,"actions":[{"label":"Open log","url":"https://example.com"}]}"#)
+        }
+        if let headphones = shell.module(HeadphonesModule.self) {
+            // Not a pill-<state> name: check-snapshots.mjs allows only the listed states there.
+            shell.endPeek()
+            if headphones.showDemoCasePeek() { run.notch("peek-headphones") } else { run.fail("peek-headphones", "the case-open peek did not show") }
+            shell.endPeek()
         }
         if let agents = shell.module(AgentsModule.self) {
             agents.seed()

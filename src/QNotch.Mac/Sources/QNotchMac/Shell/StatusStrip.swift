@@ -68,7 +68,7 @@ final class StatusStrip {
         let left = line(peek.leading, size: 12, weight: .semibold, color: peek.tint)
         let right = line(peek.trailing, size: 12, weight: .medium, color: Palette.textPrimary)
         left.widthAnchor.constraint(lessThanOrEqualToConstant: 120).isActive = true
-        right.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
+        right.widthAnchor.constraint(lessThanOrEqualToConstant: 170).isActive = true
         peekLeft = row([icon, left], spacing: 5)
         peekRight = row([right], spacing: 0)
         for view in [peekLeft, peekRight] {
@@ -137,7 +137,7 @@ final class StatusStrip {
         }
         if layout?.integratesTopBand == true {
             // Symmetric wings; rounded so a one-character change does not resize the notch.
-            return min(peeking ? 180 : 170, ceil((max(left, right) + 24) / 8) * 8)
+            return min(peeking ? 200 : 170, ceil((max(left, right) + 24) / 8) * 8)
         }
         return min(300, left + right + (left > 0 && right > 0 ? 8 : 0))
     }

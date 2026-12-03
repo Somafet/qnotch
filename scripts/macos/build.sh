@@ -42,6 +42,9 @@ mkdir -p "$locales/shared" "$locales/macos"
 cp "$repo_root/locales/shared/"*.json "$locales/shared/"
 cp "$repo_root/locales/macos/"*.json "$locales/macos/"
 [[ -f "$locales/shared/en.json" && -f "$locales/macos/en.json" ]] || { echo 'The English catalogs are missing from locales/.' >&2; exit 1; }
+# The debug channel's headphones-event takes these broadcast fixtures by name (spec/headphones.md, Diagnostics).
+mkdir -p "$app/Contents/Resources/diagnostics"
+cp "$repo_root/tests/fixtures/headphones/proximity-pairing.json" "$app/Contents/Resources/diagnostics/headphones-fixtures.json"
 # The release workflow passes the tag's version and a monotonic build number.
 if [[ -n "${QNOTCH_VERSION:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $QNOTCH_VERSION" "$app/Contents/Info.plist"

@@ -238,7 +238,7 @@ final class DebugChannelTests: XCTestCase {
         payload.withUnsafeBytes { raw in
             var offset = 0
             while offset < raw.count {
-                let written = write(fd, raw.baseAddress! + offset, raw.count - offset)
+                let written = Darwin.write(fd, raw.baseAddress! + offset, raw.count - offset)
                 guard written > 0 else { return }
                 offset += written
             }

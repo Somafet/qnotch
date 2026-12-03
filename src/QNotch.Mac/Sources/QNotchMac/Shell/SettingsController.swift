@@ -305,7 +305,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         return SetupCode.Snapshot(general: shell.general, gameMode: shell.gameMode.settings,
                                   timer: store.load("timer", default: TimerSettings()), weather: store.load("weather", default: WeatherSettings()),
                                   notifications: store.load("notifications", default: NotificationSettings()),
-                                  ai: store.load("ai", default: AiSettings()), agents: store.load("agents", default: AgentsSettings()))
+                                  ai: store.load("ai", default: AiSettings()), agents: store.load("agents", default: AgentsSettings()),
+                                  headphones: store.load("headphones", default: HeadphonesSettings()))
     }
     /// The code Check accepted. Apply reads it again, against the settings as they are then.
     private var checkedSetupCode: String?
@@ -365,6 +366,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         store.save("notifications", s.notifications)
         store.save("ai", s.ai)
         store.save("agents", s.agents)
+        store.save("headphones", s.headphones)
         Self.relaunch()
     }
 
@@ -540,6 +542,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             let toggle = ActionSwitch(L.t("settings.features.enable", info.title), value: shell.general.isEnabled(info.id)) { [weak self] value in
                 guard let self else { return }
                 Analytics.record("settings", "change_feature", target: Analytics.canonical(info.id), enabled: value); self.shell.updateGeneral { $0.setEnabled(info.id, value) }
+                if value { info.turnedOn?() }
                 self.rebuildNavigation()
                 let origin = self.scroll.contentView.bounds.origin
                 self.select("features", animated: false)

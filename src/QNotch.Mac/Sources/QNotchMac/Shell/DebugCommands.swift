@@ -139,6 +139,21 @@ final class DebugCommands {
             guard let mode = GameOverride(rawValue: raw) else { throw Failure("mode must be auto, on or off") }
             shell.gameMode.override = mode
             return Step()
+        case "headphones-event":
+            guard let headphones = shell.module(HeadphonesModule.self) else { throw Failure("Headphones is off; turn it on in Settings, Features") }
+            let events: [String]
+            if let fixture = try args.string("fixture") {
+                events = try headphones.feed(fixture: fixture, rssi: Int(try args.number("rssi") ?? -50))
+            } else if try args.bool("connected") {
+                let battery = try args.number("battery").map { Int($0) }
+                if let battery, !(0...100).contains(battery) { throw Failure("battery must be 0 to 100") }
+                events = headphones.simulateConnect(name: try args.required("name", for: command), battery: battery)
+            } else { throw Failure("headphones-event needs --fixture <case> or --connected --name <name>") }
+            return Step(result: { [unowned self] in
+                var result: [String: Any] = ["events": events]
+                if self.shell.peekShown, let line = self.shell.peekLine { result["peek"] = ["leading": line.leading, "trailing": line.trailing] }
+                return result
+            })
         case "quit":
             return Step(settle: false, after: { NSApp.terminate(nil) })
         default:

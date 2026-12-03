@@ -18,10 +18,11 @@ public enum SetupCode {
         public var notifications: NotificationSettings
         public var ai: AiSettings
         public var agents: AgentsSettings
+        public var headphones: HeadphonesSettings
         public init(general: GeneralSettings, gameMode: GameModeSettings, timer: TimerSettings, weather: WeatherSettings,
-                    notifications: NotificationSettings, ai: AiSettings, agents: AgentsSettings) {
+                    notifications: NotificationSettings, ai: AiSettings, agents: AgentsSettings, headphones: HeadphonesSettings = HeadphonesSettings()) {
             self.general = general; self.gameMode = gameMode; self.timer = timer; self.weather = weather
-            self.notifications = notifications; self.ai = ai; self.agents = agents
+            self.notifications = notifications; self.ai = ai; self.agents = agents; self.headphones = headphones
         }
     }
 
@@ -54,6 +55,7 @@ public enum SetupCode {
                               "OpenOnError": s.notifications.openOnError, "Sound": s.notifications.sound, "QuietDuringCalls": s.notifications.quietDuringCalls],
             "ai": ["RefreshMinutes": s.ai.refreshMinutes],
             "agents": ["SoundNeedsYou": s.agents.soundNeedsYou, "SoundDone": s.agents.soundDone],
+            "headphones": ["ShowConnected": s.headphones.showConnected, "ShowCase": s.headphones.showCase, "LowBattery": s.headphones.lowBattery],
             "mac": ["accent": s.general.accent ?? "auto", "anyFullScreen": s.gameMode.anyFullScreen, "hiddenGameModules": s.gameMode.hiddenModules,
                     "agentsShowCost": s.agents.showCost, "hiddenTabs": s.general.hiddenTabs, "hiddenNotchModules": s.general.hiddenNotchModules, "enabledOptionalModules": s.general.enabledOptionalModules]
         ]
@@ -150,6 +152,12 @@ public enum SetupCode {
             let t = L.t("agents.module.title")
             if let v = try bool(f["SoundNeedsYou"], t) { s.agents.soundNeedsYou = v }
             if let v = try bool(f["SoundDone"], t) { s.agents.soundDone = v }
+        }
+        try section("headphones", L.t("headphones.module.title")) { f in
+            let t = L.t("headphones.module.title")
+            if let v = try bool(f["ShowConnected"], t) { s.headphones.showConnected = v }
+            if let v = try bool(f["ShowCase"], t) { s.headphones.showCase = v }
+            if let v = try bool(f["LowBattery"], t) { s.headphones.lowBattery = v }
         }
         if let mac = root["mac"] as? [String: Any] {
             let visibility = L.t("settings.general.setup-code.mac-visibility")

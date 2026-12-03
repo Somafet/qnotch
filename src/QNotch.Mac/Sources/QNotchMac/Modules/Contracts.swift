@@ -157,6 +157,10 @@ protocol ModuleShell: AnyObject {
     /// while the panel is open. For something the user must notice now, never routine updates.
     @discardableResult
     func peek(symbol: String, tint: NSColor, leading: String, trailing: String, seconds: TimeInterval?) -> PeekHandle?
+    /// Rewrites the text of a peek still on screen, without showing it again (a level that arrived meanwhile).
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String)
+    /// Game mode is on: the notch steps aside. `Notification.Name.qnotchGameModeChanged` follows changes.
+    var gameActive: Bool { get }
     func selectTab(_ id: String)
     /// Opens Search with the keyboard when its feature is enabled.
     func summonSearch()
@@ -182,6 +186,11 @@ protocol ModuleShell: AnyObject {
     /// A search source has a new answer for the query on screen (one calculated off the main thread):
     /// Search asks the sources again, keeping the selected result where it still exists.
     func searchResultsChanged()
+}
+
+extension ModuleShell {
+    func updatePeek(_ handle: PeekHandle, leading: String, trailing: String) {}
+    var gameActive: Bool { false }
 }
 
 struct ModuleContext {
