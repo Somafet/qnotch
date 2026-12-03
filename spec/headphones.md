@@ -137,13 +137,14 @@ This layout is reverse-engineered by the community and was cross-checked against
 
 All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS). As with every peek, nothing shows while the panel is open or in game mode.
 
-| Peek | When | Glyph, tint | Text (Windows) | macOS leading, trailing |
+| Peek | When | Glyph, tint | Leading | Trailing |
 | --- | --- | --- | --- | --- |
-| Connected | A headset connects | Headphones, accent | "WH-1000XM5 · 80%" | "WH-1000XM5", "80%" |
-| Connected, battery unknown | A headset connects and reports no battery | Headphones, accent | "WH-1000XM5 connected" | "WH-1000XM5", "Connected" |
-| Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true) | AirPods, accent | "AirPods Pro · L 80% · R 70% · Case 40%" | "AirPods Pro", "L 80% · R 70% · Case 40%" |
-| Low battery | A connected headset's `battery` falls below 20%, and again below 10% | Headphones or AirPods, warning | "AirPods Pro battery low · 10%" | "AirPods Pro", "Battery low · 10%" |
+| Connected | A headset connects | Headphones, accent | "WH-1000XM5" | "80%" |
+| Connected, battery unknown | A headset connects and reports no battery | Headphones, accent | "WH-1000XM5" | "Connected" |
+| Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true) | AirPods, accent | "AirPods Pro" | "L 80% · R 70% · Case 40%" |
+| Low battery | A connected headset's `battery` falls below 20%, and again below 10% | Headphones or AirPods, warning | "AirPods Pro" | "Battery low · 10%" |
 
+- The leading text is always the headset's `name`. macOS shows leading and trailing in its two wings. Windows shows one line, leading and trailing joined by " · ": "AirPods Pro · L 80% · R 70% · Case 40%".
 - A charging level reads with the charging mark before it: "Case ⚡40%" (each platform uses its own charging glyph in place of ⚡).
 - An unknown AirPods part is left out of the line: "AirPods Pro · L 80% · Case 40%". When every part is unknown, the line is just the name.
 - A connected AirPods shows the case-open line, not the generic one.
@@ -217,7 +218,9 @@ The parser is written from the published byte layout, not copied: the open-sourc
 
 ## Analytics and privacy
 
-- `headphones` joins the analytics catalog and both platforms' target lists. It is a passive module: the settings switches record the usual feature-setting events, and peeks, connects and levels record nothing.
+- `headphones` joins the [analytics catalog](../tests/fixtures/analytics/catalog-v1.json) and both platforms' target lists, with targets `headphones_show_connected`, `headphones_show_case` and `headphones_low_battery` for `settings`/`change` (`enabled` carries the new value).
+- Module `headphones` has two actions: `open_bluetooth_settings` (the card's **Bluetooth settings**) and `allow_bluetooth` (macOS: **Allow** or **Open System Settings**).
+- Peeks, connects, levels and broadcasts record nothing.
 - Device names, models, addresses, signal strengths and levels never enter analytics or logs. A log may count headsets and say whether the scan is running.
 
 ## Diagnostics
@@ -231,7 +234,20 @@ The parser is written from the published byte layout, not copied: the open-sourc
 
 ## Strings
 
-Identifiers live under `headphones.` in `locales/shared/` (the module text, the card's states, the peek formats, the settings rows) and `locales/macos/` (the access texts). Peek formats are whole strings with arguments ("{0} battery low · {1}"), never built from parts.
+The shared identifiers are in `locales/shared/` (English and Italian). Both platforms use them unchanged:
+
+| Identifier | English |
+| --- | --- |
+| `headphones.module.title`, `headphones.module.description`, `headphones.name` | The module title and description; the card and section title |
+| `headphones.level` | "{0}%" |
+| `headphones.part.left`, `headphones.part.right`, `headphones.part.case` | "L {0}", "R {0}", "Case {0}", where `{0}` is a level (with its charging mark) or "--". Parts are joined with " · " |
+| `headphones.connected` | "Connected": the trailing text when the battery is unknown |
+| `headphones.peek.low-battery` | "Battery low · {0}" |
+| `headphones.not-connected`, `headphones.in-ear` | Card row text; the in-ear dot's accessible name |
+| `headphones.none-paired`, `headphones.bluetooth-off`, `headphones.bluetooth-settings` | Card states and their action |
+| `headphones.show-connected`, `headphones.show-case`, `headphones.low-battery`, each with `.hint` | Settings rows |
+
+The macOS access texts ("QNotch needs Bluetooth access to see your headphones", "Allow", "Open System Settings", "Asks for Bluetooth access.") go in `locales/macos/` under `headphones.`, added with the Mac code. "--" for an unknown level is not translated.
 
 ## Prototype first
 

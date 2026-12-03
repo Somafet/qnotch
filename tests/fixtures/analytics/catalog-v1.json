@@ -80,6 +80,10 @@
       "test_connection",
       "use_token"
     ],
+    "headphones": [
+      "allow_bluetooth",
+      "open_bluetooth_settings"
+    ],
     "media": [
       "next",
       "play_pause",
@@ -243,6 +247,10 @@
     "gamemode",
     "general",
     "github",
+    "headphones",
+    "headphones_low_battery",
+    "headphones_show_case",
+    "headphones_show_connected",
     "home",
     "hotkey",
     "hotkeys",
