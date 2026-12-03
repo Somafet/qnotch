@@ -1,4 +1,5 @@
 using QNotch.Core;
+using QNotch.Shell;
 using QNotch.Theme;
 
 namespace QNotch.Modules.FileTray;
@@ -8,20 +9,23 @@ namespace QNotch.Modules.FileTray;
 /// inspected (existence, size, thumbnail) on a short-lived STA thread when the panel opens or files are added. Phone sharing
 /// (<see cref="PhoneShareService"/>) listens on the network only while a session the user started is running.
 /// </summary>
-public sealed class FileTrayModule : INotchModule, ICadenceAware
+public sealed partial class FileTrayModule : INotchModule, ICadenceAware
 {
     FileTrayService? _svc;
     PhoneShareService? _share;
+    FileTrayState? _state;
+    IShell? _shell;
+    FileTrayView? _view;
 
     public void Initialize(ModuleContext ctx)
     {
-        var state = new FileTrayState();
+        var state = _state = new FileTrayState();
         var svc = _svc = new FileTrayService(ctx, state);
         var share = _share = new PhoneShareService(ctx, state, svc);
-        var shell = ctx.Shell;
+        var shell = _shell = ctx.Shell;
 
         // A running phone session keeps the tab openable even with an empty tray (receive only).
-        ctx.Tabs.Register(new TabDescriptor("files", L.T("filetray.files"), Glyphs.Folder, 40, () => new FileTrayView(svc, state, shell, share), () => state.IsEmpty && !state.Share.IsActive));
+        ctx.Tabs.Register(new TabDescriptor("files", L.T("filetray.files"), Glyphs.Folder, 40, () => _view = new FileTrayView(svc, state, shell, share), () => state.IsEmpty && !state.Share.IsActive));
         ctx.Cards.Register(new CardDescriptor("files", L.T("filetray.file-tray"), 80, () => new FileTrayCard(shell) { DataContext = state }));
 
         ctx.Search.Register(new SearchSource("files", L.T("filetray.file-tray"), Glyphs.Folder, 20, q => state.Items

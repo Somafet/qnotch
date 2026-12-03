@@ -55,6 +55,33 @@ public sealed class FileTrayService
         SetStatus(added.Count == 1 ? L.T("filetray.added", added[0].Name) : L.P("filetray.added-items", added.Count));
     }
 
+    // ---------- paste (spec/file-tray.md) ----------
+
+    /// <summary>Whether the clipboard names files or folders (File Explorer's Copy or Cut). Asked when a menu opens; nothing watches the clipboard.
+    /// The smoke check swaps in a stand-in so it never touches the user's clipboard.</summary>
+    internal Func<bool> ClipboardHasFiles { get; set; } = () =>
+    {
+        try { return System.Windows.Clipboard.ContainsFileDropList(); }
+        catch (Exception ex) { Log.Warn("FileTray: clipboard check failed", ex); return false; }
+    };
+
+    /// <summary>The files and folders on the clipboard, empty when it holds none, null when it can't be read (another app holds it).</summary>
+    internal Func<IReadOnlyList<string>?> ReadClipboardFiles { get; set; } = () =>
+    {
+        try { return System.Windows.Clipboard.ContainsFileDropList() ? System.Windows.Clipboard.GetFileDropList().Cast<string>().ToArray() : []; }
+        catch (Exception ex) { Log.Warn("FileTray: clipboard read failed", ex); return null; }
+    };
+
+    /// <summary>Adds the clipboard's files like <see cref="Add"/>. Never changes the clipboard or the files.</summary>
+    public void Paste()
+    {
+        var files = ReadClipboardFiles();
+        if (files is null) { SetStatus(L.T("filetray.could-not-read-the-clipboard")); return; }
+        if (files.Count == 0) { SetStatus(L.T("filetray.no-files-on-the-clipboard")); return; }
+        QNotch.Core.Analytics.Track("files", "paste", "ui");
+        Add(files);
+    }
+
     public void Remove(TrayItem item)
     { QNotch.Core.Analytics.Track("files", "remove", "ui");
         if (_s.Items.Remove(item)) Commit();

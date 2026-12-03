@@ -88,6 +88,7 @@ public sealed class ShellController : IShell
     internal System.Windows.Threading.Dispatcher Dispatcher => _w.Dispatcher;
 
     public bool IsPinned => _general.Pinned;
+    public bool HasKeyboard => _w.HasKeyboard;
     public bool IsEditMode { get => _vm.IsEditMode; set => _vm.IsEditMode = value && _mode == ShellMode.Expanded; }
 
     // ---------- startup ----------

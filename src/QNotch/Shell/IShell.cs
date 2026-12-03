@@ -33,6 +33,8 @@ public interface IShell
 
     /// <summary>The panel is pinned open (Settings, General).</summary>
     bool IsPinned { get; }
+    /// <summary>The panel holds the keyboard: after an explicit summon or a click in a text box, never from hovering.</summary>
+    bool HasKeyboard { get; }
 
     /// <summary>Keeps the panel open (no auto close on pointer leave or focus loss) until the returned handle is disposed.
     /// Use it around drag-out (DoDragDrop), file dialogs, menus and card drags.</summary>

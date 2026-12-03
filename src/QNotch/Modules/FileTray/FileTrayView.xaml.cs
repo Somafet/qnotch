@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.Win32;
 using QNotch.Core;
@@ -15,6 +17,7 @@ public partial class FileTrayView : UserControl
     readonly PhoneShareService _share;
     IDisposable? _menuHold;
     Point? _dragStart;
+    Window? _window;
 
     public FileTrayView(FileTrayService svc, FileTrayState state, IShell shell, PhoneShareService share)
     {
@@ -27,6 +30,9 @@ public partial class FileTrayView : UserControl
         // The sharing view is built the first time it opens, keeping the tab factory cheap.
         if (state.Share.IsOpen) EnsureShareView();
         else state.Share.PropertyChanged += OnShareChanged;
+        // Ctrl+V reaches the window only while the panel has the keyboard (an explicit summon); the tray never takes it.
+        Loaded += (_, _) => { _window = Window.GetWindow(this); if (_window is not null) _window.PreviewKeyDown += OnWindowKey; };
+        Unloaded += (_, _) => { if (_window is not null) _window.PreviewKeyDown -= OnWindowKey; _window = null; };
     }
 
     void OnShareChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -105,7 +111,41 @@ public partial class FileTrayView : UserControl
         catch (Exception ex) { Log.Warn("FileTray: copy path failed", ex); _svc.SetStatus(L.T("filetray.could-not-copy-the-path")); }
     }
 
-    void OnMenuOpened(object sender, RoutedEventArgs e) => _menuHold ??= _shell.HoldOpen();
+    void OnMenuOpened(object sender, RoutedEventArgs e)
+    {
+        _menuHold ??= _shell.HoldOpen();
+        if (sender is ContextMenu menu) PreparePaste(menu);
+    }
+
+    // ---------- paste (spec/file-tray.md) ----------
+
+    /// <summary>Enables the menu's Paste item when the clipboard names files. Checked only as the menu opens.</summary>
+    internal void PreparePaste(ContextMenu menu)
+    {
+        var has = _svc.ClipboardHasFiles();
+        foreach (var item in menu.Items.OfType<MenuItem>())
+            if (AutomationProperties.GetAutomationId(item) is "filetray-paste" or "filetray-paste-item") item.IsEnabled = has;
+    }
+
+    /// <summary>The tray background's menu (one Paste item); for the smoke check.</summary>
+    internal ContextMenu PasteMenu => TrayArea.ContextMenu;
+
+    void OnPaste(object sender, RoutedEventArgs e) => _svc.Paste();
+
+    void OnWindowKey(object sender, KeyEventArgs e)
+    {
+        if (TryPasteKey(e.Key, Keyboard.Modifiers)) e.Handled = true;
+    }
+
+    /// <summary>Ctrl+V pastes while this tab shows the tray and the panel has the keyboard; a focused text field keeps its own paste.</summary>
+    internal bool TryPasteKey(Key key, ModifierKeys mods)
+    {
+        if (key != Key.V || mods != ModifierKeys.Control) return false;
+        if (!_shell.HasKeyboard || !IsVisible || _state.Share.IsOpen) return false;
+        if (Keyboard.FocusedElement is TextBoxBase or PasswordBox) return false;
+        _svc.Paste();
+        return true;
+    }
     void OnMenuClosed(object sender, RoutedEventArgs e) { _menuHold?.Dispose(); _menuHold = null; }
 
     void ExportTo(IReadOnlyList<TrayItem> items)

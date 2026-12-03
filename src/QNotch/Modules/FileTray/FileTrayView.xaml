@@ -108,7 +108,13 @@
             </StackPanel>
         </DockPanel>
 
-        <Grid Grid.Row="1">
+        <!-- Tray background (outside the tiles, empty state included): its menu pastes copied files. -->
+        <Grid x:Name="TrayArea" Grid.Row="1" Background="Transparent">
+            <Grid.ContextMenu>
+                <ContextMenu Opened="OnMenuOpened" Closed="OnMenuClosed">
+                    <MenuItem Header="{core:T filetray.paste}" InputGestureText="Ctrl+V" Click="OnPaste" AutomationProperties.AutomationId="filetray-paste"/>
+                </ContextMenu>
+            </Grid.ContextMenu>
             <Grid.Style>
                 <Style TargetType="Grid">
                     <Style.Triggers>
@@ -145,6 +151,7 @@
                                         </MenuItem.Style>
                                     </MenuItem>
                                     <MenuItem Header="{core:T filetray.copy-path}" Click="OnCopyPath"/>
+                                    <MenuItem Header="{core:T filetray.paste}" InputGestureText="Ctrl+V" Click="OnPaste" AutomationProperties.AutomationId="filetray-paste-item"/>
                                     <Separator/>
                                     <MenuItem Header="{core:T filetray.remove-from-tray}" Click="OnRemove"/>
                                 </ContextMenu>
