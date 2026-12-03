@@ -1,0 +1,243 @@
+# Headphones
+
+Status: in progress on both platforms. The [prototype questions](#prototype-first) are answered with the first builds on real hardware, and the contract is adjusted to the results.
+
+The Headphones feature shows the connection and battery of the user's Bluetooth headphones. It works with any Bluetooth headset the OS reports. AirPods add detail on top: left, right and case battery, charging and in-ear state, and a peek when the case opens near the computer. Both platforms follow this contract with their own Bluetooth APIs.
+
+Background research, sources and the reasons for this scope: [boring.notch#1735](https://github.com/TheBoredTeam/boring.notch/issues/1735) asked for it. The findings are summarised under [Platform notes](#platform-notes).
+
+## Scope
+
+In:
+
+- Any Bluetooth headset paired with this computer: connect and disconnect, and one battery level when the OS reports one.
+- AirPods (every model that sends Apple's proximity-pairing broadcast): left, right and case battery, charging for each, in-ear for each, and the case lid opening.
+- A peek on connect, on case open and on low battery. A Home card. A settings section.
+
+Out, for now:
+
+- Noise control (read or set), conversation awareness, head gestures. On Windows they need a kernel-mode driver. On macOS they rely on private APIs that are reported broken on recent versions. They may come back as a Mac-only capability after research.
+- Other brands' own protocols (Sony, Bose, Galaxy Buds left/right). The data model below has room for them. There is no plugin system for them.
+- Switching the audio output. That belongs to Volume.
+- A level in the pill, glance strip or game bar. The peeks and the card cover it for now.
+- Apple product art. QNotch draws no AirPods renders and no copy of Apple's case-open card. See [Look](#look).
+
+## Module
+
+| Field | Value |
+| --- | --- |
+| Id | `headphones` (also the analytics catalog target) |
+| Title | "Headphones" |
+| Description | "Battery and connection for Bluetooth headphones, with more detail for AirPods." |
+| Tour group | **At a glance**, after `volume` |
+| Default | Windows: on, since it asks for nothing. macOS: off, because turning it on asks for Bluetooth access |
+
+A turned-off module starts no watcher, scan or timer.
+
+### Welcome tour and Bluetooth access
+
+The feature has a tile in the tour's **At a glance** group on both platforms ([Onboarding, features](onboarding.md#3-features)). Its switch starts at the platform default: on for Windows, off for macOS.
+
+On macOS, Bluetooth access is asked for only when the user turns the feature on, so the prompt follows a choice they just made:
+
+- In the tour, ticking the tile asks at once. The OS prompt shows over the tour. The answer does not change the switch: denied access leaves the feature on and the card says what is missing.
+- In Settings, Features, turning it on asks the same way.
+- It is never asked at launch, at the end of the tour, or for a feature turned on by a setup code. In those cases the card shows the **Allow** action, below.
+- A skipped tour leaves the feature off.
+
+The Mac tile's description adds a second line: "Asks for Bluetooth access." Windows shows only the module description.
+
+## Devices
+
+A *headset* is a Bluetooth device paired with this computer whose OS device class is audio (headphones, headset, earbuds, speaker excluded where the OS can tell). Mice, keyboards, controllers and phones are never headsets.
+
+Each headset has:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | The name the OS shows for it, as the user renamed it |
+| `connected` | Connected now |
+| `battery` | 0–100, or unknown |
+| `kind` | `generic` or `airpods`. A headset is `airpods` when its Bluetooth vendor id is Apple's (`0x004C`) and its product id is a known model id from the [broadcast layout](#broadcast-layout). Beats models that send the same broadcast count too |
+| `productId` | The Bluetooth product id the OS reports (Windows: `PID` in the device's hardware id, `BTHENUM\{…}_VID&0001004c_PID&2014`; macOS: the device's product id). Matches the broadcast's model id |
+| `left`, `right`, `case` | AirPods only. Each is 0–100 or unknown, plus `charging` |
+| `inEar` | AirPods only. Left and right, each true, false or unknown |
+| `lidOpen` | AirPods only. True, false or unknown |
+| `updated` | When any level last changed |
+
+Rules:
+
+- **Unknown is a state, not zero.** Many headsets report no battery at all. Text shows `--` for an unknown level and never `0%`.
+- **No stale levels.** Levels are shown only while the headset is connected, or for 2 minutes after an AirPods broadcast. After that a disconnected headset shows "Not connected" with no level. Windows can return the last known level after a disconnect; it is ignored.
+- **AirPods `battery`** is the lower of `left` and `right` that are known. `case` never counts towards it.
+- **Precision.** A level is shown as the platform gets it. AirPods levels from the broadcast come in steps of 10. See [Platform differences](#platform-differences).
+
+## When it watches
+
+Generic headsets are event-driven on both platforms:
+
+- Connect and disconnect come from OS notifications. No polling.
+- Battery is read on connect and whenever the OS reports a change. When the platform has no change event for battery, it is read again at most once a minute while a headset is connected, and never while none is.
+
+The AirPods broadcast needs an active Bluetooth LE scan. It runs only while all of these hold:
+
+1. The module is on.
+2. At least one AirPods is paired with this computer, and either **Show when the AirPods case opens** is on or an AirPods is connected.
+3. Bluetooth is on and QNotch has access to it.
+4. QNotch is not in game mode, and the session is not locked or asleep.
+
+The scan filters for Apple's company id (`0x004C`) and message type `0x07` as early as the platform allows (Windows: the watcher's advertisement filter; macOS: the first bytes in the delegate, before any allocation). Bursts are coalesced, and unchanged state is not published.
+
+### Which broadcast is yours
+
+Without Apple's key a broadcast cannot prove whose AirPods sent it. A broadcast updates a paired AirPods only when all of these hold:
+
+- Its model id equals a paired AirPods' `productId`.
+- Its signal is at least the threshold. The starting value is -70 dBm; the prototype sets the final one. Windows' "no reading" value (-127) never passes.
+- No other broadcast with the same model passed the threshold in the last 10 seconds. If two do, both are ignored until one goes away. A train full of AirPods Pro shows nothing rather than the wrong pair.
+
+While the AirPods are connected, levels the OS gives directly (macOS: see [Platform differences](#platform-differences)) win over the broadcast.
+
+The broadcast says which pod sent it. `left` and `right` are mapped from that flag, never from byte position alone.
+
+### Broadcast layout
+
+The payload is the Apple manufacturer data after the two-byte company id: Windows' `ManufacturerData.Data` as given, macOS' `kCBAdvDataManufacturerData` with its first two bytes (`4C 00`) removed. It is valid only when it is exactly 27 bytes long, byte 0 is `0x07` and byte 1 is `0x19` (25, the bytes that follow). Anything else is ignored.
+
+| Byte | Bits | Meaning |
+| --- | --- | --- |
+| 0 | | Message type, `0x07` |
+| 1 | | Remaining length, `0x19` |
+| 2 | | Unknown |
+| 3–4 | | Model id, little-endian: bytes `14 20` are `0x2014` |
+| 5 | bit 1 | The sending pod is in an ear |
+| 5 | bit 2 | Both pods are in the case |
+| 5 | bit 3 | The other pod is in an ear |
+| 5 | bit 5 | Sent by the left pod when set, the right pod when clear |
+| 6 | bits 0–3 | Sending pod's battery |
+| 6 | bits 4–7 | Other pod's battery |
+| 7 | bits 0–3 | Case battery |
+| 7 | bit 4 | Sending pod is charging |
+| 7 | bit 5 | Other pod is charging |
+| 7 | bit 6 | Case is charging |
+| 8 | bits 0–2 | Lid open and close counter |
+| 8 | bit 3 | Lid closed when set |
+| 9 | | Colour |
+| 10 | | Unknown |
+| 11–26 | | Encrypted. Not used |
+
+- A battery value from 0 to 10 is that many tens of percent. 11 to 15 mean unknown.
+- A pod that is charging is not in an ear, whatever its in-ear bit says.
+- `lidOpen` is the inverse of the closed bit.
+- Model ids: `0x2002` AirPods, `0x200F` AirPods (2nd generation), `0x2013` AirPods (3rd generation), `0x2019` AirPods 4, `0x201B` AirPods 4 with ANC, `0x2030` and `0x2036` AirPods (5th generation), `0x200E` AirPods Pro, `0x2014` AirPods Pro 2, `0x2024` AirPods Pro 2 (USB-C), `0x2027` AirPods Pro 3, `0x200A` AirPods Max, `0x201F` and `0x202D` AirPods Max (USB-C), `0x2003` Powerbeats3, `0x2005` BeatsX, `0x2006` Beats Solo3, `0x2012` Beats Fit Pro. The name shown is always the OS device name; this list only decides `kind`.
+
+This layout is reverse-engineered by the community and was cross-checked against two independent open-source decoders. The fixtures below pin it down; our own captures replace the synthetic cases as soon as we have them.
+
+## Peeks
+
+All peeks use the shell's peek (`Peek` on Windows, `peek` on macOS). As with every peek, nothing shows while the panel is open or in game mode.
+
+| Peek | When | Glyph, tint | Text (Windows) | macOS leading, trailing |
+| --- | --- | --- | --- | --- |
+| Connected | A headset connects | Headphones, accent | "WH-1000XM5 · 80%" | "WH-1000XM5", "80%" |
+| Connected, battery unknown | A headset connects and reports no battery | Headphones, accent | "WH-1000XM5 connected" | "WH-1000XM5", "Connected" |
+| Case open | An AirPods case lid opens (`lidOpen` goes from false or unknown to true) | AirPods, accent | "AirPods Pro · L 80% · R 70% · Case 40%" | "AirPods Pro", "L 80% · R 70% · Case 40%" |
+| Low battery | A connected headset's `battery` falls below 20%, and again below 10% | Headphones or AirPods, warning | "AirPods Pro battery low · 10%" | "AirPods Pro", "Battery low · 10%" |
+
+- A charging level reads with the charging mark before it: "Case ⚡40%" (each platform uses its own charging glyph in place of ⚡).
+- An unknown AirPods part is left out of the line: "AirPods Pro · L 80% · Case 40%". When every part is unknown, the line is just the name.
+- A connected AirPods shows the case-open line, not the generic one.
+- One peek per headset within 10 seconds: when the case opens and the AirPods then connect, only the case-open peek shows. When a level arrives during that time, the shown peek updates its text instead of starting again.
+- The case-open peek lasts 6 seconds and ends early when the lid closes. The others last the shell's default.
+- Low battery fires once per threshold per connection. It does not fire while that part is charging.
+- Disconnecting shows nothing.
+
+## Home card
+
+Card id `headphones`, title "Headphones", default size small.
+
+Rows, at most three, connected headsets first and then the most recently connected ones:
+
+- Generic: glyph, `name`, and on the trailing end the level ("80%", `--`) or "Not connected".
+- AirPods: glyph and `name` on the first line; under it "L 80% · R 70% · Case 40%" with charging marks, or "Not connected". When a pod is in the ear, its level is followed by a small in-ear dot, with the accessible name "in ear".
+
+States that replace the rows, with the action at the trailing end of the caption, as in [Shared patterns](ui-conventions.md#shared-patterns):
+
+| State | Text | Action |
+| --- | --- | --- |
+| No headset paired | "No Bluetooth headphones paired" | "Bluetooth settings" link button, identifier `headphones-bluetooth-settings` |
+| Paired, none connected | The rows, each "Not connected" | none |
+| Bluetooth off | "Bluetooth is off" | "Bluetooth settings" |
+| macOS: access not asked yet | "QNotch needs Bluetooth access to see your headphones" | "Allow" link button, identifier `headphones-allow` |
+| macOS: access denied | The same text | "Open System Settings", identifier `headphones-allow` |
+
+"Bluetooth settings" opens the platform's own Bluetooth page (Windows: Settings, Bluetooth & devices; macOS: System Settings, Bluetooth).
+
+## Settings section
+
+Section id `headphones`, title "Headphones". Rows, in order:
+
+| Row | Control | Shown | Description |
+| --- | --- | --- | --- |
+| Show when connected | Switch, default on; identifier `headphones-show-connected` | Always | "Shows the battery for a moment when headphones connect." |
+| Show when the AirPods case opens | Switch, default on; identifier `headphones-show-case` | While an AirPods is paired | "Shows your AirPods' battery when you open the case near this computer." |
+| Warn when the battery is low | Switch, default on; identifier `headphones-low-battery` | Always | "Shows a warning at 20% and 10%." |
+
+- The case row is hidden, not disabled, when no AirPods is paired, and comes back as soon as one is. Its value is kept.
+- With **Show when the AirPods case opens** off, the scan still runs while an AirPods is connected, so the card and the low-battery peek keep left, right and case. It stops while none is connected.
+- macOS adds the access state as the section's first line when access is not granted, with the same action as the card.
+- Storage: `headphones.json` with `ShowConnected`, `ShowCase` and `LowBattery` on Windows, the camelCase forms on macOS. All three travel in setup codes. Device names, addresses and levels are never saved.
+
+## Look
+
+- Windows uses its headphone glyph for every headset. macOS uses SF Symbols `headphones` for generic headsets, and may use the AirPods symbols for AirPods, since they refer to the product. This is a look difference.
+- No renders, photos or 3D models of Apple products, and no copy of Apple's case-open card. The case-open peek is an ordinary QNotch peek.
+- AirPods is named only to describe compatibility ("Works with AirPods", "AirPods Pro" from the OS device name). The feature is called Headphones on both platforms and in store listings.
+
+## Platform notes
+
+| | Windows | macOS |
+| --- | --- | --- |
+| Headsets, connect and disconnect | A `DeviceWatcher` over Bluetooth association endpoints with `System.Devices.Aep.IsConnected` | IOBluetooth connect and disconnect notifications |
+| Generic battery | The Bluetooth battery device property (`{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2`). Undocumented; the prototype must check that the watcher reports its changes | The private `IOBluetoothDevice` battery properties, with `system_profiler SPBluetoothDataType -json` as a fallback read off the UI thread |
+| AirPods broadcast | `BluetoothLEAdvertisementWatcher` with a manufacturer-data filter | A CoreBluetooth scan; macOS delivers Apple's manufacturer data to apps |
+| AirPods exact levels | Not available: that part of the broadcast is encrypted with a key only Apple's accessory protocol gives, and Windows lets only kernel drivers open its channel | The private `batteryPercentLeft`, `Right` and `Case` while connected. The case can read 0 when unknown; treat 0 as unknown |
+| Permission | None for the exe. The MSIX manifest adds the `bluetooth` device capability | `NSBluetoothAlwaysUsageDescription`: "QNotch uses Bluetooth to show your headphones' battery." The OS prompt shows once |
+
+The parser is written from the published byte layout, not copied: the open-source references (AirPodsDesktop, LibrePods) are GPL-3.0, and QNotch is MIT.
+
+## Platform differences
+
+| Area | Windows | macOS | Kind |
+| --- | --- | --- | --- |
+| Default | On | Off; the tour tile and Settings, Features ask for Bluetooth access when it is turned on | Capability |
+| AirPods levels while connected | Steps of 10, from the broadcast | Exact, from the OS | Capability |
+| Bluetooth access row and states | None | Shown until access is granted | Capability |
+| AirPods glyph | Headphone glyph | May use the SF Symbols AirPods symbols | Look |
+
+## Analytics and privacy
+
+- `headphones` joins the analytics catalog and both platforms' target lists. It is a passive module: the settings switches record the usual feature-setting events, and peeks, connects and levels record nothing.
+- Device names, models, addresses, signal strengths and levels never enter analytics or logs. A log may count headsets and say whether the scan is running.
+
+## Diagnostics
+
+- **Demo data** (snapshot, smoke test): two headsets. "AirPods Pro" connected: left 80% in ear, right 70% in ear, case 40% charging. "WH-1000XM5" not connected. No scan and no Bluetooth access in diagnostics runs.
+- **Snapshot:** `card-headphones.png` and `settings-headphones.png` by registry, plus `peek-headphones.png`, the collapsed surface showing the case-open peek with the demo AirPods. It is not a `pill-<state>` name, because `scripts/check-snapshots.mjs` allows only the listed states there.
+- **Fixtures:** [`tests/fixtures/headphones/proximity-pairing.json`](../tests/fixtures/headphones/proximity-pairing.json) holds broadcast payloads (hex, in the [layout](#broadcast-layout)'s form) with the expected parse. Both platforms' parser tests consume every case, valid and invalid. Each case has a `source`: `synthetic` cases are built by hand from the layout; `capture` cases are recorded from our own AirPods and replace synthetic ones over time.
+- **Debug channel:** `headphones-event` with `fixture` (a fixture case name) and optional `rssi` feeds one broadcast through the same path as the scan; `connected` with `name` and `battery?` simulates a generic connect.
+- **Smoke check** `headphones-peek`: a simulated connect shows the connected peek with the expected text; a fixture with the lid open shows the case-open peek; two same-model fixtures above the threshold show nothing.
+- **Identifiers:** `headphones-bluetooth-settings`, `headphones-allow`, `headphones-show-connected`, `headphones-show-case`, `headphones-low-battery`. Card rows are `headphones-device-<index>`, from 0.
+
+## Strings
+
+Identifiers live under `headphones.` in `locales/shared/` (the module text, the card's states, the peek formats, the settings rows) and `locales/macos/` (the access texts). Peek formats are whole strings with arguments ("{0} battery low · {1}"), never built from parts.
+
+## Prototype first
+
+Before the contract is final, a throwaway prototype on each platform answers:
+
+1. **Idle CPU** with the module on and an AirPods paired, collapsed, for 10 minutes in a room with at least one iPhone and one other Mac. It must stay within the platform's documented idle CPU limit ([Diagnostics, Measure](diagnostics.md#measure)). If it doesn't, the case-open peek becomes opt-in.
+2. **Signal threshold.** The weakest signal of a case opened at arm's length, and the strongest from AirPods across a room. Sets the -70 dBm starting value.
+3. **Windows battery changes.** Whether the device watcher reports changes of the battery property, or the one-minute re-read is needed.
+4. **Coverage.** Which of the headsets at hand report a generic battery at all, on each platform.
