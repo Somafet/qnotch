@@ -1,4 +1,5 @@
 import AppKit
+import Quartz
 import QNotchMacCore
 
 enum RenderDiagnostics {
@@ -6,6 +7,29 @@ enum RenderDiagnostics {
 }
 
 final class NotchPanel: NSPanel {
+    /// Hide from screen sharing (spec/screen-capture.md). Every window the notch shows is a
+    /// NotchPanel (surface, peek, glance, panel, drop screen, game wings, All displays satellites),
+    /// so setting this covers them all, including panels created later. Settings, the tour,
+    /// alerts and file dialogs are other window classes and keep the default.
+    static var hiddenFromCapture = false {
+        didSet {
+            guard oldValue != hiddenFromCapture else { return }
+            all.allObjects.forEach { $0.applySharing() }
+            // The File tray's Quick Look preview, if it was ever opened, follows at once too.
+            if QLPreviewPanel.sharedPreviewPanelExists() { QLPreviewPanel.shared()?.sharingType = sharing }
+        }
+    }
+    static var sharing: NSWindow.SharingType { hiddenFromCapture ? .none : .readOnly }
+    private static let all = NSHashTable<NotchPanel>.weakObjects()
+
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask, backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
+        Self.all.add(self)
+        applySharing()
+    }
+
+    private func applySharing() { sharingType = Self.sharing }
+
     var keyboardAllowed = false
     /// A press at a window point that did not start a drag; true consumes it.
     var clicked: ((NSPoint) -> Bool)?

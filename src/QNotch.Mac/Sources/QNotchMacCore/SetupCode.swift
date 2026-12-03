@@ -45,7 +45,7 @@ public enum SetupCode {
         s.general.hiddenCards.forEach { cardVisible[$0] = false }
         var general: [String: Any] = ["HoverDwellMs": s.general.hoverDelayMs, "LeaveDelayMs": s.general.closeDelayMs,
                                       "OpenOn": s.general.openOnClick ? "Click" : "Hover",
-                                      "ReduceMotion": s.general.reduceMotion, "DisabledModules": s.general.disabledModules,
+                                      "ReduceMotion": s.general.reduceMotion, "HideFromCapture": s.general.hideFromCapture, "DisabledModules": s.general.disabledModules,
                                       "CardOrder": s.general.cardOrder, "CardVisible": cardVisible, "TabOrder": s.general.tabOrder]
         if let accent = s.general.accent { general["AccentColor"] = accent }
         let root: [String: Any] = [
@@ -116,6 +116,7 @@ public enum SetupCode {
                 s.general.openOnClick = text == "click"
             }
             if let v = try bool(f["ReduceMotion"], t) { s.general.reduceMotion = v }
+            if let v = try bool(f["HideFromCapture"], t) { s.general.hideFromCapture = v }
             if let v = try strings(f["DisabledModules"], t) { s.general.disabledModules = v.map { $0.lowercased() }.sorted() }
             if let v = try strings(f["CardOrder"], t) { s.general.cardOrder = v }
             if let v = try strings(f["TabOrder"], t) { s.general.tabOrder = v }

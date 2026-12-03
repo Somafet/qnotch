@@ -1,6 +1,6 @@
 # Hide from screen sharing
 
-Status: Windows implements it. macOS follows after its [prototype](#macos-prototype-first).
+Status: Windows and macOS implement it. The macOS [prototype](#macos-prototype-first) found every capture path it could run honors the setting.
 
 The `{surface}` and its panel show agents, clipboard entries, notifications and file names. Someone who shares their screen in a call, records it, or takes a screenshot may not want those in the picture. This setting leaves QNotch's windows out of screen sharing, recordings and screenshots. The user still sees QNotch on their own display as usual.
 
@@ -40,8 +40,10 @@ QNotch's own diagnostics (`--snapshot`, `--smoke-test`) render their views thems
 | | Windows | macOS |
 | --- | --- | --- |
 | API | `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)`; off is `WDA_NONE`. Needs Windows 10 version 2004, QNotch's minimum. | `NSWindow.sharingType = .none`; off restores the default, `.readOnly`. |
-| Honored by | Every capture that goes through the desktop compositor: Windows.Graphics.Capture, desktop duplication, screen `BitBlt`, Print Screen, Snipping Tool, and the call and recording apps built on them. | Unknown on current macOS. See below. |
-| Menus and tooltips | Set on each pop-up window (context menus, tooltips, drop-downs) as it shows, so a capture can catch a pop-up's first frame. Covered windows get it before they first show. | `NSMenu` windows belong to the system and cannot be set. |
+| Honored by | Every capture that goes through the desktop compositor: Windows.Graphics.Capture, desktop duplication, screen `BitBlt`, Print Screen, Snipping Tool, and the call and recording apps built on them. | Every path tested on macOS 26.3: ScreenCaptureKit screenshots and streams, the system screenshot and recording tools, and the legacy CoreGraphics capture. See [the results](#macos-prototype-first). |
+| Menus and tooltips | Set on each pop-up window (context menus, tooltips, drop-downs) as it shows, so a capture can catch a pop-up's first frame. Covered windows get it before they first show. | `NSMenu` and tooltip windows, the File tray share picker (`NSSharingServicePicker`) and drag images belong to the system and cannot be set. Covered windows get it when they are made, before they first show. |
+| Colour picker | Its magnifier is a QNotch window and is covered. | The loupe is the system `NSColorSampler`, which QNotch cannot set. |
+| Covered windows | Each covered window is listed in the code. | Every covered window is a `NotchPanel` (surface, peek, glance, panel, drop screen, game wings, All displays satellites), so a new one picks up the setting when it is made. The File tray's Quick Look preview, a system panel QNotch can set, gets it when it opens and when the setting changes. |
 
 ### macOS prototype first
 
@@ -57,6 +59,31 @@ Record the macOS version and each result in this file. Then:
 - **All four leave QNotch out:** macOS shows the row with the shared text.
 - **Some do:** macOS shows the row, and its description adds one sentence that names what still captures QNotch. Put that sentence in this file as a deliberate difference.
 - **None do:** macOS does not show the row. List it under [Deliberate platform differences](ui-conventions.md#deliberate-platform-differences) as a capability.
+
+#### Results
+
+Tested on macOS 26.3 (25D125), Apple silicon, built-in display, on 2026-12-03. A test window filled with magenta was captured once with the default `sharingType` (`.readOnly`) as a control, and once with `.none`. Each capture was checked at the window's centre and looked at by eye.
+
+| Capture | Default | `.none` |
+| --- | --- | --- |
+| Cmd-Shift-3 (keystroke sent to the system, screenshot to the clipboard) | Captured | Left out |
+| `screencapture` full screen (the tool behind Cmd-Shift-3 and Cmd-Shift-5) | Captured | Left out |
+| `screencapture -v` screen recording (the Cmd-Shift-5 recorder), a frame at 1 s | Captured | Left out |
+| ScreenCaptureKit `SCStream` frame of the display (what browsers' `getDisplayMedia` and call apps use from macOS 15) | Captured | Left out |
+| ScreenCaptureKit `SCScreenshotManager.captureImage`, display filter and screen rectangle | Captured | Left out |
+| Legacy `CGWindowListCreateImage` and `CGDisplayCreateImage` | Captured | Left out |
+| `NSColorSampler`, QNotch's colour picker (a click sent to the window's centre) | Picked the window | Picked the colour behind it |
+| A browser's screen share in Chrome (1) | Not run | Not run |
+| QuickTime screen recording (2) | Not run | Not run |
+| Zoom or Teams (3) | Not run | Not run |
+
+1. Chrome could not start a capture source without its own Screen Recording permission.
+2. On current macOS, QuickTime's screen recording opens the Cmd-Shift-5 recorder tested above.
+3. Not installed.
+
+The File tray's Quick Look preview is checked by its `sharingType` only; a capture with a preview open was not run.
+
+Every capture that ran left the window out, so macOS shows the row with the shared text. Steps 3 and 4 of the prototype list were not run as such: browsers and call apps capture through ScreenCaptureKit streams on macOS 15 and later, and that stream was tested directly. Run a real browser or call-app share when one is available, and record it here.
 
 ## Checks
 

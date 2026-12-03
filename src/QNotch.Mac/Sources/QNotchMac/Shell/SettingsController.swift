@@ -263,6 +263,10 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             Analytics.setting("menu_bar_icon", enabled: value); self?.shell.updateGeneral { $0.showMenuBarIcon = value }
         }
         menuBar.identifier = NSUserInterfaceItemIdentifier("show-menu-bar-icon")
+        let hideFromCapture = ActionSwitch(L.t("settings.general.hide-from-screen-sharing"), value: shell.general.hideFromCapture) { [weak self] value in
+            Analytics.setting("hide_from_capture", enabled: value); self?.shell.updateGeneral { $0.hideFromCapture = value }
+        }
+        hideFromCapture.identifier = NSUserInterfaceItemIdentifier("hide-from-capture")
         let usage = ActionSwitch(L.t("settings.general.share-usage-data"), value: shell.general.shareUsageData && !Analytics.forcedOff) { [weak self] value in
             self?.shell.updateGeneral { $0.shareUsageData = value }
         }
@@ -287,6 +291,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 settingsRow(L.t("settings.general.keep-panel-open"), detail: L.t("settings.general.keep-panel-open.hint"), control: pin, width: width)
             ], header: L.t("settings.general.panel"), width: width),
             settingsGroup([loginRow(width: width)], width: width),
+            settingsGroup([settingsRow(L.t("settings.general.hide-from-screen-sharing"), detail: L.t("settings.general.hide-from-screen-sharing.hint"), control: hideFromCapture, width: width)], width: width),
             setupGroup(width: width),
             settingsGroup([settingsRow(L.t("settings.general.share-usage-data"), control: usage, width: width)], width: width)
         ])

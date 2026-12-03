@@ -76,6 +76,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         general = store.load("general", default: GeneralSettings())
         Motion.userReduced = general.reduceMotion
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
+        NotchPanel.hiddenFromCapture = general.hideFromCapture
         sounds = SoundRegistry(store: store)
         shortcuts = ShortcutRegistry(store: store)
         super.init()
@@ -305,6 +306,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         if previous.cardSizes != general.cardSizes { homeView?.applySizes(general.cardSizes) }
         Motion.userReduced = general.reduceMotion
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
+        NotchPanel.hiddenFromCapture = general.hideFromCapture
         if previous.accent != general.accent || previous.profileName != general.profileName {
             accentChanged()
         }

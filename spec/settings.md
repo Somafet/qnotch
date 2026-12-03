@@ -34,7 +34,7 @@ Windows only. The Notch position row is defined in [Notch position](notch-positi
 
 ## General: hide from screen sharing
 
-The Hide from screen sharing row is defined in [Hide from screen sharing](screen-capture.md#setting). Windows has it; macOS decides after its prototype.
+The Hide from screen sharing row is defined in [Hide from screen sharing](screen-capture.md#setting). Both platforms have it.
 
 ## Known gaps
 
