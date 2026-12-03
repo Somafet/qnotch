@@ -31,6 +31,11 @@ public interface IShell
     /// nothing while the panel is open. Returns null in game mode, where the caller should stay quiet too (no sound).</summary>
     IDisposable? Peek(string glyph, string text, string brushKey, int ms = 4000);
 
+    /// <summary>Game mode: the game bar replaces the pill while a fullscreen app is in front, and the event fires on entry (true) and exit
+    /// (false). Only for work a game should never pay for, such as a radio scan; refresh rates still follow <c>SetCadence</c>.</summary>
+    bool InGameMode { get; }
+    event Action<bool>? GameModeChanged;
+
     /// <summary>The panel is pinned open (Settings, General).</summary>
     bool IsPinned { get; }
     /// <summary>The panel holds the keyboard: after an explicit summon or a click in a text box, never from hovering.</summary>

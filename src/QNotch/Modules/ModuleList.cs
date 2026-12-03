@@ -6,6 +6,7 @@ using QNotch.Modules.Clipboard;
 using QNotch.Modules.ColorPicker;
 using QNotch.Modules.FileTray;
 using QNotch.Modules.Github;
+using QNotch.Modules.Headphones;
 using QNotch.Modules.Media;
 using QNotch.Modules.Notes;
 using QNotch.Modules.Notifications;
@@ -48,6 +49,8 @@ public static class ModuleList
         new("capture", L.Id("capture.module.title"), L.Id("capture.module.description"), () => new CaptureModule(), Early: true, Glyph: ""),
         new("scheduled", L.Id("scheduled.module.title"), L.Id("scheduled.module.description"), () => new ScheduledModule(), Glyph: ScheduledModule.Icon),
         new("volume", L.Id("volume.module.title"), L.Id("volume.module.description"), () => new VolumeModule(), Glyph: Glyphs.Volume),
+        new("headphones", L.Id("headphones.module.title"), L.Id("headphones.module.description"), () => new HeadphonesModule(),
+            Shared: new(typeof(HeadphonesSettings), "ShowConnected", "ShowCase", "LowBattery"), Glyph: HeadphonesModule.Icon),
         new("timer", L.Id("timer.module.title"), L.Id("timer.module.description"), () => new PomodoroModule(), Early: true, Shared: new(typeof(TimerSettings), "Minutes:1..180"),
             Glyph: ""),
         new("colorpicker", L.Id("colorpicker.module.title"), L.Id("colorpicker.module.description"), () => new ColorPickerModule(), Glyph: ""),
@@ -62,7 +65,7 @@ public static class ModuleList
     /// <summary>The welcome tour's Features step: groups in order, each with module ids in order. A module missing here joins the last group.</summary>
     public static readonly IReadOnlyList<(string Title, string[] Ids)> TourGroups =
     [
-        (L.Id("tour.group.at-a-glance"), ["stats", "media", "weather", "capture", "timer", "volume"]),
+        (L.Id("tour.group.at-a-glance"), ["stats", "media", "weather", "capture", "timer", "volume", "headphones"]),
         (L.Id("tour.group.get-things-done"), ["clipboard", "search", "calculator", "note", "filetray", "colorpicker", "scheduled"]),
         (L.Id("tour.group.for-developers"), ["agents", "ai", "github", "notifications", "taildrop", "terminal"]),
     ];

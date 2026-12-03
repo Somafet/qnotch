@@ -23,6 +23,9 @@ var tests = new List<(string Name, Action Run)>
     ("Collapsed network rates read the same interfaces as an open panel", IdleChecks.Network),
     ("Game mode location hook: own moves at once, other events pause it, a move in the pause still counts", IdleChecks.LocationHook),
     ("Drop screen targets: File tray and Taildrop tiles, and the reasons a tile is off", DropChecks.Run),
+    ("Headphones: the AirPods broadcast parser against every shared fixture case", HeadphonesChecks.Parser),
+    ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),
+    ("Headphones: peek and card text, unknown and stale levels, settings and catalog", HeadphonesChecks.Text),
     ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away", CardRenderingChecks.Run),
     ("Home sizes preserve defaults, reject unsupported choices and survive reload", () =>
     {

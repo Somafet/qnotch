@@ -74,6 +74,8 @@ public sealed class ShellController : IShell
     DropScreen? _drop;
     public bool IsTabVisible(string id) => _tabs.Find(id) is not null && Presentation.TabVisible(id);
     public event Action<ShellMode>? ModeChanged;
+    public event Action<bool>? GameModeChanged;
+    public bool InGameMode => _mode == ShellMode.GameBar;
     public event Action? EditModeChanged;
     public event Action<string>? TabChanged;
     public event Action? FileDragEntered;
@@ -211,11 +213,13 @@ public sealed class ShellController : IShell
     void SetMode(ShellMode m)
     {
         if (_mode == m) return;
+        var game = _mode == ShellMode.GameBar;
         _mode = m;
         if (m != ShellMode.Expanded) _shortcuts.InputCaptured = false;
         _peek?.Dispose(); // the panel or the game bar takes over the pill: a peek never comes back afterwards
         UpdateGlance();
         ModeChanged?.Invoke(m);
+        if (game != (m == ShellMode.GameBar)) GameModeChanged?.Invoke(!game);
         NotifyCadence();
     }
 

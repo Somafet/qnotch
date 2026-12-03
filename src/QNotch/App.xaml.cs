@@ -123,6 +123,7 @@ public partial class App : Application
         var sections = new Registry<SettingsSectionDescriptor>();
         var segments = new Registry<SegmentDescriptor>();
         var demos = new Registry<DemoState>();
+        var debugCommands = new Registry<DebugCommand>();
         var quickActions = new Registry<QuickActionDescriptor>();
         var drops = new Registry<DropSourceDescriptor>();
 
@@ -168,7 +169,7 @@ public partial class App : Application
         var ctx = new ModuleContext
         {
             Bus = bus, Settings = _store, Hotkeys = _hotkeys, Shell = shell, Dispatcher = Dispatcher,
-            Cards = cards, Tabs = tabs, SettingsSections = sections, Segments = segments, Search = new(), Shortcuts = shortcuts, Sounds = sounds, Demos = demos, QuickActions = quickActions, Drops = drops,
+            Cards = cards, Tabs = tabs, SettingsSections = sections, Segments = segments, Search = new(), Shortcuts = shortcuts, Sounds = sounds, Demos = demos, DebugCommands = debugCommands, QuickActions = quickActions, Drops = drops,
             Consumers = consumers, Diagnostic = snapDir is not null || _debugControl,
         };
         var built = new List<(string Id, INotchModule Module)>();
@@ -216,7 +217,7 @@ public partial class App : Application
             var scene = new SnapshotScene(window, shell, tabs, sections, layout, demos, save => SnapshotTour(gs, _store, shortcuts, save));
             if (diag.Mode == DiagnosticMode.Snapshot) Snapshot.Run(scene, diag, Shutdown);
             else DiagnosticRun.Start(diag, new DiagnosticHost(scene, gs, _store, shortcuts, layout, cards, sections, segments, ctx.Search, built,
-                pipe => DebugChannel.Start(new DebugHost(window, shell, shortcuts, tabs, sections, bootDisabled, _running, () => ShowTour(gs, _store!, shortcuts, shell), () => { }), pipe)), Shutdown);
+                pipe => DebugChannel.Start(new DebugHost(window, shell, shortcuts, tabs, sections, debugCommands, bootDisabled, _running, () => ShowTour(gs, _store!, shortcuts, shell), () => { }), pipe)), Shutdown);
             return;
         }
         _tray = new TrayIcon(window, shell, shortcuts, () => QuitByUser(gs, "tray"), updates);
@@ -250,7 +251,7 @@ public partial class App : Application
         if (openAfterTour)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => shell.OpenPanelWithKeyboard("home"));
         if (_debugControl)
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => StartDebug(window, shell, shortcuts, tabs, sections, bootDisabled, gs));
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () => StartDebug(window, shell, shortcuts, tabs, sections, debugCommands, bootDisabled, gs));
         Log.Info($"Started in {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms");
     }
 
@@ -304,10 +305,10 @@ public partial class App : Application
         Shell.Onboarding.Tour.Snapshot(gs, store, shortcuts, ModuleList.All, save);
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    void StartDebug(NotchWindow window, ShellController shell, Shortcuts shortcuts, Registry<TabDescriptor> tabs, Registry<SettingsSectionDescriptor> sections,
+    void StartDebug(NotchWindow window, ShellController shell, Shortcuts shortcuts, Registry<TabDescriptor> tabs, Registry<SettingsSectionDescriptor> sections, Registry<DebugCommand> debugCommands,
         HashSet<string> bootDisabled, GeneralSettings gs)
     {
-        try { _debug = DebugChannel.Start(new DebugHost(window, shell, shortcuts, tabs, sections, bootDisabled, _running, () => ShowTour(gs, _store!, shortcuts, shell), () => Shutdown())); }
+        try { _debug = DebugChannel.Start(new DebugHost(window, shell, shortcuts, tabs, sections, debugCommands, bootDisabled, _running, () => ShowTour(gs, _store!, shortcuts, shell), () => Shutdown())); }
         catch (Exception ex) { Log.Error("Debug channel failed to start", ex); }
     }
 
