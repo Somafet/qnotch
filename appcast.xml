@@ -5,6 +5,29 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <title>QNotch for Mac</title>
 <link>https://github.com/Somafet/qnotch</link>
 <item>
+<title>QNotch 0.9.0</title>
+<pubDate>Thu, 03 Dec 2026 17:19:20 GMT</pubDate>
+<sparkle:version>18</sparkle:version>
+<sparkle:shortVersionString>0.9.0</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+<sparkle:fullReleaseNotesLink>https://github.com/Somafet/qnotch/releases/tag/macos-v0.9.0</sparkle:fullReleaseNotesLink>
+<description sparkle:format="markdown">## What's Changed
+* Windows: paste copied files into the File tray by @Somafet in https://github.com/Somafet/qnotch/pull/177
+* macOS: paste copied files into the File tray by @Somafet in https://github.com/Somafet/qnotch/pull/178
+* Windows: Headphones battery and connection, with AirPods detail by @Somafet in https://github.com/Somafet/qnotch/pull/182
+* macOS: Headphones battery and connection, with AirPods detail by @Somafet in https://github.com/Somafet/qnotch/pull/179
+* macOS: install with Homebrew from the QNotch tap by @Somafet in https://github.com/Somafet/qnotch/pull/183
+* Windows: hide the pill and panel from screen sharing by @Somafet in https://github.com/Somafet/qnotch/pull/184
+* Windows and macOS: battery peeks for plugging in, unplugging and a low battery by @Somafet in https://github.com/Somafet/qnotch/pull/185
+* macOS: hide the notch from screen sharing by @Somafet in https://github.com/Somafet/qnotch/pull/187
+* macOS: now playing from any app by @Somafet in https://github.com/Somafet/qnotch/pull/181
+
+
+**Full Changelog**: https://github.com/Somafet/qnotch/compare/macos-v0.8.0...macos-v0.9.0</description>
+<enclosure url="https://github.com/Somafet/qnotch/releases/download/macos-v0.9.0/QNotch-macos-arm64.zip" length="7208164" type="application/octet-stream" sparkle:edSignature="ajFGU0VED6erAR8U8O9xsDeGV584kV9SB/oeHWNLIQNWJqt5fxlvF1oekuOCViz57Y5m1WNBY4DjgQsvk089Dg=="/>
+</item>
+<item>
 <title>QNotch 0.8.0</title>
 <pubDate>Tue, 01 Dec 2026 20:43:07 GMT</pubDate>
 <sparkle:version>17</sparkle:version>
@@ -318,6 +341,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: HYk9o8CTO40czIBAUD2LSKHx+dUk8LfloO+aW864/fh4PujZWHjjEpMVDACSTy7RX/I6UqtujnDwpB3ku8LkAw==
-length: 25408
+edSignature: jUy5fyGJNNhQeDZ17mYfsSolwkIY6kX3S/t2/Ln8rPdVmdX9wkpg7DnenOG6hm+Apt3+cGzyt87m+HrNx84RCQ==
+length: 27298
 -->
