@@ -6,7 +6,7 @@ import ThemeSwitch from '../components/ThemeSwitch.astro';
 // docs/windows/README.md#privacy-and-data and docs/macos/README.md#data-permissions-and-diagnostics: change it in
 // the same pull request as any new network request, identifier or stored data, and move the date.
 const GH = 'https://github.com/Somafet/qnotch';
-const updated = { iso: '2026-11-26', text: '26 November 2026' };
+const updated = { iso: '2026-12-04', text: '4 December 2026' };
 
 const online = [
   { what: 'Update checks', who: 'GitHub', sends: 'A request for the latest QNotch release, with no token or identifier. The update itself downloads only when you choose to install it.', when: 'Automatically, unless you turn update checks off in Settings or the welcome tour.' },
@@ -56,7 +56,7 @@ const online = [
 
     <section aria-labelledby="usage">
       <h2 id="usage">Usage data</h2>
-      <p>QNotch records an event when you take an action yourself, such as opening Settings, starting the timer or copying a clipboard item again. We use these events only to learn which features people use on which platform, so we can decide what to improve.</p>
+      <p>QNotch records an event when you take an action yourself, such as opening Settings, starting the timer or copying a clipboard item again. We use these events only to learn which features people use on which platform, so we can decide what to improve. qnot.ch also shows how many installs have sent events, rounded down; that total says nothing about any one install.</p>
       <p><b>Each event contains</b> the feature and action from a fixed list, where you started it (the panel, a hotkey, the tray or menu bar, the command line or the welcome tour), for some settings whether you turned them on or off, the QNotch version, Windows or macOS, the time and a random event ID. In its first week a new Windows install asks once, when you quit, for the main reason; answering or dismissing it adds one event like the others, holding only which of six fixed answers you chose or that you skipped. If you answer that something is missing, it then asks what, and only if you type an answer and press Send does that event also carry your text, up to 200 characters. It is the only text QNotch's usage events ever carry, so leave out anything personal.</p>
       <p><b>Identifiers.</b> On first use QNotch creates a random installation ID and sends it only as a SHA-256 hash. If you are signed in to Codex or Claude Code on the same computer, events are linked by a SHA-256 hash of that account’s ID instead, so one person on several computers counts once. The account ID itself and any token are never sent. These hashes contain no name or email address, but they are stable identifiers, so we treat them as personal data.</p>
       <p><b>Never sent:</b> notes, clipboard contents, files, file names or paths, searches, terminal input or output, window and app titles, notification text, account names, tokens or error messages. There is no session recording, screen capture, automatic click tracking or user profile.</p>

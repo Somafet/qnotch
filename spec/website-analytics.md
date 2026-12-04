@@ -7,7 +7,7 @@ This is website-only. The apps' events are unchanged.
 ## Delivery
 
 - **Library:** `posthog-js`, version pinned in `website/package.json`, bundled into the site from its `dist/module.slim.no-external.js` build. That build has no autocapture, feature flags, replay or surveys, and loads no other scripts. It loads after the page's `load` event, when the browser is idle. Events sent before that wait in a short in-memory queue (50).
-- **Relay:** requests go to `https://qnot.ch/qn/e/`. A Cloudflare Worker on `qnot.ch/qn/*` ([website/edge](../website/edge/README.md)) forwards POSTs to PostHog's capture paths at `eu.i.posthog.com` with the visitor's IP. It forwards no cookies and answers 404 to anything else.
+- **Relay:** requests go to `https://qnot.ch/qn/e/`. A Cloudflare Worker on `qnot.ch/qn/*` ([website/edge](../website/edge/README.md)) forwards POSTs to PostHog's capture paths at `eu.i.posthog.com` with the visitor's IP. It forwards no cookies and answers 404 to anything else, apart from the [install count](#install-count).
 - **Where it runs:** only on `qnot.ch`. A build sets `PUBLIC_STATS_HOST` to try it on another host, for example `localhost`; only such a trial build turns off PostHog's bot filter.
 - **Not counted at all:** browsers that send Do Not Track or Global Privacy Control. posthog-js never loads there and no banner appears.
 
@@ -61,6 +61,22 @@ posthog-js adds its standard properties: URL and path, referrer, `utm_*` campaig
 `placement` is where the clicked button sits: `header`, `hero`, `final` (the closing call to action), `guide` (a guide's Get QNotch box), `install` (the Other ways to install dialog) or `other`. It comes from the closest `[data-placement]`.
 
 Clicks that leave the page (Store, GitHub, the mailto fallback, a switch to the other platform page) are sent with `sendBeacon`. A click made before posthog-js has loaded can be lost when the page unloads.
+
+## Install count
+
+The hero's fine print starts with the number of installs, rounded down: under 1,000 to the ten, under 10,000 to the hundred, then to the thousand (`installsLabel()` in `website/src/lib/installs.ts`). Under 100 nothing shows.
+
+| Page | Fine print |
+| --- | --- |
+| Windows | **890+ installs** · Store purchase funds development |
+| Mac | **890+ installs** · No notch? It floats under the menu bar. |
+
+Both show the same total, Windows and Mac installs together.
+
+- **Source:** `GET https://qnot.ch/qn/installs` answers `{"installs": 896}`. The Worker runs one fixed HogQL query in the app project: distinct `install_id`s on `qnotch_action` and `qnotch_active`, leaving out `app_version` `validation`, `diagnostic-` distinct IDs and the distinct IDs in its private `INSTALLS_EXCLUDE` variable. It authenticates with `POSTHOG_QUERY_KEY`, a personal API key with only the query read scope, set as a Worker secret.
+- **Caching:** Cloudflare keeps the answer for a day and browsers for an hour. A failed lookup answers 503 and is kept for five minutes.
+- **On the page:** the build bakes the label in. On `qnot.ch` the page asks `/qn/installs` once on load and replaces the text inside `[data-installs]`. The request carries nothing about the visitor and isn't an analytics event, so it is made whatever the consent or Do Not Track setting.
+- **Fallback:** if the build can't get a number, the fine print keeps its plain text: *Open source, MIT · Windows 10 2004+, x64 · Store purchase funds development* and *Free and open source, MIT · macOS 13+, Apple silicon · No notch? It floats under the menu bar.*
 
 ## Microsoft Store campaigns
 

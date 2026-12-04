@@ -14,6 +14,7 @@ import StoreLogo from '../components/StoreLogo.astro';
 import og from '../assets/og.png';
 import { GH, DL, STORE, releases } from '../lib/releases';
 import { faqId, storeCampaign } from '../lib/stats';
+import { buildInstalls } from '../lib/installs';
 import type { OS } from '../scripts/platform';
 
 // One page at three addresses. / describes both apps behind the Windows/Mac switch; /windows/ and /mac/ each
@@ -31,6 +32,8 @@ const shows = (os: OS) => !pin || pin === os;
 const OS_PAGE = { win: '/windows/', mac: '/mac/' } as const;
 
 const { mac: MAC, winget: WINGET, scoop: SCOOP, chocolatey: CHOCOLATEY, homebrew: HOMEBREW } = await releases();
+// "890+ installs", or '' if the Worker couldn't be asked: then the fine print keeps its plain text.
+const INSTALLS = await buildInstalls();
 
 const numbers = {
   win: [
@@ -244,8 +247,8 @@ const jsonLd = {
           {shows('mac') && <a class="btn btn-primary os-mac" href={MAC.url}><Icon name="apple" />Download for Mac</a>}
           {shows('mac') && <a class="btn btn-ghost os-mac" href={GH}><Icon name="github" />Star on GitHub</a>}
         </div>
-        {shows('win') && <p class="fine os-win">Open source, MIT · Windows 10 2004+, x64 · Store purchase funds development</p>}
-        {shows('mac') && <p class="fine os-mac">Free and open source, MIT · macOS 13+, Apple silicon · No notch? It floats under the menu bar.</p>}
+        {shows('win') && <p class="fine os-win">{INSTALLS ? <span data-installs>{INSTALLS}</span> : 'Open source, MIT · Windows 10 2004+, x64'} · Store purchase funds development</p>}
+        {shows('mac') && <p class="fine os-mac">{INSTALLS ? <span data-installs>{INSTALLS}</span> : 'Free and open source, MIT · macOS 13+, Apple silicon'} · No notch? It floats under the menu bar.</p>}
         <p class="fine on-phone">QNotch runs on Windows and Mac. Send yourself the link and try it there.</p>
         <div class="hero-os"><OsSwitch small links={pin && OS_PAGE} /></div>
       </div>
@@ -382,6 +385,8 @@ const jsonLd = {
 
 <script>
   import { track } from '../scripts/stats';
+  import { refreshInstalls } from '../scripts/installs';
+  refreshInstalls();
   document.querySelectorAll<HTMLDetailsElement>('details[data-faq]').forEach(d => d.addEventListener('toggle', () => {
     if (d.open) track('faq_opened', { question: d.dataset.faq! });
   }));
