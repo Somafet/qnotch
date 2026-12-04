@@ -41,19 +41,21 @@ const INSTALLS_TTL = 86400;
 const INSTALLS_BROWSER_TTL = 3600;
 const INSTALLS_RETRY = 300;
 
-/** Every install that has ever sent a usage event, from either app. Test and diagnostic runs, and the distinct IDs in
- *  `exclude` (comma-separated; the developer's own installs, set privately), don't count. */
+/** Every install that has ever sent a usage event, from either app, counted exactly so the rounded label never claims
+ *  more. Test and diagnostic runs don't count, nor the IDs in `exclude` (comma-separated distinct or install IDs; the
+ *  developer's own installs, set privately). */
+const list = ids => ids.map(id => `'${id}'`).join(', ');
 export function installsQuery(exclude = '') {
   const ids = exclude.split(',').map(id => id.trim()).filter(id => /^[\w-]+$/.test(id));
   return [
-    'SELECT uniq(properties.install_id) AS installs',
+    'SELECT uniqExact(properties.install_id) AS installs',
     'FROM events',
     "WHERE timestamp >= toDateTime('2026-01-01 00:00:00')",
     "  AND event IN ('qnotch_action', 'qnotch_active')",
     '  AND properties.install_id IS NOT NULL',
     "  AND coalesce(properties.app_version, '') != 'validation'",
     "  AND NOT startsWith(distinct_id, 'diagnostic-')",
-    ...(ids.length ? [`  AND distinct_id NOT IN (${ids.map(id => `'${id}'`).join(', ')})`] : []),
+    ...(ids.length ? [`  AND distinct_id NOT IN (${list(ids)})`, `  AND properties.install_id NOT IN (${list(ids)})`] : []),
   ].join('\n');
 }
 

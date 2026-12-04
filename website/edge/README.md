@@ -11,7 +11,7 @@ The Worker runs on Cloudflare's network in front of the site, so the server that
 ```bash
 cd website/edge                             # wrangler finds the Worker's name in wrangler.toml here
 npx wrangler secret put POSTHOG_QUERY_KEY   # a PostHog personal API key with only the Query: Read scope, for the QNotch project
-npx wrangler secret put INSTALLS_EXCLUDE    # optional: comma-separated distinct IDs of your own installs
+npx wrangler secret put INSTALLS_EXCLUDE    # optional: comma-separated distinct or install IDs of your own installs
 ```
 
 Without the key it answers 503, and the site keeps the number it was built with, or its plain fine print.

@@ -73,9 +73,9 @@ The hero's fine print starts with the number of installs, rounded down: under 1,
 
 Both show the same total, Windows and Mac installs together.
 
-- **Source:** `GET https://qnot.ch/qn/installs` answers `{"installs": 896}`. The Worker runs one fixed HogQL query in the app project: distinct `install_id`s on `qnotch_action` and `qnotch_active`, leaving out `app_version` `validation`, `diagnostic-` distinct IDs and the distinct IDs in its private `INSTALLS_EXCLUDE` variable. It authenticates with `POSTHOG_QUERY_KEY`, a personal API key with only the query read scope, set as a Worker secret.
+- **Source:** `GET https://qnot.ch/qn/installs` answers `{"installs": 896}`. The Worker runs one fixed HogQL query in the app project: distinct `install_id`s on `qnotch_action` and `qnotch_active`, counted exactly, leaving out `app_version` `validation`, `diagnostic-` distinct IDs and the distinct or install IDs in its private `INSTALLS_EXCLUDE` variable. It authenticates with `POSTHOG_QUERY_KEY`, a personal API key with only the query read scope, set as a Worker secret.
 - **Caching:** Cloudflare keeps the answer for a day and browsers for an hour. A failed lookup answers 503 and is kept for five minutes.
-- **On the page:** the build bakes the label in. On `qnot.ch` the page asks `/qn/installs` once on load and replaces the text inside `[data-installs]`. The request carries nothing about the visitor and isn't an analytics event, so it is made whatever the consent or Do Not Track setting.
+- **On the page:** the build bakes the label in. On `qnot.ch` the page asks `/qn/installs` once on load and replaces the text inside `[data-installs]`. The request carries nothing about the visitor and isn't an analytics event, so it is made whatever the consent or Do Not Track setting. The privacy policy's website section says so.
 - **Fallback:** if the build can't get a number, the fine print keeps its plain text: *Open source, MIT · Windows 10 2004+, x64 · Store purchase funds development* and *Free and open source, MIT · macOS 13+, Apple silicon · No notch? It floats under the menu bar.*
 
 ## Microsoft Store campaigns

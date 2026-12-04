@@ -79,11 +79,12 @@ test('the Worker sends /qn/installs to the count and everything else under /qn t
 
 test('the query counts install IDs, leaves out test runs, and takes only well-formed excluded IDs', () => {
   const q = installsQuery(' 9a7f, bad id, x\'); DROP, diag-1 ');
-  assert.match(q, /uniq\(properties\.install_id\)/);
+  assert.match(q, /uniqExact\(properties\.install_id\)/);
   assert.match(q, /event IN \('qnotch_action', 'qnotch_active'\)/);
   assert.match(q, /'validation'/);
   assert.match(q, /'diagnostic-'/);
   assert.match(q, /distinct_id NOT IN \('9a7f', 'diag-1'\)/);
+  assert.match(q, /install_id NOT IN \('9a7f', 'diag-1'\)/);
   assert.doesNotMatch(installsQuery(''), /NOT IN \(/);
 });
 
