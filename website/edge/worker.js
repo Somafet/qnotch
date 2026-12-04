@@ -1,9 +1,17 @@
-// qnot.ch/qn/*, two jobs. See README.md here and spec/website-analytics.md.
-// - Passes the site's analytics events on to PostHog's EU Cloud, so they come from qnot.ch itself. It forwards only
-//   event POSTs and nothing else, so it can't be used as an open proxy.
+// Three jobs on qnot.ch. See README.md here.
+// - /qn/*: passes the site's analytics events on to PostHog's EU Cloud, so they come from qnot.ch itself. It forwards
+//   only event POSTs and nothing else, so it can't be used as an open proxy. See spec/website-analytics.md.
 // - GET /qn/installs: the number of QNotch installs the site shows, from one fixed PostHog query kept for a day.
+// - /download/QNotch-macos-arm64.dmg: redirects to the newest Mac release's disk image, so the site's Mac buttons
+//   follow a release without a rebuild.
 
-export const PREFIX = '/qn';
+import { MAC_PATH, MAC_RELEASES, macDmg } from './mac-release.js';
+
+// Only functions are exported here: the Workers runtime treats every export of the main module as an entrypoint.
+const PREFIX = '/qn';
+const RELEASES = 'https://api.github.com/repos/Somafet/qnotch/releases?per_page=40';
+// How long Cloudflare keeps GitHub's answer, and browsers the redirect. A new release shows within this time.
+const TTL = 300;
 // posthog-js with flags and remote config off sends events to /e/; the others are the ingestion's capture paths.
 const CAPTURE = ['/e/', '/i/v0/e/', '/batch/', '/capture/'];
 const UPSTREAM = 'https://eu.i.posthog.com';
@@ -34,7 +42,7 @@ export async function proxy(request, { upstream = UPSTREAM, send = fetch } = {})
   });
 }
 
-export const INSTALLS_PATH = `${PREFIX}/installs`;
+const INSTALLS_PATH = `${PREFIX}/installs`;
 const QUERY_API = 'https://eu.posthog.com/api/projects/327250/query/';
 // Cloudflare keeps the count for a day; a browser for an hour. A failed lookup is kept for five minutes.
 const INSTALLS_TTL = 86400;
@@ -92,6 +100,35 @@ export async function installs(request, env = {}, { send = fetch, cache = global
   return response;
 }
 
+/** The Mac download. `send` is fetch, swapped out in tests. */
+export async function download(request, { send = fetch } = {}) {
+  const url = new URL(request.url);
+  if (url.pathname !== MAC_PATH) return new Response('Not found', { status: 404 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+
+  let dmg;
+  try {
+    // Unauthenticated, so GitHub allows 60 requests an hour from each address; Cloudflare's cache keeps it far below that.
+    const res = await send(RELEASES, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'qnot.ch' },
+      cf: { cacheTtl: TTL, cacheEverything: true },
+    });
+    if (res.ok) dmg = macDmg(await res.json());
+  } catch {
+    // The release list below still has the download.
+  }
+  return new Response(null, {
+    status: 302,
+    headers: dmg
+      ? { location: dmg.browser_download_url, 'cache-control': `public, max-age=${TTL}` }
+      : { location: MAC_RELEASES, 'cache-control': 'no-store' },
+  });
+}
+
 export default {
-  fetch: (request, env) => (new URL(request.url).pathname === INSTALLS_PATH ? installs(request, env) : proxy(request)),
+  fetch: (request, env) => {
+    const path = new URL(request.url).pathname;
+    if (path === INSTALLS_PATH) return installs(request, env);
+    return path.startsWith('/download/') ? download(request) : proxy(request);
+  },
 };

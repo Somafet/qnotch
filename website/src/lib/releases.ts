@@ -1,4 +1,5 @@
 // What the download buttons and Other ways to install point at, checked once per build and shared by every page.
+import { MAC_PATH, macDmg } from '../../edge/mac-release.js';
 
 export const GH = 'https://github.com/Somafet/qnotch';
 export const DL = `${GH}/releases/latest`;
@@ -11,23 +12,21 @@ const github = (path: string) => fetch(`https://api.github.com/repos/${path}`, {
   signal: AbortSignal.timeout(8000),
 });
 
-// Mac downloads come from the newest stable macos-v* release. Never /releases/latest: that one is Windows.
-// Resolved at build time; if GitHub can't be reached, the last known release still downloads.
-const MAC_FALLBACK = { url: `${GH}/releases/download/macos-v0.9.0/QNotch-macos-arm64.dmg`, mb: 8 };
+// Every Mac button points at the Worker's redirect (edge/worker.js), which sends the newest stable macos-v* disk image,
+// so a Mac release needs no rebuild. The build still looks that release up for the size shown on the page; if GitHub
+// can't be reached, the last known size stands in.
+export const MAC_LINK = `https://qnot.ch${MAC_PATH}`;
+const MAC_FALLBACK_MB = 8;
 async function macDownload() {
   try {
     const res = await github('Somafet/qnotch/releases?per_page=40');
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-    const releases: { tag_name: string; draft: boolean; prerelease: boolean; assets: { name: string; size: number; browser_download_url: string }[] }[] = await res.json();
-    for (const r of releases) {
-      if (r.draft || r.prerelease || !/^macos-v\d+\.\d+\.\d+$/.test(r.tag_name)) continue;
-      const dmg = r.assets.find(a => a.name === 'QNotch-macos-arm64.dmg');
-      if (dmg) return { url: dmg.browser_download_url, mb: Math.max(1, Math.round(dmg.size / 1048576)) };
-    }
-    throw new Error('no stable Mac release with a disk image');
+    const dmg = macDmg(await res.json());
+    if (!dmg) throw new Error('no stable Mac release with a disk image');
+    return { url: MAC_LINK, mb: Math.max(1, Math.round(dmg.size / 1048576)) };
   } catch (e) {
-    console.warn(`Mac download: using ${MAC_FALLBACK.url} (${(e as Error).message})`);
-    return MAC_FALLBACK;
+    console.warn(`Mac download size: using ${MAC_FALLBACK_MB} MB (${(e as Error).message})`);
+    return { url: MAC_LINK, mb: MAC_FALLBACK_MB };
   }
 }
 
