@@ -7,7 +7,7 @@
 
 import { MAC_PATH, MAC_RELEASES, macDmg } from './mac-release.js';
 
-// Only functions are exported here: the Workers runtime treats every export of the main module as an entrypoint.
+// Only functions are exported here: wrangler dev's local runtime refuses to start when the main module exports a string.
 const PREFIX = '/qn';
 const RELEASES = 'https://api.github.com/repos/Somafet/qnotch/releases?per_page=40';
 // How long Cloudflare keeps GitHub's answer, and browsers the redirect. A new release shows within this time.
@@ -100,35 +100,50 @@ export async function installs(request, env = {}, { send = fetch, cache = global
   return response;
 }
 
-/** The Mac download. `send` is fetch, swapped out in tests. */
-export async function download(request, { send = fetch } = {}) {
+// The last disk image GitHub named, kept for a week, so a refused or failed GitHub request still downloads.
+const LAST_GOOD = 'https://qnot.ch/download/.last-good-mac';
+const LAST_GOOD_TTL = 7 * 24 * 3600;
+
+/**
+ * The Mac download. `send` is fetch and `cache` the Workers cache, both swapped out in tests. `token` is an optional
+ * read-only GitHub token (the GITHUB_TOKEN secret): Workers share their outgoing addresses, so GitHub's 60 requests an
+ * hour without a token can run out on other people's traffic.
+ */
+export async function download(request, { send = fetch, cache = globalThis.caches?.default, token, waitUntil } = {}) {
   const url = new URL(request.url);
   if (url.pathname !== MAC_PATH) return new Response('Not found', { status: 404 });
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
 
-  let dmg;
+  let target;
   try {
-    // Unauthenticated, so GitHub allows 60 requests an hour from each address; Cloudflare's cache keeps it far below that.
     const res = await send(RELEASES, {
-      headers: { accept: 'application/vnd.github+json', 'user-agent': 'qnot.ch' },
-      cf: { cacheTtl: TTL, cacheEverything: true },
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'qnot.ch', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      // Cloudflare keeps GitHub's list for TTL seconds, and never keeps a refusal or an error.
+      cf: { cacheTtlByStatus: { '200-299': TTL, '300-599': 0 }, cacheEverything: true },
     });
-    if (res.ok) dmg = macDmg(await res.json());
+    if (res.ok) target = macDmg(await res.json())?.browser_download_url;
   } catch {
-    // The release list below still has the download.
+    // The last good answer, or the release list, below.
+  }
+  if (target && cache) {
+    const save = cache.put(LAST_GOOD, new Response(target, { headers: { 'cache-control': `public, max-age=${LAST_GOOD_TTL}` } })).catch(() => {});
+    if (waitUntil) waitUntil(save); else await save;
+  } else if (!target && cache) {
+    target = await cache.match(LAST_GOOD).then(r => r?.text()).catch(() => undefined);
   }
   return new Response(null, {
     status: 302,
-    headers: dmg
-      ? { location: dmg.browser_download_url, 'cache-control': `public, max-age=${TTL}` }
+    headers: target
+      ? { location: target, 'cache-control': `public, max-age=${TTL}` }
       : { location: MAC_RELEASES, 'cache-control': 'no-store' },
   });
 }
 
 export default {
-  fetch: (request, env) => {
+  fetch: (request, env, ctx) => {
     const path = new URL(request.url).pathname;
     if (path === INSTALLS_PATH) return installs(request, env);
-    return path.startsWith('/download/') ? download(request) : proxy(request);
+    if (path.startsWith('/download/')) return download(request, { token: env?.GITHUB_TOKEN, waitUntil: ctx?.waitUntil?.bind(ctx) });
+    return proxy(request);
   },
 };

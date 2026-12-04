@@ -22,7 +22,14 @@ Without the key it answers 503, and the site keeps the number it was built with,
 
 ## Mac download
 
-`https://qnot.ch/download/QNotch-macos-arm64.dmg` answers with a `302` to the disk image of the newest stable `macos-vX.Y.Z` release on GitHub, so the site's Mac buttons follow a release without a rebuild. `mac-release.js` picks the release, the same rule the site build uses. The Worker asks GitHub's API without a token, which allows 60 requests an hour from each address, and has Cloudflare keep the answer for five minutes. If GitHub can't be reached or lists no disk image, the redirect goes to the Mac releases page instead and isn't cached. Any other path under `/download/` is a 404.
+`https://qnot.ch/download/QNotch-macos-arm64.dmg` answers with a `302` to the disk image of the highest stable `macos-vX.Y.Z` release on GitHub, so the site's Mac buttons follow a release without a rebuild. `mac-release.js` picks the release, the same rule the site build uses. Cloudflare keeps GitHub's release list for five minutes, and never keeps a refusal or an error.
+
+Workers share their outgoing addresses, so GitHub's 60 requests an hour without a token can run out on other people's traffic. Two things cover that:
+
+- An optional read-only token: `npx wrangler secret put GITHUB_TOKEN`, a fine-grained token with no permissions beyond public read access. Without it the Worker asks anonymously.
+- The last disk image GitHub named stays in the Workers cache for a week. When GitHub refuses or fails, the redirect uses it.
+
+Only when neither is there does the redirect go to the Mac releases page, uncached. Any other path under `/download/` is a 404.
 
 ## Deploy
 

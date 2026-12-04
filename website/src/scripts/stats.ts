@@ -8,6 +8,7 @@
    first-party cookie; declining keeps counting cookieless. ConsentBanner.astro asks. */
 
 import { currentOS } from './platform';
+import { MAC_PATH } from '../../edge/mac-release.js';
 import { PAGE_KINDS, PLACEMENTS, type StatsEvent, type StatsEvents } from '../lib/stats';
 
 const KEY = 'phc_yAB7esHozLZxDgr9XUpoH38bgtu6CK6YcnCkk4nkThAd';
@@ -116,7 +117,8 @@ async function load() {
 }
 
 // Download and outbound links are told apart by where they point; the closest [data-placement] says which
-// button it was. The Store, the ZIP and the disk image are downloads; GitHub pages are outbound.
+// button it was. The Store, the ZIP and the disk image (on GitHub, or qnot.ch's redirect to it) are downloads; GitHub
+// pages are outbound.
 const REPO = 'https://github.com/Somafet/qnotch';
 function linkClick(e: MouseEvent) {
   const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
@@ -125,6 +127,7 @@ function linkClick(e: MouseEvent) {
   const placement = PLACEMENTS.find(p => p === raw);
   const url = new URL(a.href, location.href);
   if (url.hostname === 'apps.microsoft.com') return track('download_clicked', { platform: 'windows', channel: 'store', placement: placement ?? 'other' }, true);
+  if (url.hostname === 'qnot.ch' && url.pathname === MAC_PATH) return track('download_clicked', { platform: 'mac', channel: 'dmg', placement: placement ?? 'other' });
   if (url.hostname !== 'github.com') return;
   if (url.pathname.endsWith('.zip')) return track('download_clicked', { platform: 'windows', channel: 'zip', placement: placement ?? 'other' });
   if (url.pathname.endsWith('.dmg')) return track('download_clicked', { platform: 'mac', channel: 'dmg', placement: placement ?? 'other' });

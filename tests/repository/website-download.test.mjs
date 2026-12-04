@@ -16,15 +16,25 @@ const release = (tag, { draft = false, prerelease = false, assets = [MAC_DMG] } 
   assets: assets.map(name => ({ name, size: 8786449, browser_download_url: `${base}/${tag}/${name}` })),
 });
 
-async function get(path, answer, init = {}) {
+// A stand-in for the Workers cache: what put stores, match returns.
+function memoryCache() {
+  const kept = new Map();
+  return {
+    kept,
+    put: async (key, response) => { kept.set(String(key), await response.text()); },
+    match: async key => (kept.has(String(key)) ? new Response(kept.get(String(key))) : undefined),
+  };
+}
+
+async function get(path, answer, init = {}, { cache = memoryCache(), token } = {}) {
   const calls = [];
   const send = async (url, options) => {
     calls.push({ url, options });
     if (answer instanceof Error) throw answer;
     return answer;
   };
-  const response = await download(new Request(`https://qnot.ch${path}`, init), { send });
-  return { response, calls };
+  const response = await download(new Request(`https://qnot.ch${path}`, init), { send, cache, token });
+  return { response, calls, cache };
 }
 const json = body => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
@@ -43,7 +53,28 @@ test('redirects to the newest stable Mac disk image, skipping Windows, drafts, p
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /^https:\/\/api\.github\.com\/repos\/Somafet\/qnotch\/releases\?/);
   assert.ok(calls[0].options.headers['user-agent'], 'GitHub refuses API requests without a User-Agent');
-  assert.deepEqual(calls[0].options.cf, { cacheTtl: 300, cacheEverything: true });
+  assert.equal(calls[0].options.headers.authorization, undefined);
+  // GitHub's list is kept for five minutes, a refusal or an error not at all.
+  assert.deepEqual(calls[0].options.cf, { cacheTtlByStatus: { '200-299': 300, '300-599': 0 }, cacheEverything: true });
+});
+
+test('the highest version wins, wherever GitHub lists it', async () => {
+  // GitHub orders by the tagged commit's date, so a hotfix on an older commit can come later in the list.
+  const { response } = await get(MAC_PATH, json([release('macos-v0.9.0'), release('macos-v0.10.0'), release('macos-v0.9.1')]));
+  assert.equal(response.headers.get('location'), `${base}/macos-v0.10.0/${MAC_DMG}`);
+});
+
+test('sends the GitHub token when the Worker has one', async () => {
+  const { calls } = await get(MAC_PATH, json([release('macos-v0.9.0')]), {}, { token: 'read-only' });
+  assert.equal(calls[0].options.headers.authorization, 'Bearer read-only');
+});
+
+test('when GitHub fails, the last disk image it named still downloads', async () => {
+  const cache = memoryCache();
+  await get(MAC_PATH, json([release('macos-v0.9.0')]), {}, { cache });
+  const { response } = await get(MAC_PATH, new Response('rate limited', { status: 403 }), {}, { cache });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), `${base}/macos-v0.9.0/${MAC_DMG}`);
 });
 
 test('never hands out a file from somewhere else', async () => {
@@ -58,7 +89,7 @@ for (const [name, answer] of [
   ['GitHub is unreachable', new TypeError('fetch failed')],
   ['no release has a disk image', json([release('v0.13.0', { assets: ['QNotch.exe'] })])],
 ]) {
-  test(`goes to the Mac releases page, uncached, when ${name}`, async () => {
+  test(`goes to the Mac releases page, uncached, when ${name} and no earlier answer is kept`, async () => {
     const { response } = await get(MAC_PATH, answer);
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('location'), MAC_RELEASES);
@@ -80,7 +111,7 @@ test('answers HEAD, refuses other methods and paths without asking GitHub', asyn
   }
 });
 
-test('the Worker module exports only functions, which the Workers runtime requires of every entrypoint', () => {
+test('the Worker module exports only functions, which wrangler dev needs to start', () => {
   for (const [name, value] of Object.entries(entry)) assert.equal(typeof value === 'function' || name === 'default', true, name);
 });
 
@@ -99,4 +130,12 @@ test('the site links its Mac buttons to the redirect', () => {
   // Each return of macDownload hands out the redirect, never a release file.
   const body = releases.slice(releases.indexOf('async function macDownload'), releases.indexOf('// winget'));
   assert.deepEqual([...body.matchAll(/url: (\w+)/g)].map(m => m[1]), ['MAC_LINK', 'MAC_LINK']);
+});
+
+test('a click on the Mac button still counts as a Mac download', () => {
+  // The buttons point at qnot.ch now, and linkClick stops at any host other than GitHub after this check.
+  const stats = readFileSync(new URL('../../website/src/scripts/stats.ts', import.meta.url), 'utf8');
+  const qnotch = stats.indexOf("url.hostname === 'qnot.ch' && url.pathname === MAC_PATH) return track('download_clicked', { platform: 'mac', channel: 'dmg'");
+  assert.ok(qnotch > 0, 'linkClick tracks the qnot.ch Mac link');
+  assert.ok(qnotch < stats.indexOf("if (url.hostname !== 'github.com') return;"));
 });
