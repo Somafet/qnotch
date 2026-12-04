@@ -1397,3 +1397,186 @@ label.qn-share-file { cursor: pointer; }
   }
   .chip { height: 36px; padding: 0 13px; font-size: 13px; }
 }
+
+/* Calculator: the sheet strip, then a card with the sheet and its answers beside each line. */
+.qn-calc {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qn-calc-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+}
+
+.qn-calc-head .sp { flex: 1; }
+.qn-calc-head small { color: var(--t3); font-size: 11.5px; white-space: nowrap; }
+
+.qn-sheets {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.qn-sheets button {
+  height: 26px;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: var(--t2);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qn-sheets button:hover { color: var(--t1); }
+}
+.qn-sheets button.on { background: rgba(255, 255, 255, 0.12); color: var(--t1); font-weight: 600; }
+
+.qn-calc-card {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--stroke);
+}
+
+/* One line of text is one row of answers: the same padding and line height on both sides. */
+.qn-calc-card textarea {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px 8px 14px;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--t1);
+  caret-color: var(--t1);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 26px;
+  white-space: pre;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  user-select: text;
+}
+
+.qn-calc-card textarea::selection { background: rgba(91, 157, 255, 0.35); }
+
+.qn-calc-res {
+  width: 210px;
+  flex: none;
+  padding: 8px 10px 8px 0;
+  overflow: hidden;
+}
+
+.qn-calc-res > i,
+.qn-calc-res > div {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 26px;
+}
+
+.qn-calc-res .qn-calc-ans {
+  display: inline-flex;
+  color: var(--acc);
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qn-calc-ans:hover { background: var(--ctl-h); }
+}
+.qn-calc-ans:active { background: rgba(255, 255, 255, 0.16); }
+.qn-calc-ans:focus-visible { outline: 1.5px solid var(--acc); outline-offset: -1.5px; }
+.qn-calc-ans .i { font-size: 13px; flex: none; }
+
+/* Headphones card */
+.qn-hp {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.qn-hp-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The small card has room for the detail only on a line of its own. */
+.qn-hp-row b { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.qn-hp-row b .i { flex: none; font-size: 16px; }
+.qn-hp-row span { margin-top: 1px; font-size: 11.5px; color: var(--t2); white-space: nowrap; }
+.qn-hp-row small { margin-top: 1px; font-size: 11.5px; color: var(--t3); white-space: nowrap; }
+
+.qn-inear {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 2px 3px;
+  border-radius: 50%;
+  background: var(--ok);
+  vertical-align: middle;
+}
+
+/* The charging mark, in text and before a ring. */
+.qn-stage .i.chg {
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 1px;
+  color: var(--ok);
+  vertical-align: -0.12em;
+}
+
+/* Battery ring: a track, and an arc from the top, clockwise. The number fits "100". */
+.qn-ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.qn-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+}
+
+.qn-ring .track { opacity: 0.25; }
+.qn-ring .arc { stroke-dasharray: 100 100; stroke-linecap: round; animation: qn-ring 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.qn-ring b { position: relative; color: var(--t1); font-size: 9px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+
+@keyframes qn-ring { from { stroke-dashoffset: 100; } }

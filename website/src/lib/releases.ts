@@ -13,7 +13,7 @@ const github = (path: string) => fetch(`https://api.github.com/repos/${path}`, {
 
 // Mac downloads come from the newest stable macos-v* release. Never /releases/latest: that one is Windows.
 // Resolved at build time; if GitHub can't be reached, the last known release still downloads.
-const MAC_FALLBACK = { url: `${GH}/releases/download/macos-v0.1.1/QNotch-macos-arm64.dmg`, mb: 3 };
+const MAC_FALLBACK = { url: `${GH}/releases/download/macos-v0.9.0/QNotch-macos-arm64.dmg`, mb: 8 };
 async function macDownload() {
   try {
     const res = await github('Somafet/qnotch/releases?per_page=40');

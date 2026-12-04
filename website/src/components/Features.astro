@@ -5,6 +5,7 @@ import { WX, wxDays } from '../scripts/weather';
 
 const extras = [
   { icon: 'note', label: 'Note' },
+  { icon: 'bolt', label: 'Battery peeks' },
   { icon: 'grid', label: 'GitHub graph' },
   { icon: 'folder', label: 'File tray' },
   { icon: 'volume', label: 'Volume' },
@@ -12,7 +13,21 @@ const extras = [
   { icon: 'pipette', label: 'Color picker' },
   { icon: 'calendar', label: 'Scheduled tasks', os: 'win' },
   { icon: 'calendar', label: 'Launch agents', os: 'mac' },
+  { icon: 'tabs', label: 'Every display' },
+  { icon: 'shield', label: 'Hide from screen sharing' },
+  { icon: 'globe', label: 'English and Italiano' },
 ] as const;
+
+// The calculator card's sheet: each line and the answer the app shows beside it.
+const sheet = [
+  { l: '<span class="c-v">rent</span> = 1450 EUR', a: '1,450 EUR' },
+  { l: '<span class="c-v">rent</span> / 3', a: '483.33 EUR' },
+  { l: '250 km <span class="c-k">in</span> miles', a: '155.34 mi' },
+  { l: '15% <span class="c-k">of</span> 2400', a: '360' },
+  { l: '<span class="c-c"># 3 weeks of standups</span>', a: '' },
+  { l: '15 min * 5 * 3 <span class="c-k">in</span> hours', a: '3.75 h' },
+  { l: '1 Mar 2027 - 4 Dec 2026', a: '87 days' },
+];
 ---
 <section id="features">
   <div class="wrap">
@@ -115,6 +130,7 @@ const extras = [
           <h3>Send files to your phone and back.</h3>
           <p>Scan the code and your phone's browser can grab files from the tray or send photos back to Downloads\QNotch. No app, no account.</p>
           <p>Fair warning: it's plain HTTP over your local network, not encrypted, and the link dies after 15 minutes unless you extend it.</p>
+          <p>Use Tailscale? Turn on Taildrop, drag files onto the pill and drop them on one of your devices.</p>
           <button class="try" data-try="share">Try it <Icon name="arrow" /></button>
         </div>
       </article>
@@ -132,8 +148,8 @@ const extras = [
         </div>
         <div class="txt">
           <h3>Keep files within reach.</h3>
-          <p>Drop files on the notch and they wait on the Files tab: Quick Look with Space, drag them out, or Share to send them over AirDrop.</p>
-          <p>QNotch keeps references, not copies, and follows a file when you rename or move it.</p>
+          <p>Drop files on the notch, or paste ones you copied, and they wait on the Files tab: Quick Look with Space, drag them out, or Share to send them over AirDrop.</p>
+          <p>QNotch keeps references, not copies, and follows a file when you rename or move it. Use Tailscale? Turn on Taildrop and drop files on one of your devices.</p>
           <button class="try" data-try="files">Try it <Icon name="arrow" /></button>
         </div>
       </article>
@@ -182,16 +198,47 @@ const extras = [
         </div>
       </article>
 
+      <article class="card f-calc">
+        <div class="viz calc">
+          {sheet.map(r => <div class="v-line"><code set:html={r.l} />{r.a && <span class="v-ans">{r.a}</span>}</div>)}
+        </div>
+        <div class="txt">
+          <h3>Do the math in a notepad.</h3>
+          <p>Type a calculation on each line and the answer shows beside it. Name values and reuse them, convert units and currencies, count days between dates, and keep separate sheets for separate jobs. Click an answer to copy it.</p>
+          <p>Or type <code>250 km in miles</code> in Search and the answer shows right there.</p>
+          <button class="try" data-try="calc">Try it <Icon name="arrow" /></button>
+        </div>
+      </article>
+
+      <article class="card f-phones">
+        <div class="viz">
+          <div class="v-hp-head"><b>AirPods Pro</b><span>Connected</span></div>
+          <div class="v-rings">
+            <div><i class="v-ring" style="--v:80"><b>80</b></i><span>Left</span></div>
+            <div><i class="v-ring" style="--v:70"><b>70</b></i><span>Right</span></div>
+            <div><i class="v-ring chg" style="--v:40"><b>40</b></i><span><Icon name="bolt" class="i ok" />Case</span></div>
+          </div>
+        </div>
+        <div class="txt">
+          <h3>Check your headphones' battery.</h3>
+          <p>See when Bluetooth headphones connect and how much charge they have left, with a warning at 20% and 10%. AirPods add left, right and case, and a peek when you open the case near your computer.</p>
+          <p class="os-mac">It's off until you turn it on, because it needs Bluetooth access.</p>
+          <button class="try" data-try="headphones">Try it <Icon name="arrow" /></button>
+        </div>
+      </article>
+
       <article class="card f-extras">
         <div class="txt">
           <h3>More tools and settings.</h3>
           <ul class="extras">
             {extras.map(x => <li class={'os' in x ? `os-${x.os}` : undefined}><Icon name={x.icon} />{x.label}</li>)}
           </ul>
-          <p class="os-win">Drag the pill sideways or onto another display. QNotch remembers its position for each app. In Edit mode, drag Home cards and tabs to reorder them.</p>
-          <p class="os-win">Choose an audio file for each alert. Copy your appearance, layout and shortcut settings as a setup code to use on another PC, Windows or Mac.</p>
-          <p class="os-mac">Pause, resume or delete your own launch agents from the Scheduled tab. In Edit mode, drag Home cards and tabs to reorder them. No notch? Drag the floating pill sideways and it remembers the spot for each display.</p>
-          <p class="os-mac">Pick a system sound or an audio file for each alert. Copy your layout and settings as a setup code to use on another Mac, or on Windows.</p>
+          <p class="os-win">Drag the pill sideways or onto another display, or show it on every display with one panel that opens where you are. QNotch remembers its position for each app. In Edit mode, drag Home cards and tabs to reorder them.</p>
+          <p class="os-win">Give any tab its own shortcut, open the panel on hover or on click, and keep the pill out of screen shares and recordings. Plugging in, unplugging and a low battery show a short peek.</p>
+          <p class="os-win">Choose an audio file for each alert, and English or Italian for the interface. Copy your appearance, layout and shortcut settings as a setup code to use on another PC, Windows or Mac.</p>
+          <p class="os-mac">Pause, resume or delete your own launch agents from the Scheduled tab. In Edit mode, drag Home cards and tabs to reorder them. Show the notch on every display, with one panel that opens where you are. No notch? Drag the floating pill sideways and it remembers the spot for each display.</p>
+          <p class="os-mac">Give any tab its own shortcut, open the panel on hover or on click, and keep the notch out of screen shares and recordings. Plugging in, unplugging and a low battery show a short peek in the wings.</p>
+          <p class="os-mac">Pick a system sound or an audio file for each alert, and English or Italian for the interface. Copy your layout and settings as a setup code to use on another Mac, or on Windows.</p>
         </div>
       </article>
     </div>
@@ -245,6 +292,8 @@ const extras = [
   .f-media, .f-clip, .f-search { grid-column: span 2; }
   .f-game, .f-share { grid-column: span 3; }
   .f-mic, .f-ai, .f-weather { grid-column: span 2; }
+  .f-calc { grid-column: span 4; }
+  .f-phones { grid-column: span 2; }
   .f-extras { grid-column: 1 / -1; justify-content: center; }
 
   .txt {
@@ -709,6 +758,41 @@ const extras = [
   .v-wx-days b { font-weight: 600; }
   .v-wx-days em { font-style: normal; color: var(--t3); }
 
+  .txt code { font: 0.9em var(--mono); }
+
+  .viz.calc { gap: 2px; font: 12.5px/1.5 var(--mono); }
+  .v-line { display: flex; align-items: baseline; gap: 16px; padding: 3px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+  .v-line:last-child { border-bottom: 0; }
+  .v-line code { flex: 1; min-width: 0; overflow: hidden; color: var(--t1); font: inherit; text-overflow: ellipsis; white-space: nowrap; }
+  .v-ans { flex: none; color: var(--acc); font-weight: 600; }
+  .viz.calc :global(.c-v) { color: #c792ea; }
+  .viz.calc :global(.c-k) { color: #5b9dff; }
+  .viz.calc :global(.c-c) { color: var(--t3); }
+
+  .v-hp-head { display: flex; flex-direction: column; margin-bottom: 8px; }
+  .v-hp-head b { font-size: 15px; font-weight: 600; }
+  .v-hp-head span { color: var(--t2); font-size: 12.5px; }
+  .v-rings { display: flex; justify-content: space-between; gap: 8px; }
+  .v-rings > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .v-rings span { display: inline-flex; align-items: center; gap: 3px; color: var(--t2); font-size: 12px; }
+  .v-rings :global(.ok) { color: #4cd98c; }
+
+  .v-ring {
+    --c: #f4f4f7;
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background:
+      radial-gradient(closest-side, #0b0b0d calc(100% - 5px), transparent calc(100% - 4px)),
+      conic-gradient(var(--c) calc(var(--v) * 1%), rgba(255, 255, 255, 0.12) 0);
+    font-style: normal;
+  }
+
+  .v-ring.chg { --c: #4cd98c; }
+  .v-ring b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
   .f-extras .txt { padding: 18px; gap: 16px; }
 
   .extras {
@@ -738,7 +822,7 @@ const extras = [
   @media (max-width: 960px) {
     .bento { grid-template-columns: repeat(2, 1fr); }
     .bento .card { grid-column: span 1; }
-    .f-agents, .f-weather, .f-extras { grid-column: 1 / -1 !important; }
+    .f-agents, .f-weather, .f-calc, .f-extras { grid-column: 1 / -1 !important; }
   }
 
   @media (max-width: 620px) {

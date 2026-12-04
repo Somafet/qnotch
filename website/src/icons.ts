@@ -40,6 +40,12 @@ export const icons = {
   grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   tabs: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 9.5h17M9 5v4.5"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01"/>',
+  headphones: '<path d="M4 15.5V12a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="14" width="4" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4" height="6.5" rx="1.5"/>',
+  // QNotch's own earbud: a rounded bud with a short straight stem. Not a drawing of any product.
+  earbuds: '<path d="M8 4.5A3.5 3.5 0 0 0 4.5 8c0 1.9 1.4 3.3 3 3.5V19a1.5 1.5 0 0 0 3 0v-8.4A3.5 3.5 0 0 0 8 4.5z"/><path d="M16 4.5A3.5 3.5 0 0 1 19.5 8c0 1.9-1.4 3.3-3 3.5V19a1.5 1.5 0 0 1-3 0v-8.4A3.5 3.5 0 0 1 16 4.5z"/>',
+  battery: '<rect x="2.5" y="7.5" width="17" height="9" rx="2"/><path d="M22 10.5v3"/><rect x="5" y="10" width="9.5" height="4" rx=".6" fill="currentColor" stroke="none"/>',
+  batteryCharging: '<rect x="2.5" y="7.5" width="17" height="9" rx="2"/><path d="M22 10.5v3"/><path d="m12 9.5-2.5 3h3L10 15" />',
   pill: '<rect x="3" y="8" width="18" height="8" rx="4"/>',
   note: '<path d="M5 4.5h14v10l-5 5H5z"/><path d="M14 19.5v-5h5M8.5 9h7M8.5 12h4"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/>',

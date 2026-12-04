@@ -3,12 +3,14 @@ import { initDesktop, put, fmtSize, fileIcon, setDrag, isFileDrag, readDrop, FIL
 import { shareQr } from './shareqr';
 import { WX, wxDays } from './weather';
 import { isMac as mac, onOS } from './platform';
+import { calcLine, calcSheet, DEMO_RATES } from './calc';
 
 type Mode = 'collapsed' | 'open' | 'game';
 type OpenedBy = 'hover' | 'scenario' | 'keys';
-type Tab = 'home' | 'search' | 'clipboard' | 'agents' | 'files' | 'notifications';
-type Tone = 'accent' | 'warn' | 'ok' | 'danger';
-type Scenario = 'open' | 'agent' | 'notify' | 'files' | 'share' | 'clipboard' | 'search' | 'game';
+type Tab = 'home' | 'search' | 'clipboard' | 'agents' | 'calc' | 'files' | 'notifications';
+/** plain: the primary text colour. */
+type Tone = 'accent' | 'warn' | 'ok' | 'danger' | 'plain';
+type Scenario = 'open' | 'agent' | 'notify' | 'files' | 'share' | 'clipboard' | 'search' | 'game' | 'calc' | 'headphones' | 'battery';
 
 interface Clip { id: number; kind: 'link' | 'code' | 'image' | 'text' | 'color'; text: string; at: number; pinned?: boolean }
 type TermTab = 'claude' | 'web' | 'shell';
@@ -16,7 +18,9 @@ interface Agent { id: string; title: string; status: 'working' | 'needs' | 'done
 interface Action { id: string; label: string; url?: string; focus?: boolean }
 interface Note { id: number; title: string; body: string; app: string; at: number; icon: IconName; tone: Tone; actions?: Action[]; answered?: string; answerVar?: string }
 /** A peek widens the collapsed notch for a moment. On the Mac the glyph and lead sit in the left wing, the text in the right. */
-interface Peek { icon: IconName; text: string; tone: Tone; lead?: string; tab?: Tab; note?: number }
+interface Peek { icon: IconName; text: string; tone: Tone; lead?: string; tab?: Tab; note?: number; sep?: string; gauge?: Gauge }
+/** A battery ring in place of the peek's trailing text (spec/headphones.md, Battery ring). */
+interface Gauge { level: number; charging?: boolean }
 interface TrayFile extends FileItem { id: number; at: number }
 
 const TRACKS = [
@@ -30,14 +34,22 @@ const TABS: [Tab, IconName, string][] = [
   ['search', 'search', 'Search'],
   ['clipboard', 'copy', 'Clipboard'],
   ['agents', 'terminal', 'Agents'],
+  ['calc', 'calc', 'Calculator'],
   ['files', 'folder', 'Files'],
   ['notifications', 'bell', 'Notifications'],
 ];
 
 const SETTINGS = {
-  win: ['General', 'Features', 'Hotkeys', 'Appearance', 'Game mode', 'Clipboard', 'AI', 'GitHub', 'Weather', 'Notifications'],
-  mac: ['General', 'Features', 'Hotkeys', 'Sounds', 'Appearance', 'Game mode', 'Clipboard', 'AI', 'Agents', 'GitHub', 'Weather', 'Notifications', 'About'],
+  win: ['General', 'Features', 'Hotkeys', 'Appearance', 'Game mode', 'Clipboard', 'AI', 'GitHub', 'Weather', 'Headphones', 'Notifications'],
+  mac: ['General', 'Features', 'Hotkeys', 'Sounds', 'Appearance', 'Game mode', 'Clipboard', 'AI', 'Agents', 'GitHub', 'Weather', 'Headphones', 'Notifications', 'About'],
 };
+// The calculator's two demo sheets.
+const SHEETS = [
+  { name: 'Trip', text: '# Weekend in Vienna\nhotel = 3 * 89 EUR\ntrain = €58\ntotal = hotel + train\ntotal in USD\n15% of total\n250 km in miles\ntoday + 30 days\n' },
+  { name: 'Kitchen', text: '# Sunday bake\noven = 180 °C\noven in °F\n2.5 lb in kg\nflour = 500 g * 1.5\nrise = 45 min * 2\nrise in hours\n(4 + 2) ^ 2 / 3\n' },
+];
+// The demo's AirPods (spec/headphones.md, Diagnostics, Demo data): the lower pod is the ring's level.
+const PODS = { name: 'AirPods Pro', left: 80, right: 70, case: 40, caseCharging: true };
 const NOTE_TEXT = 'Deploy checklist: tag, release notes, then the game bar screenshots.';
 const PS = `<span class="t-acc">PS C:\\code\\api&gt;</span> `;
 const ZSH = `<span class="t-acc">alex@MacBook-Air api %</span> `;
@@ -69,6 +81,11 @@ function caption(name: Scenario | 'idle') {
     clipboard: 'Copy any text on this page and it lands here. Click an entry to copy it again.',
     search: 'One box searches your clipboard, notifications, notes, tabs and settings.',
     share: 'Tick the files your phone may download, then Start sharing. The phone scans the code, no app needed.',
+    calc: 'Type on any line and the answer shows beside it, as you type. Click an answer to copy it. Search finds answers too.',
+    headphones: mac()
+      ? 'AirPods connect and the notch shows their battery in a ring. Open the case nearby and it lists left, right and case.'
+      : 'AirPods connect and the pill shows their battery in a ring. Turn on Show when the AirPods case opens, and opening the case lists left, right and case.',
+    battery: `Plug in or unplug a laptop and the ${pill} shows the battery for a moment. It warns at 20% and 10% too.`,
     game: mac()
       ? 'A game goes full screen and the notch steps aside: no panel, clicks pass through, the wings keep your stats. Esc quits the game.'
       : 'A game goes fullscreen and the notch shrinks to one quiet line. Esc quits the game.',
@@ -162,6 +179,7 @@ export function initDemo(root: HTMLElement) {
     unread: 0,
     toastId: 0,
     query: '',
+    calc: { sheet: 0, sheets: SHEETS.map(x => ({ ...x })), copied: -1 },
     sound: true,
     termTab: 'claude' as TermTab,
     claude: [
@@ -434,6 +452,11 @@ export function initDemo(root: HTMLElement) {
       `<button class="qn-tabbtn" data-act="tab" data-arg="${id}" title="${label}" aria-label="${label}">${svg(icon)}<i class="qn-badge" data-badge="${id}"></i></button>`).join('')}</nav>
     <div class="qn-headbtns"><button class="qn-icon" data-act="pin" title="Keep open" aria-label="Keep open">${svg('pin')}</button></div>`;
 
+  // The charging mark and the in-ear dot (spec/headphones.md, Home card, Peeks).
+  const charge = svg('bolt', 'i chg');
+  const inEar = '<i class="qn-inear" role="img" aria-label="in ear"></i>';
+  const marks = (t: string) => esc(t).replace(/⚡/g, charge);
+
   tabBody('home').innerHTML = `
     <div class="qn-grid">
       <div class="qn-card"><div class="qn-h">System</div>
@@ -482,6 +505,27 @@ export function initDemo(root: HTMLElement) {
         <button class="qn-btn wide" data-act="pick">${svg('pipette')} <span data-k="pickLabel">Pick a color</span></button>
         <div class="qn-swatches" data-swatches></div>
         <div class="qn-swatch-note" data-k="swatchNote"></div>
+      </div>
+      <div class="qn-card"><div class="qn-h">Headphones</div>
+        <div class="qn-hp">
+          <div class="qn-hp-row"><b>${svg('earbuds')}${PODS.name}</b>
+            <span>L ${PODS.left}%${inEar} · R ${PODS.right}%${inEar} · Case ${PODS.caseCharging ? charge : ''}${PODS.case}%</span></div>
+          <div class="qn-hp-row"><b>${svg('headphones')}WH-1000XM5</b><small>Not connected</small></div>
+        </div>
+      </div>
+    </div>`;
+
+  tabBody('calc').innerHTML = `
+    <div class="qn-calc">
+      <div class="qn-calc-head">
+        <div class="qn-sheets" role="tablist" aria-label="Sheets">${s.calc.sheets.map((sh, i) =>
+          `<button role="tab" data-act="calcSheet" data-arg="${i}">${esc(sh.name)}</button>`).join('')}</div>
+        <span class="sp"></span>
+        <small>Demo rates: 1 EUR = ${DEMO_RATES.USD} USD = ${DEMO_RATES.GBP} GBP</small>
+      </div>
+      <div class="qn-calc-card">
+        <textarea data-calc wrap="off" spellcheck="false" autocomplete="off" aria-label="Calculator sheet"></textarea>
+        <div class="qn-calc-res" data-calcres></div>
       </div>
     </div>`;
 
@@ -600,11 +644,22 @@ export function initDemo(root: HTMLElement) {
       <span class="seg"><b>${clock()}</b></span>`);
   }
 
+  /** The battery ring: the arc sweeps from the top, clockwise, in the success, warning or danger colour. */
+  function ring(g: Gauge) {
+    const tone = g.charging || g.level >= 20 ? 'ok' : g.level >= 10 ? 'warn' : 'danger';
+    const arc = g.level > 0 ? `<circle class="arc" cx="12" cy="12" r="10" pathLength="100" style="stroke-dashoffset:${100 - g.level}"/>` : '';
+    return `${g.charging ? charge : ''}<span class="qn-ring ${tone}" role="img" aria-label="Battery ${g.level}%${g.charging ? ', charging' : ''}">` +
+      `<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="10"/>${arc}</svg><b>${g.level}</b></span>`;
+  }
+
   function renderPeek() {
     const p = s.peek;
     if (!p) return;
-    if (mac()) wings(peekEl, `${svg(p.icon, `i ${p.tone}`)}<b class="${p.tone}">${esc(p.lead ?? '')}</b>`, `<b>${esc(p.text)}</b>`);
-    else put(peekEl, `${svg(p.icon, `i ${p.tone}`)}<b>${esc(p.lead ? `${p.lead}: ${p.text}` : p.text)}</b>`);
+    const trailing = p.gauge ? ring(p.gauge) : `<b>${marks(p.text)}</b>`;
+    if (mac()) wings(peekEl, `${svg(p.icon, `i ${p.tone}`)}<b class="${p.tone}">${esc(p.lead ?? '')}</b>`, trailing);
+    // Windows joins leading and trailing on one line. A ring takes the trailing place, with no separator.
+    else if (p.gauge) put(peekEl, `${svg(p.icon, `i ${p.tone}`)}<b>${esc(p.lead ?? '')}</b>${trailing}`);
+    else put(peekEl, `${svg(p.icon, `i ${p.tone}`)}<b>${p.lead ? `${esc(p.lead)}${p.sep ?? ': '}${marks(p.text)}` : marks(p.text)}</b>`);
   }
 
   // The glance strip and toasts are Windows only: the Mac shows notifications as a peek in the wings.
@@ -757,16 +812,63 @@ export function initDemo(root: HTMLElement) {
       ${s.notes.map(n => `<div class="qn-row">${noteHtml(n)}</div>`).join('') || `<p class="qn-empty-line">${svg('bell', 'i')} You are all caught up.</p>`}`;
   }
 
+  // The calculator: the sheet is a plain textarea, its answers a column beside it, one row per line.
+  const calcIn = q<HTMLTextAreaElement>('[data-calc]');
+  const calcRes = q('[data-calcres]');
+  calcIn.value = s.calc.sheets[s.calc.sheet].text;
+  function renderCalc() {
+    root.querySelectorAll<HTMLElement>('[data-act="calcSheet"]').forEach(b => {
+      const on = Number(b.dataset.arg) === s.calc.sheet;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    const { answers } = calcSheet(calcIn.value);
+    // Redrawing replaces the buttons: keep the keyboard on the answer it was on.
+    const focused = calcRes.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.arg : undefined;
+    put(calcRes, answers.map((a, i) => a === null ? '<i></i>'
+      : `<div><button class="qn-calc-ans${s.calc.copied === i ? ' copied' : ''}" data-act="calcCopy" data-arg="${i}" title="Copy ${esc(a)}">${s.calc.copied === i ? svg('check') : ''}${esc(a)}</button></div>`).join(''));
+    if (focused !== undefined && !calcRes.contains(document.activeElement)) calcRes.querySelector<HTMLElement>(`[data-arg="${focused}"]`)?.focus({ preventScroll: true });
+    calcRes.scrollTop = calcIn.scrollTop;
+  }
+  function calcInput() {
+    s.calc.sheets[s.calc.sheet].text = calcIn.value;
+    s.calc.copied = -1;
+    renderCalc();
+  }
+  function setSheet(i: number) {
+    s.calc.sheet = i;
+    s.calc.copied = -1;
+    calcIn.value = s.calc.sheets[i].text;
+    calcIn.scrollTop = 0;
+    renderCalc();
+  }
+  let calcCopiedTimer = 0;
+  function copyAnswer(answer: string, line = -1) {
+    copyText(answer);
+    addClip(answer);
+    flashCaption(`Copied ${answer}. It is in the demo clipboard now.`);
+    if (line < 0) return;
+    s.calc.copied = line;
+    renderCalc();
+    clearTimeout(calcCopiedTimer);
+    calcCopiedTimer = window.setTimeout(() => { s.calc.copied = -1; renderCalc(); }, 1400);
+  }
+  calcIn.addEventListener('input', () => { run++; calcInput(); });
+  calcIn.addEventListener('scroll', () => { calcRes.scrollTop = calcIn.scrollTop; });
+
   let hits: (() => void)[] = [];
   function renderResults() {
     const box = q('[data-results]');
     const query = s.query.trim().toLowerCase();
     hits = [];
     if (!query) {
-      box.innerHTML = `<p class="qn-empty-line">Try “deploy”, “github” or “game”.</p>`;
+      box.innerHTML = `<p class="qn-empty-line">Try “deploy”, “github” or “250 km in miles”.</p>`;
       return;
     }
+    // A calculation gets its answer, with the open sheet's variables.
+    const answer = calcLine(s.query, Object.assign(Object.create(null), calcSheet(s.calc.sheets[s.calc.sheet].text).vars));
     const groups: [string, IconName, { title: string; run: () => void }[]][] = [
+      ['Calculator', 'calc', answer ? [{ title: `${s.query.trim()} = ${answer}`, run: () => copyAnswer(answer) }] : []],
       ['Clipboard', 'copy', s.clips.filter(c => c.text.toLowerCase().includes(query)).map(c => ({ title: c.text, run: () => { selectTab('clipboard'); copyClip(c.id); } }))],
       ['File tray', 'folder', s.tray.filter(f => f.name.toLowerCase().includes(query)).map(f => ({ title: f.name, run: () => selectTab('files') }))],
       ['Note', 'note', [NOTE_TEXT].filter(t => t.toLowerCase().includes(query)).map(t => ({ title: t, run: () => { copyText(t); addClip(t); flashCaption('Note copied.'); } }))],
@@ -857,6 +959,7 @@ export function initDemo(root: HTMLElement) {
     s.tab = tab;
     if (tab === 'notifications') s.unread = 0;
     if (tab === 'agents') renderAgents();
+    if (tab === 'calc') renderCalc();
     if (tab === 'clipboard') renderClipboard();
     if (tab === 'files') renderFiles();
     if (tab === 'notifications') renderNotes();
@@ -884,6 +987,8 @@ export function initDemo(root: HTMLElement) {
   /** ms 0 keeps it up: a Mac notification waiting for an answer stays until answered. */
   function peek(p: Peek, ms = 4000) {
     if (s.mode === 'game' || !s.running) return;
+    // A new ring sweeps in again, even with the same level as last time.
+    if (p.gauge && !s.peek?.gauge) delete peekEl.dataset.html;
     s.peek = p;
     render();
     clearTimeout(peekTimer);
@@ -1118,6 +1223,46 @@ export function initDemo(root: HTMLElement) {
 
     if (name === 'open') { open('home'); return; }
     if (name === 'clipboard') { open('clipboard'); return; }
+    if (name === 'calc') {
+      open('calc', 'keys');
+      // On a phone the keyboard would cover the demo, so only a pointer gets the caret.
+      if (!touch) { calcIn.focus({ preventScroll: true }); calcIn.setSelectionRange(calcIn.value.length, calcIn.value.length); }
+      // Type one more line into the trip sheet, so the answer shows up while it's typed.
+      const line = 'per person: total / 4';
+      if (s.calc.sheet !== 0 || calcIn.value.includes(line)) return;
+      const base = calcIn.value.replace(/\n*$/, '\n');
+      for (let i = 1; i <= line.length; i++) {
+        await sleep(i === 1 ? 500 : 45);
+        if (!alive() || s.tab !== 'calc' || s.mode !== 'open') return;
+        calcIn.value = base + line.slice(0, i);
+        if (!touch) calcIn.setSelectionRange(calcIn.value.length, calcIn.value.length);
+        calcIn.scrollTop = calcIn.scrollHeight;
+        calcInput();
+      }
+      return;
+    }
+    if (name === 'headphones') {
+      close();
+      await sleep(300);
+      if (!alive()) return;
+      // Connected: the name, then a ring with the lower pod's level.
+      peek({ icon: 'earbuds', lead: PODS.name, text: '', tone: 'plain', tab: 'home', gauge: { level: Math.min(PODS.left, PODS.right) } }, 4000);
+      await sleep(2600);
+      // The case opens while that peek shows: it becomes the case-open peek, for 6 seconds.
+      if (!alive() || s.mode !== 'collapsed') return;
+      peek({ icon: 'earbuds', lead: PODS.name, text: `L ${PODS.left}% · R ${PODS.right}% · Case ${PODS.caseCharging ? '⚡' : ''}${PODS.case}%`, sep: ' · ', tone: 'accent', tab: 'home' }, 6000);
+      return;
+    }
+    if (name === 'battery') {
+      close();
+      await sleep(300);
+      if (!alive()) return;
+      peek({ icon: 'batteryCharging', lead: 'Charging', text: '80%', sep: ' · ', tone: 'ok' }, 3000);
+      await sleep(3600);
+      if (!alive() || s.mode !== 'collapsed') return;
+      peek({ icon: 'battery', lead: 'On battery', text: '80%', sep: ' · ', tone: 'plain' }, 3000);
+      return;
+    }
     if (name === 'share') {
       if (!s.tray.length) s.tray.unshift(...FILES.slice(0, 2).map(f => ({ ...f, id: fileId++, at: Date.now() })));
       open('files');
@@ -1230,6 +1375,14 @@ export function initDemo(root: HTMLElement) {
       case 'dismissNote': s.notes = s.notes.filter(n => n.id !== num); unpeek(num); renderNotes(); render(); return;
       case 'openNotes': s.toastId = 0; open('notifications', 'scenario'); return;
       case 'hit': hits[num]?.(); return;
+      case 'calcSheet': run++; setSheet(num); return;
+      case 'calcCopy': {
+        const a = calcSheet(calcIn.value).answers[num];
+        if (a) copyAnswer(a, num);
+        // A mouse copy goes back to the sheet, as in the app. The keyboard stays on the answer.
+        if (e.detail && !touch) calcIn.focus({ preventScroll: true });
+        return;
+      }
       case 'goterm': {
         const a = s.agents.find(x => x.id === arg);
         if (a?.codex) { flashCaption('In QNotch this opens the thread in the Codex app.'); return; }
@@ -1384,7 +1537,11 @@ export function initDemo(root: HTMLElement) {
 
   // Text copied anywhere on the page lands in the demo clipboard.
   document.addEventListener('copy', () => {
-    const t = document.getSelection()?.toString() ?? '';
+    // A selection inside a text field isn't the page's selection.
+    const el = document.activeElement;
+    const t = el instanceof HTMLTextAreaElement && root.contains(el)
+      ? el.value.slice(el.selectionStart, el.selectionEnd)
+      : document.getSelection()?.toString() ?? '';
     if (t.trim()) { addClip(t); flashCaption('Copied. It is in the demo clipboard now.'); }
   });
 

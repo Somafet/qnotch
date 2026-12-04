@@ -294,3 +294,7 @@
   font-size: 11.5px;
   color: var(--t2);
 }
+
+/* The ring fits the 30 px wings. */
+.wing .qn-ring { width: 21px; height: 21px; }
+.wing .qn-ring b { font-size: 8.5px; }

@@ -1,6 +1,6 @@
 # QNotch
 
-**A free, open source Dynamic Island-style notch for Windows and Mac.** Your music, system stats, clipboard, files, and coding agents, one hover away.
+**A free, open source Dynamic Island-style notch for Windows and Mac.** Your music, system stats, clipboard, files, calculator, headphones, and coding agents, one hover away.
 
 **[Download for Windows](https://github.com/Somafet/qnotch/releases/latest/download/QNotch-self-contained.zip)** · **[Download for Mac](https://qnot.ch/mac/)** · [Try the live demo](https://qnot.ch)
 
@@ -38,13 +38,32 @@ Clipboard history keeps text, code, links, and images, with pins for what matter
 
 ## Drop files on the notch
 
-Drag files onto the notch and choose where they go: the tray, or another device with Taildrop. On Windows, connect your phone to the same Wi-Fi and scan a QR code to move files in its browser, with no app.
+Drag files onto the notch, or paste files you copied, and choose where they go: the tray, or one of your devices with Taildrop if you use Tailscale. On Windows, connect your phone to the same Wi-Fi and scan a QR code to move files in its browser, with no app. On the Mac, share from the tray over AirDrop.
 
 ![Dragged files open a drop screen, then the Files tab shows a phone transfer with a QR code](docs/images/features/files.gif)
 
+## Do the math in a notepad
+
+The Calculator tab answers each line as you type: name values and reuse them, convert units and currencies, count days between dates, and keep separate sheets. Click an answer to copy it.
+
+```
+rent = 1450 EUR              1,450 EUR
+rent / 3                     483.33 EUR
+250 km in miles              155.34 mi
+15 min * 5 * 3 in hours      3.75 h
+```
+
+![The Calculator tab opens on a trip budget sheet, with the answer beside each line](docs/images/features/calculator.gif)
+
+## Check your headphones
+
+See when Bluetooth headphones connect and how much battery they have left, with a warning at 20% and 10%. AirPods add left, right, and case levels, and a peek when you open the case near your computer. On the Mac it's off until you turn it on, because it asks for Bluetooth access.
+
+![The pill shows AirPods Pro with a battery ring at 70, then the left, right and case levels](docs/images/features/headphones.gif)
+
 ## Find anything
 
-One search box covers clipboard history, files, notes, notifications, tasks, tabs, and settings.
+One search box covers clipboard history, files, notes, notifications, tasks, tabs, and settings. Type a calculation like `250 km in miles` and the answer shows there too.
 
 ![Typing "build" in Search narrows the results to a clipboard entry and a notification](docs/images/features/search.gif)
 
@@ -58,6 +77,8 @@ See the track and control playback without switching apps. Works with any app th
 
 Drag cards and tabs into your order, and turn off what you don't use. A disabled feature is never loaded. Cards include system stats, weather, notes, volume, a timer, a color picker, GitHub contributions, and scheduled tasks.
 
+Show the notch on every display, with one panel that opens where you are. Give any tab its own shortcut, open the panel on hover or on click, and hide the notch from screen sharing and recordings. Plugging in, unplugging, and a low battery show a short peek. The interface is in English and Italian.
+
 ![Edit mode on the Home panel, with numbered cards ready to rearrange and resize](docs/images/features/layout.gif)
 
 ## Stay out of the way in games
@@ -66,7 +87,7 @@ When a game is in front, the notch steps aside and keeps only a slim status disp
 
 ![The pill shrinks to a one-line game bar, then returns](docs/images/features/gamemode.gif)
 
-Press Ctrl+Alt+N to toggle the panel and Ctrl+Alt+F to search. On a Mac, that's Control+Option+N and Control+Option+F. Features differ by platform: see the [Windows guide](docs/windows/README.md) and the [Mac parity table](docs/macos/parity.md).
+Press Ctrl+Alt+N to toggle the panel and Ctrl+Alt+F to search. On a Mac, that's Control+Option+N and Control+Option+F. Any tab can have a shortcut of its own in Settings, Hotkeys. Features differ by platform: see the [Windows guide](docs/windows/README.md) and the [Mac parity table](docs/macos/parity.md).
 
 **[Download for Windows](https://github.com/Somafet/qnotch/releases/latest/download/QNotch-self-contained.zip)** · **[Download for Mac](https://qnot.ch/mac/)**
 

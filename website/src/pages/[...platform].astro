@@ -55,6 +55,7 @@ const keys = {
     { k: ['Ctrl', 'Alt', 'F'], l: 'Search' },
     { k: ['Ctrl', 'Alt', 'G'], l: 'Game mode: Auto, On, Off' },
     { k: ['Alt', '1-6'], l: 'Launch the AI app in that slot' },
+    { k: ['Your pick'], l: 'Open a tab: give any tab its own shortcut' },
     { k: ['Esc'], l: 'Close the panel' },
   ],
   mac: [
@@ -62,6 +63,7 @@ const keys = {
     { k: ['⌃', '⌥', 'F'], l: 'Search' },
     { k: ['⌃', '⌥', 'G'], l: 'Game mode: Automatic, On, Off' },
     { k: ['⌃', '⌥', '1-6'], l: 'Launch the AI app in that slot' },
+    { k: ['Your pick'], l: 'Open a tab: give any tab its own shortcut' },
     { k: ['Esc'], l: 'Close the panel' },
   ],
 };
@@ -101,8 +103,11 @@ const faq: { q: string; a: string; os?: OS }[] = [
   { q: 'How does the Agents tab know what Claude Code and Codex are doing?', a: "One click in Settings, Agents adds a hook to Claude Code's settings.json or Codex's hooks.json, with a backup. Codex then asks you to trust it once. The hook talks to QNotch over a local pipe on Windows or a Unix socket on the Mac. Token counts come from the transcripts Claude Code already keeps on your computer." },
   { q: 'Where does the button on an agent take me?', a: 'It opens that session or thread in the Claude or Codex app. For a terminal session, it brings the terminal to the front.' },
   { q: 'Is the cost what I am billed?', a: "No. It's what those tokens would cost at API list prices. Pro and Max plans don't bill per token, so think of it as a 'look how much I'm getting out of my plan' number, not your bill." },
-  { q: 'Can I put it on my other monitor?', os: 'win', a: 'Yes. Drag the pill onto it, or pick the monitor in Settings, General. It follows DPI changes without a restart.' },
-  { q: 'Can I use it on an external display?', os: 'mac', a: 'Yes. Pick the main display or a specific one in Settings, General. If that display disconnects, QNotch moves to the main display and comes back when you reconnect it.' },
+  { q: 'Can I put it on my other monitor?', os: 'win', a: 'Yes. Drag the pill onto it, or pick the monitor in Settings, General. Choose All displays there and every monitor shows the pill, with one panel that opens on the monitor where you use it. It follows DPI changes without a restart.' },
+  { q: 'Can I use it on an external display?', os: 'mac', a: 'Yes. Pick the main display or a specific one in Settings, General, or All displays to show the notch on every display, with one panel that opens where you use it. If the display you picked disconnects, QNotch moves to the main display and comes back when you reconnect it.' },
+  { q: 'Will it show up when I share my screen?', a: 'Not if you turn on Hide from screen sharing in Settings, General. QNotch then leaves the notch and its panel out of screen sharing, recordings and screenshots.' },
+  { q: 'Does it show my headphones battery?', a: 'Yes, for any Bluetooth headset that reports its battery to the system. AirPods add left, right and case, read from the signal they send nearby. On the Mac, Headphones is off until you turn it on, because it asks for Bluetooth access.' },
+  { q: 'Is QNotch available in other languages?', a: 'English and Italian. Pick one in Settings, General, Language, or leave it on System default.' },
   { q: 'Can I move my settings between Windows and Mac?', a: 'Yes. Settings, General, Share your setup copies a code with your layout, features and preferences. Paste it into QNotch on the other computer, on either platform. Accounts, tokens and history never leave.' },
   { q: 'How do I add a feature of my own?', a: 'Open an issue with a sentence on what it does and where it shows, then build it in its own folder: src/QNotch/Modules on Windows, src/QNotch.Mac/Sources/QNotchMac/Modules on the Mac. The contributing guide walks through it.' },
 ];
@@ -116,7 +121,7 @@ const about: Record<OS, { eyebrow: string; h: string; p: string[]; facts: Fact[]
     eyebrow: 'QNotch for Windows',
     h: 'A Dynamic Island-style notch for Windows 11 and 10.',
     p: [
-      "Windows doesn't have a notch, so QNotch adds one: a small pill at the top center of your screen, like the notch apps on a MacBook or the Dynamic Island on an iPhone. It shows what's playing, your system stats, the weather and your Claude Code and Codex sessions. Hover over it and a panel opens with clipboard history, a file tray, notes, search and more.",
+      "Windows doesn't have a notch, so QNotch adds one: a small pill at the top center of your screen, like the notch apps on a MacBook or the Dynamic Island on an iPhone. It shows what's playing, your system stats, the weather and your Claude Code and Codex sessions. Hover over it and a panel opens with clipboard history, a file tray, a notepad calculator, notes, search and more.",
       "It's a native WPF app in a single exe, not a web view, and uses about 42 MB of memory and 0.08% of one core while idle. When a game or fullscreen video is in front, Game mode shrinks it to one line of status and lets clicks pass straight through.",
     ],
     facts: [
@@ -134,7 +139,7 @@ const about: Record<OS, { eyebrow: string; h: string; p: string[]; facts: Fact[]
     eyebrow: 'QNotch for Mac',
     h: 'A free, open source notch app for your MacBook.',
     p: [
-      "QNotch puts the space around your MacBook's notch to work. The wings beside the camera show what's playing, your system stats, the weather and your Claude Code and Codex sessions. Hover over the notch and a panel opens with clipboard history, a file tray, notes, search and more.",
+      "QNotch puts the space around your MacBook's notch to work. The wings beside the camera show what's playing, your system stats, the weather and your Claude Code and Codex sessions. Hover over the notch and a panel opens with clipboard history, a file tray, a notepad calculator, notes, search and more.",
       "It's native Swift and AppKit, signed and notarized by Apple, and uses about 20 MB of memory while idle. No notch? On other Macs and on external displays it floats as a pill under the menu bar.",
     ],
     facts: [

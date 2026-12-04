@@ -1,6 +1,6 @@
 # All displays
 
-Status: Windows implements step 1 of [Delivery](#delivery); the Mac half is a paired PR, `mac/all-displays-feature`. Game mode per display (step 2) is not built yet on either. Requested in [#161](https://github.com/Somafet/QNotch/issues/161).
+Status: Windows and macOS implement step 1 of [Delivery](#delivery). Game mode per display (step 2) is not built yet on either. Requested in [#161](https://github.com/Somafet/QNotch/issues/161).
 
 With All displays on, every connected display shows the collapsed `{surface}` with its status. There is still one panel. It opens on the display the user is using. Platform terms (`{surface}`, `{escape}`) are in [UI conventions](ui-conventions.md#platform-terms).
 

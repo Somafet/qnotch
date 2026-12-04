@@ -14,7 +14,8 @@ A notch for Windows 11. A slim pill at the top of your screen shows what is play
 - **Weather:** the [yr.no](https://www.yr.no/en) forecast for a place you pick: now and the next days on a Home card, and the temperature in the pill and the game bar.
 - **Mic and camera:** a glyph in the pill and the game bar while an app uses your microphone or camera.
 - **Notifications:** any app or script can post one, with buttons. See [docs/notifications.md](../notifications.md).
-- **Search** across clipboard, files, notes, notifications and settings.
+- **Search** across clipboard, files, notes, notifications and settings. Type a calculation such as `250 km in miles` and the Calculator answers there too.
+- **Calculator:** a notepad calculator tab with the answer beside each line: variables, units, dates and currencies (exchange rates from the European Central Bank), in sheets you can switch between. Click an answer to copy it. It loads on first use.
 - **Agents:** every Claude Code and Codex session in the pill and the Agents tab (by the title Claude Code, the Codex app or T3 Code gives it): working, needs you or done, with the tokens each Claude Code session used today and what that would cost at API list prices, plus the dev servers and test runners it started (memory, CPU, ports) and any it left running after its session ended, each with a Stop button. Its Show button brings up the terminal or app it runs in, and in the Claude app or the Codex app opens that session. When one needs you or finishes, the pill widens for a moment with its name and plays a soft sound (never in Game mode or during a call). One click in Settings, Agents (or the welcome tour) connects Claude Code or Codex. Claude Code's hooks start `QNotch.exe` directly (its exec form, so Git Bash is not needed; a connection made by an older build is rewritten the next time QNotch starts). Adding the hooks is not enough: each row stays orange ("Hooks added") until the first event of that agent arrives, then says "Connected. Receiving events." Claude Code needs a new session, and Codex runs the hooks only once you trust them (`/hooks` in the CLI, or Settings, Hooks in the Codex app). Until then the Agents tab says "Waiting for the first event". That is saved per agent in `agents.json` and is not part of a setup code.
 - **AI apps:** launch them with Alt+1 to Alt+6 and see your Claude Code and Codex usage limits.
 - **Note, GitHub contribution graph, file tray, volume, headphones battery, timer, color picker** and your **scheduled tasks**.
@@ -24,6 +25,7 @@ A notch for Windows 11. A slim pill at the top of your screen shows what is play
 - **Move it aside:** drag the pill (or the open panel's header) sideways and fling it out of the way of your tabs, or carry it onto another display. It springs into place, snaps to the center or an edge, and remembers the spot for each app. Double-click it to center it again.
 - **Every display:** pick All displays in Settings, General, Monitor to show the pill on each of them. The panel opens on the display where you use it.
 - **Game mode:** when a game or fullscreen video is running, the notch shrinks to a one-line status bar.
+- **Language:** English or Italian, in Settings, General, Language ([Interface language](../../spec/localization.md)).
 
 Turn off anything you don't use in Settings, Features. A feature that is off is never loaded and costs nothing.
 
@@ -77,7 +79,7 @@ The [Microsoft Store](https://apps.microsoft.com/detail/9MTFK5R4799F) sells the 
 | Alt+1 to Alt+6 | Launch the AI app in that slot |
 | Esc | Close the panel |
 
-Change them in Settings, Hotkeys.
+Change them in Settings, Hotkeys. Each tab can also get a shortcut of its own there, off until you set one: it opens the panel on that tab, or closes it when that tab is already showing.
 
 ## Sounds
 
