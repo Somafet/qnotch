@@ -518,8 +518,8 @@ export function initDemo(root: HTMLElement) {
   tabBody('calc').innerHTML = `
     <div class="qn-calc">
       <div class="qn-calc-head">
-        <div class="qn-sheets" role="tablist" aria-label="Sheets">${s.calc.sheets.map((sh, i) =>
-          `<button role="tab" data-act="calcSheet" data-arg="${i}">${esc(sh.name)}</button>`).join('')}</div>
+        <div class="qn-sheets" role="group" aria-label="Sheets">${s.calc.sheets.map((sh, i) =>
+          `<button type="button" data-act="calcSheet" data-arg="${i}">${esc(sh.name)}</button>`).join('')}</div>
         <span class="sp"></span>
         <small>Demo rates: 1 EUR = ${DEMO_RATES.USD} USD = ${DEMO_RATES.GBP} GBP</small>
       </div>
@@ -820,7 +820,7 @@ export function initDemo(root: HTMLElement) {
     root.querySelectorAll<HTMLElement>('[data-act="calcSheet"]').forEach(b => {
       const on = Number(b.dataset.arg) === s.calc.sheet;
       b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', String(on));
+      b.setAttribute('aria-pressed', String(on));
     });
     const { answers } = calcSheet(calcIn.value);
     // Redrawing replaces the buttons: keep the keyboard on the answer it was on.

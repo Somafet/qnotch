@@ -4,7 +4,7 @@
 
 type Dim = 'len' | 'mass' | 'temp' | 'cur' | 'time';
 /** A value in this unit is `n * f + o` in the dimension's base unit (m, kg, °C, EUR, days). */
-interface Unit { dim: Dim; f: number; o?: number; sym: string; plural?: string }
+interface Unit { dim: Dim; f: number; o?: number; sym: string }
 /** A number, maybe with a unit; or a percentage; or a date (local midnight, in ms). */
 interface Val { n: number; u?: Unit; pct?: boolean; date?: number }
 type Tok = { t: 'num'; v: number } | { t: 'id'; v: string } | { t: 'op'; v: string };
@@ -29,8 +29,8 @@ def(['usd', '$', 'dollar', 'dollars'], { dim: 'cur', f: 1 / DEMO_RATES.USD, sym:
 def(['gbp', '£'], { dim: 'cur', f: 1 / DEMO_RATES.GBP, sym: 'GBP' });
 def(['min', 'mins', 'minute', 'minutes'], { dim: 'time', f: 1 / 1440, sym: 'min' });
 def(['h', 'hr', 'hrs', 'hour', 'hours'], { dim: 'time', f: 1 / 24, sym: 'h' });
-def(['d', 'day', 'days'], { dim: 'time', f: 1, sym: 'day', plural: 'days' });
-def(['wk', 'week', 'weeks'], { dim: 'time', f: 7, sym: 'week', plural: 'weeks' });
+def(['d', 'day', 'days'], { dim: 'time', f: 1, sym: 'day' });
+def(['wk', 'week', 'weeks'], { dim: 'time', f: 7, sym: 'week' });
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const month = (id: string) => (id.length >= 3 ? MONTHS.findIndex(m => m.startsWith(id)) : -1);
@@ -112,8 +112,8 @@ function parse(toks: Tok[], vars: Record<string, Val>): Val {
       const m = peek()?.t === 'id' ? month(peek().v.toLowerCase()) : -1;
       if (m >= 0) {
         p++;
-        const y = peek()?.t === 'num' ? (toks[p++] as { v: number }).v : new Date().getFullYear();
-        const d = new Date(y, m, t.v);
+        const yy = peek()?.t === 'num' ? (toks[p++] as { v: number }).v : new Date().getFullYear();
+        const d = new Date(yy < 100 ? 2000 + yy : yy, m, t.v);
         if (d.getMonth() !== m) fail();
         return { n: 0, date: midnight(d) };
       }
@@ -144,26 +144,27 @@ function parse(toks: Tok[], vars: Record<string, Val>): Val {
       return v;
     }
   }
+  // -2^2 is -(2^2), as in the apps: the minus binds looser than ^, and an exponent may carry its own sign.
   function unary(): Val {
     if (isOp('-')) { p++; const v = unary(); return v.date !== undefined ? fail() : { ...v, n: -v.n }; }
     if (isOp('+')) { p++; return unary(); }
-    return postfix();
+    return power();
   }
   function power(): Val {
-    const a = unary();
+    const a = postfix();
     if (!isOp('^')) return a;
     p++;
-    const b = power();
+    const b = unary();
     if (!plain(a) || !plain(b)) fail();
     return { n: a.n ** b.n };
   }
   function term(): Val {
-    let a = power();
+    let a = unary();
     for (;;) {
-      if (isOp('*')) { p++; a = mul(a, power()); }
-      else if (isOp('/')) { p++; a = div(a, power()); }
+      if (isOp('*')) { p++; a = mul(a, unary()); }
+      else if (isOp('/')) { p++; a = div(a, unary()); }
       // 15% of 2400
-      else if (isId('of')) { if (!a.pct) fail(); p++; const b = power(); a = { ...b, n: a.n * b.n }; }
+      else if (isId('of')) { if (!a.pct) fail(); p++; const b = unary(); a = { ...b, n: a.n * b.n }; }
       else return a;
     }
   }
@@ -188,9 +189,16 @@ function parse(toks: Tok[], vars: Record<string, Val>): Val {
   return v;
 }
 
-const num = (n: number, digits: number) => (Math.abs(n) < 1e-9 ? 0 : n).toLocaleString('en-US', { maximumFractionDigits: digits });
+// Like the apps on automatic decimals: an answer that doesn't end shows 4 decimals after "≈" (250 km in miles ≈ 155.3428 mi).
+const num = (n: number, digits: number) => {
+  const x = Math.abs(n) < 1e-9 ? 0 : n;
+  const text = x.toLocaleString('en-US', { maximumFractionDigits: digits });
+  return Math.abs(x - Math.round(x * 10 ** digits) / 10 ** digits) > 1e-9 * Math.max(1, Math.abs(x)) ? `≈ ${text}` : text;
+};
+const pad = (n: number) => String(n).padStart(2, '0');
 function show(v: Val) {
-  if (v.date !== undefined) return new Date(v.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  // Dates read as ISO, as in the apps: 2027-01-03.
+  if (v.date !== undefined) { const d = new Date(v.date); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
   if (!Number.isFinite(v.n) || Math.abs(v.n) >= 1e15) return fail();
   if (v.pct) return `${num(v.n * 100, 2)}%`;
   if (!v.u) return num(v.n, 4);
@@ -198,8 +206,7 @@ function show(v: Val) {
     const whole = Math.abs(v.n - Math.round(v.n)) < 0.005;
     return `${(Math.abs(v.n) < 0.005 ? 0 : v.n).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })} ${v.u.sym}`;
   }
-  const n = num(v.n, 2);
-  return `${n} ${v.u.plural && n !== '1' ? v.u.plural : v.u.sym}`;
+  return `${num(v.n, 4)} ${v.u.sym}`;
 }
 
 /** One line's answer, or null. `vars` gains the line's variable. A line that is only a number has nothing to answer. */
@@ -216,9 +223,9 @@ export function calcLine(raw: string, vars: Record<string, Val>): string | null 
       const answer = show(v);
       if (assign) vars[assign[1]] = v;
       return answer;
-    } catch (e) {
-      if (e instanceof NoAnswer) return null;
-      throw e;
+    } catch {
+      // Not a calculation, or one too deep to evaluate (thousands of nested brackets): no answer either way.
+      return null;
     }
   };
   // "Per person: total / 4" reads the part after the label.

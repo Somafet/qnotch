@@ -79,7 +79,7 @@ The [Microsoft Store](https://apps.microsoft.com/detail/9MTFK5R4799F) sells the 
 | Alt+1 to Alt+6 | Launch the AI app in that slot |
 | Esc | Close the panel |
 
-Change them in Settings, Hotkeys. Each tab can also get a shortcut of its own there, off until you set one: it opens the panel on that tab, or closes it when that tab is already showing.
+Change them in Settings, Hotkeys. Each tab can also get a shortcut of its own there, off until you set one (Search starts with Ctrl+Alt+F): it opens the panel on that tab, or closes it when that tab is already showing.
 
 ## Sounds
 

@@ -15,18 +15,17 @@ const extras = [
   { icon: 'calendar', label: 'Launch agents', os: 'mac' },
   { icon: 'tabs', label: 'Every display' },
   { icon: 'shield', label: 'Hide from screen sharing' },
-  { icon: 'globe', label: 'English and Italiano' },
+  { icon: 'globe', label: 'English and Italian' },
 ] as const;
 
 // The calculator card's sheet: each line and the answer the app shows beside it.
 const sheet = [
   { l: '<span class="c-v">rent</span> = 1450 EUR', a: '1,450 EUR' },
   { l: '<span class="c-v">rent</span> / 3', a: '483.33 EUR' },
-  { l: '250 km <span class="c-k">in</span> miles', a: '155.34 mi' },
+  { l: '250 km <span class="c-k">in</span> miles', a: '≈ 155.3428 mi' },
   { l: '15% <span class="c-k">of</span> 2400', a: '360' },
   { l: '<span class="c-c"># 3 weeks of standups</span>', a: '' },
   { l: '15 min * 5 * 3 <span class="c-k">in</span> hours', a: '3.75 h' },
-  { l: '1 Mar 2027 - 4 Dec 2026', a: '87 days' },
 ];
 ---
 <section id="features">
@@ -222,6 +221,7 @@ const sheet = [
         <div class="txt">
           <h3>Check your headphones' battery.</h3>
           <p>See when Bluetooth headphones connect and how much charge they have left, with a warning at 20% and 10%. AirPods add left, right and case, and a peek when you open the case near your computer.</p>
+          <p class="os-win">The case peek is off until you turn on Show when the AirPods case opens, because watching for it costs some CPU.</p>
           <p class="os-mac">It's off until you turn it on, because it needs Bluetooth access.</p>
           <button class="try" data-try="headphones">Try it <Icon name="arrow" /></button>
         </div>
@@ -235,9 +235,11 @@ const sheet = [
           </ul>
           <p class="os-win">Drag the pill sideways or onto another display, or show it on every display with one panel that opens where you are. QNotch remembers its position for each app. In Edit mode, drag Home cards and tabs to reorder them.</p>
           <p class="os-win">Give any tab its own shortcut, open the panel on hover or on click, and keep the pill out of screen shares and recordings. Plugging in, unplugging and a low battery show a short peek.</p>
+          <button class="try os-win" data-try="battery">See a battery peek <Icon name="arrow" /></button>
           <p class="os-win">Choose an audio file for each alert, and English or Italian for the interface. Copy your appearance, layout and shortcut settings as a setup code to use on another PC, Windows or Mac.</p>
           <p class="os-mac">Pause, resume or delete your own launch agents from the Scheduled tab. In Edit mode, drag Home cards and tabs to reorder them. Show the notch on every display, with one panel that opens where you are. No notch? Drag the floating pill sideways and it remembers the spot for each display.</p>
           <p class="os-mac">Give any tab its own shortcut, open the panel on hover or on click, and keep the notch out of screen shares and recordings. Plugging in, unplugging and a low battery show a short peek in the wings.</p>
+          <button class="try os-mac" data-try="battery">See a battery peek <Icon name="arrow" /></button>
           <p class="os-mac">Pick a system sound or an audio file for each alert, and English or Italian for the interface. Copy your layout and settings as a setup code to use on another Mac, or on Windows.</p>
         </div>
       </article>

@@ -49,7 +49,7 @@ The Calculator tab answers each line as you type: name values and reuse them, co
 ```
 rent = 1450 EUR              1,450 EUR
 rent / 3                     483.33 EUR
-250 km in miles              155.34 mi
+250 km in miles              ≈ 155.3428 mi
 15 min * 5 * 3 in hours      3.75 h
 ```
 
@@ -57,7 +57,7 @@ rent / 3                     483.33 EUR
 
 ## Check your headphones
 
-See when Bluetooth headphones connect and how much battery they have left, with a warning at 20% and 10%. AirPods add left, right, and case levels, and a peek when you open the case near your computer. On the Mac it's off until you turn it on, because it asks for Bluetooth access.
+See when Bluetooth headphones connect and how much battery they have left, with a warning at 20% and 10%. AirPods add left, right, and case levels, and a peek when you open the case near your computer (on Windows, turn on Show when the AirPods case opens). On the Mac the feature is off until you turn it on, because it asks for Bluetooth access.
 
 ![The pill shows AirPods Pro with a battery ring at 70, then the left, right and case levels](docs/images/features/headphones.gif)
 
