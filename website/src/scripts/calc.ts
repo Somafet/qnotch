@@ -189,24 +189,31 @@ function parse(toks: Tok[], vars: Record<string, Val>): Val {
   return v;
 }
 
-// Like the apps on automatic decimals: an answer that doesn't end shows 4 decimals after "≈" (250 km in miles ≈ 155.3428 mi).
-const num = (n: number, digits: number) => {
-  const x = Math.abs(n) < 1e-9 ? 0 : n;
-  const text = x.toLocaleString('en-US', { maximumFractionDigits: digits });
-  return Math.abs(x - Math.round(x * 10 ** digits) / 10 ** digits) > 1e-9 * Math.max(1, Math.abs(x)) ? `≈ ${text}` : text;
+// Like the apps on automatic decimals: an answer that ends shows in full (up to 10 decimals); one that doesn't shows
+// "≈" and 4 decimals, or 10 when 4 would all be zeros (250 km in miles ≈ 155.3428 mi, 1/30000 ≈ 0.0000333333).
+const fmt = (x: number, digits: number) => {
+  const r = Math.round(x * 10 ** digits) / 10 ** digits;
+  return (r === 0 ? 0 : r).toLocaleString('en-US', { maximumFractionDigits: digits });
+};
+const num = (n: number) => {
+  const x = Math.abs(n) < 1e-12 ? 0 : n;
+  const ends = Math.abs(x - Math.round(x * 1e10) / 1e10) <= 2.5 * Number.EPSILON * Math.max(1, Math.abs(x)); // a couple of floating-point steps at this size
+  if (ends) return fmt(x, 10);
+  const short = fmt(x, 4);
+  return `≈ ${short === '0' || short === '-0' ? fmt(x, 10) : short}`;
 };
 const pad = (n: number) => String(n).padStart(2, '0');
 function show(v: Val) {
   // Dates read as ISO, as in the apps: 2027-01-03.
-  if (v.date !== undefined) { const d = new Date(v.date); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+  if (v.date !== undefined) { const d = new Date(v.date); if (!(d.getFullYear() >= 1 && d.getFullYear() <= 9999)) fail(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
   if (!Number.isFinite(v.n) || Math.abs(v.n) >= 1e15) return fail();
-  if (v.pct) return `${num(v.n * 100, 2)}%`;
-  if (!v.u) return num(v.n, 4);
+  if (v.pct) return `${num(v.n * 100)}%`;
+  if (!v.u) return num(v.n);
   if (v.u.dim === 'cur') {
     const whole = Math.abs(v.n - Math.round(v.n)) < 0.005;
     return `${(Math.abs(v.n) < 0.005 ? 0 : v.n).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 })} ${v.u.sym}`;
   }
-  return `${num(v.n, 4)} ${v.u.sym}`;
+  return `${num(v.n)} ${v.u.sym}`;
 }
 
 /** One line's answer, or null. `vars` gains the line's variable. A line that is only a number has nothing to answer. */
