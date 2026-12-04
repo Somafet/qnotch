@@ -55,7 +55,7 @@ test('redirects to the newest stable Mac disk image, skipping Windows, drafts, p
   assert.ok(calls[0].options.headers['user-agent'], 'GitHub refuses API requests without a User-Agent');
   assert.equal(calls[0].options.headers.authorization, undefined);
   // GitHub's list is kept for five minutes, a refusal or an error not at all.
-  assert.deepEqual(calls[0].options.cf, { cacheTtlByStatus: { '200-299': 300, '300-599': 0 }, cacheEverything: true });
+  assert.deepEqual(calls[0].options.cf, { cacheTtlByStatus: { '200-299': 300, '300-599': -1 }, cacheEverything: true });
 });
 
 test('the highest version wins, wherever GitHub lists it', async () => {
@@ -75,6 +75,21 @@ test('when GitHub fails, the last disk image it named still downloads', async ()
   const { response } = await get(MAC_PATH, new Response('rate limited', { status: 403 }), {}, { cache });
   assert.equal(response.status, 302);
   assert.equal(response.headers.get('location'), `${base}/macos-v0.9.0/${MAC_DMG}`);
+});
+
+test('a pulled release is not served from the last good answer', async () => {
+  const cache = memoryCache();
+  await get(MAC_PATH, json([release('macos-v0.9.0')]), {}, { cache });
+  // GitHub answers, but no release has a disk image any more.
+  const { response } = await get(MAC_PATH, json([release('v0.13.0', { assets: ['QNotch.exe'] })]), {}, { cache });
+  assert.equal(response.headers.get('location'), MAC_RELEASES);
+});
+
+test('a kept answer that is not one of this repository’s disk images is ignored', async () => {
+  const cache = memoryCache();
+  cache.kept.set('https://qnot.ch/download/.last-good-mac', 'https://example.com/evil.dmg');
+  const { response } = await get(MAC_PATH, new Response('rate limited', { status: 403 }), {}, { cache });
+  assert.equal(response.headers.get('location'), MAC_RELEASES);
 });
 
 test('never hands out a file from somewhere else', async () => {
@@ -135,7 +150,7 @@ test('the site links its Mac buttons to the redirect', () => {
 test('a click on the Mac button still counts as a Mac download', () => {
   // The buttons point at qnot.ch now, and linkClick stops at any host other than GitHub after this check.
   const stats = readFileSync(new URL('../../website/src/scripts/stats.ts', import.meta.url), 'utf8');
-  const qnotch = stats.indexOf("url.hostname === 'qnot.ch' && url.pathname === MAC_PATH) return track('download_clicked', { platform: 'mac', channel: 'dmg'");
+  const qnotch = stats.indexOf("url.hostname === 'qnot.ch' && url.pathname === MAC_PATH) return track('download_clicked', { platform: 'mac', channel: 'dmg', placement: placement ?? 'other' }, true);");
   assert.ok(qnotch > 0, 'linkClick tracks the qnot.ch Mac link');
   assert.ok(qnotch < stats.indexOf("if (url.hostname !== 'github.com') return;"));
 });

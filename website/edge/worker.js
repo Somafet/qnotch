@@ -5,7 +5,7 @@
 // - /download/QNotch-macos-arm64.dmg: redirects to the newest Mac release's disk image, so the site's Mac buttons
 //   follow a release without a rebuild.
 
-import { MAC_PATH, MAC_RELEASES, macDmg } from './mac-release.js';
+import { MAC_PATH, MAC_RELEASES, isMacAsset, macDmg } from './mac-release.js';
 
 // Only functions are exported here: wrangler dev's local runtime refuses to start when the main module exports a string.
 const PREFIX = '/qn';
@@ -115,21 +115,25 @@ export async function download(request, { send = fetch, cache = globalThis.cache
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
 
   let target;
+  // Only a refused or failed request falls back to the last good answer. When GitHub answers and lists no disk image
+  // (the release was pulled), the visitor goes to the release list, not to a file that may be gone.
+  let failed = true;
   try {
     const res = await send(RELEASES, {
       headers: { accept: 'application/vnd.github+json', 'user-agent': 'qnot.ch', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-      // Cloudflare keeps GitHub's list for TTL seconds, and never keeps a refusal or an error.
-      cf: { cacheTtlByStatus: { '200-299': TTL, '300-599': 0 }, cacheEverything: true },
+      // Cloudflare keeps GitHub's list for TTL seconds, and doesn't store a refusal or an error (-1).
+      cf: { cacheTtlByStatus: { '200-299': TTL, '300-599': -1 }, cacheEverything: true },
     });
-    if (res.ok) target = macDmg(await res.json())?.browser_download_url;
+    if (res.ok) { target = macDmg(await res.json())?.browser_download_url; failed = false; }
   } catch {
     // The last good answer, or the release list, below.
   }
   if (target && cache) {
     const save = cache.put(LAST_GOOD, new Response(target, { headers: { 'cache-control': `public, max-age=${LAST_GOOD_TTL}` } })).catch(() => {});
     if (waitUntil) waitUntil(save); else await save;
-  } else if (!target && cache) {
-    target = await cache.match(LAST_GOOD).then(r => r?.text()).catch(() => undefined);
+  } else if (failed && cache) {
+    const kept = await cache.match(LAST_GOOD).then(r => r?.text()).catch(() => undefined);
+    if (isMacAsset(kept)) target = kept;
   }
   return new Response(null, {
     status: 302,

@@ -22,12 +22,12 @@ Without the key it answers 503, and the site keeps the number it was built with,
 
 ## Mac download
 
-`https://qnot.ch/download/QNotch-macos-arm64.dmg` answers with a `302` to the disk image of the highest stable `macos-vX.Y.Z` release on GitHub, so the site's Mac buttons follow a release without a rebuild. `mac-release.js` picks the release, the same rule the site build uses. Cloudflare keeps GitHub's release list for five minutes, and never keeps a refusal or an error.
+`https://qnot.ch/download/QNotch-macos-arm64.dmg` answers with a `302` to the disk image of the highest stable `macos-vX.Y.Z` release on GitHub, so the site's Mac buttons follow a release without a rebuild. `mac-release.js` picks the release, the same rule the site build uses. Cloudflare keeps GitHub's release list for five minutes and doesn't store a refusal or an error. With a token, check `cf-cache-status` in `npx wrangler tail` after deploying: Cloudflare may skip its cache for requests that carry an `Authorization` header, and then every click asks GitHub (well within the 5,000 an hour a token allows).
 
 Workers share their outgoing addresses, so GitHub's 60 requests an hour without a token can run out on other people's traffic. Two things cover that:
 
 - An optional read-only token: `npx wrangler secret put GITHUB_TOKEN`, a fine-grained token with no permissions beyond public read access. Without it the Worker asks anonymously.
-- The last disk image GitHub named stays in the Workers cache for a week. When GitHub refuses or fails, the redirect uses it.
+- The last disk image GitHub named stays in the Workers cache for up to a week, in each Cloudflare location, while the cache keeps it. When GitHub refuses or fails, the redirect uses it. When GitHub answers but lists no disk image (a pulled release), it doesn't.
 
 Only when neither is there does the redirect go to the Mac releases page, uncached. Any other path under `/download/` is a 404.
 

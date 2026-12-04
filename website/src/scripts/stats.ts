@@ -127,7 +127,8 @@ function linkClick(e: MouseEvent) {
   const placement = PLACEMENTS.find(p => p === raw);
   const url = new URL(a.href, location.href);
   if (url.hostname === 'apps.microsoft.com') return track('download_clicked', { platform: 'windows', channel: 'store', placement: placement ?? 'other' }, true);
-  if (url.hostname === 'qnot.ch' && url.pathname === MAC_PATH) return track('download_clicked', { platform: 'mac', channel: 'dmg', placement: placement ?? 'other' });
+  // The redirect can land on the release list instead of a file, which leaves the page: send with sendBeacon.
+  if (url.hostname === 'qnot.ch' && url.pathname === MAC_PATH) return track('download_clicked', { platform: 'mac', channel: 'dmg', placement: placement ?? 'other' }, true);
   if (url.hostname !== 'github.com') return;
   if (url.pathname.endsWith('.zip')) return track('download_clicked', { platform: 'windows', channel: 'zip', placement: placement ?? 'other' });
   if (url.pathname.endsWith('.dmg')) return track('download_clicked', { platform: 'mac', channel: 'dmg', placement: placement ?? 'other' });
