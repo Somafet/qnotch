@@ -59,7 +59,7 @@ The first time the pill moves on its own because a different app came to the fro
 
 ## Making room for tabs (Windows)
 
-On Windows the pill sits on top of other apps. A maximized browser keeps its tabs in that same strip, so the pill used to hide tabs and catch the clicks meant for them. While Make room for tabs is on, the pill steps aside for the windows under it.
+On Windows the pill sits on top of other apps. Many apps keep controls in that same strip: a maximized browser its tabs, others their tabs, buttons or a search box in the title bar. The pill used to hide them and catch the clicks meant for them. While Stay out of the way is on, the pill steps aside for the windows under it, whatever the app.
 
 The Mac has no such row: its notch sits in the menu bar, above every app's tabs. See [Deliberate platform differences](ui-conventions.md#deliberate-platform-differences).
 
@@ -121,11 +121,11 @@ One check runs at a time. A window that does not answer within 100 ms, or a chec
 - **Game mode.** Nothing is checked while the game bar shows. The game bar keeps its own offsets.
 - **Dragging.** While the pill is pressed or dragged, it does not make room. After the drop it checks again from the new spot. A drop over tabs therefore lands in the nearest empty stretch, or tucks there.
 
-### Setting: Make room for tabs (Windows)
+### Setting: Stay out of the way (Windows)
 
 | Row | Control | Shown | Description |
 | --- | --- | --- | --- |
-| Make room for tabs | Switch, default on; identifier `make-room-for-tabs` | Always, after Notch position | "When the app in front has tabs or buttons under the pill, the pill slides to an empty part of its title bar, or tucks into a thin line until you point at it." |
+| Stay out of the way | Switch, default on; identifier `make-room-for-tabs` (the identifier, storage and analytics names keep the feature's first name) | Always, after Notch position | "When tabs, buttons or other controls are under the pill, it slides to an empty part of the title bar, or tucks into a thin line until you point at it." |
 
 - A change applies at once. Turning it off brings the pill back to its own spot, untucked.
 - Storage: `MakeRoomForTabs` in `general.json`, default `true`. Setup codes carry it.

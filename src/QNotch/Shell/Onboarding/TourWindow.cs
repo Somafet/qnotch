@@ -776,7 +776,7 @@ internal sealed class TourWindow : Window
     {
         var groups = Groups();
         _tiles.Clear();
-        var grid = new Grid { Margin = new Thickness(28, 40, 28, 6) };
+        var grid = new Grid { Margin = new Thickness(28, 0, 28, 6) };
         for (var i = 0; i < groups.Count * 2 - 1; i++)
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = i % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(14) });
         var columns = new List<List<Border>>();
@@ -792,7 +792,16 @@ internal sealed class TourWindow : Window
         for (var r = 0; r < columns.Max(c => c.Count); r++)
             foreach (var c in columns)
                 if (r < c.Count) _tiles.Add(c[r]);
-        return grid;
+        // The longest group (seven tiles) is taller than the hero: the tiles scroll instead of being cut off. The bottom fades out so the
+        // cut reads as "more below"; the extra bottom margin lets the last row clear the fade once scrolled to the end.
+        grid.Margin = new Thickness(28, 0, 28, 22);
+        var fade = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1), GradientStops = { new(Colors.Black, 0), new(Colors.Black, 0.9), new(Color.FromArgb(0, 0, 0, 0), 1) } };
+        fade.Freeze();
+        return new ScrollViewer
+        {
+            Content = grid, Margin = new Thickness(0, 40, 0, 0), Focusable = false, OpacityMask = fade,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
     }
 
     FrameworkElement Group(string title, List<ModuleInfo> modules, List<Border> tiles)
