@@ -181,6 +181,48 @@ internal static class AnalyticsChecks
         await LifecycleAsync();
     }
 
+    /// <summary>The welcome tour's Weather row (spec/analytics.md): its search and place choice are the tour's, not use of the module.
+    /// A running Weather module records the choice itself, so the tour adds nothing then.</summary>
+    internal static void TourWeather()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            var transport = new Transport();
+            var analytics = new Analytics("phc_test", new Uri("https://example.invalid/batch/"), () => true,
+                () => (Analytics.Hash("synthetic-account"), Analytics.Hash("synthetic-install"), "anonymous"), new HttpClient(transport), false);
+            var previous = Analytics.Current;
+            Analytics.Current = analytics;
+            try
+            {
+                var store = new SettingsStore { ReadOnly = true }; // nothing written, no request
+                var set = new QNotch.Modules.Weather.WeatherSettings();
+                store.Save("weather", set);                         // the row reads this, not the machine's weather.json
+                var row = QNotch.Modules.Weather.WeatherSetup.Create(new SetupContext { Settings = store, Shortcuts = null! });
+                var search = ((System.Windows.Controls.Panel)row.Action).Children.OfType<System.Windows.Controls.Button>().Single();
+                search.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); // an empty box still counts as a search
+                var place = new QNotch.Modules.Weather.WeatherPlace { Name = "Berlin", Detail = "Germany" };
+                QNotch.Modules.Weather.WeatherSetup.Choose(store, set, place);
+                Check(analytics.Buffered == 2 && set.Place == place);
+                Action<QNotch.Modules.Weather.WeatherPlace> running = _ => { };
+                QNotch.Modules.Weather.WeatherSetup.PlaceChosen += running;
+                try { QNotch.Modules.Weather.WeatherSetup.Choose(store, set, place); }
+                finally { QNotch.Modules.Weather.WeatherSetup.PlaceChosen -= running; }
+                Check(analytics.Buffered == 2);
+                analytics.Dispose();
+                var sent = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties")).ToArray();
+                Check(sent.Select(p => p.GetProperty("module").GetString() + "/" + p.GetProperty("action").GetString()).SequenceEqual(new[] { "weather/search", "weather/select_place" }));
+                Check(sent.All(p => p.GetProperty("surface").GetString() == "onboarding"));
+            }
+            catch (Exception ex) { failure = ex; }
+            finally { Analytics.Current = previous; analytics.Dispose(); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) throw new InvalidOperationException("Tour weather analytics failed", failure);
+    }
+
     /// <summary>The first-week quit question: shell/quit_reason with one of the seven fixed targets, free text only as the cleaned missing_feature of quit_missing_feature, and it leaves with the exit flush.</summary>
     static async Task QuitReasonAsync(HashSet<string> catalogTargets)
     {

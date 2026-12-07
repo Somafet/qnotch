@@ -54,7 +54,7 @@ internal static class WeatherSetup
 
         async void Search()
         {
-            QNotch.Core.Analytics.Track("weather", "search");
+            QNotch.Core.Analytics.Track("weather", "search", "onboarding"); // the tour's, not use of the module (spec/analytics.md)
             var q = box.Text.Trim();
             if (q.Length < 2) { Status(L.T("weather.setup.type-at-least-two-letters"), "WarningBrush"); return; }
             if (ctx.Demo) return;
@@ -97,9 +97,7 @@ internal static class WeatherSetup
             list.Visibility = Visibility.Collapsed;
             list.Items.Clear();
             box.Clear();
-            set.Place = p;
-            ctx.Settings.Save("weather", set);
-            PlaceChosen?.Invoke(p);
+            Choose(ctx.Settings, set, p);
             ShowPlace(p);
             row?.Success();
         }
@@ -107,6 +105,16 @@ internal static class WeatherSetup
         // Snapshot: a chosen place, no file or request.
         ShowPlace(ctx.Demo ? new WeatherPlace { Name = "Berlin", Detail = "Germany" } : set.Place);
         return row = new SetupRow(L.T("weather.setup.weather"), WeatherModule.Sun, status, action, list);
+    }
+
+    /// <summary>Saves the place picked in the tour. A running Weather module records the choice itself (SetPlace, through
+    /// <see cref="PlaceChosen"/>); before the module exists the tour records it, with the onboarding surface.</summary>
+    internal static void Choose(SettingsStore settings, WeatherSettings set, WeatherPlace p)
+    {
+        if (PlaceChosen is null) QNotch.Core.Analytics.Track("weather", "select_place", "onboarding");
+        set.Place = p;
+        settings.Save("weather", set);
+        PlaceChosen?.Invoke(p);
     }
 
     static string Label(WeatherPlace p) => p.Detail.Length > 0 ? $"{p.Name}, {p.Detail}" : p.Name;

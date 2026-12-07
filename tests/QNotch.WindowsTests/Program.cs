@@ -16,6 +16,7 @@ var tests = new List<(string Name, Action Run)>
 {
     ("Consumer CLI contracts, synthetic quota/transcripts, bounded pipes and WPF-free clients", ConsumerChecks.Run),
     ("Analytics privacy, consent, bounded delivery, retries and identity", AnalyticsChecks.Run),
+    ("Welcome tour Weather row: search and place choice record with the onboarding surface, once", AnalyticsChecks.TourWeather),
     ("Terminal defaults, local opt-in, bounded VT screen and input encoding", TerminalChecks.Deterministic),
     ("Taildrop LocalAPI parsing, escaped paths, safe inbox names and set-if-changed state", TaildropChecks.Deterministic),
     ("Agent hooks: Claude Code exec form, the shell form still ours, another copy, the user's own hooks, and waiting or receiving text", AgentChecks.Run),

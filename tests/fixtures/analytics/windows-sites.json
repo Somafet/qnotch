@@ -595,9 +595,15 @@
   },
   {
     "file": "src/QNotch/Modules/Weather/WeatherSetup.cs",
-    "line": 56,
+    "line": 57,
     "module": "weather",
     "action": "search"
+  },
+  {
+    "file": "src/QNotch/Modules/Weather/WeatherSetup.cs",
+    "line": 114,
+    "module": "weather",
+    "action": "select_place"
   },
   {
     "file": "src/QNotch/Shell/CardLayout.cs",
