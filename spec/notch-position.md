@@ -100,7 +100,7 @@ It never polls. It checks again when:
 
 Only the collapsed pill moves or tucks. While the panel is open it stays where it is, and the check when it closes catches up.
 
-One check runs at a time. A window that does not answer within 100 ms, or a check that takes longer than 250 ms in all, leaves the pill as it is. It is asked again up to twice, 750 ms apart.
+One check runs at a time. A window that does not answer within 100 ms, or a check that takes longer than 250 ms in all, leaves the pill as it is. It is asked again up to twice, 750 ms apart. One exception: when Each app has its own gives the app now in front a different spot, the pill still goes to that spot, whatever the window under it.
 
 ### The tucked line
 

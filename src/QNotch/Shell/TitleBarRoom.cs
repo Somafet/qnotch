@@ -32,6 +32,7 @@ internal sealed class TitleBarRoom : IDisposable
     int _seq, _retries;
     bool _started, _game, _running, _again;
     Samples? _last;
+    double? _placedOwn; // the own spot the pill was last placed from: an app switch with Each app has its own changes it
     string _said = "";
 
     sealed record Samples(bool[] Empty, double First, RECT Bounds);
@@ -119,6 +120,7 @@ internal sealed class TitleBarRoom : IDisposable
         _last = null;
         _w.SetTucked(false);
         _nudge.MakeRoom(null);
+        _placedOwn = _nudge.OwnSpot;
         Say("own spot");
     }
 
@@ -136,10 +138,10 @@ internal sealed class TitleBarRoom : IDisposable
         if (!Active) { Clear(); return; }
         if (_nudge.Held) return; // the drop checks again
         if (_running) { _again = true; return; } // one check at a time: the newest request runs when this one is back
-        _running = true;
         var bounds = _w.MonitorBounds;
         var scale = _w.Scale;
-        if (bounds.Width <= 0 || scale <= 0) return;
+        if (bounds.Width <= 0 || scale <= 0) return; // no display for a moment (sleep, remote desktop): the display change checks again
+        _running = true;
         var step = StepDip * scale;
         var count = (int)(bounds.Width / step);
         var firstPx = bounds.Left + step / 2;
@@ -157,6 +159,8 @@ internal sealed class TitleBarRoom : IDisposable
                 if (answer.Empty is null)
                 {
                     // Leave the pill as it is, and ask again up to twice, 750 ms apart: a browser busy opening tabs often misses one answer.
+                    // With Each app has its own, the app switch left its glide to this check: the pill still goes to the new app's spot.
+                    if (_placedOwn != _nudge.OwnSpot && _shell.Mode == ShellMode.Collapsed) { _nudge.MakeRoom(null); _placedOwn = _nudge.OwnSpot; }
                     Say($"no answer from {(answer.Busy.Length > 0 ? answer.Busy : "a window")}");
                     if (_retries++ < 2) { _late.Stop(); _late.Start(); }
                     return;
@@ -176,6 +180,7 @@ internal sealed class TitleBarRoom : IDisposable
         var own = _nudge.OwnSpot;
         var choice = NotchPlacement.Room(l.Empty, l.First, StepDip, own, _w.PillWidth, _w.MaxNotchX);
         _w.SetTucked(choice.Tuck);
+        _placedOwn = own;
         _nudge.MakeRoom(choice.Tuck || choice.X == own ? null : choice.X);
         Say(choice.Tuck ? "tucked" : choice.X == own ? "own spot" : "moved aside");
     }
