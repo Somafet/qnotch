@@ -185,7 +185,17 @@ public partial class NotchWindow : Window
         _mon = ActiveDisplay?.Invoke() ?? Monitors.Get(_monitorIndex);
         MonitorHandle = _mon.Handle;
         Place();
+        if (_reported is not { } was || was.Handle != _mon.Handle || !was.Bounds.Equals(_mon.Bounds) || was.Scale != _mon.Scale)
+        {
+            _reported = _mon;
+            MonitorChanged?.Invoke();
+        }
     }
+
+    MonitorInfo? _reported;
+
+    /// <summary>The window is on another display now, or its display changed size or scale.</summary>
+    internal event Action? MonitorChanged;
 
     /// <summary>
     /// Anchors the fixed-size window at the top of the monitor (full monitor bounds, physical pixels), centered plus the

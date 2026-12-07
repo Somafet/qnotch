@@ -45,9 +45,11 @@ internal sealed class NotchNudge
         _w.Surface.MouseLeftButtonUp += OnUp;
         _w.Surface.LostMouseCapture += (_, _) =>
         {
+            var dropped = _dragging;
             if (_dragging) Drop();
             else if (_armed) _shell.SuppressHover(false); // a press that ended without a drag (released, or capture taken away)
             _armed = false;
+            if (dropped) SpotChanged?.Invoke(); // only now: making room waits while the pill is held
         };
         foreground.Changed += OnForeground;
         _shell.ModeChanged += m => { if (m == ShellMode.GameBar) { StopSpring(); _reopen = false; Jump(_target = Spot(_app)); Settled(); } };
@@ -75,6 +77,9 @@ internal sealed class NotchNudge
     internal event Action? SpotChanged;
 
     double? _room;
+
+    /// <summary>Making room for tabs is on: it checks the new app's windows and places the pill itself, so an app switch does not glide first.</summary>
+    internal Func<bool>? RoomFollows { get; set; }
 
     /// <summary>Making room for tabs (spec/notch-position.md): sit at <paramref name="x"/> instead of the own spot, or at the own spot (null).
     /// Never saved. A pressed or dragged pill stays under the pointer.</summary>
@@ -193,7 +198,6 @@ internal sealed class NotchNudge
         var land = Land(_x, _v, _w.MaxNotchX);
         Remember(land);
         Glide(land, fling: true);
-        SpotChanged?.Invoke();
     }
 
     /// <summary>Where a pill let go at <paramref name="x"/> stays: project the momentum, then let the magnets pull (center, or flush with an edge).</summary>
@@ -219,15 +223,17 @@ internal sealed class NotchNudge
             return;
         }
         if (AppOf(hwnd) is not { } app || app == _app) return;
+        var from = Spot(_app); // the own spot, not where making room put the pill
         _app = app;
         if (Mode != NotchPositionMode.PerApp) return; // one spot: switching apps never moves it
         var to = Spot(app);
-        if (NotchPlacement.ShouldHint(Mode, _gs.NotchSpotHintShown, _target, to, _shell.Mode == ShellMode.Collapsed, _shell.Mode == ShellMode.GameBar)
+        if (NotchPlacement.ShouldHint(Mode, _gs.NotchSpotHintShown, from, to, _shell.Mode == ShellMode.Collapsed, _shell.Mode == ShellMode.GameBar)
             && _shell.Peek(Glyphs.Settings, NotchPlacement.HintText, "AccentBrush", NotchPlacement.HintMs) is not null)
         {
             _gs.NotchSpotHintShown = true;
             _store.Save("general", _gs);
         }
+        if (RoomFollows?.Invoke() == true) return; // the room check that follows places it, at its spot or aside
         Glide(to, fling: false);
     }
 

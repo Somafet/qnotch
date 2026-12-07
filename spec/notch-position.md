@@ -83,7 +83,7 @@ The pill goes back to its own spot, untucked, as soon as its own spot is empty a
 At each point, the top window there on the pill's display, whether it is in front or not. A small window in front of a maximized browser leaves the browser's tabs to count where the small window does not reach.
 
 - **Skipped:** QNotch's own windows, windows that let clicks through, floating tool windows that never take focus (overlays), and minimized or hidden windows, including those on other virtual desktops. The window below counts instead.
-- **Empty:** a point over the desktop, the taskbar, Start or search.
+- **Empty:** a point over the desktop, the taskbar, Start or search, or over a window QNotch may not ask (an app running as administrator while QNotch does not).
 
 ### When it checks
 
@@ -92,12 +92,15 @@ It never polls. It checks again when:
 - another window comes to the front, and once more a second later. QNotch's own windows, such as the panel taking the keyboard or Settings, do not count;
 - the window in front moves, changes size or changes its title. Opening, closing and switching tabs changes a browser's title. The check waits until 250 ms pass without another change. A tab strip keeps animating after that, so it checks once more a second after the change.
 - the pointer comes onto the collapsed pill. This catches a tab opened in the background, which does not change the title.
-- the pill changes width;
+- the pill changes width, or moves to another display, or its display changes size or scale;
 - the pill is dropped after a drag, or Notch position changes;
+- the panel closes;
 - the setting is turned on;
 - game mode ends.
 
-A window that does not answer within 100 ms leaves the pill as it is. It is asked again up to twice, 750 ms apart.
+Only the collapsed pill moves or tucks. While the panel is open it stays where it is, and the check when it closes catches up.
+
+One check runs at a time. A window that does not answer within 100 ms, or a check that takes longer than 250 ms in all, leaves the pill as it is. It is asked again up to twice, 750 ms apart.
 
 ### The tucked line
 
@@ -105,7 +108,7 @@ A window that does not answer within 100 ms leaves the pill as it is. It is aske
 - **Click.** A click on the line opens the panel, as a click on the pill does.
 - **Drag.** Dragging the line moves the pill, as described under Moving it.
 - **Peek.** A peek shows at full height for its time, then the pill tucks again.
-- **Panel.** The panel opens from the line and closes back into it.
+- **Panel.** The panel opens from the line and closes back into it, unless the check on closing finds room by then.
 
 ### Motion
 

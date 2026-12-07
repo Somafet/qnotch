@@ -19,7 +19,8 @@ namespace QNotch.Shell;
 internal sealed class TitleBarRoom : IDisposable
 {
     const double StepDip = 8;
-    const int SettleMs = 250, LateMs = 750;
+    const int SettleMs = 250, LateMs = 750, DeadlineMs = 250;
+    const int ERROR_ACCESS_DENIED = 5;
 
     readonly NotchWindow _w;
     readonly ShellController _shell;
@@ -29,7 +30,7 @@ internal sealed class TitleBarRoom : IDisposable
     readonly DispatcherTimer _settle, _late;
     nint _front;
     int _seq, _retries;
-    bool _started, _game;
+    bool _started, _game, _running, _again;
     Samples? _last;
     string _said = "";
 
@@ -48,15 +49,20 @@ internal sealed class TitleBarRoom : IDisposable
         _late.Tick += (_, _) => { _late.Stop(); Check(); };
         _watch.Changed += () => { _late.Stop(); _settle.Stop(); _settle.Start(); };
         foreground.Changed += OnForeground;
-        _w.HoverEntered += () => { if (Active && _shell.Mode == ShellMode.Collapsed && !_w.Tucked) Check(); };
+        _w.HoverEntered += () => { if (Active && _shell.Mode == ShellMode.Collapsed) Check(); };
         _w.PillResized += Decide;
+        _w.MonitorChanged += () => { if (_started && _gs.MakeRoomForTabs) Follow(_front); };
         _nudge.SpotChanged += Check;
+        _nudge.RoomFollows = () => Active;
         _shell.ModeChanged += m =>
         {
             var game = m == ShellMode.GameBar;
-            if (game == _game) return;
-            _game = game;
-            if (game) Clear(); else Check();
+            if (game != _game)
+            {
+                _game = game;
+                if (game) { Clear(); return; }
+            }
+            if (m == ShellMode.Collapsed) Check(); // the open panel never moves: what changed meanwhile applies once it closes
         };
         _gs.PropertyChanged += OnSetting;
     }
@@ -129,6 +135,8 @@ internal sealed class TitleBarRoom : IDisposable
         _settle.Stop();
         if (!Active) { Clear(); return; }
         if (_nudge.Held) return; // the drop checks again
+        if (_running) { _again = true; return; } // one check at a time: the newest request runs when this one is back
+        _running = true;
         var bounds = _w.MonitorBounds;
         var scale = _w.Scale;
         if (bounds.Width <= 0 || scale <= 0) return;
@@ -143,7 +151,9 @@ internal sealed class TitleBarRoom : IDisposable
             var answer = t.IsCompletedSuccessfully ? t.Result : new Answer(null, "");
             _w.Dispatcher.BeginInvoke(() =>
             {
-                if (seq != _seq) return; // a newer check is on its way
+                _running = false;
+                if (_again) { _again = false; Check(); return; } // asked again meanwhile: that answer is the one to use
+                if (seq != _seq) return; // cleared meanwhile
                 if (answer.Empty is null)
                 {
                     // Leave the pill as it is, and ask again up to twice, 750 ms apart: a browser busy opening tabs often misses one answer.
@@ -160,7 +170,8 @@ internal sealed class TitleBarRoom : IDisposable
 
     void Decide()
     {
-        if (_last is not { } l || !Active || _shell.Mode == ShellMode.GameBar) return;
+        // Only the collapsed pill moves: an open panel stays under the pointer, and the check on closing catches up.
+        if (_last is not { } l || !Active || _shell.Mode != ShellMode.Collapsed) return;
         if (!l.Bounds.Equals(_w.MonitorBounds)) { Check(); return; }
         var own = _nudge.OwnSpot;
         var choice = NotchPlacement.Room(l.Empty, l.First, StepDip, own, _w.PillWidth, _w.MaxNotchX);
@@ -172,6 +183,7 @@ internal sealed class TitleBarRoom : IDisposable
     /// <summary>Which points along the line are empty: each point asks the window on top there. Runs on the thread pool.</summary>
     static Answer Sample(double firstPx, double step, int count, int y, RECT display)
     {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         var layers = Layers(y, display);
         var empty = new bool[count];
         for (var i = 0; i < count; i++)
@@ -185,8 +197,13 @@ internal sealed class TitleBarRoom : IDisposable
             RoomNative.PhysicalToLogicalPointForPerMonitorDPI(layer.Hwnd, ref pt);
             var lParam = (nint)(((pt.Y & 0xFFFF) << 16) | (pt.X & 0xFFFF));
             if (RoomNative.SendMessageTimeout(layer.Hwnd, RoomNative.WM_NCHITTEST, 0, lParam, RoomNative.SMTO_ABORTIFHUNG, 100, out var hit) == 0)
+            {
+                // A window of a process running as administrator may not be asked (UIPI): it counts as empty, as before this feature.
+                if (Marshal.GetLastPInvokeError() == ERROR_ACCESS_DENIED) { empty[i] = true; continue; }
                 return new Answer(null, NotchNudge.NameOf(layer.Hwnd) ?? "");
+            }
             empty[i] = NotchPlacement.IsEmpty((long)hit);
+            if (clock.ElapsedMilliseconds > DeadlineMs) return new Answer(null, NotchNudge.NameOf(layer.Hwnd) ?? ""); // slow answers: leave the pill as it is
         }
         return new Answer(empty, "");
     }
@@ -336,7 +353,7 @@ internal static unsafe partial class RoomNative
     [LibraryImport("dwmapi.dll")] public static partial int DwmGetWindowAttribute(nint hwnd, int attr, out int value, int size);
     [LibraryImport("dwmapi.dll")] public static partial int DwmGetWindowAttribute(nint hwnd, int attr, out RECT value, int size);
 
-    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
     public static partial nint SendMessageTimeout(nint hwnd, uint msg, nint wParam, nint lParam, uint flags, uint timeout, out nint result);
 
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]

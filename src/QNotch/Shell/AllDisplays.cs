@@ -170,7 +170,7 @@ internal sealed class AllDisplays
             || !_satellites.TryGetValue(display, out var to)) return;
         Arrive();
         var from = _satellites[_active!];
-        (from.X, from.App) = (_shell.Nudge.Target, _shell.Nudge.App);
+        (from.X, from.App) = (_shell.Nudge.OwnSpot, _shell.Nudge.App); // never where making room put it: that display's pill does not make room
         (_active, _to) = (display, to);
         from.Park(Hidden(from)); // it shows under the notch window until the next line
         _w.Cloak(true);
