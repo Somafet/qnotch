@@ -14,6 +14,8 @@ const CONTROL_LINE = new RegExp(
 const NAME = /^[a-z0-9][a-z0-9._-]*$/;
 const PILL_STATES = ['peek', 'running', 'capture', 'waiting', 'agent', 'game'];
 const STEPS = ['welcome', 'open', 'features', 'connect', 'finish'];
+// Steps only one platform has: a known name, never required.
+const PLATFORM_STEPS = ['tabs'];
 const REPORTS = ['snapshot.txt', 'smoke.txt'];
 
 /** Returns the problems in one outline's text, each as "line N: …". */
@@ -54,7 +56,7 @@ export function checkDirectory(dir) {
         const state = name.match(/^pill-(.+)$/)?.[1];
         if (state && !PILL_STATES.includes(state)) problems.push(`${name}.png: unknown pill state ${state}`);
         const step = name.match(/^onboarding-(.+)$/)?.[1];
-        if (step && !STEPS.includes(step) && !step.includes('-')) problems.push(`${name}.png: unknown onboarding step ${step}`);
+        if (step && !STEPS.includes(step) && !PLATFORM_STEPS.includes(step) && !step.includes('-')) problems.push(`${name}.png: unknown onboarding step ${step}`);
     }
     for (const name of outlines) {
         if (!pngs.has(name)) { problems.push(`${name}.txt has no ${name}.png (other text output uses .log)`); continue; }

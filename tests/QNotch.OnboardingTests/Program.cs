@@ -298,6 +298,27 @@ await Test("skip keeps toggles the user already changed", () =>
     Assert(!gs.CheckForUpdates && gs.UpdateChecksChoiceMade && gs.StartWithWindows);
     return Task.CompletedTask;
 });
+await Test("make room for tabs: the tabs step follows open, starts at the setting, applies on finish or when touched", () =>
+{
+    var steps = TourChoices.StepIds.ToList();
+    Assert(steps.IndexOf("tabs") == steps.IndexOf("open") + 1);
+    var gs = new GeneralSettings();
+    var c = new TourChoices(TourMode.FirstRun, gs, Ids(), DefaultOff());
+    Assert(c.MakeRoomForTabs); // on for a fresh install
+    c.SetMakeRoomForTabs(false);
+    c.Apply(gs, TourEnd.Finished);
+    Assert(!gs.MakeRoomForTabs);
+    var skipped = new GeneralSettings { MakeRoomForTabs = false };
+    new TourChoices(TourMode.OnDemand, skipped, Ids(), DefaultOff()).Apply(skipped, TourEnd.Skipped);
+    Assert(!skipped.MakeRoomForTabs); // untouched: a skip leaves it
+    var touched = new GeneralSettings { MakeRoomForTabs = false };
+    var t = new TourChoices(TourMode.OnDemand, touched, Ids(), DefaultOff());
+    Assert(!t.MakeRoomForTabs);
+    t.SetMakeRoomForTabs(true);
+    t.Apply(touched, TourEnd.Skipped);
+    Assert(touched.MakeRoomForTabs);
+    return Task.CompletedTask;
+});
 await Test("on demand: a skip changes nothing but the flag", () =>
 {
     var gs = new GeneralSettings { CheckForUpdates = false, UpdateChecksChoiceMade = true, StartWithWindows = true, OnboardingDone = true };

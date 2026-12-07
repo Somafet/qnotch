@@ -46,7 +46,7 @@ test('outline grammar rejects unknown roles, misplaced states, bad indentation a
 });
 
 test('a complete directory passes', () => {
-  const dir = directory([...required, 'pill-peek', 'tab-timer', 'card-ai.usage', 'gamebar-corner']);
+  const dir = directory([...required, 'pill-peek', 'tab-timer', 'card-ai.usage', 'gamebar-corner', 'onboarding-tabs']);
   try { assert.deepEqual(checkDirectory(dir), []); } finally { rmSync(dir, { recursive: true }); }
 });
 

@@ -36,7 +36,7 @@ A turned-off module starts no watcher, scan or timer.
 
 ### Welcome tour and Bluetooth access
 
-The feature has a tile in the tour's **At a glance** group on both platforms ([Onboarding, features](onboarding.md#3-features)). Its switch starts at the platform default: on for Windows, off for macOS.
+The feature has a tile in the tour's **At a glance** group on both platforms ([Onboarding, features](onboarding.md#4-features)). Its switch starts at the platform default: on for Windows, off for macOS.
 
 On macOS, Bluetooth access is asked for only when the user turns the feature on, so the prompt follows a choice they just made:
 

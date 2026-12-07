@@ -15,8 +15,46 @@ internal static class TourMotion
     public static readonly IEasingFunction OutQuint = Frozen(new QuinticEase { EasingMode = EasingMode.EaseOut });
     public static readonly IEasingFunction In = Frozen(new CubicEase { EasingMode = EasingMode.EaseIn });
     public static readonly IEasingFunction Spring = Frozen(new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 });
+    /// <summary>A strong ease-in-out, cubic-bezier(0.77, 0, 0.175, 1): something already on screen moving to another place.</summary>
+    public static readonly IEasingFunction InOut = Frozen(new Bezier(0.77, 0, 0.175, 1));
 
     static IEasingFunction Frozen(EasingFunctionBase e) { e.Freeze(); return e; }
+
+    /// <summary>A CSS-style cubic-bezier timing curve (x solved for t by Newton steps, then bisection).</summary>
+    sealed class Bezier : EasingFunctionBase
+    {
+        readonly double _x1, _y1, _x2, _y2;
+
+        public Bezier(double x1, double y1, double x2, double y2)
+        {
+            (_x1, _y1, _x2, _y2) = (x1, y1, x2, y2);
+            EasingMode = EasingMode.EaseIn; // EaseInCore is the whole curve: no mirroring
+        }
+
+        static double At(double a, double b, double t) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+        static double Slope(double a, double b, double t) => 3 * a * (1 - t) * (1 - t) + 6 * (b - a) * t * (1 - t) + 3 * (1 - b) * t * t;
+
+        protected override double EaseInCore(double x)
+        {
+            if (x <= 0) return 0;
+            if (x >= 1) return 1;
+            var t = x;
+            for (var i = 0; i < 6; i++)
+            {
+                var d = Slope(_x1, _x2, t);
+                if (Math.Abs(d) < 1e-6) break;
+                t -= (At(_x1, _x2, t) - x) / d;
+            }
+            if (t is < 0 or > 1 || Math.Abs(At(_x1, _x2, t) - x) > 1e-4)
+            {
+                double lo = 0, hi = 1;
+                for (var i = 0; i < 30; i++) { t = (lo + hi) / 2; if (At(_x1, _x2, t) < x) lo = t; else hi = t; }
+            }
+            return At(_y1, _y2, t);
+        }
+
+        protected override Freezable CreateInstanceCore() => new Bezier(_x1, _y1, _x2, _y2);
+    }
 
     static KeyTime At(double ms) => KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(ms));
 

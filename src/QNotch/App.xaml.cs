@@ -106,7 +106,6 @@ public partial class App : Application
             gs.Pinned = false; gs.DisabledModules = DiagnosticRun.BootDisabled(diag); gs.ProfileName = "Alex"; gs.ProfileImagePath = "";
             gs.LocalEnabledModules = ModuleList.All.Where(i => !i.DefaultEnabled && !gs.DisabledModules.Contains(i.Id)).Select(i => i.Id).ToList();
             gs.Theme = diag.Appearance switch { "light" => ThemeChoice.Light, "dark" => ThemeChoice.Dark, _ => ThemeChoice.System };
-            gs.MakeRoomForTabs = false; // the window that happens to be in front must not tuck or move the pill in the images
         }
         // Welcome tour: only on a fresh install. Settings from before it existed record it as done, silently.
         var tour = FirstRun.Decide(!fresh, gs.OnboardingDone, snapDir is not null);
@@ -140,6 +139,7 @@ public partial class App : Application
         var shortcuts = new Shortcuts(_hotkeys, _store);
         var sounds = new Sounds(_store);
         _shell = new ShellController(window, gs, _store, shortcuts, _foreground, layout, tabs, sections, segments, quickActions, drops);
+        if (snapDir is not null) _shell.Room.Frozen = true; // the window that happens to be in front must not tuck or move the pill in the images
         var shell = _shell;
         shell.AddShortcuts();
         // Before any module and the update service: the feature choices apply now, and a completed or skipped tour has made the update choice.

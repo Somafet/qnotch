@@ -34,7 +34,7 @@ Every PNG is rendered at 2x and has an outline with the same base name and `.txt
 | `tab-home-edit.png` | Home in edit mode |
 | `card-<card id>.png` | Each Home card on its own |
 | `settings-<section id>.png` | Each settings section or page (`module.` prefixes dropped) |
-| `onboarding-<step>.png` | Each welcome tour step: `welcome`, `open`, `features`, `connect`, `finish` |
+| `onboarding-<step>.png` | Each welcome tour step: `welcome`, `open`, `tabs` (Windows only), `features`, `connect`, `finish` |
 
 A platform may write more views under other names (`gamebar-corner.png`, `files-drop.png`): lowercase letters, digits, `.`, `_` and `-`. Each still needs its outline. A view a platform does not have (no game bar, no such tab) is simply absent; a registered tab, card or section without its PNG is a failure. Other diagnostic text (placement details, per-check logs) uses `.log`, so every `.txt` besides the report is an outline.
 
@@ -57,7 +57,7 @@ done
 - With `--language`, the report has a `language: <code>` line.
 - Any `FAILED: …` line fails the run. The last line is `done` only when every view and check passed.
 
-`node scripts/check-snapshots.mjs <dir>` validates a snapshot or smoke directory on either platform: the report ends in `done` with no `FAILED` line, every PNG has an outline and every outline a PNG, file names follow the table above, the required views (`pill`, `tab-home`, `tab-home-edit`, at least one `settings-*` and every `onboarding-*` step) are present unless the report has an `only:` line, and every outline parses. Both CI jobs run it on their artifacts.
+`node scripts/check-snapshots.mjs <dir>` validates a snapshot or smoke directory on either platform: the report ends in `done` with no `FAILED` line, every PNG has an outline and every outline a PNG, file names follow the table above, the required views (`pill`, `tab-home`, `tab-home-edit`, at least one `settings-*` and every `onboarding-*` step both platforms have) are present unless the report has an `only:` line, and every outline parses. Both CI jobs run it on their artifacts.
 
 ## Outline format
 

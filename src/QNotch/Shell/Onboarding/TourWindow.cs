@@ -19,12 +19,13 @@ using QNotch.Theme;
 namespace QNotch.Shell.Onboarding;
 
 /// <summary>
-/// The welcome tour (spec/onboarding.md): a standalone, centered, draggable window without a title bar. Steps: welcome, open, features,
-/// connect (left out when no enabled feature has a setup row) and finish. Return activates the primary button, Esc skips, closing the
+/// The welcome tour (spec/onboarding.md): a standalone, centered, draggable window without a title bar. Steps: welcome, open, tabs,
+/// features, connect (left out when no enabled feature has a setup row) and finish. Return activates the primary button, Esc skips, closing the
 /// window counts as Skip. UI thread only.
 /// Motion (spec/onboarding.md, Motion): opacity and render transforms only, through <see cref="TourMotion"/>. With motion off (the user's
 /// Reduce motion or Windows' animation setting) steps crossfade in 120 ms and nothing slides, scales, staggers or loops. A snapshot shows
-/// every step settled. The one loop (the key caps on the open step) runs only while that step shows and the window is not minimized.
+/// every step settled. The loops (the key caps on the open step, the browser on the tabs step) run only while their step shows and the
+/// window is not minimized.
 /// </summary>
 internal sealed class TourWindow : Window
 {
@@ -65,6 +66,9 @@ internal sealed class TourWindow : Window
     bool _recording, _tried;
     string _note = "";
     DispatcherTimer? _capsLoop;
+
+    // Tabs step
+    TourTabs? _tabsDemo;
 
     // Hero moments
     Border? _wPill, _wPanel, _readyGlance;
@@ -450,6 +454,7 @@ internal sealed class TourWindow : Window
         {
             "welcome" => (262.0, WelcomeHero(), L.T("tour.welcome-to-qnotch"), L.T("tour.everything-you-glance-at-in-the"), (FrameworkElement?)null),
             "open" => (226.0, OpenHero(), L.T("tour.open-it-from-anywhere"), L.T("tour.hover-the-notch-or-press-your"), OpenContent()),
+            "tabs" => (200.0, TabsHero(), L.T("tour.tabs.title"), L.T("tour.tabs.subtitle"), TabsContent()),
             "features" => (380.0, FeaturesHero(), L.T("tour.pick-your-features"),
                 _c.FeaturesEditable ? L.T("tour.you-can-change-these-any-time") : L.T("tour.a-change-applies-after-a-restart"), FeaturesContent()),
             "connect" => (138.0, ConnectHero(), L.T("tour.connect-your-accounts"), L.T("tour.optional-everything-else-works-without-them"), ConnectContent()),
@@ -506,6 +511,7 @@ internal sealed class TourWindow : Window
         {
             case "welcome": WelcomeMoment(); break;
             case "open": OpenMoment(); break;
+            case "tabs": _tabsDemo?.Start(); break;
             case "features":
                 for (var i = 0; i < _tiles.Count; i++) TourMotion.Enter(_tiles[i], 0, 10, 220, 60 + Math.Min(i * 20, 300));
                 break;
@@ -600,11 +606,14 @@ internal sealed class TourWindow : Window
     {
         _capsLoop?.Stop();
         _capsLoop = null;
+        _tabsDemo?.Stop();
     }
 
     void ResumeLoops()
     {
-        if (!_ended && _steps.Count > 0 && StepId == "open") StartCapsLoop(600);
+        if (_ended || _steps.Count == 0) return;
+        if (StepId == "open") StartCapsLoop(600);
+        else if (StepId == "tabs" && Anim) _tabsDemo?.Start();
     }
 
     /// <summary>Ctrl, Alt, N pressed in turn (or all at once, when the user just did it).</summary>
@@ -739,6 +748,26 @@ internal sealed class TourWindow : Window
         if (e.Handled || _ended) return;
         if (e.Key == Key.Escape) { e.Handled = true; End(TourEnd.Skipped); }
         else if (e.Key == Key.Enter) { e.Handled = true; Primary(); }
+    }
+
+    // ---------- tabs ----------
+
+    FrameworkElement TabsHero()
+    {
+        _tabsDemo?.Stop();
+        _tabsDemo = new TourTabs(() => Anim && StepId == "tabs" && WindowState != WindowState.Minimized, () => _c.MakeRoomForTabs);
+        return _tabsDemo.Hero;
+    }
+
+    /// <summary>The same switch as Settings, General, Make room for tabs; the tour writes it when it ends.</summary>
+    FrameworkElement TabsContent()
+    {
+        var row = Pref(L.T("settings.general.make-room-for-tabs"), L.T("settings.general.make-room-for-tabs.hint"), _c.MakeRoomForTabs,
+            on => { _c.SetMakeRoomForTabs(on); _tabsDemo?.Changed(); }, "tabs-make-room");
+        var card = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 14, 12), Margin = new Thickness(0, 18, 0, 12), Width = 540, VerticalAlignment = VerticalAlignment.Top, Child = row };
+        card.SetResourceReference(Border.BackgroundProperty, "CardBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+        return card;
     }
 
     // ---------- features ----------

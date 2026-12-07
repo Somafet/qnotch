@@ -33,6 +33,14 @@ Both platforms follow this contract with their own animation system (Core Animat
 5. **Hero moments** play once when a step is entered; loops only where stated.
    - `welcome`: the notch drops in from the bezel and its segments fade in one by one (about 50 ms apart); the panel then unfolds downward (scale from its top edge with a fade) and its cards stagger in (about 60 ms apart). Optional: a very slow ambient drift of the glow behind the hero (a cheap loop).
    - `open`: the cursor glides to the notch, which takes its hover glow; then the key caps press down in order (⌃, ⌥, N) and release, repeating about every 3 s while the step is shown. When the user presses the real gesture, the caps go down together, the "That's it" check pops (spring 0.6 → 1.08 → 1) and the caps' loop stops.
+   - `tabs` (Windows): a loop that shows how the pill makes room, about 9 s per round, while the step shows. The hero is the top of a maximized browser: its tab strip with a + button and the window buttons, and the pill hanging over the strip at its own spot.
+     1. Two tabs, the pill at its own spot. Two more tabs open one after the other (each fades in and slides about 10 pt from the left, 220 ms, ease-out; the + button slides along). The second one reaches under the pill.
+     2. The pill glides aside into the empty strip before the window buttons (about 420 ms, a strong ease-in-out).
+     3. Two more tabs fill the strip. The pill glides back to its own spot and tucks into a line (its height to 5 pt in 180 ms, ease-out; its segments fade out first).
+     4. The pointer comes in and clicks the tab under the line (a press, 90 ms down); that tab becomes the selected one (150 ms crossfade) and the pointer fades away.
+     5. The four new tabs close (fade, 160 ms, ease-in, about 60 ms apart, the + button sliding back), then the pill untucks at its own spot.
+
+     With **Make room for tabs** off, the same tabs open and close under the pill, which stays where it is; there is no pointer. A change to the switch restarts the round from the start, with a 160 ms fade. With reduced motion there is no loop: the hero shows four tabs, with the pill aside (switch on) or over the tabs (switch off), and a change is a cut.
    - `features`: tiles stagger in row by row (about 20 ms per tile, at most about 300 ms in all). A switch animates its tile's icon tint and the tile's opacity (about 55% when off) in 150 ms. **Turn all off/on** ripples down the group (about 30 ms per tile).
    - `connect`: the cards stagger in. The GitHub contribution grid fills cell by cell in a diagonal wave (about 400 ms) when it appears and again when sign-in succeeds. Row status text crossfades. The device-code panel expands once when the code arrives, and "Waiting for you…" has a subtle pulsing dot that loops only while polling. A successful connection turns the status green with the check spring.
    - `finish`: the "QNotch is ready" check draws its stroke (about 350 ms) as its chip pops in. **Open QNotch** hands off to the product: the tour shrinks and flies to the notch at the top center of the notch's display (scale about 0.3, moving up, fading, about 350 ms, ease-in) and the real panel springs open as it arrives. The panel takes the keyboard before the tour window goes away.
@@ -54,7 +62,14 @@ The tour shows each step below in order and leaves out a step that has nothing t
 - Shows the current toggle shortcut as key caps (read from the shortcut service, never hardcoded). **Change** records a new gesture with the same rules and conflict reporting as Settings, Hotkeys, and saves it the same way.
 - *Try it now*: pressing the gesture while the tour window has focus shows a check mark (**That's it**). It is detected locally in the window, so no global hook is added.
 
-### 3. `features`
+### 3. `tabs` (Windows)
+
+- Title: **Stays clear of your tabs**. Subtitle: *When a browser's tabs reach the pill, it slides aside or tucks into a thin line.*
+- Hero: the loop described under [Motion](#motion).
+- One card with a switch row, the same label and description as the Settings row ([Making room for tabs](notch-position.md#setting-make-room-for-tabs-windows)): **Make room for tabs**, identifier `tabs-make-room`. It starts at the setting's current value, which is on for a fresh install. The tour writes it when it ends, like the Finish step's switches: always when finished, and on a skip only if the user changed it.
+- The Mac leaves this step out: its notch sits in the menu bar, above every app's tabs. See [Deliberate platform differences](ui-conventions.md#deliberate-platform-differences).
+
+### 4. `features`
 
 - Title: **Pick your features**. Subtitle: *You can change these any time in Settings, Features.*
 - One tile per `ModuleList` entry (its icon, title and description) with a switch, grouped in this order. A platform without one of the modules leaves it out.
@@ -65,7 +80,7 @@ The tour shows each step below in order and leaves out a step that has nothing t
 - A feature that needs an OS permission asks for it when its switch is turned on here, not when the tour ends. Today that is only Headphones on the Mac (Bluetooth); see [Headphones](headphones.md#welcome-tour-and-bluetooth-access). **Turn all on** turns it on and asks the same way.
 - When the tour was opened on demand, this step is read-only (see When it shows).
 
-### 4. `connect`
+### 5. `connect`
 
 - Title: **Connect your accounts**. Subtitle: *Optional. Everything else works without them.*
 - One row per enabled feature that has a one-step setup. Each row shows its status (*Not connected* / *Connected as @login* / *Berlin, Germany*) and its action. Without such a feature (for example, GitHub, Weather and Agents are all off), the step is left out.
@@ -74,7 +89,7 @@ The tour shows each step below in order and leaves out a step that has nothing t
   - **Agents**: **Connect Claude Code** / **Connect Codex** for each installed agent, using the module's existing Connect action (same file changes, backup and messages as Settings). A connected agent reads *Hooks added* in the warning color until an event of it has arrived, then *Connected. Receiving events.* in the success color. Its Connect is recorded with the `onboarding` surface and the agent as target.
 - Rows come from the modules, not the shell. Each module that wants a row provides a static setup factory next to its `ModuleList` entry (Windows: an optional `ModuleInfo` member; Mac: the same idea in `ModuleInfo`). The factory must work before the module is constructed: it uses only static helpers, the settings store and the credential store, and never starts providers. The running module picks up what the row saved when it starts (and on demand, through the same path Settings already uses).
 
-### 5. `finish`
+### 6. `finish`
 
 - Title: **Final touches**.
 - **Check for updates automatically** (on by default). Windows: sets `CheckForUpdates` and `UpdateChecksChoiceMade`, so the first-start Settings, Updates prompt no longer opens after a completed or skipped tour. Mac: sets Sparkle's `automaticallyChecksForUpdates` and records that the choice was made, so Sparkle does not ask on the second launch.

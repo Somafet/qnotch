@@ -68,9 +68,13 @@ internal sealed class TitleBarRoom : IDisposable
         _gs.PropertyChanged += OnSetting;
     }
 
+    /// <summary>Snapshot and smoke runs: never checks, so the window that happens to be in front never changes the images.</summary>
+    internal bool Frozen { get; set; }
+
     /// <summary>Starts with the window in front. Call once, after the pill is placed.</summary>
     public void Start()
     {
+        if (Frozen) return;
         _started = true;
         _game = _shell.Mode == ShellMode.GameBar;
         OnForeground(Native.GetForegroundWindow());

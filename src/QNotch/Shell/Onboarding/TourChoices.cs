@@ -15,11 +15,11 @@ public enum TourEnd { Finished, Skipped }
 public sealed class TourChoices
 {
     /// <summary>Stable step ids, in order (snapshots, logs, tests).</summary>
-    public static readonly IReadOnlyList<string> StepIds = ["welcome", "open", "features", "connect", "finish"];
+    public static readonly IReadOnlyList<string> StepIds = ["welcome", "open", "tabs", "features", "connect", "finish"];
 
     readonly List<string> _ids;
     readonly HashSet<string> _defaultOff;
-    bool _updatesTouched, _startTouched;
+    bool _updatesTouched, _startTouched, _tabsTouched;
 
     public TourChoices(TourMode mode, GeneralSettings gs, IEnumerable<string> moduleIds, IEnumerable<string>? defaultOff = null)
     {
@@ -35,6 +35,7 @@ public sealed class TourChoices
         // The tour shows the defaults on a fresh install, the current values when opened from Settings.
         Updates = mode == TourMode.FirstRun || gs.CheckForUpdates;
         StartWithWindows = mode == TourMode.FirstRun || gs.StartWithWindows;
+        MakeRoomForTabs = gs.MakeRoomForTabs; // on for a fresh install
     }
 
     public TourMode Mode { get; }
@@ -58,6 +59,10 @@ public sealed class TourChoices
     public bool StartWithWindows { get; private set; }
     public void SetStartWithWindows(bool on) { StartWithWindows = on; _startTouched = true; }
 
+    /// <summary>The tabs step's switch: the same setting as Settings, General, Make room for tabs.</summary>
+    public bool MakeRoomForTabs { get; private set; }
+    public void SetMakeRoomForTabs(bool on) { MakeRoomForTabs = on; _tabsTouched = true; }
+
     /// <summary>DisabledModules after the tour: ids the tour does not offer (an old id, a module of a newer version) stay, then the switched-off
     /// ones in <paramref name="ids"/> order.</summary>
     public static List<string> DisabledModules(IEnumerable<string> ids, IReadOnlySet<string> off, IEnumerable<string> existing)
@@ -69,7 +74,8 @@ public sealed class TourChoices
 
     /// <summary>
     /// Writes the result into <paramref name="gs"/> (the caller saves it). Finished: everything as shown. Skipped: features as toggled so far,
-    /// updates on unless the user turned them off (on demand: unchanged unless touched), Start with Windows only if touched. A first run always
+    /// updates on unless the user turned them off (on demand: unchanged unless touched), Start with Windows and Make room for tabs only if
+    /// touched. A first run always
     /// records the update choice, because the tour showed it, so Settings, About does not ask again.
     /// </summary>
     public void Apply(GeneralSettings gs, TourEnd end)
@@ -86,6 +92,7 @@ public sealed class TourChoices
             gs.UpdateChecksChoiceMade = true;
         }
         if (finished || _startTouched) gs.StartWithWindows = StartWithWindows;
+        if (finished || _tabsTouched) gs.MakeRoomForTabs = MakeRoomForTabs;
         gs.OnboardingDone = true;
     }
 }

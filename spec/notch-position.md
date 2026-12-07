@@ -129,6 +129,7 @@ One check runs at a time. A window that does not answer within 100 ms, or a chec
 
 - A change applies at once. Turning it off brings the pill back to its own spot, untucked.
 - Storage: `MakeRoomForTabs` in `general.json`, default `true`. Setup codes carry it.
+- The welcome tour shows the same switch in its own step, with an animation of the pill making room ([Onboarding, `tabs`](onboarding.md#3-tabs-windows)).
 - Analytics: `settings`/`change` with target `make_room_for_tabs` and `enabled`.
 
 ## Known gaps
