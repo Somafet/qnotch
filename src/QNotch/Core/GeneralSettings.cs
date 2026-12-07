@@ -67,6 +67,9 @@ public sealed partial class GeneralSettings : ObservableObject
     /// <summary>Settings, General, Notch position. Null only until startup decides it (<see cref="NotchPlacement.Resolve"/>). A local preference: never in setup codes.</summary>
     [ObservableProperty] NotchPositionMode? _notchPosition;
 
+    /// <summary>Settings, General, Make room for tabs (spec/notch-position.md): the pill slides off or tucks away from the tabs of the window in front.</summary>
+    [ObservableProperty] bool _makeRoomForTabs = true;
+
     /// <summary>The one spot used with <see cref="NotchPositionMode.Everywhere"/>, stored like a <see cref="NotchSpots"/> value. Saved by NotchNudge.</summary>
     public double NotchX { get; set; }
 

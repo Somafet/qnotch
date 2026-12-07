@@ -53,6 +53,7 @@ The website follows the same reduced-motion rule (colour and opacity changes sta
 | Settings, General | Notch position (one spot or one per app, and Reset) | Show menu-bar icon | Capability |
 | Where a moved notch stays ([Notch position](notch-position.md)) | One spot, or a spot per app | One spot per display | Capability |
 | Moving the notch | Every display | Only displays without a camera housing | Capability |
+| [Make room for tabs](notch-position.md#making-room-for-tabs-windows) | The pill slides off or tucks away from the tabs of the window in front | No row: the notch sits in the menu bar, above every app's tabs | Capability |
 | Open hovered feature | Not yet | Available | Capability |
 | What [Hide from screen sharing](screen-capture.md#platform-notes) leaves out | The pill and panel windows, the menus and tooltips opened from them, and the colour picker magnifier | The notch and panel windows. Menus, tooltips, the colour sampler loupe, the File tray share picker and drag images are system windows QNotch cannot set | Capability |
 | Surfaces in the panel's bottom corners ([Concentric corners](#shared-patterns)) | Home grid, Calculator sheet, Files tray, its drop zones and phone-sharing list, Terminal card | Home grid, Calculator sheet and the full-tab placeholder card. The Terminal card ends above its status line, so its corners sit away from the panel's, and there is no rounded Files tray surface | Look |

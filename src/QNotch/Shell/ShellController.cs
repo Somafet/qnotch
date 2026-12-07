@@ -56,6 +56,7 @@ public sealed class ShellController : IShell
         _editMode = new EditModeController(this, layout);
         _tabReorder = new TabReorderController(this, window);
         Nudge = new NotchNudge(window, this, settings, store, foreground);
+        Room = new TitleBarRoom(window, this, Nudge, settings, foreground);
         Displays = new AllDisplays(window, this, settings, segments);
     }
 
@@ -85,6 +86,10 @@ public sealed class ShellController : IShell
     internal GameModeController GameMode { get; }
     /// <summary>Moving the notch sideways (grab and fling, remembered per app).</summary>
     internal NotchNudge Nudge { get; }
+    /// <summary>Making room for tabs (spec/notch-position.md).</summary>
+    internal TitleBarRoom Room { get; }
+    /// <summary>The tucked line waits at least this long before a hover opens the panel, so a quick click on a tab under it never does.</summary>
+    internal const int TuckedHoverMs = 400;
     /// <summary>The pill on every display (spec/all-displays.md).</summary>
     internal AllDisplays Displays { get; }
     internal System.Windows.Threading.Dispatcher Dispatcher => _w.Dispatcher;
@@ -189,6 +194,7 @@ public sealed class ShellController : IShell
         _w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
             Displays.Start();
+            Room.Start();
             EnsurePanelBuilt();
             if (_general.Pinned) OpenPanel();
             MemoryTrim.Schedule(4000);
@@ -497,7 +503,8 @@ public sealed class ShellController : IShell
     {
         _hovering = true;
         _leave?.Stop();
-        if (_mode == ShellMode.Collapsed && !_hoverQuiet && !OpensOnClick) Start(ref _dwell, _general.HoverDwellMs, () => { QNotch.Core.Analytics.Track("shell", "open_panel", "ui"); OpenPanel(); });
+        var dwell = _w.Tucked ? Math.Max(_general.HoverDwellMs, TuckedHoverMs) : _general.HoverDwellMs;
+        if (_mode == ShellMode.Collapsed && !_hoverQuiet && !OpensOnClick) Start(ref _dwell, dwell, () => { QNotch.Core.Analytics.Track("shell", "open_panel", "ui"); OpenPanel(); });
     }
 
     /// <summary>While the pill is pressed or sliding (NotchNudge), the pointer being over it does not open the panel.</summary>

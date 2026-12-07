@@ -159,6 +159,69 @@ await Test("notch position: settings round-trip; setup codes leave the spots and
     return Task.CompletedTask;
 });
 
+// ---------- making room for tabs (spec/notch-position.md) ----------
+
+// A 1000 DIP display sampled every 8 DIPs from -496: '.' is an empty point (title bar), 'T' a taken one (tab, button).
+static bool[] Line(string s) => s.Select(c => c == '.').ToArray();
+static string Strip(int tabs, int empty, int buttons) => new string('T', tabs) + new string('.', empty) + new string('T', buttons);
+
+await Test("make room: title bar, borders and outside are empty; tabs, buttons, menus and content are taken", () =>
+{
+    foreach (var hit in new long[] { 0, 2, -1, 10, 12, 13, 14, 18 }) Assert(NotchPlacement.IsEmpty(hit), hit.ToString());
+    foreach (var hit in new long[] { 1, 3, 5, 8, 9, 20, 21, -2 }) Assert(!NotchPlacement.IsEmpty(hit), hit.ToString());
+    return Task.CompletedTask;
+});
+await Test("make room: an empty own spot stays, untucked, and keeps its edge value", () =>
+{
+    // Tabs up to -296, empty to 440, buttons after: a 200 DIP pill at the center fits.
+    var line = Line(Strip(25, 93, 7));
+    Assert(NotchPlacement.Room(line, -496, 8, 0, 200, 400) == new RoomChoice(false, 0));
+    Assert(NotchPlacement.Room(Line(new string('.', 125)), -496, 8, 10000, 200, 400) == new RoomChoice(false, 10000));
+    return Task.CompletedTask;
+});
+await Test("make room: tabs under the pill move it to the nearest point of the nearest wide enough stretch", () =>
+{
+    // Tabs from the left edge to 8 (sample 63), then empty up to the buttons: the pill's left edge lands 8 DIPs past the last tab.
+    var line = Line(Strip(64, 54, 7));
+    var c = NotchPlacement.Room(line, -496, 8, 0, 200, 400);
+    Assert(!c.Tuck && Math.Abs(c.X - (-496 + 64 * 8 + 8 + 100)) < 0.01, c.ToString());
+    // Two stretches: the one nearer the own spot wins, even if the other is wider.
+    var two = Line(new string('.', 40) + new string('T', 30) + new string('.', 40) + new string('T', 15));
+    var left = NotchPlacement.Room(two, -496, 8, -150, 200, 400);
+    Assert(!left.Tuck && left.X < -150 && left.X > -400, left.ToString());
+    var right = NotchPlacement.Room(two, -496, 8, 150, 200, 400);
+    Assert(!right.Tuck && right.X > 0 && right.X <= 400, right.ToString());
+    return Task.CompletedTask;
+});
+await Test("make room: no stretch wide enough tucks at the own spot", () =>
+{
+    // A full tab strip with a 24 DIP gap before the window buttons (Firefox with many tabs).
+    var full = Line(Strip(115, 3, 7));
+    Assert(NotchPlacement.Room(full, -496, 8, 120, 200, 400) == new RoomChoice(true, 120));
+    Assert(NotchPlacement.Room(Line(new string('T', 125)), -496, 8, 0, 200, 400).Tuck);
+    // The room on each side counts: a stretch exactly as wide as the pill is not enough.
+    Assert(NotchPlacement.Room(Line(Strip(50, 26, 49)), -496, 8, 0, 200, 400).Tuck);
+    return Task.CompletedTask;
+});
+await Test("make room: a stretch at the display's edge needs no room on that side", () =>
+{
+    var line = Line(new string('.', 30) + new string('T', 95));
+    // From the center, the nearest point leaves 8 DIPs before the first tab.
+    var c = NotchPlacement.Room(line, -496, 8, 0, 200, 400);
+    Assert(!c.Tuck && c.X == -372, c.ToString());
+    // A pill flush with that edge stays flush: no room needed between it and the display's edge.
+    Assert(NotchPlacement.Room(line, -496, 8, -10000, 200, 400) == new RoomChoice(false, -10000));
+    return Task.CompletedTask;
+});
+await Test("make room: on by default, round-trips, and setup codes carry it", () =>
+{
+    Assert(new GeneralSettings().MakeRoomForTabs);
+    var back = System.Text.Json.JsonSerializer.Deserialize<GeneralSettings>(System.Text.Json.JsonSerializer.Serialize(new GeneralSettings { MakeRoomForTabs = false }, SettingsStore.Json), SettingsStore.Json)!;
+    Assert(!back.MakeRoomForTabs);
+    Assert(SetupCode.ShellSections.Single(s => s.Id == "general").Shared.Fields.Contains("MakeRoomForTabs"));
+    return Task.CompletedTask;
+});
+
 // ---------- feature choices ----------
 
 await Test("declared feature defaults apply; DisabledModules lists switched-off default-on modules in order", () =>

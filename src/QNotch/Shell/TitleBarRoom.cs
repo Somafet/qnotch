@@ -1,0 +1,347 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows.Threading;
+using QNotch.Core;
+using QNotch.Interop;
+using QNotch.Shell.GameMode;
+
+namespace QNotch.Shell;
+
+/// <summary>
+/// Making room for tabs (spec/notch-position.md). Asks the windows under the pill what lies along its middle line, one WM_NCHITTEST
+/// every 8 DIPs to whichever window is on top at that point: a title bar and borders are empty, tabs, buttons and content are taken. The
+/// pill then stays at its own spot, slides into the nearest empty stretch (<see cref="NotchNudge.MakeRoom"/>) or tucks into a line
+/// (<see cref="NotchWindow.SetTucked"/>). Nothing runs while idle: it checks on foreground change, on the window in front moving or
+/// changing its title (<see cref="TitleBarWatcher"/>), when the pointer comes onto the pill and when the pill changes width or spot. The
+/// work runs on the thread pool, so a busy app never holds the UI thread, and an app that does not answer within 100 ms leaves the pill
+/// as it is.
+/// </summary>
+internal sealed class TitleBarRoom : IDisposable
+{
+    const double StepDip = 8;
+    const int SettleMs = 250, LateMs = 750;
+
+    readonly NotchWindow _w;
+    readonly ShellController _shell;
+    readonly NotchNudge _nudge;
+    readonly GeneralSettings _gs;
+    readonly TitleBarWatcher _watch = new();
+    readonly DispatcherTimer _settle, _late;
+    nint _front;
+    int _seq, _retries;
+    bool _started, _game;
+    Samples? _last;
+    string _said = "";
+
+    sealed record Samples(bool[] Empty, double First, RECT Bounds);
+    sealed record Answer(bool[]? Empty, string Busy);
+    readonly record struct Layer(nint Hwnd, RECT Rect, bool Counts);
+
+    public TitleBarRoom(NotchWindow w, ShellController shell, NotchNudge nudge, GeneralSettings gs, ForegroundWatcher foreground)
+    {
+        _w = w; _shell = shell; _nudge = nudge; _gs = gs;
+        _settle = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(SettleMs) };
+        // A tab strip keeps animating for a moment after the title changes (tabs slide in and narrow): check once it settles, and once more
+        // a second after the change.
+        _late = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(LateMs) };
+        _settle.Tick += (_, _) => { Check(); _late.Start(); };
+        _late.Tick += (_, _) => { _late.Stop(); Check(); };
+        _watch.Changed += () => { _late.Stop(); _settle.Stop(); _settle.Start(); };
+        foreground.Changed += OnForeground;
+        _w.HoverEntered += () => { if (Active && _shell.Mode == ShellMode.Collapsed && !_w.Tucked) Check(); };
+        _w.PillResized += Decide;
+        _nudge.SpotChanged += Check;
+        _shell.ModeChanged += m =>
+        {
+            var game = m == ShellMode.GameBar;
+            if (game == _game) return;
+            _game = game;
+            if (game) Clear(); else Check();
+        };
+        _gs.PropertyChanged += OnSetting;
+    }
+
+    /// <summary>Starts with the window in front. Call once, after the pill is placed.</summary>
+    public void Start()
+    {
+        _started = true;
+        _game = _shell.Mode == ShellMode.GameBar;
+        OnForeground(Native.GetForegroundWindow());
+    }
+
+    static bool Ours(nint hwnd)
+    {
+        Native.GetWindowThreadProcessId(hwnd, out var pid);
+        return pid == (uint)Environment.ProcessId;
+    }
+
+    bool Active => _started && _gs.MakeRoomForTabs && !_game;
+
+    void OnSetting(object? s, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(GeneralSettings.MakeRoomForTabs)) return;
+        if (_gs.MakeRoomForTabs) Follow(_front);
+        else { _watch.Stop(); Clear(); }
+    }
+
+    void OnForeground(nint hwnd)
+    {
+        // QNotch's own windows (the panel taking the keyboard, Settings) leave the pill as it is. The last other window is kept, so turning
+        // the setting on from Settings watches the app behind it.
+        if (hwnd == 0 || Ours(hwnd)) return;
+        _front = hwnd;
+        if (_started && _gs.MakeRoomForTabs) Follow(hwnd);
+    }
+
+    /// <summary>Watches the window in front (where tabs open and close) when it is an app on the pill's display, and checks now.</summary>
+    void Follow(nint hwnd)
+    {
+        if (hwnd != 0 && _nudge.AppOf(hwnd) is not null) _watch.Watch(hwnd);
+        else _watch.Stop();
+        _retries = 0;
+        Check();
+        _late.Stop();
+        _late.Start(); // a window that just came up may still be laying out its title bar
+    }
+
+    /// <summary>Back to the own spot, untucked, and any answer still on its way is dropped.</summary>
+    void Clear()
+    {
+        _seq++;
+        _settle.Stop();
+        _late.Stop();
+        _last = null;
+        _w.SetTucked(false);
+        _nudge.MakeRoom(null);
+        Say("own spot");
+    }
+
+    /// <summary>Logs where the pill went, only when that changes: enough to see why it moved without a line per check.</summary>
+    void Say(string what)
+    {
+        if (what == _said) return;
+        _said = what;
+        Log.Info($"Make room for tabs: {what}");
+    }
+
+    void Check()
+    {
+        _settle.Stop();
+        if (!Active) { Clear(); return; }
+        if (_nudge.Held) return; // the drop checks again
+        var bounds = _w.MonitorBounds;
+        var scale = _w.Scale;
+        if (bounds.Width <= 0 || scale <= 0) return;
+        var step = StepDip * scale;
+        var count = (int)(bounds.Width / step);
+        var firstPx = bounds.Left + step / 2;
+        var y = bounds.Top + (int)Math.Round(NotchWindow.PillH / 2 * scale);
+        var first = (firstPx - _w.CenterPx) / scale;
+        var seq = ++_seq;
+        Task.Run(() => Sample(firstPx, step, count, y, bounds)).ContinueWith(t =>
+        {
+            var answer = t.IsCompletedSuccessfully ? t.Result : new Answer(null, "");
+            _w.Dispatcher.BeginInvoke(() =>
+            {
+                if (seq != _seq) return; // a newer check is on its way
+                if (answer.Empty is null)
+                {
+                    // Leave the pill as it is, and ask again up to twice, 750 ms apart: a browser busy opening tabs often misses one answer.
+                    Say($"no answer from {(answer.Busy.Length > 0 ? answer.Busy : "a window")}");
+                    if (_retries++ < 2) { _late.Stop(); _late.Start(); }
+                    return;
+                }
+                _retries = 0;
+                _last = new Samples(answer.Empty, first, bounds);
+                Decide();
+            });
+        }, TaskScheduler.Default);
+    }
+
+    void Decide()
+    {
+        if (_last is not { } l || !Active || _shell.Mode == ShellMode.GameBar) return;
+        if (!l.Bounds.Equals(_w.MonitorBounds)) { Check(); return; }
+        var own = _nudge.OwnSpot;
+        var choice = NotchPlacement.Room(l.Empty, l.First, StepDip, own, _w.PillWidth, _w.MaxNotchX);
+        _w.SetTucked(choice.Tuck);
+        _nudge.MakeRoom(choice.Tuck || choice.X == own ? null : choice.X);
+        Say(choice.Tuck ? "tucked" : choice.X == own ? "own spot" : "moved aside");
+    }
+
+    /// <summary>Which points along the line are empty: each point asks the window on top there. Runs on the thread pool.</summary>
+    static Answer Sample(double firstPx, double step, int count, int y, RECT display)
+    {
+        var layers = Layers(y, display);
+        var empty = new bool[count];
+        for (var i = 0; i < count; i++)
+        {
+            var x = (int)Math.Round(firstPx + i * step);
+            Layer? top = null;
+            foreach (var l in layers) if (x >= l.Rect.Left && x < l.Rect.Right) { top = l; break; }
+            if (top is not { Counts: true } layer) { empty[i] = true; continue; } // nothing there, or the desktop, taskbar, Start or search
+            // An app that is not DPI aware expects its own scaled coordinates; for an aware one this changes nothing.
+            var pt = new POINT { X = x, Y = y };
+            RoomNative.PhysicalToLogicalPointForPerMonitorDPI(layer.Hwnd, ref pt);
+            var lParam = (nint)(((pt.Y & 0xFFFF) << 16) | (pt.X & 0xFFFF));
+            if (RoomNative.SendMessageTimeout(layer.Hwnd, RoomNative.WM_NCHITTEST, 0, lParam, RoomNative.SMTO_ABORTIFHUNG, 100, out var hit) == 0)
+                return new Answer(null, NotchNudge.NameOf(layer.Hwnd) ?? "");
+            empty[i] = NotchPlacement.IsEmpty((long)hit);
+        }
+        return new Answer(empty, "");
+    }
+
+    /// <summary>The shown windows that cross the line on this display, top to bottom, down to the first one that spans the whole line.
+    /// Skipped: QNotch's own windows, click-through windows and floating tool windows that never take focus (overlays like QNotch's
+    /// pill), minimized and cloaked ones (other virtual desktops, suspended apps). The desktop, taskbar, Start and search do not count:
+    /// the line over them is empty.</summary>
+    static List<Layer> Layers(int y, RECT display)
+    {
+        var layers = new List<Layer>();
+        var self = (uint)Environment.ProcessId;
+        var h = RoomNative.GetTopWindow(0);
+        for (var n = 0; h != 0 && n < 4000; n++, h = RoomNative.GetWindow(h, RoomNative.GW_HWNDNEXT))
+        {
+            if (!Native.IsWindowVisible(h) || GameModeNative.IsIconic(h)) continue;
+            Native.GetWindowThreadProcessId(h, out var pid);
+            if (pid == self) continue;
+            var ex = (long)Native.GetWindowLongPtr(h, RoomNative.GWL_EXSTYLE);
+            if ((ex & Native.WS_EX_TRANSPARENT) != 0) continue;
+            if ((ex & Native.WS_EX_TOOLWINDOW) != 0 && (ex & Native.WS_EX_NOACTIVATE) != 0) continue;
+            if (RoomNative.DwmGetWindowAttribute(h, RoomNative.DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0) continue;
+            if (RoomNative.DwmGetWindowAttribute(h, RoomNative.DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) != 0
+                && !Native.GetWindowRect(h, out r)) continue;
+            if (y < r.Top || y >= r.Bottom || r.Right <= display.Left || r.Left >= display.Right) continue;
+            layers.Add(new Layer(h, r, NotchNudge.NameOf(h) is not null));
+            if (r.Left <= display.Left && r.Right >= display.Right) break; // nothing below shows on the line
+        }
+        return layers;
+    }
+
+    public void Dispose() => _watch.Dispose();
+}
+
+/// <summary>
+/// EVENT_OBJECT_LOCATIONCHANGE and EVENT_OBJECT_NAMECHANGE (adjacent, so one hook) scoped to the process of the window in front: it moved,
+/// changed size or changed its title. Like <see cref="GameMode.SizeWatcher"/>, any event that is not about the window itself (a caret,
+/// the cursor, another of its windows) pauses the hook for 200 ms, and its rectangle and title tell afterwards whether it changed.
+/// </summary>
+internal sealed unsafe class TitleBarWatcher : IDisposable
+{
+    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, EVENT_OBJECT_NAMECHANGE = 0x800C;
+    const int PauseMs = 200;
+    static TitleBarWatcher? _instance;
+    nint _hook, _hwnd;
+    uint _pid;
+    RECT _rect;
+    int _title;
+    DispatcherTimer? _pause;
+
+    public event Action? Changed;
+
+    public void Watch(nint hwnd)
+    {
+        if (hwnd == _hwnd && (_hook != 0 || _pause?.IsEnabled == true)) return;
+        Stop();
+        if (hwnd == 0) return;
+        Native.GetWindowThreadProcessId(hwnd, out _pid);
+        if (_pid == 0) return;
+        _instance = this;
+        _hwnd = hwnd;
+        Remember();
+        Hook();
+    }
+
+    public void Stop()
+    {
+        Unhook();
+        _pause?.Stop();
+        _hwnd = 0;
+    }
+
+    void Hook() => _hook = Native.SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, 0, &Callback, _pid, 0, Native.WINEVENT_OUTOFCONTEXT);
+
+    void Unhook()
+    {
+        if (_hook != 0) Native.UnhookWinEvent(_hook);
+        _hook = 0;
+    }
+
+    void Remember()
+    {
+        Native.GetWindowRect(_hwnd, out _rect);
+        _title = TitleHash(_hwnd);
+    }
+
+    void Report()
+    {
+        Remember();
+        Changed?.Invoke();
+    }
+
+    void Pause()
+    {
+        Unhook();
+        if (_pause is null)
+        {
+            _pause = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(PauseMs) };
+            _pause.Tick += (_, _) => Resume();
+        }
+        _pause.Stop();
+        _pause.Start();
+    }
+
+    void Resume()
+    {
+        _pause!.Stop();
+        if (_hwnd == 0) return;
+        Hook();
+        if (Native.GetWindowRect(_hwnd, out var r) && (!r.Equals(_rect) || TitleHash(_hwnd) != _title)) Report();
+    }
+
+    /// <summary>The window's title as a hash, read without sending the window a message.</summary>
+    static int TitleHash(nint hwnd)
+    {
+        Span<char> buffer = stackalloc char[512];
+        fixed (char* p = buffer)
+        {
+            var n = RoomNative.InternalGetWindowText(hwnd, p, buffer.Length);
+            return string.GetHashCode(buffer[..Math.Max(0, n)]);
+        }
+    }
+
+    [UnmanagedCallersOnly]
+    static void Callback(nint hook, uint evt, nint hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        try
+        {
+            if (_instance is not { } s || s._hook == 0) return;
+            // idObject 0 is OBJID_WINDOW.
+            if (idObject == 0 && idChild == 0 && hwnd == s._hwnd) { s.Report(); return; }
+            s.Pause();
+        }
+        catch { /* never throw into native code */ }
+    }
+
+    public void Dispose() => Stop();
+}
+
+internal static unsafe partial class RoomNative
+{
+    public const uint WM_NCHITTEST = 0x84, SMTO_ABORTIFHUNG = 0x2, GW_HWNDNEXT = 2;
+    public const int GWL_EXSTYLE = -20, DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;
+
+    [LibraryImport("user32.dll")] public static partial nint GetTopWindow(nint hwnd);
+    [LibraryImport("user32.dll")] public static partial nint GetWindow(nint hwnd, uint cmd);
+    [LibraryImport("dwmapi.dll")] public static partial int DwmGetWindowAttribute(nint hwnd, int attr, out int value, int size);
+    [LibraryImport("dwmapi.dll")] public static partial int DwmGetWindowAttribute(nint hwnd, int attr, out RECT value, int size);
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    public static partial nint SendMessageTimeout(nint hwnd, uint msg, nint wParam, nint lParam, uint flags, uint timeout, out nint result);
+
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool PhysicalToLogicalPointForPerMonitorDPI(nint hwnd, ref POINT point);
+
+    [LibraryImport("user32.dll")]
+    public static partial int InternalGetWindowText(nint hwnd, char* text, int max);
+}

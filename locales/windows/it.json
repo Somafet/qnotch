@@ -400,6 +400,8 @@
     "settings.general.how-long-files-dragged-onto-the": "Quanto devono restare sulla pillola i file trascinati prima che il pannello si apra.",
     "settings.general.how-long-the-pointer-must-rest": "Quanto deve restare il puntatore sulla pillola prima che il pannello si apra.",
     "settings.general.keep-panel-open.hint": "Fissato: il pannello resta aperto quando il puntatore esce.",
+    "settings.general.make-room-for-tabs": "Fai spazio alle schede",
+    "settings.general.make-room-for-tabs.hint": "Quando l'app in primo piano ha schede o pulsanti sotto la pillola, la pillola scivola in una parte vuota della sua barra del titolo, oppure si riduce a una linea sottile finché non ci punti sopra.",
     "settings.general.monitor": "Monitor",
     "settings.general.monitor.hint": "Lo schermo che ospita il notch. Puoi anche trascinare la pillola su un altro schermo. Segue in tempo reale le modifiche di risoluzione e DPI.",
     "settings.general.notch-position": "Posizione del notch",

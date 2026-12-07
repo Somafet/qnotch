@@ -18,7 +18,8 @@ namespace QNotch.Shell;
 /// </summary>
 public partial class NotchWindow : Window
 {
-    public const double WinW = 760, WinH = 430, PanelW = 720, PanelH = 380, PillH = 38, PillR = 16, PanelR = Theme.PanelMetrics.Radius;
+    public const double WinW = 760, WinH = 430, PanelW = 720, PanelH = 380, PillH = 38, PillR = 16, PanelR = Theme.PanelMetrics.Radius, TuckH = 5;
+    const double TuckMs = 180;
     const double OpenMs = 240, CloseMs = 180;
     internal const double TabW = 40, TabGap = 2;
 
@@ -49,7 +50,7 @@ public partial class NotchWindow : Window
         Deactivated += (_, _) => { if (_kb) { DisableKeyboard(); KeyboardFocusLost?.Invoke(); } };
         Glance.IsVisibleChanged += (_, e) =>
         {
-            if (!(bool)e.NewValue) return;
+            if (!(bool)e.NewValue || _tuck > 0) return; // a tucked pill keeps its glance strip hidden
             if (Motion.Instant) Glance.BeginAnimation(OpacityProperty, null); // a keyboard close shows it at once
             else FadeIn(Glance, 160);
         };
@@ -218,7 +219,7 @@ public partial class NotchWindow : Window
     /// <summary>The surface's settled rectangle in window DIPs, as the pill or as the open panel, whichever is shown now.</summary>
     internal Rect SettledFrame(bool open)
     {
-        double w = open ? PanelW : _pillW, h = open ? PanelH : PillH;
+        double w = open ? PanelW : _pillW, h = open ? PanelH : CollapsedH;
         return new Rect((Root.ActualWidth - w) / 2 + Fit(_shift, w), 0, w, h);
     }
 
@@ -262,6 +263,9 @@ public partial class NotchWindow : Window
 
     /// <summary>Monitor scale (physical pixels per DIP).</summary>
     public double Scale => _mon.Scale;
+
+    /// <summary>The monitor's full bounds, in physical pixels.</summary>
+    internal RECT MonitorBounds => _mon.Bounds;
 
     /// <summary>Horizontal center of the monitor, in physical pixels.</summary>
     public double CenterPx => _mon.Bounds.Left + _mon.Bounds.Width / 2.0;
@@ -347,7 +351,7 @@ public partial class NotchWindow : Window
             _pillDirty = false;
             if (_gameBar || _open > 0 || _animating) return;
             var w = MeasurePill();
-            if (w > _pillW || w < _pillW - 24 || (_pillExact && w != _pillW)) { _pillW = w; SetCollapsedWidth(w, true); }
+            if (w > _pillW || w < _pillW - 24 || (_pillExact && w != _pillW)) { _pillW = w; SetCollapsedWidth(w, true); PillResized?.Invoke(); }
             _pillExact = false;
         });
     }
@@ -366,6 +370,7 @@ public partial class NotchWindow : Window
         PeekStrip.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         PillStrip.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         InvalidatePill(exact: !on);
+        UpdateTuck(); // a peek shows at full height, then the pill tucks again
     }
 
     internal static double PeekWidth(double pill) => Math.Clamp(pill + 48, 200, PanelW - 60);
@@ -461,10 +466,10 @@ public partial class NotchWindow : Window
     {
         _open = o;
         Surface.Width = Math.Min(Lerp(_pillW, PanelW, o), WinW - 2);
-        Surface.Height = Math.Min(Lerp(PillH, PanelH, o), WinH - 4);
-        var r = Math.Max(0, Lerp(PillR, PanelR, Clamp01(o)));
+        Surface.Height = Math.Min(Lerp(CollapsedH, PanelH, o), WinH - 4);
+        var r = Math.Max(0, Lerp(CollapsedR, PanelR, Clamp01(o)));
         Surface.CornerRadius = new CornerRadius(0, 0, r, r);
-        PillLayer.Opacity = 1 - Clamp01(o / 0.3);
+        PillLayer.Opacity = (1 - Clamp01(o / 0.3)) * (1 - _tuck);
         var po = Clamp01((o - 0.3) / 0.55);
         PanelLayer.Opacity = po;
         PanelShift.Y = (1 - po) * -8;
@@ -477,7 +482,7 @@ public partial class NotchWindow : Window
         if (_to == 0)
         {
             PanelLayer.Visibility = Visibility.Collapsed;
-            PillLayer.Opacity = 1;
+            PillLayer.Opacity = 1 - _tuck;
             Surface.Width = _pillW;
             if (PeekStrip.Visibility == Visibility.Visible) InvalidatePill(); // a peek that began during the close: re-measure was skipped
         }
@@ -487,6 +492,79 @@ public partial class NotchWindow : Window
             PanelLayer.Opacity = 1;
             PanelShift.Y = 0;
         }
+    }
+
+    // ---------- tucked line (making room for tabs, spec/notch-position.md) ----------
+
+    // 0 = the pill, 1 = the tucked line. Tweened by its own Rendering hook, which exists only while the height changes.
+    double _tuck, _tuckFrom, _tuckTo;
+    long _tuckT0;
+    bool _tuckWanted, _tuckAnimating;
+    TimeSpan _tuckFrame;
+
+    /// <summary>The collapsed surface's height and bottom corner radius now: the pill, the tucked line or between them.</summary>
+    double CollapsedH => Lerp(PillH, TuckH, _tuck);
+    double CollapsedR => Lerp(PillR, TuckH / 2, _tuck);
+
+    /// <summary>The pill is tucked into a line (it may still show at full height for a peek).</summary>
+    internal bool Tucked => _tuckWanted;
+    /// <summary>The pill changed width while collapsed.</summary>
+    internal event Action? PillResized;
+
+    /// <summary>Tucks the pill into a thin line at the top edge, or brings it back.</summary>
+    internal void SetTucked(bool on)
+    {
+        if (_tuckWanted == on) return;
+        _tuckWanted = on;
+        UpdateTuck();
+    }
+
+    void UpdateTuck()
+    {
+        var to = _tuckWanted && PeekStrip.Visibility != Visibility.Visible ? 1.0 : 0.0;
+        if (_tuckAnimating ? _tuckTo == to : _tuck == to) return;
+        // Only the collapsed pill shows it: the open panel or the game bar just takes the new value for later.
+        if (!Motion.Enabled || _open > 0 || _animating || _gameBar || !IsVisible)
+        {
+            StopTuck();
+            _tuck = to;
+            ApplyTuck();
+            return;
+        }
+        _tuckFrom = _tuck;
+        _tuckTo = to;
+        _tuckT0 = Stopwatch.GetTimestamp();
+        if (!_tuckAnimating) { _tuckAnimating = true; CompositionTarget.Rendering += OnTuckFrame; }
+    }
+
+    void OnTuckFrame(object? s, EventArgs e)
+    {
+        var rt = ((RenderingEventArgs)e).RenderingTime;
+        if (rt == _tuckFrame) return;
+        _tuckFrame = rt;
+        var p = Clamp01((Stopwatch.GetTimestamp() - _tuckT0) * 1000.0 / Stopwatch.Frequency / TuckMs);
+        _tuck = _tuckFrom + (_tuckTo - _tuckFrom) * EaseOutCubic(p);
+        if (p >= 1) { _tuck = _tuckTo; StopTuck(); }
+        ApplyTuck();
+    }
+
+    void StopTuck()
+    {
+        if (!_tuckAnimating) return;
+        _tuckAnimating = false;
+        CompositionTarget.Rendering -= OnTuckFrame;
+    }
+
+    void ApplyTuck()
+    {
+        // The glance strip hides with the pill's content: transparent pixels let clicks through to the tabs.
+        Glance.Opacity = 1 - _tuck;
+        Glance.IsHitTestVisible = _tuck < 0.01;
+        if (_open > 0 || _animating || _gameBar) return;
+        Surface.Height = CollapsedH;
+        var r = CollapsedR;
+        Surface.CornerRadius = new CornerRadius(0, 0, r, r);
+        PillLayer.Opacity = 1 - _tuck;
     }
 
     // ---------- game bar ----------
@@ -507,9 +585,9 @@ public partial class NotchWindow : Window
         _gameBar = false;
         GameBarHost.Visibility = Visibility.Collapsed;
         PillLayer.Visibility = Visibility.Visible;
-        PillLayer.Opacity = 1;
-        Surface.Height = PillH;
-        Surface.CornerRadius = new CornerRadius(0, 0, PillR, PillR);
+        PillLayer.Opacity = 1 - _tuck;
+        Surface.Height = CollapsedH;
+        Surface.CornerRadius = new CornerRadius(0, 0, CollapsedR, CollapsedR);
         _pillW = MeasurePill();
         Surface.Width = _pillW;
         Fade(1);

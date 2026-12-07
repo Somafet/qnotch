@@ -68,6 +68,25 @@ internal sealed class NotchNudge
     /// <summary>The app whose spot the pill keeps with a spot per app.</summary>
     internal string App => _app;
 
+    /// <summary>The pill's own spot for the app in front (DIPs from the display's center, ±10000 for an edge).</summary>
+    internal double OwnSpot => Spot(_app);
+
+    /// <summary>A saved spot changed (a drop, Reset, Notch position): making room checks again from it.</summary>
+    internal event Action? SpotChanged;
+
+    double? _room;
+
+    /// <summary>Making room for tabs (spec/notch-position.md): sit at <paramref name="x"/> instead of the own spot, or at the own spot (null).
+    /// Never saved. A pressed or dragged pill stays under the pointer.</summary>
+    internal void MakeRoom(double? x)
+    {
+        _room = x;
+        if (_armed || _shell.Mode == ShellMode.GameBar) return;
+        var to = x ?? Spot(_app);
+        if (Math.Abs(to - _target) < 0.5) return;
+        Glide(to, fling: false);
+    }
+
     /// <summary>The window moved to another display: the pill sits at that display's spot, without motion.</summary>
     internal void MoveTo(double x, string app)
     {
@@ -85,6 +104,7 @@ internal sealed class NotchNudge
         _store.Save("general", _gs);
         _shell.Displays.SpotChanged();
         Glide(0, fling: false);
+        SpotChanged?.Invoke();
     }
 
     /// <summary>Settings, General, Notch position changed. One spot keeps the pill where it is now; per app moves it to the front app's
@@ -93,12 +113,15 @@ internal sealed class NotchNudge
     {
         // Where the pill stays: its target while it slides there or once it has settled (keeps "flush with the edge"), else where a click
         // stopped its slide.
-        if (mode == NotchPositionMode.Everywhere)
+        // A pill that made room for tabs is away from its spot: the spot it would go back to is the one to keep.
+        if (mode == NotchPositionMode.Everywhere && _room is not null) _gs.NotchX = Spot(_app);
+        else if (mode == NotchPositionMode.Everywhere)
             _gs.NotchX = _animating || Math.Abs(_x - Math.Clamp(_target, -_w.MaxNotchX, _w.MaxNotchX)) < 0.5 ? _target : _x;
         _gs.NotchSpotHintShown = true;
         _gs.NotchPosition = mode;
         _store.Save("general", _gs);
         if (mode == NotchPositionMode.PerApp) Glide(Spot(_app), fling: false);
+        SpotChanged?.Invoke();
     }
 
     NotchPositionMode Mode => _gs.NotchPosition ?? NotchPositionMode.Everywhere;
@@ -111,7 +134,7 @@ internal sealed class NotchNudge
         // Open panel: only the header strip is a handle (cards and tabs have their own drags and clicks).
         if (_shell.Mode == ShellMode.Expanded && (_w.PanelLayer.Visibility != Visibility.Visible || e.GetPosition(_w.PanelLayer).Y > HeaderH)) return;
         e.Handled = true;
-        if (e.ClickCount == 2) { Remember(0); Glide(0, fling: true); return; }
+        if (e.ClickCount == 2) { Remember(0); Glide(0, fling: true); SpotChanged?.Invoke(); return; }
         _shell.SuppressHover(true); // no dwell opening under a pressed button
         _armed = true;
         _grabPx = CursorPx();
@@ -166,9 +189,11 @@ internal sealed class NotchNudge
     void Drop()
     {
         _dragging = false;
+        _room = null;
         var land = Land(_x, _v, _w.MaxNotchX);
         Remember(land);
         Glide(land, fling: true);
+        SpotChanged?.Invoke();
     }
 
     /// <summary>Where a pill let go at <paramref name="x"/> stays: project the momentum, then let the magnets pull (center, or flush with an edge).</summary>
@@ -208,14 +233,14 @@ internal sealed class NotchNudge
 
     /// <summary>The app a foreground window belongs to ("chrome.exe"), or null for windows that must not move the notch:
     /// QNotch itself, the taskbar, desktop, Start and search, windows on another monitor, and processes we cannot read.</summary>
-    string? AppOf(nint hwnd)
+    internal string? AppOf(nint hwnd)
     {
         if (hwnd == 0 || hwnd == _w.Hwnd) return null;
         if (_w.MonitorHandle != 0 && Native.MonitorFromWindow(hwnd, GameModeNative.MONITOR_DEFAULTTONEAREST) != _w.MonitorHandle) return null;
         return NameOf(hwnd);
     }
 
-    static string? NameOf(nint hwnd)
+    internal static string? NameOf(nint hwnd)
     {
         var app = GameModeNative.ProcessNameOf(hwnd, out var pid);
         if (app.Length == 0 || pid == (uint)Environment.ProcessId || ShellProcesses.Contains(app)) return null;

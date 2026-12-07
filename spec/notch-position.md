@@ -57,6 +57,79 @@ The first time the pill moves on its own because a different app came to the fro
 
 [All displays](all-displays.md#position) changes dragging and spots while it is on.
 
+## Making room for tabs (Windows)
+
+On Windows the pill sits on top of other apps. A maximized browser keeps its tabs in that same strip, so the pill used to hide tabs and catch the clicks meant for them. While Make room for tabs is on, the pill steps aside for the windows under it.
+
+The Mac has no such row: its notch sits in the menu bar, above every app's tabs. See [Deliberate platform differences](ui-conventions.md#deliberate-platform-differences).
+
+### What it does
+
+The line through the middle of the collapsed pill is checked across the whole display. Each point asks the window under the pill there (see Which window), and is either:
+
+- **empty**: the window reports the point as its title bar (the part it is dragged by) or a border, or no window counts there;
+- **taken**: anything else, such as a tab, a window button, a menu or the app's content.
+
+Then, in this order:
+
+1. **Its own spot is empty.** The pill stays at its own spot, the one Notch position keeps.
+2. **An empty stretch is wide enough for the pill**, with 8 DIPs to spare on each side. The pill slides into the stretch nearest its own spot, and inside that stretch to the point nearest its own spot.
+3. **No stretch is wide enough.** The pill tucks: it shrinks into a line 5 DIPs tall and as wide as the pill, at the top edge of its spot. The segments and the glance strip are hidden while it is tucked.
+
+The pill goes back to its own spot, untucked, as soon as its own spot is empty again. Making room never changes a saved spot (`NotchX`, `NotchSpots`).
+
+### Which window
+
+At each point, the top window there on the pill's display, whether it is in front or not. A small window in front of a maximized browser leaves the browser's tabs to count where the small window does not reach.
+
+- **Skipped:** QNotch's own windows, windows that let clicks through, floating tool windows that never take focus (overlays), and minimized or hidden windows, including those on other virtual desktops. The window below counts instead.
+- **Empty:** a point over the desktop, the taskbar, Start or search.
+
+### When it checks
+
+It never polls. It checks again when:
+
+- another window comes to the front, and once more a second later. QNotch's own windows, such as the panel taking the keyboard or Settings, do not count;
+- the window in front moves, changes size or changes its title. Opening, closing and switching tabs changes a browser's title. The check waits until 250 ms pass without another change. A tab strip keeps animating after that, so it checks once more a second after the change.
+- the pointer comes onto the collapsed pill. This catches a tab opened in the background, which does not change the title.
+- the pill changes width;
+- the pill is dropped after a drag, or Notch position changes;
+- the setting is turned on;
+- game mode ends.
+
+A window that does not answer within 100 ms leaves the pill as it is. It is asked again up to twice, 750 ms apart.
+
+### The tucked line
+
+- **Hover.** With Open on set to Hover, the panel opens after the hover delay or 400 ms, whichever is longer. A quick click on a tab under the line never opens it.
+- **Click.** A click on the line opens the panel, as a click on the pill does.
+- **Drag.** Dragging the line moves the pill, as described under Moving it.
+- **Peek.** A peek shows at full height for its time, then the pill tucks again.
+- **Panel.** The panel opens from the line and closes back into it.
+
+### Motion
+
+- **Sliding** to a stretch or back to its own spot uses the app-switch glide.
+- **Tucking and untucking** animate the height over 180 ms.
+- **Reduce motion.** The pill jumps straight to its place and height.
+
+### Game mode and dragging
+
+- **Game mode.** Nothing is checked while the game bar shows. The game bar keeps its own offsets.
+- **Dragging.** While the pill is pressed or dragged, it does not make room. After the drop it checks again from the new spot. A drop over tabs therefore lands in the nearest empty stretch, or tucks there.
+
+### Setting: Make room for tabs (Windows)
+
+| Row | Control | Shown | Description |
+| --- | --- | --- | --- |
+| Make room for tabs | Switch, default on; identifier `make-room-for-tabs` | Always, after Notch position | "When the app in front has tabs or buttons under the pill, the pill slides to an empty part of its title bar, or tucks into a thin line until you point at it." |
+
+- A change applies at once. Turning it off brings the pill back to its own spot, untucked.
+- Storage: `MakeRoomForTabs` in `general.json`, default `true`. Setup codes carry it.
+- Analytics: `settings`/`change` with target `make_room_for_tabs` and `enabled`.
+
 ## Known gaps
 
 - Carrying the `{surface}` onto another display: Windows does this. On macOS the dragged notch stays on its own display and settles flush with the edge.
+- Making room for tabs, Windows, with [All displays](all-displays.md) on: only the notch window's pill makes room, on the display where it is. The pills on the other displays stay at their spots.
+- Making room for tabs, Windows: an app that is not DPI aware reports its title bar in scaled coordinates. QNotch converts the points for it, but an app that answers wrongly can still tuck the pill over its own title bar.

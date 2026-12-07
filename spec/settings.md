@@ -30,7 +30,7 @@ The All displays choice is defined in [All displays](all-displays.md#settings-di
 
 ## General: notch position
 
-Windows only. The Notch position row is defined in [Notch position](notch-position.md#settings-notch-position-windows).
+Windows only. The Notch position row is defined in [Notch position](notch-position.md#settings-notch-position-windows). The Make room for tabs row after it is defined in [Making room for tabs](notch-position.md#setting-make-room-for-tabs-windows).
 
 ## General: hide from screen sharing
 

@@ -399,6 +399,8 @@
     "settings.general.how-long-files-dragged-onto-the": "How long files dragged onto the pill rest there before the panel opens.",
     "settings.general.how-long-the-pointer-must-rest": "How long the pointer must rest on the pill before the panel opens.",
     "settings.general.keep-panel-open.hint": "Pinned: the panel stays open when the pointer leaves.",
+    "settings.general.make-room-for-tabs": "Make room for tabs",
+    "settings.general.make-room-for-tabs.hint": "When the app in front has tabs or buttons under the pill, the pill slides to an empty part of its title bar, or tucks into a thin line until you point at it.",
     "settings.general.monitor": "Monitor",
     "settings.general.monitor.hint": "The display that hosts the notch. You can also drag the pill onto another display. Follows resolution and DPI changes live.",
     "settings.general.notch-position": "Notch position",
