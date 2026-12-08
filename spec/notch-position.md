@@ -89,8 +89,8 @@ At each point, the top window there on the pill's display, whether it is in fron
 
 It never polls. It checks again when:
 
-- another window comes to the front, and once more a second later. QNotch's own windows, such as the panel taking the keyboard or Settings, do not count. Neither does a window on another display that does not reach onto the pill's display: the windows under the pill have not changed;
-- the window in front moves, changes size or changes its title. Opening, closing and switching tabs changes a browser's title. The check waits until 250 ms pass without another change. A tab strip keeps animating after that, so it checks once more a second after the change.
+- another window comes to the front, and once more a second later. QNotch's own windows, such as the panel taking the keyboard or Settings, do not count;
+- the window in front moves, changes size or changes its title. When the window in front is on another display and does not reach onto the pill's, this watches the window that was last in front on the pill's display instead. Opening, closing and switching tabs changes a browser's title. The check waits until 250 ms pass without another change. A tab strip keeps animating after that, so it checks once more a second after the change.
 - the pointer comes onto the collapsed pill. This catches a tab opened in the background, which does not change the title.
 - the pill changes width, or moves to another display, or its display changes size or scale;
 - the pill is dropped after a drag, or Notch position changes;
@@ -100,7 +100,7 @@ It never polls. It checks again when:
 
 Only the collapsed pill moves or tucks. While the panel is open it stays where it is, and the check when it closes catches up.
 
-One check runs at a time. A check that would move the pill, tuck it or bring it back is confirmed by another check 150 ms later, and the pill moves only when both agree. An app redrawing its title bar as it gains or loses focus can for a moment report all of it as taken. A window that does not answer within 100 ms, or a check that takes longer than 250 ms in all, leaves the pill as it is. It is asked again up to twice, 750 ms apart. One exception: when Each app has its own gives the app now in front a different spot, the pill still goes to that spot, whatever the window under it.
+One check runs at a time. A check that would move the pill, tuck it or bring it back is confirmed by another check at least 150 ms later, and the pill moves only when both agree. An app redrawing its title bar as it gains or loses focus can for a moment report all of it as taken. A window that keeps answering differently gets at most three such extra checks per change, and the pill stays where it is. The first check after the pill moves to another display needs no confirmation. A window that does not answer within 100 ms, or a check that takes longer than 250 ms in all, leaves the pill as it is. It is asked again up to twice, 750 ms apart. One exception: when Each app has its own gives the app now in front a different spot, the pill still goes to that spot, whatever the window under it.
 
 ### The tucked line
 

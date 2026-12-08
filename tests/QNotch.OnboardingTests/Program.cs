@@ -165,6 +165,24 @@ await Test("notch position: settings round-trip; setup codes leave the spots and
 static bool[] Line(string s) => s.Select(c => c == '.').ToArray();
 static string Strip(int tabs, int empty, int buttons) => new string('T', tabs) + new string('.', empty) + new string('T', buttons);
 
+await Test("make room: one answer never moves the pill; a second that agrees 150 ms later does", () =>
+{
+    var aside = new RoomChoice(false, 300);
+    var tucked = new RoomChoice(true, 0);
+    // Firefox redrawing for a focus change answers "all taken" once: the pill asks again and does not tuck.
+    Assert(NotchPlacement.Confirm(tucked, aside, null, 0, 1000) == RoomStep.Ask);
+    // The next answer is the usual one: the pill stays where it was.
+    Assert(NotchPlacement.Confirm(aside, aside, tucked, 1000, 1150) == RoomStep.Apply);
+    // A second agreeing answer too soon (another trigger inside the same redraw) keeps waiting for the confirmation.
+    Assert(NotchPlacement.Confirm(tucked, aside, tucked, 1000, 1005) == RoomStep.Wait);
+    // Tabs really fill the strip: the same answer 150 ms later tucks.
+    Assert(NotchPlacement.Confirm(tucked, aside, tucked, 1000, 1150) == RoomStep.Apply);
+    // A different new answer starts over.
+    Assert(NotchPlacement.Confirm(new RoomChoice(false, -200), aside, tucked, 1000, 1150) == RoomStep.Ask);
+    // Nothing placed on this display yet (a new display): the first answer applies at once.
+    Assert(NotchPlacement.Confirm(tucked, null, null, 0, 0) == RoomStep.Apply);
+    return Task.CompletedTask;
+});
 await Test("make room: title bar, borders and outside are empty; tabs, buttons, menus and content are taken", () =>
 {
     foreach (var hit in new long[] { 0, 2, -1, 10, 12, 13, 14, 18 }) Assert(NotchPlacement.IsEmpty(hit), hit.ToString());

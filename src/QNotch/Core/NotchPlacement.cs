@@ -58,7 +58,24 @@ public static class NotchPlacement
         if (best is not { } b) return new RoomChoice(true, spot);
         return new RoomChoice(false, Math.Abs(b - own) < 0.5 ? spot : b);
     }
+
+    /// <summary>The least time between the two answers that confirm a new place, and the most extra checks one change gets.</summary>
+    public const int ConfirmMs = 150, MaxConfirms = 3;
+
+    /// <summary>What a check's <paramref name="choice"/> does, given where the pill was <paramref name="placed"/> (null: not yet on this
+    /// display) and the place an earlier answer asked for (<paramref name="pending"/>, at <paramref name="pendingAt"/> ms). An app
+    /// redrawing its title bar as it gains or loses focus can for a moment report all of it as taken, so one answer alone never moves
+    /// the pill: a new place needs a second answer that agrees, at least <see cref="ConfirmMs"/> later.</summary>
+    public static RoomStep Confirm(RoomChoice choice, RoomChoice? placed, RoomChoice? pending, long pendingAt, long now) =>
+        placed is null || choice == placed ? RoomStep.Apply
+        : choice != pending ? RoomStep.Ask
+        : now - pendingAt >= ConfirmMs ? RoomStep.Apply
+        : RoomStep.Wait;
 }
+
+/// <summary>Making room for tabs: place the pill as the answer says, ask again later before moving it, or keep waiting for the check
+/// already asked for.</summary>
+public enum RoomStep { Apply, Ask, Wait }
 
 /// <summary>Making room for tabs: the pill tucks into a line (at <see cref="X"/>, its own spot), or sits at <see cref="X"/>.</summary>
 public readonly record struct RoomChoice(bool Tuck, double X);
