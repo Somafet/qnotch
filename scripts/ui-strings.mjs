@@ -27,7 +27,7 @@ export const PLATFORMS = {
 };
 
 /** The plural categories of each language, as its row in spec/localization.md lists them. */
-export const CATEGORIES = { en: ['one', 'other'], it: ['one', 'other'] };
+export const CATEGORIES = { en: ['one', 'other'], es: ['one', 'other'], it: ['one', 'other'] };
 const CLDR = ['zero', 'one', 'two', 'few', 'many', 'other'];
 
 const ID = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;

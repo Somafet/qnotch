@@ -9,6 +9,7 @@ QNotch shows its interface in the language the user chooses. This file defines t
 | Code | Name shown | Plural categories |
 | --- | --- | --- |
 | `en` | English | `one` (exactly 1), `other` |
+| `es` | Español | `one` (exactly 1), `other` |
 | `it` | Italiano | `one` (exactly 1), `other` |
 
 - English is the reference: every string has English text.
@@ -163,5 +164,5 @@ The check finds identifiers by these forms:
 - The test notification sent from Settings keeps the language it was sent in when history shows it later. Both apps.
 - Wording: about ninety ids have different English on the two platforms beyond a platform term or capitalization (for example `shell.your-home-is-empty`: "Your Home is empty" on Windows, "No cards on Home" on macOS, and most module descriptions). Each app kept its text when the Mac strings moved into the catalogs. Aligning one lets that id move to `locales/shared/`.
 - Windows: the message of an error that the interface shows is also written to the log in the interface language.
-- The Calculator has nine languages and the rest of the interface has two. The Calculator's catalog stays separate.
+- The Calculator has nine languages and the rest of the interface has three. The Calculator's catalog stays separate.
 - A language whose plural rule is not `one` and `other` needs that rule added to both apps first.

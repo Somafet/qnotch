@@ -77,7 +77,7 @@ See the track and control playback without switching apps. Works with any app th
 
 Drag cards and tabs into your order, and turn off what you don't use. A disabled feature is never loaded. Cards include system stats, weather, notes, volume, a timer, a color picker, GitHub contributions, and scheduled tasks.
 
-Show the notch on every display, with one panel that opens where you are. Give any tab its own shortcut, open the panel on hover or on click, and hide the notch from screen sharing and recordings. Plugging in, unplugging, and a low battery show a short peek. The interface is in English and Italian.
+Show the notch on every display, with one panel that opens where you are. Give any tab its own shortcut, open the panel on hover or on click, and hide the notch from screen sharing and recordings. Plugging in, unplugging, and a low battery show a short peek. The interface is in English, Spanish and Italian.
 
 ![Edit mode on the Home panel, with numbered cards ready to rearrange and resize](docs/images/features/layout.gif)
 

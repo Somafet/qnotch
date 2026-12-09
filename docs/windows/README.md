@@ -25,7 +25,7 @@ A notch for Windows 11. A slim pill at the top of your screen shows what is play
 - **Move it aside:** drag the pill (or the open panel's header) sideways and fling it out of the way of your tabs, or carry it onto another display. It springs into place, snaps to the center or an edge, and remembers the spot for each app. Double-click it to center it again.
 - **Every display:** pick All displays in Settings, General, Monitor to show the pill on each of them. The panel opens on the display where you use it.
 - **Game mode:** when a game or fullscreen video is running, the notch shrinks to a one-line status bar.
-- **Language:** English or Italian, in Settings, General, Language ([Interface language](../../spec/localization.md)).
+- **Language:** English, Spanish or Italian, in Settings, General, Language ([Interface language](../../spec/localization.md)).
 
 Turn off anything you don't use in Settings, Features. A feature that is off is never loaded and costs nothing.
 
