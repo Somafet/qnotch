@@ -70,6 +70,7 @@ final class AiModule: NotchModule {
         })
         registry.searchSources.register(SearchSource(id: "ai.apps", order: 60) { [weak self] query in
             guard let self else { return [] }
+            self.scanIfNeeded()
             return self.apps.filter { $0.name.localizedCaseInsensitiveContains(query) }.map { app in
                 SearchHit(title: app.name, detail: L.t("ai.ai-app-opens-it"), symbol: "app") { [weak self] in self?.launch(app) }
             }
@@ -81,8 +82,10 @@ final class AiModule: NotchModule {
             context.shortcuts.add("ai.slot\(slot)", title: L.t("ai.launch-ai-app", slot), hint: L.t("ai.opens-the-app-in-slot-of", slot),
                                   gesture: "ctrl+opt+\(slot)", order: 29 + slot, enabled: false) { [weak self] in self?.launch(slot: slot) }
         }
-        scan()
-        if Runtime.diagnostics { seedDemo(); return }
+        if Runtime.diagnostics { scan(); seedDemo(); return }
+        // Apps are found on first need (the panel, search or a slot shortcut): each lookup copies part of
+        // the LaunchServices database into the app. Until then a saved slot keeps its shortcut.
+        for slot in 1...6 { context.shortcuts.setEnabled("ai.slot\(slot)", settings.slots[slot - 1] != nil) }
         loadAccounts { [weak self] accounts in self?.accounts = accounts; self?.refreshViews() }
         schedule(after: 4)
     }
@@ -96,12 +99,14 @@ final class AiModule: NotchModule {
     }
 
     private func track<V: NSView & AiDisplay>(_ view: V) -> NSView {
+        scanIfNeeded()
         views.add(view)
         view.reload()
         return view
     }
 
     func setVisibility(panel: Bool, activeTab: String) {
+        if panel { scanIfNeeded() }
         // "Resets in 2h 5m" goes stale only while someone looks.
         if panel, clock == nil {
             let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.refreshViews() }
@@ -119,7 +124,12 @@ final class AiModule: NotchModule {
 
     // MARK: Apps
 
+    private var scanned = false
+
+    func scanIfNeeded() { if !scanned { scan() } }
+
     func scan() {
+        scanned = true
         var found: [App] = []
         for id in Self.known {
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id), !found.contains(where: { $0.url == url }) else { continue }
@@ -151,7 +161,10 @@ final class AiModule: NotchModule {
         refreshViews()
     }
 
-    func launch(slot: Int) { if let app = app(inSlot: slot) { launch(app) } }
+    func launch(slot: Int) {
+        scanIfNeeded()
+        if let app = app(inSlot: slot) { launch(app) }
+    }
 
     func launch(_ app: App) { Analytics.record("ai", "launch");
         context.shell?.dismissPanel()
@@ -312,21 +325,27 @@ final class AiModule: NotchModule {
         // Reading blocks; stopping the process ends the read.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
         input.fileHandleForWriting.write(Data(ClaudeUsage.requests.utf8))
+        // Only the answer to the usage request is parsed; the CLI's other lines (its initialize
+        // answer runs to tens of kilobytes) are skipped unread.
+        let marker = Data("\"qnotch-usage\"".utf8)
         var buffer = Data()
         let reader = output.fileHandleForReading
         while true {
             let chunk = reader.availableData
             if chunk.isEmpty { break }
             buffer.append(chunk)
-            while let end = buffer.firstIndex(of: 0x0A) {
-                let line = buffer[buffer.startIndex..<end]
-                buffer.removeSubrange(buffer.startIndex...end)
+            var lineStart = buffer.startIndex
+            while let end = buffer[lineStart...].firstIndex(of: 0x0A) {
+                let line = buffer[lineStart..<end]
+                lineStart = end + 1
+                guard line.range(of: marker) != nil else { continue }
                 switch ClaudeUsage.answer(line: Data(line)) {
                 case .usage(let usage)?: return ClaudeUsage.parse(usage: usage, tier: login.tier)
                 case .failed(let message)?: return .unavailable(message)
                 case nil: continue
                 }
             }
+            buffer = Data(buffer[lineStart...])
         }
         return .unavailable(L.t("ai.claude-code-did-not-answer-open"))
     }
@@ -342,13 +361,17 @@ final class AiModule: NotchModule {
         request.setValue("claude-cli/\(claudeVersion) (external, cli)", forHTTPHeaderField: "User-Agent")
         let done = DispatchSemaphore(value: 0)
         var banked: BankedResets?
-        URLSession.shared.dataTask(with: request) { body, response, _ in
+        bankedSession.dataTask(with: request) { body, response, _ in
             if let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) { banked = ClaudeUsage.banked(body: body) }
             done.signal()
         }.resume()
         _ = done.wait(timeout: .now() + 12)
         return banked
     }
+
+    /// Ephemeral: the signed-in answer is never cached on disk, and no cache, cookie or
+    /// alternative-service database opens in the app for it.
+    private static let bankedSession = URLSession(configuration: .ephemeral)
 
     /// Claude Code's login, read as Claude Code itself reads it: `security find-generic-password`
     /// (5-second cap), or the folder's .credentials.json when there is no Keychain item.
@@ -396,12 +419,7 @@ final class AiModule: NotchModule {
             for file in children(day) where file.lastPathComponent.hasPrefix("rollout-") && file.pathExtension == "jsonl" {
                 guard checked < 8 else { return .unavailable(L.t("ai.no-recent-rate-limit-reading-run")) }
                 checked += 1
-                guard let handle = try? FileHandle(forReadingFrom: file) else { continue }
-                let end = (try? handle.seekToEnd()) ?? 0
-                try? handle.seek(toOffset: end > 512 * 1024 ? end - 512 * 1024 : 0)
-                let text = String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
-                try? handle.close()
-                if case .ok(let windows, let plan, let asOf, _)? = CodexUsage.reading(fromTail: text) {
+                if case .ok(let windows, let plan, let asOf, _)? = CodexUsage.newestReading(inFile: file.path) {
                     return .ok(windows: windows, plan: plan, asOf: asOf, banked: codexCredits())
                 }
             }

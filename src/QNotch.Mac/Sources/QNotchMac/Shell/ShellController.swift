@@ -38,7 +38,12 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private var workspaceObservers: [NSObjectProtocol] = []
     private var previousApp: NSRunningApplication?
     private var settingsController: SettingsController?
+    private var settingsCloseObserver: NSObjectProtocol?
+    /// The Settings page shown last, so Settings reopens where it was after its window was released.
+    private var lastSettingsPage: String?
     private var contentCache: [String: NSView] = [:]
+    /// Releases `contentCache` once the panel has stayed closed for `contentReleaseDelay`.
+    private var contentRelease: DispatchWorkItem?
     private var transientDetail: (cardID: String, view: NSView)?
     private var emphasizedCardID: String?
     private var panelView: PanelView?
@@ -645,8 +650,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     func openSettings(page: String?) { Analytics.record("shell", "open_settings");
         close(restoreFocus: false)
-        if settingsController == nil { settingsController = SettingsController(shell: self) }
-        settingsController?.show(page: page)
+        makeSettings().show(page: page)
     }
 
     var settings: SettingsController? { settingsController }
@@ -1160,7 +1164,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         syncSatellites()
         leaveGame()
         for stack in status.clusters { stack.alphaValue = statusOpacity }
-        segmentsChanged()
+        applySegments()
         statusChanged?()
         settingsController?.refreshGameMode()
         NotificationCenter.default.post(name: .qnotchGameModeChanged, object: self)
@@ -1254,6 +1258,29 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         return home
     }
 
+    /// How long the panel stays closed before its Home, cards and tabs are released. Reopened
+    /// sooner, it shows the same views; later, they are built again from the modules' state
+    /// (every module keeps its data and saves edits within a second, and holds views weakly).
+    static let contentReleaseDelay: TimeInterval = 60
+
+    private func scheduleContentRelease() {
+        contentRelease?.cancel()
+        let task = DispatchWorkItem { [weak self] in
+            self?.contentRelease = nil
+            self?.releaseContent()
+        }
+        contentRelease = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.contentReleaseDelay, execute: task)
+    }
+
+    private func releaseContent() {
+        guard !state.expanded, !contentCache.isEmpty else { return }
+        // Still closing, editing or showing a drop screen: try again once that has passed.
+        guard panelView == nil, closingPanel == nil, transientDetail == nil, !editing, dropScreen == nil else { return scheduleContentRelease() }
+        contentCache.removeAll()
+        searchView = nil
+    }
+
     private func cached(_ id: String, _ factory: () -> NSView) -> NSView {
         if let view = contentCache[id] { return view }
         let view = factory()
@@ -1312,7 +1339,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             Motion.leave(views[0], duration: 0.12) { [weak self] in
                 views[0].removeFromSuperview()
                 guard let self, self.peekHandle == nil else { return }
-                self.segmentsChanged()
+                self.applySegments()
                 for view in self.strips.flatMap({ [$0.leading, $0.trailing] }) where !view.isHidden { Motion.enter(view, duration: 0.2) }
             }
         }
@@ -1320,7 +1347,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         let line = PeekLine(symbol: name, tint: tint, leading: leading, trailing: gauge == nil ? trailing : "", gauge: gauge)
         peekLine = line
         for strip in strips { strip.buildPeek(line, gaugeFrom: 0) }
-        segmentsChanged()
+        applySegments()
         for view in strips.flatMap({ [$0.peekLeft, $0.peekRight] }) { Motion.enter(view, delay: 0.05, duration: 0.18) }
         if let seconds {
             DispatchQueue.main.asyncAfter(deadline: .now() + min(10, max(1, seconds))) { [weak handle] in handle?.end() }
@@ -1340,10 +1367,25 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         peekLine = next
         // A ring that stays moves from its old level; a new one sweeps in.
         for strip in strips { strip.buildPeek(next, gaugeFrom: line.gauge?.level ?? 0) }
-        segmentsChanged()
+        applySegments()
     }
 
+    private var segmentsPending = false
+
+    /// Modules' changes in one main-queue turn are measured once: launch has a burst of them, and
+    /// each measure builds layout engines. The queued block runs before that turn's display commit.
     func segmentsChanged() {
+        guard !segmentsPending else { return }
+        segmentsPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.segmentsPending else { return }
+            self.applySegments()
+        }
+    }
+
+    /// Measures and places the status now.
+    func applySegments() {
+        segmentsPending = false
         for satellite in satellites.values { satellite.segmentsChanged() }
         let appearing = wing == 0
         guard measureWing() else { layoutStatus(); return }
@@ -1529,6 +1571,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         let expanded = state.expanded
         let animated = notch.animates(style)
         let moving = animated && Motion.moves
+        if expanded { contentRelease?.cancel(); contentRelease = nil } else { scheduleContentRelease() }
         if expanded, panelView == nil {
             if let view = closingPanel {
                 // Reopened while closing: the same panel turns around from where it is on screen.
@@ -1617,8 +1660,24 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     /// The Settings window's controller, made without showing the window.
     func makeSettings() -> SettingsController {
-        if settingsController == nil { settingsController = SettingsController(shell: self) }
-        return settingsController!
+        if let settingsController { return settingsController }
+        let controller = SettingsController(shell: self, selected: lastSettingsPage)
+        settingsController = controller
+        // A closed Settings window is released with its pages, and built again on the next open.
+        settingsCloseObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: controller.window, queue: .main) {
+            [weak self] _ in DispatchQueue.main.async { self?.releaseSettings() }
+        }
+        return controller
+    }
+
+    private func releaseSettings() {
+        guard let controller = settingsController, !controller.window.isVisible, !controller.window.isMiniaturized else { return }
+        lastSettingsPage = controller.selected
+        settingsCloseObserver.map(NotificationCenter.default.removeObserver)
+        settingsCloseObserver = nil
+        settingsController = nil
+        // AppKit can keep a closed window for a while; its pages need not stay with it.
+        controller.window.contentView = nil
     }
 
     /// Writes `view` as a PNG at `url` and its outline beside it (same name, `.txt`).

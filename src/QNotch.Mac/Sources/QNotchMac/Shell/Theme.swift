@@ -71,9 +71,19 @@ enum Motion {
 }
 
 extension NSFont {
+    /// Built once per size, weight and digit style: resolving a rounded system font walks every
+    /// system font variant (thousands of allocations), and many views ask for the same few.
     static func rounded(_ size: CGFloat, weight: NSFont.Weight = .regular, monospacedDigits: Bool = false) -> NSFont {
+        let key = RoundedKey(size: size, weight: weight.rawValue, monospacedDigits: monospacedDigits)
+        roundedLock.lock(); defer { roundedLock.unlock() }
+        if let font = roundedFonts[key] { return font }
         let base = monospacedDigits ? NSFont.monospacedDigitSystemFont(ofSize: size, weight: weight) : NSFont.systemFont(ofSize: size, weight: weight)
-        guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
-        return NSFont(descriptor: descriptor, size: size) ?? base
+        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        roundedFonts[key] = font
+        return font
     }
+
+    private struct RoundedKey: Hashable { let size: CGFloat, weight: CGFloat, monospacedDigits: Bool }
+    private static var roundedFonts: [RoundedKey: NSFont] = [:]
+    private static let roundedLock = NSLock()
 }

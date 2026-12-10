@@ -4,20 +4,22 @@ import QNotchMacCore
 
 /// Text and images you copy, kept in memory (Windows ClipboardModule). macOS has no pasteboard
 /// change notification, so a 1-second timer compares `changeCount` (an integer read; contents are
-/// read only after a change). This is the one deliberate repeating wake while the module is on.
+/// read only after a change). This is the one deliberate repeating wake while the module is on; it
+/// runs off the main thread, which wakes only when the count moved.
 /// Content marked concealed or transient (password managers) is never captured; images are never saved.
 final class ClipboardModule: NotchModule {
     private var context: ModuleContext!
     private(set) var history = ClipHistory()
     private(set) var settings = ClipboardSettings()
-    private var watch: Timer?
+    private var watch: DispatchSourceTimer?
     private var ages: Timer?
     private var lastChange = NSPasteboard.general.changeCount
     private var ownWrite: Int?
     private let io = DispatchQueue(label: "qnotch.clipboard", qos: .utility)
     private let views = NSHashTable<AnyObject>.weakObjects()
     private(set) var denied = false
-    private(set) var checks = 0
+    private let checkCount = CheckCount()
+    var checks: Int { checkCount.value }
     var filter: ClipKind? { didSet { refresh() } }
     private var historyURL: URL { context.settings.directory.appendingPathComponent("clipboard.json") }
 
@@ -75,7 +77,7 @@ final class ClipboardModule: NotchModule {
     }
 
     func systemDidWake() { check() }
-    func stop() { watch?.invalidate(); watch = nil; ages?.invalidate(); ages = nil }
+    func stop() { watch?.cancel(); watch = nil; ages?.invalidate(); ages = nil }
 
     // MARK: Watching
 
@@ -84,16 +86,35 @@ final class ClipboardModule: NotchModule {
             denied = true
             return
         }
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
+        let timer = DispatchSource.makeTimerSource(queue: Self.watchQueue)
+        let counter = checkCount
+        var seen = lastChange
+        timer.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(500))
+        timer.setEventHandler { [weak self] in
+            // NSPasteboard is not main-actor bound; its change count is one integer read.
+            let change = NSPasteboard.general.changeCount
+            counter.increment()
+            guard change != seen else { return }
+            seen = change
+            DispatchQueue.main.async { self?.check() }
+        }
+        timer.resume()
         watch = timer
+    }
+
+    private static let watchQueue = DispatchQueue(label: "qnotch.clipboard.watch", qos: .utility)
+
+    /// How many times the watch read the change count (diagnostics), from any thread.
+    private final class CheckCount {
+        private let lock = NSLock()
+        private var count = 0
+        var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+        func increment() { lock.lock(); count += 1; lock.unlock() }
     }
 
     private func check() {
         let pasteboard = NSPasteboard.general
         let change = pasteboard.changeCount
-        checks += 1
         guard change != lastChange else { return }
         lastChange = change
         guard change != ownWrite else { return }

@@ -23,7 +23,7 @@ enum StatusGutterSmoke {
         let items = roots.isEmpty ? segments(in: shell.surface) : roots.flatMap { segments(in: $0) }
         let saved = items.map { ($0, $0.isHidden) }
         guard let cpu = items.first(where: { $0.identifier?.rawValue == "stats-cpu" }),
-              let value = cpu.subviews.compactMap({ $0 as? NSTextField }).last else {
+              let value = cpu.subviews.compactMap({ $0 as? LiveText }).last else {
             throw Failure("Status gutter fixtures require the default CPU segment")
         }
         let text = value.stringValue
@@ -31,7 +31,7 @@ enum StatusGutterSmoke {
             value.stringValue = text
             saved.forEach { $0.0.isHidden = $0.1 }
             shell.close(restoreFocus: false)
-            shell.segmentsChanged()
+            shell.applySegments()
         }
         for (name, ids, percent) in [
             ("empty", [String](), "4%"),
@@ -43,7 +43,7 @@ enum StatusGutterSmoke {
         ] {
             value.stringValue = percent
             for item in items { item.isHidden = !ids.contains(item.identifier?.rawValue ?? "") }
-            shell.segmentsChanged()
+            shell.applySegments()
             guard (shell.wing == 0) == ids.isEmpty else { throw Failure("\(name): missing or unexpected status content") }
             let collapsed = try check(run, phase: name)
             if name == "mixed" {

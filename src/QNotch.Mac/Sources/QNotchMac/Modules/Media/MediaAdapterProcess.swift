@@ -53,6 +53,8 @@ final class MediaAdapterProcess {
     private var buffer = Data()
     private var state: [String: Any] = [:]
     private var artworkKey: String?
+    /// The last decoded tile by key: the encoded image in `state` is replaced by its key once decoded.
+    private var artworkTile: (key: String, image: NSImage?)?
     /// Main thread: every merged state, then the exit (status, ended by a signal) unless `stop()` asked.
     var onUpdate: ((Update) -> Void)?
     var onExit: ((Int32, Bool) -> Void)?
@@ -136,7 +138,7 @@ final class MediaAdapterProcess {
     /// On `queue`: a new stream starts from an empty state; lines of an older one are dropped.
     private func consume(_ data: Data, generation: Int) {
         if generation < streamGeneration { return }
-        if generation > streamGeneration { streamGeneration = generation; buffer = Data(); state = [:]; artworkKey = nil }
+        if generation > streamGeneration { streamGeneration = generation; buffer = Data(); state = [:]; artworkKey = nil; artworkTile = nil }
         buffer.append(data)
         var latest: Update?
         for line in MediaRemoteAdapter.lines(&buffer) {
@@ -149,12 +151,22 @@ final class MediaAdapterProcess {
             var update = Update(session: nil, artwork: latest?.artwork)
             let app = MediaRemoteAdapter.appIdentifier(state)
             update.session = MediaRemoteAdapter.session(from: state, appName: app.map(appName) ?? "")
-            let encoded = update.session == nil ? nil : state["artworkData"] as? String
-            let key = encoded.map { "\($0.count):\($0.prefix(64)):\($0.suffix(64))" }
+            let held = state["artworkData"]
+            let encoded = held as? String
+            let key = update.session == nil ? nil : encoded.map { "\($0.count):\($0.prefix(64)):\($0.suffix(64))" } ?? (held as? ArtworkKey)?.key
             if key != artworkKey {
                 artworkKey = key
-                let image = update.session == nil ? nil : MediaRemoteAdapter.artwork(from: state).flatMap(NSImage.init(data:))
-                update.artwork = .some(image.flatMap(Self.squareTile))
+                if let key, let tile = artworkTile, tile.key == key {
+                    update.artwork = .some(tile.image)
+                } else {
+                    let image = key == nil ? nil : MediaRemoteAdapter.artwork(from: state).flatMap(NSImage.init(data:)).flatMap(Self.squareTile)
+                    if let key { artworkTile = (key, image) }
+                    update.artwork = .some(image)
+                }
+            }
+            // The tile is what shows; the encoded image (often hundreds of kilobytes) need not stay.
+            if let encoded, let tile = artworkTile, tile.key == "\(encoded.count):\(encoded.prefix(64)):\(encoded.suffix(64))" {
+                state["artworkData"] = ArtworkKey(key: tile.key)
             }
             latest = update
         }
@@ -165,17 +177,27 @@ final class MediaAdapterProcess {
         }
     }
 
+    /// Stands in `state` for encoded artwork that has been decoded.
+    private struct ArtworkKey { let key: String }
+
     /// Fills a 128-point square tile from the image's centre, as Windows fills its artwork tile, so a
-    /// 16:9 video thumbnail is cropped rather than squashed.
+    /// 16:9 video thumbnail is cropped rather than squashed. Drawn once at 2x, so the full-size
+    /// decoded original is not kept.
     private static func squareTile(_ image: NSImage) -> NSImage? {
         let size = image.size
         guard size.width > 0, size.height > 0 else { return nil }
         let side = min(size.width, size.height)
         let source = NSRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
-        return NSImage(size: NSSize(width: 128, height: 128), flipped: false) { rect in
-            image.draw(in: rect, from: source, operation: .copy, fraction: 1)
-            return true
-        }
+        let pixels = 256
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        image.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels), from: source, operation: .copy, fraction: 1)
+        NSGraphicsContext.restoreGraphicsState()
+        return context.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: 128, height: 128)) }
     }
 
     // MARK: Commands

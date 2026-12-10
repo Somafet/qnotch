@@ -25,13 +25,13 @@ final class SystemSampler {
     private let pageSize = UInt64(vm_kernel_page_size)
     let memoryTotal: UInt64 = ProcessInfo.processInfo.physicalMemory
 
-    /// Primes the delta counters, so the first sample already has a CPU share and network rate.
+    /// Primes the CPU counters, so the first sample already has a CPU share.
     init() {
         lastTicks = cpuTicks()
-        if let net = networkBytes() { lastNet = (ProcessInfo.processInfo.systemUptime, net.received, net.sent) }
     }
 
-    func sample(gpu wantsGPU: Bool) -> StatsSample {
+    /// `network`: read interface counters only while a wing or the card shows the rates.
+    func sample(gpu wantsGPU: Bool, network wantsNetwork: Bool) -> StatsSample {
         var result = StatsSample()
         if let ticks = cpuTicks() {
             if let cpu = SystemStats.cpuPercent(from: lastTicks, to: ticks) {
@@ -43,7 +43,16 @@ final class SystemSampler {
         }
         result.memoryTotal = memoryTotal
         result.memoryUsed = memoryUsed() ?? 0
-        if let net = networkBytes() {
+        if !wantsNetwork {
+            // A rate over the time nothing showed it would be a long average, not the current rate.
+            lastNet = nil
+            lastRates = nil
+        } else if lastNet == nil, let net = networkBytes() {
+            // First reading since the rates were hidden: measure over a short pause, so they show at once.
+            lastNet = (ProcessInfo.processInfo.systemUptime, net.received, net.sent)
+            usleep(Self.networkPrime)
+        }
+        if wantsNetwork, let net = networkBytes() {
             let now = ProcessInfo.processInfo.systemUptime
             if let last = lastNet, let down = SystemStats.rate(from: last.received, to: net.received, seconds: now - last.time),
                let up = SystemStats.rate(from: last.sent, to: net.sent, seconds: now - last.time) {
@@ -62,6 +71,9 @@ final class SystemSampler {
     }
 
     var gpuAvailable: Bool { gpuFailures < 5 }
+
+    /// Microseconds between the two first network readings (the sampler runs on its own queue).
+    private static let networkPrime: useconds_t = 150_000
 
     /// Sum of user, system and nice ticks over all cores (`host_processor_info`).
     private func cpuTicks() -> SystemStats.Ticks? {

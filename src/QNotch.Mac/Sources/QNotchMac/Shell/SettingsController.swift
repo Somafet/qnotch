@@ -29,8 +29,9 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     private var issue: NSTextField?
     private var issueBanner: NSView?
 
-    init(shell: ShellController) {
+    init(shell: ShellController, selected: String? = nil) {
         self.shell = shell
+        if let selected { self.selected = selected }
         let size = NSSize(width: Self.sidebarWidth + Self.contentWidth + Self.pagePadding * 2, height: 540)
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                           styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)

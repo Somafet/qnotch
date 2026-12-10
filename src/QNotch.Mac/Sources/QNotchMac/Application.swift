@@ -18,6 +18,7 @@ private final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
     private var instance: ApplicationInstance?
     private var consumer: ConsumerService?
     private var pendingReopen = false
+    private var menuObserver: NSObjectProtocol?
     private let launched = ProcessInfo.processInfo.systemUptime
     private var dataDirectory: URL!
 
@@ -79,7 +80,14 @@ private final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
         if !debugControl { Analytics.configure(directory: dataDirectory, consent: general.shareUsageData) }
         shell = ShellController(store: store, deferModules: tour == .show)
         shell.updater = Updater.makeIfAvailable(isolated: isolated != nil) { [weak shell] in shell?.general.betaUpdates == true }
-        installMainMenu()
+        // An accessory app's menu only carries key equivalents (Edit, Settings, Quit), which reach
+        // it through a key window: it is built when one first becomes key, not at launch.
+        menuObserver = NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let observer = self.menuObserver else { return }
+            NotificationCenter.default.removeObserver(observer)
+            self.menuObserver = nil
+            self.installMainMenu()
+        }
         // A snapshot run shows nothing: no menu-bar item, and the notch is rendered at alpha 0.
         if options.mode == .snapshot { shell.renderOnly = true }
         menuBar = MenuBarController(shell: shell, suppressed: options.mode == .snapshot)

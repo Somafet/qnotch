@@ -261,13 +261,7 @@ public struct T3Session: Equatable {
 
     static func parseDate(_ text: String) -> Date? {
         if let date = parsedDates.object(forKey: text as NSString) { return date as Date }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        var date = iso.date(from: text)
-        if date == nil {
-            iso.formatOptions = [.withInternetDateTime]
-            date = iso.date(from: text)
-        }
+        let date = InternetDate.parse(text)
         if let date { parsedDates.setObject(date as NSDate, forKey: text as NSString) }
         return date
     }
