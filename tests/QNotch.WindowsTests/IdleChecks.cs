@@ -1,12 +1,17 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using QNotch.Interop;
 using QNotch.Modules.Agents;
 using QNotch.Modules.Stats;
-using QNotch.Shell.GameMode;
+using QNotch.Shell;
+using QNotch.Theme;
 
 /// <summary>What keeps idle CPU low must not change what the app sees.</summary>
 internal static class IdleChecks
@@ -33,39 +38,40 @@ internal static class IdleChecks
             {
                 using var watched = Window("watched");
                 using var other = Window("other");
-                using var watcher = new SizeWatcher();
-                var seen = new List<int>();
-                watcher.Changed += seen.Add;
+                using var shellHook = new ShellHookWatcher();
+                using var watcher = new TitleBarWatcher(shellHook);
+                var seen = 0;
+                watcher.Changed += () => seen++;
                 watcher.Watch(watched.Handle);
                 Move(watched, 30);
                 Pump(100);
-                Require(seen.Count > 0 && seen.All(ago => ago == 0), $"a move was reported as {string.Join(",", seen)}");
+                Require(seen > 0, "a move was not reported");
 
-                seen.Clear();
+                seen = 0;
                 Move(other, 30);
                 Pump(50); // the hook is paused now
                 Move(watched, 60);
                 Pump(50);
-                Require(seen.Count == 0, "another window's event did not pause the hook");
-                Pump(SizeWatcher.PauseMs + 100);
-                Require(seen.SequenceEqual([SizeWatcher.PauseMs]), $"a move during the pause was reported as {string.Join(",", seen)}");
+                Require(seen == 0, "another window's event did not pause the hook");
+                Pump(TitleBarWatcher.PauseMs + 100);
+                Require(seen == 1, $"a move during the pause was reported {seen} times");
 
-                seen.Clear();
+                seen = 0;
                 Move(watched, 90);
                 Pump(100);
-                Require(seen.Count > 0 && seen.All(ago => ago == 0), "the hook did not come back");
+                Require(seen > 0, "the hook did not come back");
 
-                seen.Clear();
+                seen = 0;
                 Move(other, 60);
-                Pump(SizeWatcher.PauseMs + 150);
-                Require(seen.Count == 0, "an event of another window was reported");
+                Pump(TitleBarWatcher.PauseMs + 150);
+                Require(seen == 0, "an event of another window was reported");
 
                 Move(other, 90);
                 Pump(50);
                 watcher.Watch(0); // stopping during a pause
                 Move(watched, 120);
-                Pump(SizeWatcher.PauseMs + 100);
-                Require(seen.Count == 0, "a stopped watcher reported a move");
+                Pump(TitleBarWatcher.PauseMs + 100);
+                Require(seen == 0, "a stopped watcher reported a move");
             }
             catch (Exception ex) { failure = ex; }
         });
@@ -73,6 +79,52 @@ internal static class IdleChecks
         thread.Start();
         thread.Join();
         if (failure is not null) throw new InvalidOperationException("Location hook", failure);
+    }
+
+    /// <summary>A cached line follows the inherited text color. A theme switch changes the Foreground, which asks for a render but no measure.</summary>
+    public static void TextColor()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var (dark, light) = (new SolidColorBrush(Colors.Black), new SolidColorBrush(Colors.White));
+                dark.Freeze();
+                light.Freeze();
+                foreach (var numerals in new[] { FontNumeralAlignment.Tabular, FontNumeralAlignment.Normal }) // the TextFormatter line and the TextBlock one
+                {
+                    var text = new CachedText { Text = "12:34" };
+                    var host = new Decorator { Child = text, UseLayoutRounding = true };
+                    Typography.SetNumeralAlignment(host, numerals);
+                    TextElement.SetForeground(host, dark);
+                    host.Measure(new Size(200, 50));
+                    host.Arrange(new Rect(0, 0, 200, 50));
+                    Require(Drawn(text).SequenceEqual([dark]), $"{numerals}: the line was not drawn in the inherited color");
+                    TextElement.SetForeground(host, light);
+                    host.UpdateLayout();
+                    Require(Drawn(text).SequenceEqual([light]), $"{numerals}: the line kept its color after the inherited one changed");
+                }
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) throw new InvalidOperationException("Cached text color", failure);
+    }
+
+    /// <summary>The brushes an element's text is drawn with.</summary>
+    static Brush[] Drawn(Visual v)
+    {
+        var brushes = new List<Brush>();
+        void Walk(Drawing? d)
+        {
+            if (d is DrawingGroup g) foreach (var child in g.Children) Walk(child);
+            else if (d is GlyphRunDrawing { ForegroundBrush: { } b }) brushes.Add(b);
+        }
+        Walk(VisualTreeHelper.GetDrawing(v));
+        return brushes.Distinct().ToArray();
     }
 
     static HwndSource Window(string name) => new(new HwndSourceParameters(name, 80, 60)

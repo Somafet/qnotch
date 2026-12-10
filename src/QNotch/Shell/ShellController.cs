@@ -82,6 +82,8 @@ public sealed class ShellController : IShell
     public event Action? FileDragEntered;
     public event Action<string[]>? FilesDropped;
 
+    /// <summary>Title, fullscreen and display changes of top-level windows (Game mode, making room for tabs). Started on first use.</summary>
+    internal ShellHookWatcher ShellHook { get; } = new();
     /// <summary>Game mode: detection, override and the game bar. Started by App after the first frame.</summary>
     internal GameModeController GameMode { get; }
     /// <summary>Moving the notch sideways (grab and fling, remembered per app).</summary>
@@ -260,7 +262,7 @@ public sealed class ShellController : IShell
         // Never reopen on a tab with nothing to show (a file drag selects the empty Files tab on purpose).
         if (!_fileDrag && !_keepEmptyTab && IsTabEmpty(_activeTab)) SelectTab("home");
         StopTimers();
-        MemoryTrim.Cancel();
+        MemoryTrim.PanelOpened();
         var now = DateTime.Now;
         _vm.DateText = now.ToString(L.T("shell.date-format"), UiCulture.Dates);
         SetMode(ShellMode.Expanded);

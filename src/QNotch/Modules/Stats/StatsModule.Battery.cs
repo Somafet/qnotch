@@ -49,7 +49,7 @@ public sealed partial class StatsModule : ISmokeChecks
         if (Environment.TickCount64 - _resumedAt < WakeMs) _batteryRule.Restart();
         var peek = _batteryRule.Next(r, _set.PowerPeek, _set.LowBattery);
         // A pending plug-in samples again soon instead of at the next tick. Not in diagnostics, where no sampler feeds the rule.
-        if (_batteryRule.Pending && !_ctx.Settings.ReadOnly) _sampleTimer.Change(1500, Timeout.Infinite);
+        if (_batteryRule.Pending && !_ctx.Settings.ReadOnly) _thread.Change(_sampleJob, 1500);
         if (peek == BatteryPeek.None || r.Percent is not { } level) return;
         var (glyph, text, brush) = BatteryPeekRule.Look(peek, level);
         _lastPeek = text;

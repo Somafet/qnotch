@@ -14,7 +14,9 @@ namespace QNotch.Shell.Diagnostics;
 /// </summary>
 internal static partial class Measure
 {
-    const double WarmupSeconds = 15, IntervalSeconds = 30;
+    const double WarmupSeconds = 15;
+    /// <summary>30 s; <c>QNOTCH_MEASURE_SECONDS</c> (10 to 600) lengthens it to average over more stats ticks and clock minutes.</summary>
+    static readonly double IntervalSeconds = double.TryParse(Environment.GetEnvironmentVariable("QNOTCH_MEASURE_SECONDS"), out var s) ? Math.Clamp(s, 10, 600) : 30;
     /// <summary>ARCHITECTURE.md, Performance rules (hard): idle CPU at or under 0.1% of one core while collapsed, resident memory under 80 MB.</summary>
     const double CpuLimit = 0.1;
     const long ResidentLimit = 80L * 1024 * 1024;
@@ -37,7 +39,7 @@ internal static partial class Measure
             var hz = CyclesPerSecond();
             // Thread list and calibration stay outside the interval: CPU is read last at the start and first at the end.
             proc.Refresh();
-            var threads0 = Threads(proc);
+            var threads0 = ThreadCycles(proc);
             var (ws0, pb0, state0) = (proc.WorkingSet64, proc.PrivateMemorySize64, State(h));
             var (cycles0, cpu0) = (Cycles(), proc.TotalProcessorTime);
             var sw = Stopwatch.StartNew();
@@ -45,11 +47,16 @@ internal static partial class Measure
             var (cycles1, cpu1) = (Cycles(), proc.TotalProcessorTime);
             var seconds = sw.Elapsed.TotalSeconds;
             proc.Refresh();
-            var (ws1, pb1, state1, threads1) = (proc.WorkingSet64, proc.PrivateMemorySize64, State(h), Threads(proc));
-            // Where the CPU went: the busiest threads over the interval (ui = the dispatcher thread), for a failed limit.
+            var (ws1, pb1, state1, threads1) = (proc.WorkingSet64, proc.PrivateMemorySize64, State(h), ThreadCycles(proc));
+            // Where the CPU went: the busiest threads over the interval in exact cycles (ui = the dispatcher thread; others by their
+            // description where they have one, such as .NET's pool and timer threads), for a failed limit. A count below the one at the
+            // start is a new thread under the id of one that exited: all of its cycles fall in the interval.
             var ui = GetCurrentThreadId();
-            var busiest = string.Join(", ", threads1.Select(t => (t.Key, Ms: (t.Value - threads0.GetValueOrDefault(t.Key)).TotalMilliseconds))
-                .Where(t => t.Ms >= 1).OrderByDescending(t => t.Ms).Take(5).Select(t => $"{(t.Key == ui ? "ui" : "thread " + t.Key)} {t.Ms:0} ms"));
+            var names = ThreadNames(proc);
+            ulong Spent(int id, ulong end) => threads0.GetValueOrDefault(id) is var start && end >= start ? end - start : end;
+            var busiest = string.Join(", ", threads1.Select(t => (t.Key, Ms: hz > 0 ? Spent(t.Key, t.Value) / hz * 1000 : 0))
+                .Where(t => t.Ms >= 0.05).OrderByDescending(t => t.Ms).Take(8)
+                .Select(t => $"{(t.Key == ui ? "ui" : names.GetValueOrDefault(t.Key) is { Length: > 0 } n ? n : "thread " + t.Key)} {t.Ms:0.0} ms"));
             // Exact cycles (QueryProcessCycleTime) when calibrated; the tick-sampled CPU time (15.6 ms resolution) is kept as a second opinion.
             var tickSeconds = (cpu1 - cpu0).TotalSeconds;
             var cpuSeconds = hz > 0 ? (cycles1 - cycles0) / hz : tickSeconds;
@@ -190,13 +197,55 @@ internal static partial class Measure
         return best;
     }
 
-    static Dictionary<int, TimeSpan> Threads(Process p)
+    /// <summary>Each thread's exact cycle count (QueryThreadCycleTime).</summary>
+    static Dictionary<int, ulong> ThreadCycles(Process p)
     {
-        var d = new Dictionary<int, TimeSpan>();
+        var d = new Dictionary<int, ulong>();
         foreach (ProcessThread t in p.Threads)
-            try { d[t.Id] = t.TotalProcessorTime; } catch { /* exited meanwhile */ }
+        {
+            var h = OpenThread(ThreadQueryLimitedInformation, false, t.Id);
+            if (h == 0) continue; // exited meanwhile
+            try { if (QueryThreadCycleTime(h, out var c)) d[t.Id] = c; }
+            finally { CloseHandle(h); }
+        }
         return d;
     }
+
+    /// <summary>Each thread's description (SetThreadDescription; .NET names its pool, timer and finalizer threads), when it has one.</summary>
+    static Dictionary<int, string> ThreadNames(Process p)
+    {
+        var d = new Dictionary<int, string>();
+        foreach (ProcessThread t in p.Threads)
+        {
+            var h = OpenThread(ThreadQueryLimitedInformation, false, t.Id);
+            if (h == 0) continue;
+            try
+            {
+                if (GetThreadDescription(h, out var s) >= 0 && s != 0)
+                {
+                    d[t.Id] = Marshal.PtrToStringUni(s) ?? "";
+                    LocalFree(s);
+                }
+            }
+            finally { CloseHandle(h); }
+        }
+        return d;
+    }
+
+    [LibraryImport("kernel32.dll")]
+    private static partial int GetThreadDescription(nint thread, out nint description);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint mem);
+
+    const int ThreadQueryLimitedInformation = 0x0800;
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint OpenThread(int access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int id);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
 
     static long PhysicalMemory()
     {

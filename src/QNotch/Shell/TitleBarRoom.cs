@@ -27,7 +27,7 @@ internal sealed class TitleBarRoom : IDisposable
     readonly ShellController _shell;
     readonly NotchNudge _nudge;
     readonly GeneralSettings _gs;
-    readonly TitleBarWatcher _watch = new();
+    readonly TitleBarWatcher _watch;
     readonly DispatcherTimer _settle, _late, _confirm;
     nint _front;
     int _seq, _retries, _confirms;
@@ -46,6 +46,7 @@ internal sealed class TitleBarRoom : IDisposable
     public TitleBarRoom(NotchWindow w, ShellController shell, NotchNudge nudge, GeneralSettings gs, ForegroundWatcher foreground)
     {
         _w = w; _shell = shell; _nudge = nudge; _gs = gs;
+        _watch = new TitleBarWatcher(shell.ShellHook);
         _settle = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(SettleMs) };
         // A tab strip keeps animating for a moment after the title changes (tabs slide in and narrow): check once it settles, and once more
         // a second after the change.
@@ -305,30 +306,44 @@ internal sealed class TitleBarRoom : IDisposable
 }
 
 /// <summary>
-/// EVENT_OBJECT_LOCATIONCHANGE and EVENT_OBJECT_NAMECHANGE (adjacent, so one hook) scoped to the process of the window in front: it moved,
-/// changed size or changed its title. Like <see cref="GameMode.SizeWatcher"/>, any event that is not about the window itself (a caret,
-/// the cursor, another of its windows) pauses the hook for 200 ms, and its rectangle and title tell afterwards whether it changed.
+/// The window in front moved, changed size or changed its title. The title comes from the shell hook (<see cref="ShellHookWatcher"/>), which
+/// costs nothing while the app is busy. Moves need EVENT_OBJECT_LOCATIONCHANGE scoped to the window's process: Windows cannot scope it to
+/// one window, and moving the mouse over the app raises over a hundred cursor events a second. So any event that is not about the window
+/// itself (a caret, the cursor, another of its windows) pauses the hook for 200 ms on a plain thread timer, and the window's rectangle
+/// tells afterwards whether it moved.
 /// </summary>
 internal sealed unsafe class TitleBarWatcher : IDisposable
 {
-    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, EVENT_OBJECT_NAMECHANGE = 0x800C;
-    const int PauseMs = 200;
+    const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    internal const int PauseMs = 200;
     static TitleBarWatcher? _instance;
-    nint _hook, _hwnd;
+    readonly ShellHookWatcher _shellHook;
+    nint _hook, _hwnd, _timer;
     uint _pid;
     RECT _rect;
     int _title;
-    DispatcherTimer? _pause;
 
     public event Action? Changed;
 
+    public TitleBarWatcher(ShellHookWatcher shellHook)
+    {
+        _shellHook = shellHook;
+        shellHook.Redrawn += hwnd =>
+        {
+            if (hwnd == 0 || hwnd != _hwnd) return;
+            var title = TitleHash(hwnd);
+            if (title != _title) Report();
+        };
+    }
+
     public void Watch(nint hwnd)
     {
-        if (hwnd == _hwnd && (_hook != 0 || _pause?.IsEnabled == true)) return;
+        if (hwnd == _hwnd && (_hook != 0 || _timer != 0)) return;
         Stop();
         if (hwnd == 0) return;
         Native.GetWindowThreadProcessId(hwnd, out _pid);
         if (_pid == 0) return;
+        _shellHook.Start();
         _instance = this;
         _hwnd = hwnd;
         Remember();
@@ -338,11 +353,11 @@ internal sealed unsafe class TitleBarWatcher : IDisposable
     public void Stop()
     {
         Unhook();
-        _pause?.Stop();
-        _hwnd = 0;
+        if (_timer != 0) GameModeNative.KillTimer(0, _timer);
+        _timer = 0; _hwnd = 0;
     }
 
-    void Hook() => _hook = Native.SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_NAMECHANGE, 0, &Callback, _pid, 0, Native.WINEVENT_OUTOFCONTEXT);
+    void Hook() => _hook = Native.SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, 0, &Callback, _pid, 0, Native.WINEVENT_OUTOFCONTEXT);
 
     void Unhook()
     {
@@ -360,26 +375,6 @@ internal sealed unsafe class TitleBarWatcher : IDisposable
     {
         Remember();
         Changed?.Invoke();
-    }
-
-    void Pause()
-    {
-        Unhook();
-        if (_pause is null)
-        {
-            _pause = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(PauseMs) };
-            _pause.Tick += (_, _) => Resume();
-        }
-        _pause.Stop();
-        _pause.Start();
-    }
-
-    void Resume()
-    {
-        _pause!.Stop();
-        if (_hwnd == 0) return;
-        Hook();
-        if (Native.GetWindowRect(_hwnd, out var r) && (!r.Equals(_rect) || TitleHash(_hwnd) != _title)) Report();
     }
 
     /// <summary>The window's title as a hash, read without sending the window a message.</summary>
@@ -401,7 +396,22 @@ internal sealed unsafe class TitleBarWatcher : IDisposable
             if (_instance is not { } s || s._hook == 0) return;
             // idObject 0 is OBJID_WINDOW.
             if (idObject == 0 && idChild == 0 && hwnd == s._hwnd) { s.Report(); return; }
-            s.Pause();
+            s.Unhook();
+            s._timer = GameModeNative.SetTimer(0, 0, PauseMs, &Resume);
+        }
+        catch { /* never throw into native code */ }
+    }
+
+    [UnmanagedCallersOnly]
+    static void Resume(nint hwnd, uint msg, nint id, uint time)
+    {
+        try
+        {
+            GameModeNative.KillTimer(0, id);
+            if (_instance is not { } s || s._timer != id) return;
+            s._timer = 0;
+            s.Hook();
+            if (Native.GetWindowRect(s._hwnd, out var r) && !r.Equals(s._rect)) s.Report();
         }
         catch { /* never throw into native code */ }
     }

@@ -31,6 +31,7 @@ internal static unsafe partial class ClipboardNative
     [LibraryImport("kernel32.dll")] private static partial nint GlobalLock(nint mem);
     [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool GlobalUnlock(nint mem);
     [LibraryImport("kernel32.dll")] private static partial nuint GlobalSize(nint mem);
+    [LibraryImport("kernel32.dll")][return: MarshalAs(UnmanagedType.Bool)] private static partial bool VirtualUnlock(nint address, nuint size);
 
     /// <summary>Reads text (preferred) or a DIB. Blocks while a delayed-rendering owner produces the data: call it from the clipboard worker thread only. Skip: nothing usable, flagged sensitive, or too large. Busy: clipboard held by another process.</summary>
     public static ReadResult Read(nint hwnd, out string? text, out byte[]? dib)
@@ -76,15 +77,23 @@ internal static unsafe partial class ClipboardNative
         finally { GlobalUnlock(h); }
     }
 
+    /// <summary>GetClipboardData copies another app's image into this process, and Windows keeps that copy until the clipboard changes:
+    /// a 4K screenshot is 33 MB, a bigger one (skipped) more. Once read, its pages leave the working set (VirtualUnlock on pages that
+    /// are not locked removes them, and they stay valid), so a screenshot left on the clipboard does not sit in QNotch's memory.</summary>
     static byte[]? ReadDib()
     {
         var h = GetClipboardData(CF_DIB);
         if (h == 0) return null;
         long size = (long)GlobalSize(h);
-        if (size < 40 || size > MaxDibBytes) return null;
+        if (size < 40) return null;
         var p = GlobalLock(h);
         if (p == 0) return null;
-        try { return new ReadOnlySpan<byte>((void*)p, (int)size).ToArray(); } finally { GlobalUnlock(h); }
+        try { return size > MaxDibBytes ? null : new ReadOnlySpan<byte>((void*)p, (int)size).ToArray(); }
+        finally
+        {
+            VirtualUnlock(p, (nuint)size);
+            GlobalUnlock(h);
+        }
     }
 
     public static bool WriteText(nint hwnd, string text) =>

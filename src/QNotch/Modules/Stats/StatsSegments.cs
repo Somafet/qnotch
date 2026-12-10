@@ -26,12 +26,8 @@ internal static class StatsSegments
     public static FrameworkElement GameCpu(StatsState st) => Pair("CPU", st, nameof(StatsState.CpuText), 44);
 
     /// <summary>"GPU 34% 61°C": the temperature shows in the game bar only.</summary>
-    public static FrameworkElement GameGpu(StatsState st, Action<bool> wanted)
-    {
-        var t = Gpu(st, wanted, 44);
-        t.Inlines.Add(Bound(st, nameof(StatsState.GpuTempText)));
-        return t;
-    }
+    public static FrameworkElement GameGpu(StatsState st, Action<bool> wanted) =>
+        UiKit.Bind(Gpu(st, wanted, 44), CachedText.SuffixProperty, st, nameof(StatsState.GpuTempText));
 
     public static FrameworkElement GameRam(StatsState st) => Pair("RAM", st, nameof(StatsState.RamText), 96);
     public static FrameworkElement GameNet(StatsState st) => Net(st, 124);
@@ -40,30 +36,27 @@ internal static class StatsSegments
 
     // ---------- parts ----------
 
-    static Run Tertiary(string text, bool label = false, double? size = null)
+    static Run Tertiary(string text)
     {
         var r = new Run(text);
-        if (label) r.FontWeight = FontWeights.SemiBold;
-        if (size is { } s) r.FontSize = s;
         r.SetResourceReference(TextElement.ForegroundProperty, "TextTertiaryBrush");
         return r;
     }
 
     static Run Bound(StatsState st, string path) => UiKit.Bind(new Run(), Run.TextProperty, st, path);
 
-    /// <summary>"CPU 12%": semibold tertiary label, then the bound value. <paramref name="small"/>: 10 pt label (game bar labels inherit the bar size).</summary>
-    static TextBlock Pair(string label, StatsState st, string path, double minWidth, bool small = false, bool gap = false)
+    /// <summary>"CPU 12%": semibold tertiary label, then the bound value. <paramref name="small"/>: 10 pt label (game bar labels inherit the bar size).
+    /// A <see cref="CachedText"/>: these change on every sample, and a TextBlock would shape them again each time.</summary>
+    static CachedText Pair(string label, StatsState st, string path, double minWidth, bool small = false, bool gap = false)
     {
-        var t = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = minWidth };
+        var t = new CachedText { Label = label, LabelSize = small ? 10 : double.NaN, VerticalAlignment = VerticalAlignment.Center, MinWidth = minWidth };
+        t.SetResourceReference(CachedText.LabelBrushProperty, "TextTertiaryBrush");
         if (gap) t.Margin = new Thickness(0, 0, 12, 0);
-        t.Inlines.Add(Tertiary(label, label: true, size: small ? 10 : null));
-        t.Inlines.Add(new Run(" "));
-        t.Inlines.Add(Bound(st, path));
-        return t;
+        return UiKit.Bind(t, CachedText.TextProperty, st, path);
     }
 
     /// <summary>Collapsed while the GPU counter is unusable. <paramref name="wanted"/> follows the visibility so the sampler queries the GPU only while it shows.</summary>
-    static TextBlock Gpu(StatsState st, Action<bool> wanted, double minWidth, bool small = false, bool gap = false)
+    static CachedText Gpu(StatsState st, Action<bool> wanted, double minWidth, bool small = false, bool gap = false)
     {
         var t = Pair("GPU", st, nameof(StatsState.GpuText), minWidth, small, gap);
         UiKit.BindVisible(t, st, nameof(StatsState.GpuAvailable));
@@ -88,8 +81,8 @@ internal static class StatsSegments
     {
         var glyph = new TextBlock { Style = (Style)Application.Current.FindResource("Glyph"), FontSize = glyphSize, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         UiKit.Bind(glyph, TextBlock.TextProperty, st, nameof(StatsState.BatteryGlyph));
-        var text = new TextBlock { MinWidth = 28, VerticalAlignment = VerticalAlignment.Center };
-        UiKit.Bind(text, TextBlock.TextProperty, st, nameof(StatsState.BatteryText));
+        var text = new CachedText { MinWidth = 28, VerticalAlignment = VerticalAlignment.Center };
+        UiKit.Bind(text, CachedText.TextProperty, st, nameof(StatsState.BatteryText));
         var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         if (gap) p.Margin = new Thickness(0, 0, 12, 0);
         p.Children.Add(glyph);
@@ -97,10 +90,10 @@ internal static class StatsSegments
         return UiKit.BindVisible(p, st, nameof(StatsState.HasBattery));
     }
 
-    static TextBlock Clock(StatsState st, double? size, double minWidth)
+    static CachedText Clock(StatsState st, double? size, double minWidth)
     {
-        var t = new TextBlock { FontWeight = FontWeights.SemiBold, MinWidth = minWidth, VerticalAlignment = VerticalAlignment.Center };
+        var t = new CachedText { FontWeight = FontWeights.SemiBold, MinWidth = minWidth, VerticalAlignment = VerticalAlignment.Center };
         if (size is { } s) t.FontSize = s;
-        return UiKit.Bind(t, TextBlock.TextProperty, st, nameof(StatsState.Clock));
+        return UiKit.Bind(t, CachedText.TextProperty, st, nameof(StatsState.Clock));
     }
 }

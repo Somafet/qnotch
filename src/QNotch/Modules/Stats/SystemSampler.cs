@@ -1,8 +1,9 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace QNotch.Modules.Stats;
 
-/// <summary>One immutable sample, posted from the thread pool. Null means "unavailable" (never a fake zero).</summary>
+/// <summary>One immutable sample, posted from the stats thread. Null means "unavailable" (never a fake zero).</summary>
 public sealed record StatsSample(int Cpu, int? Gpu, long RamUsed, long RamTotal, double? NetDown, double? NetUp,
     bool HasBattery, int? BatteryPercent, bool Charging)
 {
@@ -14,24 +15,31 @@ public sealed record StatsSample(int Cpu, int? Gpu, long RamUsed, long RamTotal,
     public bool? External { get; init; }
 }
 
-/// <summary>Win32 sampling: GetSystemTimes, GlobalMemoryStatusEx, GetIfTable2 or GetIfEntry2, GetSystemPowerStatus. Thread-pool only, never on the UI thread.</summary>
+/// <summary>Win32 sampling: GetSystemTimes, GlobalMemoryStatusEx, GetIfTable2 or GetIfEntry2, GetSystemPowerStatus. Stats thread only, never on the UI thread.</summary>
 internal sealed unsafe class SystemSampler
 {
     const int RowSize = 1352; // sizeof(MIB_IF_ROW2)
-    const int FullEvery = 12; // slow samples: a minute
+    // Slow samples between reads of the whole interface table: a minute, or ten when Windows reports interface changes.
+    readonly int _fullEvery;
     ulong _idle, _kernel, _user, _rx, _tx;
     long _netStamp;
     int _lastCpu;
     bool _netOk;
     readonly List<ulong> _interfaces = [];
     int _sinceFull;
+    /// <summary>An interface was added, removed or changed (NotifyIpInterfaceChange, any thread): read the whole table next time.</summary>
+    static volatile bool _interfacesChanged;
 
     public SystemSampler()
     {
         StatsNative.GetSystemTimes(out _idle, out _kernel, out _user);
         _netOk = ReadNet(true, out _rx, out _tx);
         _netStamp = Stopwatch.GetTimestamp();
+        _fullEvery = StatsNative.NotifyIpInterfaceChange(0, &OnInterfaceChange, 0, false, out _) == 0 ? 120 : 12; // AF_UNSPEC
     }
+
+    [UnmanagedCallersOnly]
+    static void OnInterfaceChange(nint context, nint row, int type) => _interfacesChanged = true;
 
     /// <param name="fast">The panel is open: every sample looks at all network interfaces.</param>
     public StatsSample Sample(int? gpu, bool fast)
@@ -75,12 +83,13 @@ internal sealed unsafe class SystemSampler
     /// <summary>
     /// Sums octet counters of up, hardware (physical) interfaces. Skips loopback, tunnels and virtual adapters. Reading the table of all
     /// interfaces takes over a millisecond, so at the slow cadence the interfaces found last time are read one by one; the table is
-    /// read again once a minute and when one of them went away.
+    /// read again when Windows reports an interface change, when one of them went away, and every <see cref="_fullEvery"/> reads.
     /// </summary>
     bool ReadNet(bool full, out ulong rx, out ulong tx)
     {
-        if (!full && ++_sinceFull < FullEvery && ReadKnown(out rx, out tx)) return true;
+        if (!full && !_interfacesChanged && ++_sinceFull < _fullEvery && ReadKnown(out rx, out tx)) return true;
         _sinceFull = 0;
+        _interfacesChanged = false;
         _interfaces.Clear();
         rx = tx = 0;
         if (StatsNative.GetIfTable2(out var table) != 0 || table == 0) return false;
