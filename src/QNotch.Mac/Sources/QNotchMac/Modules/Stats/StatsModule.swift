@@ -154,9 +154,10 @@ final class StatsModule: NotchModule {
         guard !sampling else { return }
         sampling = true
         let wantsGPU = cardVisible || settings.wingGPU
+        let wantsNetwork = cardVisible || settings.wingNetwork
         let generation = generation
         queue.async { [sampler] in
-            let reading = sampler.sample(gpu: wantsGPU)
+            let reading = sampler.sample(gpu: wantsGPU, network: wantsNetwork)
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.generation == generation else { return }
                 self.sampling = false
@@ -171,7 +172,7 @@ final class StatsModule: NotchModule {
 
     /// Smoke snapshots only: one synchronous reading, so the rendered card shows real values.
     func sampleNow() {
-        let reading = queue.sync { sampler.sample(gpu: true) }
+        let reading = queue.sync { sampler.sample(gpu: true, network: true) }
         sample = reading
         sampleCount += 1
         cards.allObjects.forEach { $0.update(reading, gpuAvailable: sampler.gpuAvailable) }
@@ -280,11 +281,12 @@ final class StatsModule: NotchModule {
             return (SystemStats.percentText(percent), nil, settings.wingMemory && sample != nil)
         case .gpu: return (SystemStats.percentText(sample?.gpu), nil, settings.wingGPU && sample?.gpu != nil)
         case .network:
-            return ("↓\(SystemStats.shortRate(sample?.download)) ↑\(SystemStats.shortRate(sample?.upload))", nil, settings.wingNetwork && sample?.download != nil)
+            guard settings.wingNetwork, sample?.download != nil else { return ("", nil, false) }
+            return ("↓\(SystemStats.shortRate(sample?.download)) ↑\(SystemStats.shortRate(sample?.upload))", nil, true)
         case .battery:
             guard let state = battery.state else { return ("", nil, false) }
             return ("\(state.percent)%", SystemStats.batterySymbol(percent: state.percent, charging: state.charging), settings.wingBattery)
-        case .clock: return (Self.clockFormat.string(from: Date()), nil, settings.wingClock)
+        case .clock: return (settings.wingClock ? Self.clockFormat.string(from: Date()) : "", nil, settings.wingClock)
         }
     }
 
@@ -327,8 +329,10 @@ final class StatsModule: NotchModule {
 
 private final class StatSegmentView: NSStackView {
     private let icon = NSImageView()
-    private let text = line("", size: 12, weight: .semibold, color: Palette.textSecondary)
+    private let text = LiveText(size: 12, weight: .semibold, color: Palette.textSecondary, font: .rounded(12, weight: .semibold, monospacedDigits: true), uniformDigits: true)
     private var symbolName: String?
+    /// The value assistive tech last got, so an unchanged one is not set again.
+    private var spoken: String?
 
     init(kind: StatsModule.Kind) {
         super.init(frame: .zero)
@@ -340,7 +344,6 @@ private final class StatSegmentView: NSStackView {
             let tag = line(name, size: 9, weight: .bold, color: Palette.textTertiary)
             addArrangedSubview(tag)
         }
-        text.font = .rounded(12, weight: .semibold, monospacedDigits: true)
         icon.contentTintColor = Palette.textTertiary
         icon.setAccessibilityElement(false)
         // Fixed minimum widths so changing digits never resize the wings.
@@ -369,14 +372,23 @@ private final class StatSegmentView: NSStackView {
     }
 
     func update(text value: String, symbol: String?, shown: Bool) {
-        if text.stringValue != value { text.stringValue = value }
+        // A hidden segment gets no text or image; they are set when it shows.
+        guard shown else {
+            if !isHidden { isHidden = true }
+            return
+        }
+        guard text.stringValue != value || symbol != symbolName || isHidden else { return }
+        text.stringValue = value
         if symbol != symbolName {
             symbolName = symbol
             icon.image = symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 11, weight: .semibold)) }
             icon.isHidden = symbol == nil
         }
-        if isHidden == shown { isHidden = !shown }
-        setAccessibilityValue(value)
+        if isHidden { isHidden = false }
+        if spoken != value {
+            spoken = value
+            setAccessibilityValue(value)
+        }
     }
 }
 

@@ -21,6 +21,62 @@ func line(_ text: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, 
     return view
 }
 
+/// A single-line label for a value that changes while everything else is idle (the stats wings).
+/// It draws like `line`, but a new value of the same width only redraws: setting an NSTextField's
+/// value runs a constraint and layout pass over the whole window each time.
+final class LiveText: NSView {
+    private let cell = NSTextFieldCell(textCell: "")
+    private var size = NSSize.zero
+    /// With monospaced digits, a value's width depends only on where its digits are.
+    private let uniformDigits: Bool
+    private var shape = ""
+
+    init(size points: CGFloat, weight: NSFont.Weight, color: NSColor, font: NSFont? = nil, uniformDigits: Bool = false) {
+        self.uniformDigits = uniformDigits
+        super.init(frame: .zero)
+        cell.font = font ?? .systemFont(ofSize: points, weight: weight)
+        cell.textColor = color
+        cell.isBezeled = false
+        cell.isBordered = false
+        cell.drawsBackground = false
+        cell.isEditable = false
+        cell.isSelectable = false
+        cell.lineBreakMode = .byTruncatingTail
+        cell.truncatesLastVisibleLine = true
+        size = measured()
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    var stringValue: String {
+        get { cell.stringValue }
+        set {
+            guard newValue != cell.stringValue else { return }
+            cell.stringValue = newValue
+            let nextShape = uniformDigits ? String(newValue.map { $0.isASCII && $0.isNumber ? "0" : $0 }) : newValue
+            defer { needsDisplay = true }
+            guard nextShape != shape else { return }
+            shape = nextShape
+            let next = measured()
+            if next != size {
+                size = next
+                invalidateIntrinsicContentSize()
+            }
+        }
+    }
+
+    private func measured() -> NSSize {
+        let fit = cell.cellSize
+        return NSSize(width: ceil(fit.width), height: ceil(fit.height))
+    }
+
+    override var intrinsicContentSize: NSSize { size }
+    override func draw(_ dirtyRect: NSRect) { cell.draw(withFrame: bounds, in: self) }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
 func column(_ views: [NSView], spacing: CGFloat = 12, alignment: NSLayoutConstraint.Attribute = .leading) -> NSStackView {
     let stack = NSStackView(views: views)
     stack.orientation = .vertical

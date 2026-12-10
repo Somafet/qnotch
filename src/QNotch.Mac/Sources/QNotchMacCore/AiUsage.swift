@@ -72,11 +72,7 @@ public enum AiFormat {
 
     static func date(_ text: String?) -> Date? {
         guard let text else { return nil }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: text) { return date }
-        iso.formatOptions = [.withInternetDateTime]
-        return iso.date(from: text)
+        return InternetDate.parse(text)
     }
 }
 
@@ -138,8 +134,9 @@ public enum ClaudeUsage {
     /// Whether the account record shows a Claude login, and its rate-limit tier
     /// ("default_claude_max_5x"). No secret is in this file.
     public static func login(_ data: Data?) -> (signedIn: Bool, tier: String?) {
-        guard let data, let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let account = root["oauthAccount"] as? [String: Any] else { return (false, nil) }
+        // Only the account member is parsed: the file also holds every project's history.
+        guard let data, let member = JSONScan.topLevelValue("oauthAccount", in: data),
+              let account = (try? JSONSerialization.jsonObject(with: member)) as? [String: Any] else { return (false, nil) }
         return (true, (account["userRateLimitTier"] as? String) ?? (account["organizationRateLimitTier"] as? String))
     }
 
@@ -232,21 +229,144 @@ public enum ClaudeUsage {
 public enum CodexUsage {
     /// The newest rate-limit reading in a rollout file's tail; windows that already reset are dropped.
     public static func reading(fromTail text: String, now: Date = Date()) -> UsageResult? {
-        for line in text.split(separator: "\n").reversed() where line.contains("\"rate_limits\":{") {
-            guard let root = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
-                  let limits = (root["payload"] as? [String: Any])?["rate_limits"] as? [String: Any] else { continue }
-            let at = AiFormat.date(root["timestamp"] as? String) ?? Date.distantPast
-            let windows = ["primary", "secondary"].compactMap { key -> UsageWindow? in
-                guard let window = limits[key] as? [String: Any], let used = window["used_percent"] as? Double else { return nil }
-                var resets: Date?
-                if let seconds = window["resets_at"] as? Double { resets = Date(timeIntervalSince1970: seconds) }
-                else if let seconds = window["resets_in_seconds"] as? Double { resets = at.addingTimeInterval(seconds) }
-                let item = UsageWindow(label: label(minutes: window["window_minutes"] as? Int ?? 0), usedPercent: min(100, max(0, used)), resetsAt: resets, id: key, durationSeconds: (window["window_minutes"] as? Int).map { $0 * 60 })
-                return resets.map { $0 > now } ?? true ? item : nil
-            }
-            if !windows.isEmpty { return .ok(windows: windows, plan: planName(limits["plan_type"] as? String), asOf: at, banked: nil) }
+        reading(fromTail: Data(text.utf8), now: now)
+    }
+
+    /// The same, on the file's bytes: only lines holding a reading are copied and parsed, newest
+    /// first, so a long tail costs no more memory than its newest reading.
+    public static func reading(fromTail data: Data, now: Date = Date()) -> UsageResult? {
+        let marker = Data("\"rate_limits\":{".utf8)
+        var end = data.endIndex
+        while let found = data.range(of: marker, options: .backwards, in: data.startIndex..<end) {
+            let start = data[..<found.lowerBound].lastIndex(of: 0x0A).map { $0 + 1 } ?? data.startIndex
+            let stop = data[found.upperBound...].firstIndex(of: 0x0A) ?? data.endIndex
+            end = start
+            if let result = reading(line: data.subdata(in: start..<stop), now: now) { return result }
         }
         return nil
+    }
+
+    private static func reading(line: Data, now: Date) -> UsageResult? {
+        guard let root = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+              let limits = (root["payload"] as? [String: Any])?["rate_limits"] as? [String: Any] else { return nil }
+        let at = AiFormat.date(root["timestamp"] as? String) ?? Date.distantPast
+        let windows = ["primary", "secondary"].compactMap { key -> UsageWindow? in
+            guard let window = limits[key] as? [String: Any], let used = window["used_percent"] as? Double else { return nil }
+            var resets: Date?
+            if let seconds = window["resets_at"] as? Double { resets = Date(timeIntervalSince1970: seconds) }
+            else if let seconds = window["resets_in_seconds"] as? Double { resets = at.addingTimeInterval(seconds) }
+            let item = UsageWindow(label: label(minutes: window["window_minutes"] as? Int ?? 0), usedPercent: min(100, max(0, used)), resetsAt: resets, id: key, durationSeconds: (window["window_minutes"] as? Int).map { $0 * 60 })
+            return resets.map { $0 > now } ?? true ? item : nil
+        }
+        return windows.isEmpty ? nil : .ok(windows: windows, plan: planName(limits["plan_type"] as? String), asOf: at, banked: nil)
+    }
+
+    /// The newest reading in a rollout's last 512 KB, read backwards through one reused 32 KB
+    /// buffer: each line is looked at once, newest first, and only lines holding a reading are
+    /// parsed. A long rollout never sits in memory whole.
+    public static func newestReading(inFile path: String, window: Int = 512 * 1024, bufferSize: Int = 32 * 1024, now: Date = Date()) -> UsageResult? {
+        let fd = open(path, O_RDONLY)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0 else { return nil }
+        let end = Int(info.st_size), floor = max(0, end - window)
+        let marker = Array("\"rate_limits\":{".utf8)
+        var buffer = [UInt8](repeating: 0, count: bufferSize)
+        var position = end
+        func check(_ line: ArraySlice<UInt8>) -> UsageResult? {
+            let candidate = line.withUnsafeBytes { bytes -> Bool in
+                guard let at = find(marker, in: bytes, from: 0) else { return false }
+                return !allWindowsReset(bytes, after: at + marker.count, now: now)
+            }
+            return candidate ? reading(fromTail: Data(line), now: now) : nil
+        }
+        // A line that runs past the start of a read (rollout lines can be hundreds of kilobytes) is
+        // not copied: it is tracked by where it ends, whether it holds the marker, and its first few
+        // bytes so far (for a marker cut by a read boundary). Only a line with the marker is read whole.
+        var spanning: (end: Int, marked: Bool, head: [UInt8])?
+        func mark(_ fragment: ArraySlice<UInt8>, before head: [UInt8]) -> (marked: Bool, head: [UInt8]) {
+            let joined = Array(fragment.suffix(marker.count - 1)) + head
+            let marked = fragment.withUnsafeBytes { find(marker, in: $0, from: 0) != nil }
+                || joined.withUnsafeBytes { find(marker, in: $0, from: 0) != nil }
+            return (marked, Array((Array(fragment.prefix(marker.count - 1)) + head).prefix(marker.count - 1)))
+        }
+        func checkSpanning(from start: Int, _ line: (end: Int, marked: Bool, head: [UInt8])) -> UsageResult?? {
+            guard line.marked else { return .some(nil) }
+            let length = line.end - start
+            var whole = [UInt8](repeating: 0, count: length)
+            guard whole.withUnsafeMutableBytes({ pread(fd, $0.baseAddress, length, off_t(start)) }) == length else { return nil }
+            return .some(check(whole[...]))
+        }
+        while position > floor {
+            let count = min(buffer.count, position - floor)
+            position -= count
+            guard buffer.withUnsafeMutableBytes({ pread(fd, $0.baseAddress, count, off_t(position)) }) == count else { return nil }
+            var lineEnd = count
+            // Lines that end inside this read, newest first; the bytes before the oldest newline
+            // belong to a line that started in an earlier read.
+            var index = count - 1
+            while index >= 0 {
+                if buffer[index] == 0x0A {
+                    if lineEnd == count, let line = spanning {
+                        let (marked, head) = mark(buffer[(index + 1)..<count], before: line.head)
+                        guard let result = checkSpanning(from: position + index + 1, (line.end, line.marked || marked, head)) else { return nil }
+                        if let reading = result { return reading }
+                        spanning = nil
+                    } else if let reading = check(buffer[(index + 1)..<lineEnd]) { return reading }
+                    lineEnd = index
+                }
+                index -= 1
+            }
+            let fragment = buffer[0..<lineEnd]
+            if lineEnd == count, let line = spanning {
+                let (marked, head) = mark(fragment, before: line.head)
+                spanning = (line.end, line.marked || marked, head)
+            } else {
+                let (marked, head) = mark(fragment, before: [])
+                spanning = (position + lineEnd, marked, head)
+            }
+        }
+        // The oldest line read is cut off at the 512 KB mark unless the file starts there.
+        guard floor == 0, let line = spanning, line.end > 0 else { return nil }
+        return checkSpanning(from: 0, line) ?? nil
+    }
+
+    private static let usedKey = Array("\"used_percent\":".utf8)
+    private static let resetsAtKey = Array("\"resets_at\":".utf8)
+    private static let resetsInKey = Array("\"resets_in_seconds\":".utf8)
+
+    /// Whether every window after `start` has a `resets_at` that has passed, so parsing the line
+    /// would only drop them all. Unsure (a relative reset, a window without a reset) is false.
+    static func allWindowsReset(_ bytes: UnsafeRawBufferPointer, after start: Int, now: Date) -> Bool {
+        guard find(resetsInKey, in: bytes, from: start) == nil else { return false }
+        var windows = 0, position = start
+        while let at = find(usedKey, in: bytes, from: position) { windows += 1; position = at + usedKey.count }
+        guard windows > 0 else { return false }
+        var resets = 0
+        position = start
+        let limit = now.timeIntervalSince1970
+        while let at = find(resetsAtKey, in: bytes, from: position) {
+            var index = at + resetsAtKey.count, value = 0.0, digits = 0
+            while index < bytes.count, bytes[index] >= 0x30, bytes[index] <= 0x39 {
+                value = value * 10 + Double(bytes[index] - 0x30)
+                digits += 1
+                index += 1
+            }
+            // A fraction or exponent is left to the parser.
+            guard digits > 0, index < bytes.count, bytes[index] == 0x2C || bytes[index] == 0x7D, value <= limit else { return false }
+            resets += 1
+            position = index
+        }
+        return resets == windows
+    }
+
+    static func find(_ needle: [UInt8], in bytes: UnsafeRawBufferPointer, from start: Int) -> Int? {
+        guard start < bytes.count, let base = bytes.baseAddress else { return nil }
+        return needle.withUnsafeBytes { key -> Int? in
+            guard let hit = memmem(base + start, bytes.count - start, key.baseAddress, key.count) else { return nil }
+            return base.distance(to: UnsafeRawPointer(hit))
+        }
     }
 
     static func label(minutes: Int) -> String {

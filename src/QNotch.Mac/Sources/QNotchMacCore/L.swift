@@ -65,8 +65,17 @@ public enum L {
         }
     }
 
-    /// English from the default folder until `start` replaces it. Swift initializes it once, on first use.
-    private static var state = State(directory: defaultDirectory(), choice: Choice(code: "en", startChoice: "", explicit: nil))
+    /// English from the default folder until `start` replaces it, built on first use. `start` sets it
+    /// directly, so a normal launch never loads the English default only to replace it.
+    private static var started: State?
+    private static let lock = NSLock()
+    private static var state: State {
+        lock.lock(); defer { lock.unlock() }
+        if let started { return started }
+        let english = State(directory: defaultDirectory(), choice: Choice(code: "en", startChoice: "", explicit: nil))
+        started = english
+        return english
+    }
 
     // MARK: Text
 
@@ -114,8 +123,9 @@ public enum L {
     /// A diagnostics run passes `forced`, which wins over the saved choice and the system.
     public static func start(saved: String?, forced: String? = nil, preferred: [String] = Locale.preferredLanguages, directory: URL? = nil) {
         let directory = directory ?? defaultDirectory()
-        let choice = resolve(saved: saved, forced: forced, preferred: preferred, codes: languages(in: directory).map(\.code))
-        state = State(directory: directory, choice: choice)
+        let choice = resolve(saved: saved, forced: forced, preferred: preferred, codes: codes(in: directory))
+        let next = State(directory: directory, choice: choice)
+        lock.lock(); started = next; lock.unlock()
     }
 
     /// The rule behind `start`. System default takes the first supported language of `preferred`, in order; a regional
@@ -177,12 +187,21 @@ public enum L {
     }
 
     static func languages(in directory: URL?) -> [Language] {
-        guard let directory, let files = try? FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent("shared").path) else { return [] }
-        let codes = files.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
-        return codes.sorted { ($0 == "en" ? 0 : 1, $0) < ($1 == "en" ? 0 : 1, $1) }.map { code in
-            let name = read("shared", code, from: directory)?["name"] as? String
+        codes(in: directory).map { code in
+            // Only the catalog's name is read, not its texts.
+            let name = (directory?.appendingPathComponent("shared").appendingPathComponent(code + ".json"))
+                .flatMap { try? Data(contentsOf: $0) }
+                .flatMap { JSONScan.topLevelValue("name", in: $0) }
+                .flatMap { try? JSONSerialization.jsonObject(with: $0, options: .fragmentsAllowed) as? String }
             return Language(code: code, name: name?.isEmpty == false ? name! : code)
         }
+    }
+
+    /// The codes with a shared catalog, English first and the rest by code.
+    static func codes(in directory: URL?) -> [String] {
+        guard let directory, let files = try? FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent("shared").path) else { return [] }
+        let codes = files.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
+        return codes.sorted { ($0 == "en" ? 0 : 1, $0) < ($1 == "en" ? 0 : 1, $1) }
     }
 
     private static func read(_ layer: String, _ code: String, from directory: URL?) -> [String: Any]? {

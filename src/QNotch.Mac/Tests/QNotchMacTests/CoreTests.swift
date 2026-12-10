@@ -882,6 +882,24 @@ final class AiUsageTests: XCTestCase {
         XCTAssertEqual(ClaudeUsage.parse(usage: ["rate_limits_available": false], tier: nil), .unavailable("Signed in without a subscription. Usage needs a Claude Pro or Max login."))
         XCTAssertTrue(ClaudeUsage.login(Data(#"{"oauthAccount":{"organizationRateLimitTier":"default_claude_max_5x"}}"#.utf8)) == (true, "default_claude_max_5x"))
         XCTAssertFalse(ClaudeUsage.login(Data("{}".utf8)).signedIn)
+        // Only the top-level member counts; nested members and strings naming it do not.
+        XCTAssertFalse(ClaudeUsage.login(Data(#"{"projects":{"oauthAccount":{"x":1}},"note":"\"oauthAccount\": {}"}"#.utf8)).signedIn)
+        XCTAssertTrue(ClaudeUsage.login(Data(#"{"tip":"a \" b","projects":{"p":{"oauthAccount":{}}},"oauthAccount" : {"userRateLimitTier":"t1","nested":{"a":[1,{"b":"}"}]}},"z":2}"#.utf8)) == (true, "t1"))
+        XCTAssertFalse(ClaudeUsage.login(Data(#"{"oauthAccount":"#.utf8)).signedIn)
+        XCTAssertEqual(JSONScan.topLevelValue("b", in: Data(#"{"a":[1,2],"b":3}"#.utf8)).map { String(decoding: $0, as: UTF8.self) }, "3")
+        XCTAssertNil(JSONScan.topLevelValue("b", in: Data(#"{"a":{"b":3}}"#.utf8)))
+        // Internet dates: the byte reader agrees with ISO8601DateFormatter, and odd shapes still parse.
+        let reference = ISO8601DateFormatter()
+        reference.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        for text in ["2026-12-10T15:16:18.823Z", "2026-12-10T15:16:18.8Z", "2024-02-29T23:59:59.999+05:30", "2026-01-01T00:00:00.000-08:00"] {
+            XCTAssertEqual(InternetDate.fast(text)!.timeIntervalSince1970, reference.date(from: text)!.timeIntervalSince1970, accuracy: 0.0005, text)
+        }
+        XCTAssertEqual(InternetDate.parse("2026-12-10T15:16:18Z"), ISO8601DateFormatter().date(from: "2026-12-10T15:16:18Z"))
+        XCTAssertEqual(InternetDate.fast("2026-12-10T15:16:18.123456+00:00")!.timeIntervalSince1970,
+                       reference.date(from: "2026-12-10T15:16:18.123456+00:00")!.timeIntervalSince1970, accuracy: 0.001, "Microseconds stay on the fast path")
+        XCTAssertNil(InternetDate.fast("2026-12-10T15:16:18.1234567890Z"), "Ten fraction digits go to the formatter")
+        XCTAssertNil(InternetDate.fast("2026-02-30T00:00:00Z"))
+        XCTAssertNil(InternetDate.parse("2026-12-10 15:16:18"))
         XCTAssertEqual(ClaudeUsage.keychainService(configDir: "/x", isDefault: false, sha256Hex: { _ in "95d6dcc1ffff" }), "Claude Code-credentials-95d6dcc1")
         XCTAssertEqual(ClaudeUsage.keychainService(configDir: "/x", isDefault: true, sha256Hex: { _ in "" }), "Claude Code-credentials")
         XCTAssertEqual(ClaudeUsage.accessToken(Data(#"{"claudeAiOauth":{"accessToken":" t "}}"#.utf8)), "t")
@@ -901,6 +919,39 @@ final class AiUsageTests: XCTestCase {
         guard case let .ok(codex, codexPlan, _, _)? = CodexUsage.reading(fromTail: "noise\n" + tail, now: now) else { return XCTFail() }
         XCTAssertEqual(codex.map(\.label), ["5-hour"], "A window that already reset is dropped")
         XCTAssertEqual(codexPlan, "Pro Lite")
+        // The newest readable reading wins; a cut-off line at either end is skipped.
+        let older = tail.replacingOccurrences(of: "\"used_percent\":12", with: "\"used_percent\":5")
+        let cut = String(tail.prefix(60))
+        guard case let .ok(newest, _, _, _)? = CodexUsage.reading(fromTail: Data(("t\":{\"rate_limits\":{\n" + older + "\n" + tail + "\n" + cut).utf8), now: now) else { return XCTFail() }
+        XCTAssertEqual(newest.first?.usedPercent, 12)
+        XCTAssertNil(CodexUsage.reading(fromTail: Data("noise\nmore noise".utf8), now: now))
+        // Read from a file backwards through a buffer smaller than a line: the newest live reading
+        // wins, lines straddling reads are joined, and the cut-off line at the window's start is skipped.
+        let expired = tail.replacingOccurrences(of: "\"resets_in_seconds\":7200", with: "\"resets_in_seconds\":-7200")
+        let rollout = FileManager.default.temporaryDirectory.appendingPathComponent("qnotch-rollout-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: rollout) }
+        try? Data((older + "\n" + String(repeating: "{\"x\":1}\n", count: 40) + tail + "\n" + expired + "\n{\"type\":\"other\"}\n").utf8).write(to: rollout)
+        for size in [7, 64, 4096] {
+            guard case let .ok(found, _, _, _)? = CodexUsage.newestReading(inFile: rollout.path, bufferSize: size, now: now) else { return XCTFail("buffer \(size)") }
+            XCTAssertEqual(found.first?.usedPercent, 12, "buffer \(size)")
+        }
+        let window = "\n{\"type\":\"other\"}\n".utf8.count + expired.utf8.count + tail.utf8.count / 2
+        XCTAssertNil(CodexUsage.newestReading(inFile: rollout.path, window: window, bufferSize: 16, now: now), "The cut-off reading at the window's start is not read")
+        XCTAssertNil(CodexUsage.newestReading(inFile: rollout.path + ".missing", now: now))
+        // The byte pre-check skips a line only when parsing it would drop every window.
+        let stamp = Int(now.timeIntervalSince1970)
+        func absolute(_ primary: Int, _ secondary: String) -> String {
+            #"{"timestamp":"2026-10-16T11:00:00Z","payload":{"rate_limits":{"primary":{"used_percent":3,"window_minutes":300,"resets_at":\#(primary)},"secondary":\#(secondary),"plan_type":"plus"}}}"#
+        }
+        let lines = [absolute(stamp - 10, #"{"used_percent":9,"window_minutes":10080,"resets_at":\#(stamp - 5)}"#),
+                     absolute(stamp - 10, #"{"used_percent":9,"window_minutes":10080,"resets_at":\#(stamp + 5)}"#),
+                     absolute(stamp - 10, #"{"used_percent":9,"window_minutes":10080}"#),
+                     absolute(stamp - 10, #"{"used_percent":9,"window_minutes":10080,"resets_at":\#(stamp - 5).5}"#),
+                     absolute(stamp - 10, #"{"used_percent":9,"window_minutes":10080,"resets_in_seconds":-30}"#)]
+        let skipped = lines.map { line in Array(line.utf8).withUnsafeBytes { CodexUsage.allWindowsReset($0, after: 0, now: now) } }
+        XCTAssertEqual(skipped, [true, false, false, false, false])
+        for (line, skip) in zip(lines, skipped) where skip { XCTAssertNil(CodexUsage.reading(fromTail: line, now: now), "A skipped line has no live window") }
+        XCTAssertNotNil(CodexUsage.reading(fromTail: lines[1], now: now))
         XCTAssertEqual(CodexUsage.label(minutes: 2880), "2-day")
         XCTAssertEqual(CodexUsage.credits(["availableCount": 3, "credits": [["status": "available", "expiresAt": 2000.0, "title": "A"]]])?.count, 3)
         var settings = AiSettings()

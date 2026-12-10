@@ -429,7 +429,9 @@ final class MediaPillView: NSStackView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     func update(_ session: NowPlaying?, artwork: NSImage?) {
         isHidden = !(session?.playing ?? false)
-        guard let session else { return }
+        // A hidden pill shows nothing: its image (an app icon is a LaunchServices lookup) and title
+        // are set when it shows.
+        guard let session, session.playing else { return }
         art.image = artwork ?? appIcon(session)
         title.stringValue = session.title
         setAccessibilityLabel(L.t("media.now-playing-title", session.title, session.subtitle))

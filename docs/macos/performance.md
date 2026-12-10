@@ -2,6 +2,30 @@
 
 **CPU figures recorded before 2026-11-30 were withdrawn.** `proc_pid_rusage` reports CPU time in Mach ticks, and `--measure` read them as nanoseconds. One tick is 125/3 ns on Apple silicon, so `cpu_percent_one_core` came out 41.7 times too low and the 0.1% limit was not enforced. The old raw samples keep the value their run wrote, with a `cpu_note`; do not compare it with newer ones. Draw callbacks, wakeups, memory and launch times were not affected.
 
+## Idle memory and CPU against the website
+
+Measured 2026-12-10 on Mac14,2, 8 GiB, macOS 26.3 (25D125), release/arm64, branch `mac-idle-performance` against `1eacb6d` (main). Memory is the physical footprint, the value Activity Monitor shows as Memory (`footprint`, `vmmap --summary`). The website says about 20 MB while idle with every feature on.
+
+| State | Before (`1eacb6d`) | After |
+| --- | --- | --- |
+| Every feature on, 30 s after launch | 27.8 to 30.0 MiB | 20.2 to 21.0 MiB |
+| Default features, user's real home folder, settled (about 2 minutes) | 22.5 MiB | 19.6 MiB |
+| Every feature on, user's real home folder, settled | 22.5 MiB | 19.5 to 19.8 MiB |
+| CPU, default features and stats wings, separate home folder, 180 s | 0.108% to 0.117% | 0.067% |
+| CPU, default features and stats wings, real home folder, 240 s | 0.120% | 0.080% |
+| `--measure`, nothing active (three alternating pairs) | 0.025% to 0.026% | 0.017% to 0.020% |
+| `--measure`, default stats wings (same pairs) | 0.072% to 0.105% | 0.028% to 0.051% |
+
+With no features on, the footprint is about 14.6 MiB; that is AppKit, the notch window and the status item. `--measure` opens the panel at launch, so its 22.3 MiB footprint is not an idle figure. With every feature on, Headphones adds about 0.4% CPU for its Bluetooth scan, as [the spec](../../spec/headphones.md) records.
+
+What changed:
+
+- **Wings.** Stats segments draw with a lightweight text view that redraws in place when the width is unchanged; numbers made of the same number of digits keep their measured width. Hidden segments are not updated, and several segment changes in one turn of the run loop apply once. The network rate is sampled only while it is in the wings or the stats card is open.
+- **Clipboard.** The once-a-second `changeCount` check runs on a utility queue and wakes the main thread only after a change.
+- **Deferred work.** The AI module scans installed apps the first time its panel, search, settings or a slot shortcut needs them; slot shortcuts are registered from the saved slots. The main menu is built when a QNotch window first becomes key. The Media pill looks up the app icon only while something plays.
+- **Less held memory.** The Settings window is released when it closes. Media artwork is decoded once per track into a 256-pixel tile, and the base64 data is not kept. The banked AI usage request uses an ephemeral URL session. Rounded fonts are cached.
+- **Less churn.** Dates in AI usage and T3 Code records are parsed by a small RFC 3339 parser instead of `ISO8601DateFormatter`. Codex usage reads only the newest matching record from the end of the session file, and Claude usage reads its marked lines. The language list reads names without decoding every catalog. T3 Code's database connection uses memory mapping and a small page cache.
+
 ## CPU against the current limits
 
 Measured 2026-11-30 with `--measure` on Mac14,2, 8 GiB, macOS 26.3 (25D125), release/arm64, source `b70cb180116ef11321326f5079d01811d8c05e6d`, clean when built. All 17 modules, built-in display, screen locked, installed QNotch and T3 Code running. Eight consecutive runs, % of one core:
@@ -79,7 +103,7 @@ Resident size counts clean pages of shared system frameworks. It rises with ever
 
 ### Clipboard history
 
-macOS has no pasteboard change notification. With Clipboard history on (the default), a 1-second timer with 0.5-second tolerance compares `NSPasteboard.changeCount` and reads contents only after a change. This is the agreed exception to "no repeating idle timers". Measured with every module enabled and nothing active: **0 app draw callbacks**, **31 interrupt wakeups** in 30 seconds (up from about 7), footprint **9.8 MiB**, resident **62.4 MiB**. Turning Clipboard history off removes the timer. Agents adds no idle wake: hooks arrive on a socket, and the T3 Code watcher reads its database only after FSEvents reports a write (at most once a second) while T3 Code runs. Measurements taken while a T3 conversation is active include those reads. [Raw sample](performance-2026-10-16-clipboard.json).
+macOS has no pasteboard change notification. With Clipboard history on (the default), a 1-second timer with 0.5-second tolerance compares `NSPasteboard.changeCount` and reads contents only after a change. Since 2026-12-10 the timer runs on a utility queue and wakes the main thread only after a change. This is the agreed exception to "no repeating idle timers". Measured with every module enabled and nothing active: **0 app draw callbacks**, **31 interrupt wakeups** in 30 seconds (up from about 7), footprint **9.8 MiB**, resident **62.4 MiB**. Turning Clipboard history off removes the timer. Agents adds no idle wake: hooks arrive on a socket, and the T3 Code watcher reads its database only after FSEvents reports a write (at most once a second) while T3 Code runs. Measurements taken while a T3 conversation is active include those reads. [Raw sample](performance-2026-10-16-clipboard.json).
 
 ## Integrated-notch correction
 

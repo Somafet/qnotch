@@ -102,6 +102,9 @@ final class T3Watch {
         // A plain path, not a file: URI, so `?`, `#` or `%` in the home folder cannot change which file opens.
         guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return }
         sqlite3_busy_timeout(db, 1000)
+        // Pages are read through a mapping (clean, file-backed memory) rather than copied into a
+        // heap cache; the cache that remains, for WAL pages, stays small.
+        sqlite3_exec(db, "PRAGMA mmap_size=268435456; PRAGMA cache_size=-256;", nil, nil, nil)
         body(db)
     }
 

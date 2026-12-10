@@ -457,6 +457,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
 
 extension AiModule {
     func makeSettings() -> NSView {
+        scanIfNeeded()
         let width = SettingsController.contentWidth
         let claudeSwitch = ActionSwitch("Claude Code", value: settings.claude) { [weak self] value in Analytics.setting("ai_claude", enabled: value); self?.set { $0.claude = value } }
         let codexSwitch = ActionSwitch("Codex", value: settings.codex) { [weak self] value in Analytics.setting("ai_codex", enabled: value); self?.set { $0.codex = value } }
