@@ -5,6 +5,24 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <title>QNotch for Mac</title>
 <link>https://github.com/Somafet/qnotch</link>
 <item>
+<title>QNotch 0.10.0</title>
+<pubDate>Thu, 10 Dec 2026 20:38:18 GMT</pubDate>
+<sparkle:version>19</sparkle:version>
+<sparkle:shortVersionString>0.10.0</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+<sparkle:fullReleaseNotesLink>https://github.com/Somafet/qnotch/releases/tag/macos-v0.10.0</sparkle:fullReleaseNotesLink>
+<description sparkle:format="markdown">## What's Changed
+* Windows: the pill stays put when you switch to an app on another display by @Somafet in https://github.com/Somafet/qnotch/pull/193
+* Windows and macOS: show the interface in Spanish by @Somafet in https://github.com/Somafet/qnotch/pull/195
+* Windows: idle CPU and memory back under the advertised 0.08% and 42 MB by @Somafet in https://github.com/Somafet/qnotch/pull/196
+* macOS: idle CPU and memory back under the advertised numbers by @Somafet in https://github.com/Somafet/qnotch/pull/197
+
+
+**Full Changelog**: https://github.com/Somafet/qnotch/compare/v0.14.0...macos-v0.10.0</description>
+<enclosure url="https://github.com/Somafet/qnotch/releases/download/macos-v0.10.0/QNotch-macos-arm64.zip" length="7239648" type="application/octet-stream" sparkle:edSignature="DB1eSNDW9hA4TzJp8XKjkHyHjPdfjBydy58hdak30kpGCCNCIpGxDorWiM/gnrdvTEW4ZdhhIM5AFD1Zn3C9Ag=="/>
+</item>
+<item>
 <title>QNotch 0.9.0</title>
 <pubDate>Thu, 03 Dec 2026 17:19:20 GMT</pubDate>
 <sparkle:version>18</sparkle:version>
@@ -341,6 +359,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: jUy5fyGJNNhQeDZ17mYfsSolwkIY6kX3S/t2/Ln8rPdVmdX9wkpg7DnenOG6hm+Apt3+cGzyt87m+HrNx84RCQ==
-length: 27298
+edSignature: fc8S+3mt17TY7p5ncdoNO+I4Huy4lhGjLRo1PkUSISaaPu6/qeXjMMAR2ZU3llZm2D8aA9emHJMa11wl34hcBg==
+length: 28669
 -->
