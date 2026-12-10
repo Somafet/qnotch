@@ -65,7 +65,15 @@ public sealed class CachedText : FrameworkElement
     static readonly Dictionary<Key, Line> Lines = new();
     static readonly Queue<Key> Order = new();
 
+    /// <summary>The line of the last measure, for the render that follows it. Null once a property changed: not every change that gives
+    /// another line asks for a measure (an inherited Foreground, on a theme switch, only asks for a render).</summary>
     Line? _line;
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        _line = null;
+        base.OnPropertyChanged(e);
+    }
 
     protected override Size MeasureOverride(Size availableSize) => (_line = Find()).Size;
 

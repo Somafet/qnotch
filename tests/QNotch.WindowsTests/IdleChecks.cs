@@ -1,12 +1,17 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using QNotch.Interop;
 using QNotch.Modules.Agents;
 using QNotch.Modules.Stats;
 using QNotch.Shell;
+using QNotch.Theme;
 
 /// <summary>What keeps idle CPU low must not change what the app sees.</summary>
 internal static class IdleChecks
@@ -74,6 +79,52 @@ internal static class IdleChecks
         thread.Start();
         thread.Join();
         if (failure is not null) throw new InvalidOperationException("Location hook", failure);
+    }
+
+    /// <summary>A cached line follows the inherited text color. A theme switch changes the Foreground, which asks for a render but no measure.</summary>
+    public static void TextColor()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var (dark, light) = (new SolidColorBrush(Colors.Black), new SolidColorBrush(Colors.White));
+                dark.Freeze();
+                light.Freeze();
+                foreach (var numerals in new[] { FontNumeralAlignment.Tabular, FontNumeralAlignment.Normal }) // the TextFormatter line and the TextBlock one
+                {
+                    var text = new CachedText { Text = "12:34" };
+                    var host = new Decorator { Child = text, UseLayoutRounding = true };
+                    Typography.SetNumeralAlignment(host, numerals);
+                    TextElement.SetForeground(host, dark);
+                    host.Measure(new Size(200, 50));
+                    host.Arrange(new Rect(0, 0, 200, 50));
+                    Require(Drawn(text).SequenceEqual([dark]), $"{numerals}: the line was not drawn in the inherited color");
+                    TextElement.SetForeground(host, light);
+                    host.UpdateLayout();
+                    Require(Drawn(text).SequenceEqual([light]), $"{numerals}: the line kept its color after the inherited one changed");
+                }
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) throw new InvalidOperationException("Cached text color", failure);
+    }
+
+    /// <summary>The brushes an element's text is drawn with.</summary>
+    static Brush[] Drawn(Visual v)
+    {
+        var brushes = new List<Brush>();
+        void Walk(Drawing? d)
+        {
+            if (d is DrawingGroup g) foreach (var child in g.Children) Walk(child);
+            else if (d is GlyphRunDrawing { ForegroundBrush: { } b }) brushes.Add(b);
+        }
+        Walk(VisualTreeHelper.GetDrawing(v));
+        return brushes.Distinct().ToArray();
     }
 
     static HwndSource Window(string name) => new(new HwndSourceParameters(name, 80, 60)

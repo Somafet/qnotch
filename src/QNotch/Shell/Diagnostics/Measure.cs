@@ -49,10 +49,12 @@ internal static partial class Measure
             proc.Refresh();
             var (ws1, pb1, state1, threads1) = (proc.WorkingSet64, proc.PrivateMemorySize64, State(h), ThreadCycles(proc));
             // Where the CPU went: the busiest threads over the interval in exact cycles (ui = the dispatcher thread; others by their
-            // description where they have one, such as .NET's pool and timer threads), for a failed limit.
+            // description where they have one, such as .NET's pool and timer threads), for a failed limit. A count below the one at the
+            // start is a new thread under the id of one that exited: all of its cycles fall in the interval.
             var ui = GetCurrentThreadId();
             var names = ThreadNames(proc);
-            var busiest = string.Join(", ", threads1.Select(t => (t.Key, Ms: hz > 0 ? (t.Value - threads0.GetValueOrDefault(t.Key)) / hz * 1000 : 0))
+            ulong Spent(int id, ulong end) => threads0.GetValueOrDefault(id) is var start && end >= start ? end - start : end;
+            var busiest = string.Join(", ", threads1.Select(t => (t.Key, Ms: hz > 0 ? Spent(t.Key, t.Value) / hz * 1000 : 0))
                 .Where(t => t.Ms >= 0.05).OrderByDescending(t => t.Ms).Take(8)
                 .Select(t => $"{(t.Key == ui ? "ui" : names.GetValueOrDefault(t.Key) is { Length: > 0 } n ? n : "thread " + t.Key)} {t.Ms:0.0} ms"));
             // Exact cycles (QueryProcessCycleTime) when calibrated; the tick-sampled CPU time (15.6 ms resolution) is kept as a second opinion.

@@ -23,6 +23,7 @@ var tests = new List<(string Name, Action Run)>
     ("T3 Code sessions: live threads, those seen before and those a hook reported, not the finished rest", IdleChecks.T3),
     ("Collapsed network rates read the same interfaces as an open panel", IdleChecks.Network),
     ("Title bar location hook: own moves at once, other events pause it, a move in the pause still counts", IdleChecks.LocationHook),
+    ("Cached pill text follows a theme switch: the inherited color changes the drawn line", IdleChecks.TextColor),
     ("Drop screen targets: File tray and Taildrop tiles, and the reasons a tile is off", DropChecks.Run),
     ("Headphones: the AirPods broadcast parser against every shared fixture case", HeadphonesChecks.Parser),
     ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),

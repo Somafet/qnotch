@@ -262,7 +262,7 @@ public sealed class ShellController : IShell
         // Never reopen on a tab with nothing to show (a file drag selects the empty Files tab on purpose).
         if (!_fileDrag && !_keepEmptyTab && IsTabEmpty(_activeTab)) SelectTab("home");
         StopTimers();
-        MemoryTrim.Cancel();
+        MemoryTrim.PanelOpened();
         var now = DateTime.Now;
         _vm.DateText = now.ToString(L.T("shell.date-format"), UiCulture.Dates);
         SetMode(ShellMode.Expanded);

@@ -8,7 +8,8 @@ namespace QNotch.Modules.Stats;
 /// kernel: each 3D engine's running time (D3DKMTQueryStatistics, one call per engine, no allocation), so a sample costs microseconds
 /// instead of the millisecond and 55 KB the counters spend walking every process's engines. The 3D engines come from the node metadata,
 /// read once per adapter (it costs milliseconds on some drivers). The adapters are listed again once a minute, so a GPU that appears later
-/// counts. Falls back to the counters (PDH) when the kernel calls are unavailable, and gives up permanently after repeated failures.
+/// counts. Falls back to the counters (PDH) when the kernel calls are unavailable. A sample without a reading is no failure: a driver
+/// update takes the adapter away for a while, and the new one's engines need a first reading. Only errors, five in a row, make it give up.
 /// </summary>
 internal sealed unsafe partial class GpuSampler : IDisposable
 {
@@ -42,16 +43,19 @@ internal sealed unsafe partial class GpuSampler : IDisposable
 
     public GpuSampler()
     {
-        try { List(); } catch { _nodes = []; }
-        if (_nodes.Length == 0)
+        var answered = false;
+        try
         {
-            _pdh = new PdhGpu();
-            _dead = _pdh.Dead;
-            return;
+            List();
+            var s = stackalloc byte[StatsSize];
+            for (var i = 0; i < _nodes.Length; i++) answered |= (_running[i] = RunningTime(s, _nodes[i])) >= 0;
+            _stamp = Stopwatch.GetTimestamp();
         }
-        var s = stackalloc byte[StatsSize];
-        for (var i = 0; i < _nodes.Length; i++) _running[i] = RunningTime(s, _nodes[i]);
-        _stamp = Stopwatch.GetTimestamp();
+        catch { answered = false; }
+        if (answered) return;
+        // No 3D engine listed, or none answers: the counters.
+        _pdh = new PdhGpu();
+        _dead = _pdh.Dead;
     }
 
     public int? Sample()
@@ -73,12 +77,13 @@ internal sealed unsafe partial class GpuSampler : IDisposable
             for (var i = 0; i < _nodes.Length; i++)
             {
                 var r = RunningTime(s, _nodes[i]);
-                if (r < 0) { _listedAt = 0; _nodesOf.Remove(_nodes[i].Luid); continue; } // the adapter went away or changed: list again next time
+                // The adapter went away (its replacement has another LUID): list again next time. Its last reading is too old to count from.
+                if (r < 0) { _listedAt = 0; _running[i] = -1; continue; }
                 if (_running[i] >= 0 && seconds > 0) best = Math.Max(best, (r - _running[i]) / (seconds * 1e7) * 100);
                 _running[i] = r;
             }
             _stamp = t;
-            if (best < 0) return Fail();
+            if (best < 0) return null; // no engine answered, or this was the first reading of new ones: no value this time, and no failure
             _failures = 0;
             return (int)Math.Clamp(best, 0, 100);
         }

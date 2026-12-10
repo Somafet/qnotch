@@ -8,7 +8,8 @@ namespace QNotch.Core;
 /// Overlay apps sit idle for hours. The working set is emptied once after startup and then after every long collapsed idle
 /// (<see cref="IdleMs"/>, again each time it passes while the panel stays closed: background work such as reading agent sessions slowly
 /// faults the GC heap's free space back in); emptying it after every close would make each hover-open fault ~80 MB back in during the
-/// first frames. After a close only the GC heap is compacted. One-shot timer, re-armed only while the panel is closed.
+/// first frames. After a close only the GC heap is compacted. One-shot timer, re-armed only while the panel is closed: an open panel
+/// (Keep panel open holds it for hours) would hitch at every trim.
 /// </summary>
 public static class MemoryTrim
 {
@@ -16,19 +17,20 @@ public static class MemoryTrim
     static DispatcherTimer? _timer;
     static bool _trimWorkingSet;
     static bool _initialTrimPending;
+    static bool _panelOpen;
 
     /// <summary>Startup: compact and empty the working set once after <paramref name="delayMs"/>.</summary>
     public static void Schedule(int delayMs) { _initialTrimPending = true; Arm(delayMs, true); }
 
-    /// <summary>After a panel close or a big allocation: compact the heap soon, then empty the working set after a long idle.</summary>
+    /// <summary>After a big allocation: compact the heap soon, then empty the working set after a long idle with the panel closed.</summary>
     public static void AfterActivity(int delayMs = 3000) => Arm(delayMs, false);
 
     /// <summary>An early keyboard open can cancel startup trimming. Preserve that one initial trim until an idle close;
     /// later closes retain the existing heap-only policy. Opening again cancels this same one-shot timer.</summary>
-    public static void AfterPanelClose(int delayMs = 3000) => Arm(delayMs, _initialTrimPending);
+    public static void AfterPanelClose(int delayMs = 3000) { _panelOpen = false; Arm(delayMs, _initialTrimPending); }
 
-    /// <summary>The panel opened: drop any pending working-set trim.</summary>
-    public static void Cancel() => _timer?.Stop();
+    /// <summary>The panel opened: drop any pending trim. None re-arms itself until the panel closes.</summary>
+    public static void PanelOpened() { _panelOpen = true; _timer?.Stop(); }
 
     static void Arm(int delayMs, bool trimWorkingSet)
     {
@@ -41,7 +43,7 @@ public static class MemoryTrim
                 var ws = _trimWorkingSet;
                 Compact();
                 if (ws) { Native.SetProcessWorkingSetSize(-1, -1, -1); _initialTrimPending = false; }
-                Arm(IdleMs, true);
+                if (!_panelOpen) Arm(IdleMs, true);
             };
         }
         _timer.Stop();

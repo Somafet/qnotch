@@ -23,7 +23,8 @@ internal sealed class Analytics : IDisposable
     readonly string _key;
     readonly Uri _endpoint;
     readonly Timer? _timer;
-    /// <summary>When the delivery timer fires next (TickCount64), so a new event only ever brings it closer.</summary>
+    /// <summary>When the 10 s delivery wait ends (TickCount64), so further events do not push it back. 0 during the long idle wait,
+    /// which a new event always replaces: TickCount64 counts time asleep and the timer does not, so after a sleep it would look due.</summary>
     long _dueAt;
     (string Distinct, string Install, string Source)? _ids;
     AnalyticsEvent[] _failed = [];
@@ -64,15 +65,15 @@ internal sealed class Analytics : IDisposable
     {
         if (_timer is null || _disposed) return;
         var now = Environment.TickCount64;
-        long due;
-        if (soon || _queue.Count > 0 || _failed.Length > 0) due = DeliveryMs;
-        else
+        var delivery = soon || _queue.Count > 0 || _failed.Length > 0;
+        long due = DeliveryMs;
+        if (!delivery)
         {
             var utc = _clock().UtcDateTime;
             due = (long)Math.Clamp((utc.Date.AddDays(1) - utc).TotalMilliseconds + 1000, 1000, MaxIdleMs);
         }
-        if (soon && _dueAt > now && _dueAt - now <= due) return; // already due sooner
-        _dueAt = now + due;
+        if (soon && _dueAt > now && _dueAt - now <= due) return; // a delivery is already due sooner
+        _dueAt = delivery ? now + due : 0;
         try { _timer.Change(due, Timeout.Infinite); } catch (ObjectDisposedException) { }
     }
 
