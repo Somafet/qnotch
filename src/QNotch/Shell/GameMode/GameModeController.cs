@@ -10,8 +10,8 @@ namespace QNotch.Shell.GameMode;
 
 /// <summary>
 /// Game mode: turns the notch into a passive one-line status bar while a fullscreen app owns the foreground. A shell feature, not a module.
-/// Fully event driven: foreground changes, WM_DISPLAYCHANGE, size changes of the foreground window (own scoped hook), the override and
-/// settings edits. Nothing runs while nothing changes; the only timers are one-shot 250 ms debounces.
+/// Fully event driven: foreground changes, WM_DISPLAYCHANGE, the shell hook's word that the window in front started or stopped covering
+/// its display or moved to another one, the override and settings edits. Nothing runs while nothing changes; the only timers are one-shot 250 ms debounces.
 /// The bar content comes from the registered <see cref="SegmentSlot.GameBar"/> segments (modules own their data visibility, the user
 /// toggle lives here). The constructor is cheap: <see cref="Start"/> reads gamemode.json and installs the hooks after the first frame.
 /// </summary>
@@ -24,10 +24,9 @@ internal sealed class GameModeController
     readonly ForegroundWatcher _foreground;
     readonly Registry<SegmentDescriptor> _segments;
     readonly Dictionary<string, Border> _wraps = new();
-    readonly SizeWatcher _size = new();
     GameModeSettings _s = new();
     StackPanel? _bar;
-    DispatcherTimer? _entry, _sizeDebounce;
+    DispatcherTimer? _entry, _placementDebounce;
     GameModeOverride _override;
     bool _active, _barOn;
     string _reason = "Off";
@@ -69,7 +68,8 @@ internal sealed class GameModeController
         OverrideChanged += _ => Request();
         _shell.AddHwndHook(OnHwndMessage);
         _shell.Displays.Changed += () => Request();
-        _size.Changed += OnSizeChanged;
+        _shell.ShellHook.Placement += OnPlacement;
+        _shell.ShellHook.Start();
 
         // The app may start while a game already owns the foreground.
         _shell.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Request());
@@ -153,8 +153,7 @@ internal sealed class GameModeController
             if (ov != GameModeOverride.Auto || !_s.AutoDetect)
             {
                 CancelEntry();
-                _sizeDebounce?.Stop();
-                _size.Stop();
+                _placementDebounce?.Stop();
                 Apply(ov == GameModeOverride.ForceOn, ov switch { GameModeOverride.ForceOn => "Forced on", GameModeOverride.ForceOff => "Forced off", _ => "Detection is off" });
                 return;
             }
@@ -165,7 +164,6 @@ internal sealed class GameModeController
             var verdict = GameClassifier.Classify(facts, _s.AlwaysGame, _s.NeverGame, out var reason);
             if (verdict == GameVerdict.Ignore) return;
 
-            _size.Watch(fg);
             var monitor = Native.MonitorFromWindow(fg, GameModeNative.MONITOR_DEFAULTTONEAREST);
             if (verdict == GameVerdict.NotGame) { CancelEntry(); Apply(false, "Off"); }
             else if (_active || confirmed) { CancelEntry(); Apply(true, reason, monitor); }
@@ -174,17 +172,18 @@ internal sealed class GameModeController
         catch (Exception ex) { Log.Warn("Game mode evaluation failed", ex); }
     }
 
-    /// <summary>The location hook only wakes us; the probe (OpenProcess and friends) runs once after the window stopped moving.</summary>
-    void OnSizeChanged(int ago)
+    /// <summary>"The game switched to fullscreen after launch" (or back, or to another display): the shell hook only wakes us, the probe
+    /// (OpenProcess and friends) runs once the window has settled. Other windows than the one in front do not change the verdict.</summary>
+    void OnPlacement(nint hwnd)
     {
-        if (_sizeDebounce is null)
+        if (hwnd == 0 || hwnd != Native.GetForegroundWindow()) return;
+        if (_placementDebounce is null)
         {
-            _sizeDebounce = new DispatcherTimer(DispatcherPriority.Normal, _shell.Dispatcher);
-            _sizeDebounce.Tick += (_, _) => { _sizeDebounce.Stop(); Request(); };
+            _placementDebounce = new DispatcherTimer(DispatcherPriority.Normal, _shell.Dispatcher) { Interval = TimeSpan.FromMilliseconds(250) };
+            _placementDebounce.Tick += (_, _) => { _placementDebounce.Stop(); Request(); };
         }
-        _sizeDebounce.Stop();
-        _sizeDebounce.Interval = TimeSpan.FromMilliseconds(250 - ago);
-        _sizeDebounce.Start();
+        _placementDebounce.Stop();
+        _placementDebounce.Start();
     }
 
     void StartEntry()

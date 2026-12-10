@@ -23,6 +23,8 @@ internal sealed class Analytics : IDisposable
     readonly string _key;
     readonly Uri _endpoint;
     readonly Timer? _timer;
+    /// <summary>When the delivery timer fires next (TickCount64), so a new event only ever brings it closer.</summary>
+    long _dueAt;
     (string Distinct, string Install, string Source)? _ids;
     AnalyticsEvent[] _failed = [];
     DateTimeOffset _firstFailure, _retryAt;
@@ -39,7 +41,39 @@ internal sealed class Analytics : IDisposable
     {
         _key = key; _endpoint = endpoint; _enabled = enabled; _identity = identity; _http = http;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
-        if (background) _timer = new Timer(_ => { Heartbeat(); _ = FlushAsync(); }, null, 10000, 10000);
+        if (background) { _dueAt = Environment.TickCount64 + DeliveryMs; _timer = new Timer(_ => Tick(), null, DeliveryMs, Timeout.Infinite); }
+    }
+
+    const int DeliveryMs = 10000, MaxIdleMs = 3600000;
+
+    /// <summary>The delivery timer: every 10 s while events wait or a send failed, otherwise once just after the next UTC midnight (for
+    /// the day event; at most an hour ahead, since a timer does not count time asleep). An idle app is not woken every 10 s.</summary>
+    async void Tick()
+    {
+        try
+        {
+            Heartbeat();
+            await FlushAsync().ConfigureAwait(false);
+        }
+        catch { }
+        finally { lock (_gate) Arm(false); }
+    }
+
+    /// <summary>Under the gate. <paramref name="soon"/>: an event was queued, deliver it within 10 s.</summary>
+    void Arm(bool soon)
+    {
+        if (_timer is null || _disposed) return;
+        var now = Environment.TickCount64;
+        long due;
+        if (soon || _queue.Count > 0 || _failed.Length > 0) due = DeliveryMs;
+        else
+        {
+            var utc = _clock().UtcDateTime;
+            due = (long)Math.Clamp((utc.Date.AddDays(1) - utc).TotalMilliseconds + 1000, 1000, MaxIdleMs);
+        }
+        if (soon && _dueAt > now && _dueAt - now <= due) return; // already due sooner
+        _dueAt = now + due;
+        try { _timer.Change(due, Timeout.Infinite); } catch (ObjectDisposedException) { }
     }
 
     internal static bool EnvironmentAllows => !string.Equals(Environment.GetEnvironmentVariable("QNOTCH_TELEMETRY_ENABLED"), "false", StringComparison.OrdinalIgnoreCase);
@@ -242,6 +276,7 @@ internal sealed class Analytics : IDisposable
         while (_queue.Count + Math.Max(_failed.Length, _sending) >= 1000 && _queue.Count > 0) _queue.Dequeue();
         if (_queue.Count + Math.Max(_failed.Length, _sending) >= 1000) return;
         _queue.Enqueue(new(Guid.NewGuid().ToString(), name, distinct, properties, _clock().ToString("O")));
+        Arm(true);
     }
 
     internal void Clear() { lock (_gate) { _generation++; _queue.Clear(); _failed = []; _failures = 0; _retryAt = default; _inflight?.Cancel(); } }

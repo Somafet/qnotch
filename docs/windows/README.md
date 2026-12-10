@@ -109,11 +109,11 @@ QNotch is built to stay out of the way. Measured on Windows 11, collapsed and id
 
 | | Measured | Target |
 | --- | --- | --- |
-| Idle CPU | 0.08% of one core | 0.1% |
-| Memory | about 42 MB | under 80 MB |
+| Idle CPU | 0.065% of one core | 0.1% |
+| Memory | about 34 MB | under 80 MB |
 | Start to visible pill | about 500 ms | 300 ms |
 
-Idle CPU is the mean of nine `--measure` runs (0.073% to 0.091%) on 2026-11-30: Windows 11, Ryzen 9 5900X, 520 running processes, published build, every module on with demo data, the window off screen. It is nearly all System stats. A normal run also follows what the PC does. Over nine 100-second intervals on the same day, collapsed and with other apps running, it took 0.07% to 0.24% of one core: more while the mouse moves over the app in front, and while T3 Code agents run.
+Idle CPU is the mean of nine `--measure` runs (0.056% to 0.072%) on 2026-12-10: Windows 11, Ryzen 9 5900X, published build, every module on with demo data, the window off screen. The build before it took 0.080% in nine runs alternated with these. About two thirds of it is the pill drawing its new CPU, GPU and RAM figures every 5 seconds, the rest the stats sample. Five-minute runs took 0.047% to 0.070%. Memory is the working set at the end of a five-minute run (about 25 MB after the usual 30 seconds); Task Manager shows less, since it counts only private pages. A normal run also follows what the PC does. Over nine 100-second intervals on 2026-11-30, collapsed and with other apps running, it took 0.07% to 0.24% of one core: more while the mouse moves over the app in front, and while T3 Code agents run. Their session reads and the pill moving aside for tabs grow the .NET heap up to its first-generation budget, which .NET sizes from the processor cache (16 MB on this Ryzen), so the working set is emptied again after every 10 minutes the panel stays closed.
 
 Startup still misses its target, and copying a 4K screenshot briefly pushes memory to about 185 MB.
 

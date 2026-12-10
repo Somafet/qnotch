@@ -5,9 +5,10 @@ using QNotch.Interop;
 namespace QNotch.Core;
 
 /// <summary>
-/// Overlay apps sit idle for hours. The working set is emptied only once after startup and after a long collapsed idle
-/// (<see cref="IdleMs"/>); emptying it after every close would make each hover-open fault ~80 MB back in during the first frames.
-/// After a close only the GC heap is compacted. One-shot timer, nothing recurring.
+/// Overlay apps sit idle for hours. The working set is emptied once after startup and then after every long collapsed idle
+/// (<see cref="IdleMs"/>, again each time it passes while the panel stays closed: background work such as reading agent sessions slowly
+/// faults the GC heap's free space back in); emptying it after every close would make each hover-open fault ~80 MB back in during the
+/// first frames. After a close only the GC heap is compacted. One-shot timer, re-armed only while the panel is closed.
 /// </summary>
 public static class MemoryTrim
 {
@@ -40,7 +41,7 @@ public static class MemoryTrim
                 var ws = _trimWorkingSet;
                 Compact();
                 if (ws) { Native.SetProcessWorkingSetSize(-1, -1, -1); _initialTrimPending = false; }
-                else Arm(IdleMs, true);
+                Arm(IdleMs, true);
             };
         }
         _timer.Stop();

@@ -51,9 +51,9 @@ internal static class Outline
                 depth++;
                 title = name;
             }
-            else if (o is TextBlock or TextBox)
+            else if (o is TextBlock or TextBox or Theme.CachedText)
             {
-                var text = o is TextBlock t ? t.Text : ((TextBox)o).Text; // a read-only box is text
+                var text = o switch { TextBlock t => t.Text, Theme.CachedText ct => ct.Content, _ => ((TextBox)o).Text }; // a read-only box is text
                 if (!Glyphs(text) && text != title) sb.Append(' ', depth * 2).Append(Quote(text)).Append('\n');
                 return;
             }
@@ -118,6 +118,7 @@ internal static class Outline
             var child = VisualTreeHelper.GetChild(o, i);
             if (child is UIElement { Visibility: not Visibility.Visible }) continue;
             if (child is TextBlock t) { if (!Glyphs(t.Text)) return t.Text; continue; }
+            if (child is Theme.CachedText ct) { if (!Glyphs(ct.Content)) return ct.Content; continue; }
             if (FirstText(child) is { } found) return found;
         }
         return null;

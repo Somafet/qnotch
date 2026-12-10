@@ -7,7 +7,7 @@ namespace QNotch.Modules.Stats;
 internal sealed record ClockTick(string Text);
 
 /// <summary>
-/// Samples system stats on the thread pool (1 s at Cadence.Fast, 5 s at Cadence.Slow) and posts results through the EventBus.
+/// Samples system stats on its own thread (1 s at Cadence.Fast, 5 s at Cadence.Slow) and posts results through the EventBus.
 /// The state is updated with set-if-changed properties, so unchanged text never invalidates a visual.
 /// </summary>
 public sealed partial class StatsModule : INotchModule, ICadenceAware
@@ -16,19 +16,21 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
     SystemSampler? _sampler;
     GpuSampler? _gpu;
     GpuTemp? _gpuTemp;
-    Timer _sampleTimer = null!, _clockTimer = null!;
+    StatsThread _thread = null!;
+    int _sampleJob, _clockJob;
     volatile int _intervalMs = 5000;
     volatile bool _fast;
-    /// <summary>1 while a sample runs; <see cref="_again"/> asks it for another at once when it ends (a power event during a sample).</summary>
-    int _sampling, _again;
-    /// <summary>How many pill and game bar views show the GPU: the sampler then queries it at the slow cadence. Written on the UI thread, read on the thread pool.</summary>
+    /// <summary>How many pill and game bar views show the GPU: the sampler then queries it at the slow cadence. Written on the UI thread, read on the stats thread.</summary>
     volatile int _gpuPills, _gpuBars;
     readonly StatsState _st = new();
+    /// <summary>The card's copy of <see cref="_st"/>, kept current only while the panel is open. WPF keeps laying out a card that was
+    /// shown once even inside the collapsed panel, so updating it on every collapsed sample cost more than the pill itself.</summary>
+    readonly StatsState _card = new();
 
     public void Initialize(ModuleContext ctx)
     {
         _ctx = ctx;
-        ctx.Cards.Register(new CardDescriptor("stats", L.T("stats.system"), 10, () => new StatsCard { DataContext = _st }));
+        ctx.Cards.Register(new CardDescriptor("stats", L.T("stats.system"), 10, () => new StatsCard { DataContext = _card }));
         ctx.Segments.Register(new SegmentDescriptor("stats.pill", SegmentSlot.PillRight, 10, () => StatsSegments.Pill(_st, on => _gpuPills += on ? 1 : -1)));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.cpu", SegmentSlot.GameBar, 20, () => StatsSegments.GameCpu(_st), "CPU"));
         ctx.Segments.Register(new SegmentDescriptor("stats.game.gpu", SegmentSlot.GameBar, 30, () => StatsSegments.GameGpu(_st, on => _gpuBars += on ? 1 : -1), "GPU", L.T("stats.usage-and-temperature-only-when-the")));
@@ -40,13 +42,14 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
         InitBatteryPeeks();
         ctx.Bus.Subscribe<ClockTick>(t => _st.Clock = t.Text);
 
-        // Timers are created idle and armed after assignment: a callback must never see a null field.
-        _sampleTimer = new Timer(SampleTick, null, Timeout.Infinite, Timeout.Infinite);
-        _clockTimer = new Timer(_ => ClockTickCb(), null, Timeout.Infinite, Timeout.Infinite);
-        _sampleTimer.Change(300, Timeout.Infinite);
-        _clockTimer.Change(0, Timeout.Infinite);
+        // The jobs are added before they are scheduled: a job must never see a null field.
+        _thread = new StatsThread();
+        _sampleJob = _thread.Add(SampleTick);
+        _clockJob = _thread.Add(ClockTickCb);
+        _thread.Change(_sampleJob, 300);
+        _thread.Change(_clockJob, 0);
 
-        // A one-shot timer does not count time asleep: re-arm on resume and on clock or time-zone changes.
+        // Run both at once on resume and on clock or time-zone changes.
         ctx.Shell.AddHwndHook(OnHwndMessage);
     }
 
@@ -55,12 +58,12 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
     nint OnHwndMessage(nint hwnd, int msg, nint w, nint l, ref bool handled)
     {
         // A cable change samples at once, so its peek does not wait for the next sample. After waking, the next reading is a new starting point.
-        if (msg == WM_POWERBROADCAST && (int)w == PBT_APMPOWERSTATUSCHANGE) _sampleTimer.Change(0, Timeout.Infinite);
+        if (msg == WM_POWERBROADCAST && (int)w == PBT_APMPOWERSTATUSCHANGE) _thread.Change(_sampleJob, 0);
         if (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC) _resumedAt = Environment.TickCount64;
         if (msg == WM_TIMECHANGE || (msg == WM_POWERBROADCAST && (int)w == PBT_APMRESUMEAUTOMATIC))
         {
-            _clockTimer.Change(0, Timeout.Infinite);
-            _sampleTimer.Change(0, Timeout.Infinite);
+            _thread.Change(_clockJob, 0);
+            _thread.Change(_sampleJob, 0);
         }
         return 0;
     }
@@ -69,30 +72,27 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
     {
         _fast = cadence == Cadence.Fast;
         _intervalMs = _fast ? 1000 : 5000;
-        if (_fast) _sampleTimer?.Change(0, Timeout.Infinite); // refresh immediately when the panel opens
+        if (!_fast) return;
+        _card.CopyFrom(_st); // the latest sample at once, then a fresh one
+        _thread?.Change(_sampleJob, 0); // refresh immediately when the panel opens
     }
 
-    // ---------- thread pool ----------
+    // ---------- stats thread ----------
 
-    void SampleTick(object? _)
+    /// <summary>Immediate samples (power events, the panel opening) asked for while one runs follow it at once: none is lost.</summary>
+    void SampleTick()
     {
-        // Immediate samples (power events, the panel opening) can land while one runs: never two at once, and none lost.
-        if (Interlocked.Exchange(ref _sampling, 1) == 1) { Volatile.Write(ref _again, 1); return; }
         try
         {
             _sampler ??= new SystemSampler();
             _gpu ??= new GpuSampler();
-            // The PDH GPU query is the expensive part: only while the panel is open or a GPU segment shows.
+            // The GPU engine query is the expensive part (half a millisecond on some drivers): only while the panel is open or a GPU segment shows.
             int? gpu = _gpu.Available && (_fast || _gpuPills > 0 || _gpuBars > 0) ? _gpu.Sample() : null;
             int? temp = _gpuBars > 0 ? (_gpuTemp ??= new GpuTemp()).Sample() : null;
             _ctx.Bus.Post(_sampler.Sample(gpu, _fast) with { GpuAvailable = _gpu.Available, GpuTemp = temp });
         }
         catch (Exception ex) { Log.Warn("Stats sample failed", ex); }
-        finally
-        {
-            Volatile.Write(ref _sampling, 0);
-            _sampleTimer.Change(Interlocked.Exchange(ref _again, 0) == 1 ? 0 : _intervalMs, Timeout.Infinite);
-        }
+        finally { _thread.Next(_sampleJob, _intervalMs); }
     }
 
     void ClockTickCb()
@@ -101,7 +101,7 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
         {
             var now = DateTime.Now;
             _ctx.Bus.Post(new ClockTick(now.ToString("HH:mm")));
-            _clockTimer.Change(60_000 - (now.Second * 1000 + now.Millisecond) + 30, Timeout.Infinite);
+            _thread.Next(_clockJob, 60_000 - (now.Second * 1000 + now.Millisecond) + 30);
         }
         catch (Exception ex) { Log.Warn("Clock tick failed", ex); }
     }
@@ -132,6 +132,7 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
         st.BatteryText = s.BatteryPercent is { } b ? $"{b}%" : "";
         st.BatteryGlyph = !s.HasBattery ? "" : s.Charging ? Glyphs.BatteryCharging
             : s.BatteryPercent is { } p ? (p >= 95 ? Glyphs.Battery : ((char)(0xE850 + p / 10)).ToString()) : Glyphs.Battery;
+        if (_fast) _card.CopyFrom(st);
         if (!_ctx.Settings.ReadOnly) FeedBattery(new BatteryReading(s.HasBattery, s.BatteryPercent, s.External, s.Charging));
     }
 

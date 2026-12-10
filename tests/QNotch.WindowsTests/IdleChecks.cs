@@ -6,7 +6,7 @@ using System.Windows.Threading;
 using QNotch.Interop;
 using QNotch.Modules.Agents;
 using QNotch.Modules.Stats;
-using QNotch.Shell.GameMode;
+using QNotch.Shell;
 
 /// <summary>What keeps idle CPU low must not change what the app sees.</summary>
 internal static class IdleChecks
@@ -33,39 +33,40 @@ internal static class IdleChecks
             {
                 using var watched = Window("watched");
                 using var other = Window("other");
-                using var watcher = new SizeWatcher();
-                var seen = new List<int>();
-                watcher.Changed += seen.Add;
+                using var shellHook = new ShellHookWatcher();
+                using var watcher = new TitleBarWatcher(shellHook);
+                var seen = 0;
+                watcher.Changed += () => seen++;
                 watcher.Watch(watched.Handle);
                 Move(watched, 30);
                 Pump(100);
-                Require(seen.Count > 0 && seen.All(ago => ago == 0), $"a move was reported as {string.Join(",", seen)}");
+                Require(seen > 0, "a move was not reported");
 
-                seen.Clear();
+                seen = 0;
                 Move(other, 30);
                 Pump(50); // the hook is paused now
                 Move(watched, 60);
                 Pump(50);
-                Require(seen.Count == 0, "another window's event did not pause the hook");
-                Pump(SizeWatcher.PauseMs + 100);
-                Require(seen.SequenceEqual([SizeWatcher.PauseMs]), $"a move during the pause was reported as {string.Join(",", seen)}");
+                Require(seen == 0, "another window's event did not pause the hook");
+                Pump(TitleBarWatcher.PauseMs + 100);
+                Require(seen == 1, $"a move during the pause was reported {seen} times");
 
-                seen.Clear();
+                seen = 0;
                 Move(watched, 90);
                 Pump(100);
-                Require(seen.Count > 0 && seen.All(ago => ago == 0), "the hook did not come back");
+                Require(seen > 0, "the hook did not come back");
 
-                seen.Clear();
+                seen = 0;
                 Move(other, 60);
-                Pump(SizeWatcher.PauseMs + 150);
-                Require(seen.Count == 0, "an event of another window was reported");
+                Pump(TitleBarWatcher.PauseMs + 150);
+                Require(seen == 0, "an event of another window was reported");
 
                 Move(other, 90);
                 Pump(50);
                 watcher.Watch(0); // stopping during a pause
                 Move(watched, 120);
-                Pump(SizeWatcher.PauseMs + 100);
-                Require(seen.Count == 0, "a stopped watcher reported a move");
+                Pump(TitleBarWatcher.PauseMs + 100);
+                Require(seen == 0, "a stopped watcher reported a move");
             }
             catch (Exception ex) { failure = ex; }
         });

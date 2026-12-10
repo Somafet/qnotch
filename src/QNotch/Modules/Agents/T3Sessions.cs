@@ -45,10 +45,7 @@ internal static class T3Sessions
     {
         var query = $"WITH live(thread_id) AS ({Live}{(sessions.Count > 0 ? HookThreads : "")}) {Query}";
         string[] values = sessions.Count > 0 ? [JsonSerializer.Serialize(threads), JsonSerializer.Serialize(sessions)] : [JsonSerializer.Serialize(threads)];
-        // The first path component is T3's environment id, not its project or native provider session id.
-        var environment = "";
-        try { environment = File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "environment-id")).Trim(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* focus the app when its identity is unavailable */ }
+        var environment = EnvironmentId(Path.Combine(Path.GetDirectoryName(path)!, "environment-id"));
         return T3Titles.ReadRows(path, query, values).Select(row =>
         {
             var active = row[6] is "preparing" or "starting" or "running" or "waiting";
@@ -61,6 +58,23 @@ internal static class T3Sessions
                 status != AgentStatus.NeedsYou ? "" : row[8] == "user_input" ? L.T("agents.t3-code-is-waiting-for-your") : L.T("agents.t3-code-needs-your-permission"),
                 ThreadLink(environment, row[0]));
         }).ToList();
+    }
+
+    static (string Path, DateTime Written, string Id) _environment;
+
+    /// <summary>T3's environment id, the first path component of a thread link (not its project or native provider session id). Read
+    /// again only when the file changes: sessions are read up to once a second while an agent works. Empty when it is unavailable,
+    /// and a link then only focuses the app.</summary>
+    static string EnvironmentId(string file)
+    {
+        try
+        {
+            var written = File.GetLastWriteTimeUtc(file);
+            if (_environment.Path == file && _environment.Written == written) return _environment.Id;
+            _environment = (file, written, File.ReadAllText(file).Trim());
+            return _environment.Id;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
     }
 
     /// <summary>Only locally constructed thread links go to the Windows protocol handler.</summary>

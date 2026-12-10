@@ -28,4 +28,7 @@ internal static unsafe partial class StatsNative
     [LibraryImport("iphlpapi.dll")] public static partial int GetIfTable2(out nint table);
     [LibraryImport("iphlpapi.dll")] public static partial int GetIfEntry2(byte* row);
     [LibraryImport("iphlpapi.dll")] public static partial void FreeMibTable(nint table);
+    [LibraryImport("iphlpapi.dll")]
+    public static partial int NotifyIpInterfaceChange(ushort family, delegate* unmanaged<nint, nint, int, void> callback, nint context,
+        [MarshalAs(UnmanagedType.U1)] bool initial, out nint handle);
 }

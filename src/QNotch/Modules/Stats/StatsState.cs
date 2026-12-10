@@ -29,4 +29,13 @@ public sealed partial class StatsState : ObservableObject
     [ObservableProperty] string _netUpText = "--";
     [ObservableProperty] string _batteryText = "";
     [ObservableProperty] string _batteryGlyph = "";
+
+    /// <summary>Takes every value of <paramref name="s"/> (set-if-changed, so only what differs raises a change).</summary>
+    public void CopyFrom(StatsState s)
+    {
+        (HasSample, GpuAvailable, CpuPercent, GpuPercent, RamUsedBytes, RamTotalBytes) = (s.HasSample, s.GpuAvailable, s.CpuPercent, s.GpuPercent, s.RamUsedBytes, s.RamTotalBytes);
+        (NetDownBps, NetUpBps, BatteryPercent, IsCharging, HasBattery, Clock) = (s.NetDownBps, s.NetUpBps, s.BatteryPercent, s.IsCharging, s.HasBattery, s.Clock);
+        (CpuText, GpuText, GpuTempText, RamText, RamPercent) = (s.CpuText, s.GpuText, s.GpuTempText, s.RamText, s.RamPercent);
+        (NetDownText, NetUpText, BatteryText, BatteryGlyph) = (s.NetDownText, s.NetUpText, s.BatteryText, s.BatteryGlyph);
+    }
 }
