@@ -1,4 +1,4 @@
-/* The Mac around the notch: wallpaper, menu bar, Dock, traffic lights, and the notch itself, which wraps
+/* The Mac around the notch: menu bar, Dock, traffic lights, and the notch itself, which wraps
    the camera housing with a wing on each side (the Mac app's README, Behavior). Only for <html data-os="mac">. */
 
 :root[data-os='mac'] .qn-stage {
@@ -8,15 +8,6 @@
 :root[data-os='mac'] .qn-term-body,
 :root[data-os='mac'] .qn-row-mid b.code {
   font-family: 'SF Mono', Menlo, ui-monospace, monospace;
-}
-
-:root[data-os='mac'] .qn-wall {
-  background:
-    radial-gradient(55% 45% at 18% 104%, #ff8a5c 0%, rgba(255, 138, 92, 0) 70%),
-    radial-gradient(50% 55% at 82% 98%, #b45cff 0%, rgba(180, 92, 255, 0) 70%),
-    radial-gradient(60% 50% at 50% 118%, #ffc46e 0%, rgba(255, 196, 110, 0) 70%),
-    radial-gradient(70% 50% at 50% 0%, #1a2a5c 0%, rgba(26, 42, 92, 0) 70%),
-    linear-gradient(180deg, #0d1433 0%, #24265e 55%, #5b3a86 100%);
 }
 
 /* Menu bar */
@@ -31,7 +22,7 @@
   gap: 18px;
   height: 30px;
   padding: 0 8px 0 18px;
-  background: rgba(16, 20, 44, 0.42);
+  background: rgba(30, 24, 18, 0.42);
   backdrop-filter: blur(20px) saturate(1.5);
   color: #fff;
   font-size: 13px;

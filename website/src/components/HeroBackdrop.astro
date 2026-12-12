@@ -15,10 +15,10 @@
 
 <style>
   .backdrop {
-    /* Palette: Windows wallpaper by default, sunset on Mac. Light theme keeps the hues, softer. */
-    --hb-1: #6ea2ff;
-    --hb-2: #a48dff;
-    --hb-3: #c4defc;
+    /* Palette: the demo wallpaper's ochre canyon, sky and sunlit rock. Light theme keeps the hues, softer. */
+    --hb-1: #e2a86c;
+    --hb-2: #7d9cc4;
+    --hb-3: #f1dfbd;
     --hb-strength: 0.7;
     --hb-grain: 0.08;
     --hb-dither: 5; /* ordered dither: tone levels in the glow, 0 for a smooth gradient */
@@ -33,41 +33,21 @@
       radial-gradient(30% 30% at 32% calc(var(--hb-y, 62%) + 4%), color-mix(in srgb, var(--hb-2) calc(var(--hb-strength) * 40%), transparent), transparent 70%);
   }
 
-  :global(:root[data-os='mac']) .backdrop {
-    --hb-1: #ffa27e;
-    --hb-2: #c78bff;
-    --hb-3: #ffd79c;
-  }
-
   :global(:root[data-theme='dark']) .backdrop {
-    --hb-1: #3b7cff;
-    --hb-2: #7a5cff;
-    --hb-3: #8ec0ff;
-    --hb-strength: 1;
+    --hb-1: #b5733f;
+    --hb-2: #4a6b96;
+    --hb-3: #e8c88e;
+    --hb-strength: 0.7;
     --hb-grain: 0.12;
-  }
-
-  :global(:root[data-theme='dark'][data-os='mac']) .backdrop {
-    --hb-1: #d8653c;
-    --hb-2: #9a4fe6;
-    --hb-3: #ffc46e;
-    --hb-strength: 0.85;
   }
 
   @media (prefers-color-scheme: dark) {
     :global(:root:not([data-theme='light'])) .backdrop {
-      --hb-1: #3b7cff;
-      --hb-2: #7a5cff;
-      --hb-3: #8ec0ff;
-      --hb-strength: 1;
+      --hb-1: #b5733f;
+      --hb-2: #4a6b96;
+      --hb-3: #e8c88e;
+      --hb-strength: 0.7;
       --hb-grain: 0.12;
-    }
-
-    :global(:root:not([data-theme='light'])[data-os='mac']) .backdrop {
-      --hb-1: #d8653c;
-      --hb-2: #9a4fe6;
-      --hb-3: #ffc46e;
-      --hb-strength: 0.85;
     }
   }
 

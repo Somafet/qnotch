@@ -50,24 +50,30 @@
   aspect-ratio: 1200 / 675;
   border-radius: 14px;
   overflow: hidden;
-  background: #0c1530;
+  background: #5a4a3a;
   box-shadow:
     0 0 0 9px #0e0e11,
     0 0 0 10px rgba(255, 255, 255, 0.08),
-    0 50px 100px -30px rgba(20, 30, 70, 0.55),
+    0 50px 100px -30px rgba(60, 40, 20, 0.5),
     0 30px 60px -30px rgba(0, 0, 0, 0.5);
 }
 
-/* Wallpaper: a bloom in the app's accent. */
+/* Wallpaper: Thomas Moran, The Grand Canyon of the Yellowstone (CC0, see src/assets/wallpaper/README.md).
+   The frame's color stands in while it loads. */
 .qn-wall {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(42% 60% at 50% 108%, #8ec0ff 0%, rgba(91, 157, 255, 0) 70%),
-    radial-gradient(36% 58% at 31% 92%, #7a5cff 0%, rgba(122, 92, 255, 0) 70%),
-    radial-gradient(38% 60% at 70% 94%, #2f6fe4 0%, rgba(47, 111, 228, 0) 72%),
-    radial-gradient(70% 50% at 50% 0%, #1a2a5c 0%, rgba(26, 42, 92, 0) 70%),
-    linear-gradient(180deg, #0a1128 0%, #111d45 55%, #18307a 100%);
+  background: url('../assets/wallpaper/moran-yellowstone.webp') center / cover no-repeat;
+}
+
+/* AVIF where image-set() can pick by type; in its own block so minifying can't fold away the WebP above. */
+@supports (background-image: image-set(url('x.avif') type('image/avif'))) {
+  .qn-wall {
+    background-image: image-set(
+      url('../assets/wallpaper/moran-yellowstone.avif') type('image/avif'),
+      url('../assets/wallpaper/moran-yellowstone.webp') type('image/webp')
+    );
+  }
 }
 
 /* Windows */
@@ -256,7 +262,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(16, 18, 28, 0.9);
+  background: rgba(24, 23, 22, 0.9);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   z-index: 99000;
   transition: opacity 0.3s ease;
