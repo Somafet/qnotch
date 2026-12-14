@@ -5,11 +5,13 @@ namespace QNotch.Modules.Stats;
 
 /// <summary>
 /// GPU utilization: the busiest 3D engine, as the "GPU Engine(*engtype_3D)" counters and Task Manager count it. Read from the graphics
-/// kernel: each 3D engine's running time (D3DKMTQueryStatistics, one call per engine, no allocation), so a sample costs microseconds
-/// instead of the millisecond and 55 KB the counters spend walking every process's engines. The 3D engines come from the node metadata,
-/// read once per adapter (it costs milliseconds on some drivers). The adapters are listed again once a minute, so a GPU that appears later
-/// counts. Falls back to the counters (PDH) when the kernel calls are unavailable. A sample without a reading is no failure: a driver
-/// update takes the adapter away for a while, and the new one's engines need a first reading. Only errors, five in a row, make it give up.
+/// kernel: each 3D engine's running time (D3DKMTQueryStatistics, one call per engine, no allocation), instead of the 55 KB the counters
+/// spend walking every process's engines. A call still takes about half a millisecond on an NVIDIA driver. The running time is a count
+/// that only its changes describe: an RTX 4070 Ti SUPER's 3D engine counts up from about -1200 s, so its sign never means "no reading".
+/// The 3D engines come from the node metadata, read once per adapter (it costs milliseconds on some drivers). Engines that refuse the
+/// query, such as the Basic Render Driver's, are left out. The adapters are listed again once a minute, so a GPU that appears later counts.
+/// Falls back to the counters (PDH) when the kernel calls are unavailable. A sample without a reading is no failure: a driver update takes
+/// the adapter away for a while, and the new one's engines need a first reading. Only errors, five in a row, make it give up.
 /// </summary>
 internal sealed unsafe partial class GpuSampler : IDisposable
 {
@@ -32,8 +34,9 @@ internal sealed unsafe partial class GpuSampler : IDisposable
     (long Luid, uint Node)[] _nodes = [];
     /// <summary>Each adapter's 3D engines by LUID, so listing again only asks about adapters not seen before.</summary>
     readonly Dictionary<long, uint[]> _nodesOf = [];
-    /// <summary>Each node's running time (100 ns) at <see cref="_stamp"/>; -1 before its first reading.</summary>
+    /// <summary>Each node's running time (100 ns) at <see cref="_stamp"/>, where <see cref="_read"/> is set: any value, negative included.</summary>
     long[] _running = [];
+    bool[] _read = [];
     long _stamp, _listedAt;
     PdhGpu? _pdh;
     bool _dead;
@@ -43,16 +46,15 @@ internal sealed unsafe partial class GpuSampler : IDisposable
 
     public GpuSampler()
     {
-        var answered = false;
         try
         {
             List();
             var s = stackalloc byte[StatsSize];
-            for (var i = 0; i < _nodes.Length; i++) answered |= (_running[i] = RunningTime(s, _nodes[i])) >= 0;
+            for (var i = 0; i < _nodes.Length; i++) _read[i] = RunningTime(s, _nodes[i], out _running[i]);
             _stamp = Stopwatch.GetTimestamp();
+            if (Array.IndexOf(_read, true) >= 0) return;
         }
-        catch { answered = false; }
-        if (answered) return;
+        catch { }
         // No 3D engine listed, or none answers: the counters.
         _pdh = new PdhGpu();
         _dead = _pdh.Dead;
@@ -76,11 +78,16 @@ internal sealed unsafe partial class GpuSampler : IDisposable
             var s = stackalloc byte[StatsSize];
             for (var i = 0; i < _nodes.Length; i++)
             {
-                var r = RunningTime(s, _nodes[i]);
-                // The adapter went away (its replacement has another LUID): list again next time. Its last reading is too old to count from.
-                if (r < 0) { _listedAt = 0; _running[i] = -1; continue; }
-                if (_running[i] >= 0 && seconds > 0) best = Math.Max(best, (r - _running[i]) / (seconds * 1e7) * 100);
-                _running[i] = r;
+                if (!RunningTime(s, _nodes[i], out var r))
+                {
+                    // An engine that answered last time went away with its adapter (the replacement has another LUID): list again next
+                    // time. Its last reading is too old to count from.
+                    if (_read[i]) _listedAt = 0;
+                    _read[i] = false;
+                    continue;
+                }
+                if (_read[i] && Busy(_running[i], r, seconds) is { } busy) best = Math.Max(best, busy);
+                (_running[i], _read[i]) = (r, true);
             }
             _stamp = t;
             if (best < 0) return null; // no engine answered, or this was the first reading of new ones: no value this time, and no failure
@@ -90,13 +97,24 @@ internal sealed unsafe partial class GpuSampler : IDisposable
         catch { return Fail(); }
     }
 
+    /// <summary>The percentage of <paramref name="seconds"/> an engine ran between two readings of its running time (100 ns), or null.
+    /// Only the change counts, so a negative count works. A count that went back or ran more than twice the time between the readings
+    /// was reset: no value from this pair.</summary>
+    internal static double? Busy(long before, long after, double seconds)
+    {
+        if (seconds <= 0) return null;
+        var share = unchecked(after - before) / (seconds * 1e7);
+        return share is >= 0 and <= 2 ? Math.Min(share, 1) * 100 : null;
+    }
+
     int? Fail()
     {
         if (++_failures >= 5) _dead = true;
         return null;
     }
 
-    /// <summary>Lists every adapter's 3D engines, keeping the last reading of the ones already known.</summary>
+    /// <summary>Lists every adapter's 3D engines that answer, keeping the last reading of the ones already known. An adapter with no
+    /// answering 3D engine is asked again at the next listing (30 µs for the Basic Render Driver), in case its driver was still starting.</summary>
     void List()
     {
         _listedAt = Stopwatch.GetTimestamp();
@@ -125,9 +143,10 @@ internal sealed unsafe partial class GpuSampler : IDisposable
                         new Span<byte>(meta, NodeMetadataSize).Clear();
                         *(uint*)meta = n; // node ordinal, physical adapter 0
                         var q = new QueryAdapterInfo { Adapter = handle, Type = KMTQAITYPE_NODEMETADATA, Data = meta, Size = NodeMetadataSize };
-                        if (D3DKMTQueryAdapterInfo(ref q) == 0 && *(int*)(meta + 4) == EngineType3D) found.Add(n);
+                        if (D3DKMTQueryAdapterInfo(ref q) == 0 && *(int*)(meta + 4) == EngineType3D && RunningTime(s, (luid, n), out _)) found.Add(n);
                     }
-                    _nodesOf[luid] = known = found.ToArray();
+                    known = found.ToArray();
+                    if (known.Length > 0) _nodesOf[luid] = known;
                 }
                 foreach (var n in known) nodes.Add((luid, n));
             }
@@ -135,22 +154,26 @@ internal sealed unsafe partial class GpuSampler : IDisposable
         }
         if (nodes.Count == 0) return; // keep what was listed before
         var running = new long[nodes.Count];
+        var read = new bool[nodes.Count];
         for (var i = 0; i < nodes.Count; i++)
         {
             var at = Array.IndexOf(_nodes, nodes[i]);
-            running[i] = at >= 0 ? _running[at] : -1;
+            if (at >= 0) (running[i], read[i]) = (_running[at], _read[at]);
         }
-        (_nodes, _running) = (nodes.ToArray(), running);
+        (_nodes, _running, _read) = (nodes.ToArray(), running, read);
     }
 
-    /// <summary>The node's running time in 100 ns units since boot, or -1.</summary>
-    static long RunningTime(byte* s, (long Luid, uint Node) node)
+    /// <summary>Reads the node's running time in 100 ns units (NodeInformation.GlobalInformation.RunningTime). False when the node
+    /// does not answer.</summary>
+    static bool RunningTime(byte* s, (long Luid, uint Node) node, out long time)
     {
         new Span<byte>(s, StatsSize).Clear();
         *(int*)s = QueryStatisticsNode;
         *(long*)(s + 4) = node.Luid;
         *(uint*)(s + QueryOffset) = node.Node;
-        return D3DKMTQueryStatistics(s) == 0 ? *(long*)(s + ResultOffset) : -1; // NodeInformation.GlobalInformation.RunningTime
+        var answered = D3DKMTQueryStatistics(s) == 0;
+        time = answered ? *(long*)(s + ResultOffset) : 0;
+        return answered;
     }
 
     public void Dispose() => _pdh?.Dispose();

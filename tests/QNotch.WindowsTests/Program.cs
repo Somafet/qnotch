@@ -61,6 +61,19 @@ var tests = new List<(string Name, Action Run)>
         Require(QNotch.Modules.Stats.BatteryPeekRule.Look(QNotch.Modules.Stats.BatteryPeek.Charging, 80).Text == "Charging · 80%");
         Require(QNotch.Modules.Stats.BatteryPeekRule.Look(QNotch.Modules.Stats.BatteryPeek.Low10, 10) is { Text: "Battery low · 10%", Brush: "DangerBrush" });
     }),
+    ("GPU busy share from engine running times: a negative count, a wrap, a reset and a count past the time between readings", () =>
+    {
+        // An RTX 4070 Ti SUPER's 3D engine read 0xFFFFFFFD2D6A5E7D and counted up: only the change counts.
+        const long Negative = unchecked((long)0xFFFFFFFD2D6A5E7DUL);
+        static bool Near(double? v, double want) => v is { } x && Math.Abs(x - want) < 1e-9;
+        Require(Near(QNotch.Modules.Stats.GpuSampler.Busy(Negative, Negative + 1_850_000, 1.0), 18.5));
+        Require(Near(QNotch.Modules.Stats.GpuSampler.Busy(Negative, Negative, 5.0), 0));                        // idle
+        Require(Near(QNotch.Modules.Stats.GpuSampler.Busy(long.MaxValue - 10, unchecked(long.MaxValue + 990), 1.0), 0.01));  // wraps
+        Require(QNotch.Modules.Stats.GpuSampler.Busy(30_000_000, Negative, 1.0) is null);                         // went back: reset
+        Require(QNotch.Modules.Stats.GpuSampler.Busy(0, 25_000_000, 1.0) is null);                                // 2.5 s in 1 s: reset
+        Require(Near(QNotch.Modules.Stats.GpuSampler.Busy(0, 10_500_000, 1.0), 100));                             // a little over: full
+        Require(QNotch.Modules.Stats.GpuSampler.Busy(0, 1, 0) is null);
+    }),
     ("Home sizes preserve defaults, reject unsupported choices and survive reload", () =>
     {
         var cards = new Registry<CardDescriptor>();
