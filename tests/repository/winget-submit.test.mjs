@@ -24,16 +24,26 @@ test('winget compares versions numerically and ignores other packages', () => {
   assert.deepEqual(wingetPlan([open[3]], '0.12.0'), { submit: true, supersede: [] });
 });
 
+test('winget keeps the newest open PR and submits nothing until the package is in winget-pkgs', () => {
+  assert.deepEqual(wingetPlan(open, '0.12.0', false), { submit: false, current: 489605, supersede: [469477, 486453], waiting: true });
+  assert.deepEqual(wingetPlan(open, '0.11.0', false), { submit: false, current: 489605, supersede: [469477, 486453] });
+  assert.deepEqual(wingetPlan([open[3]], '0.12.0', false), { submit: true, supersede: [] });
+});
+
 test('winget reads the new PR address from wingetcreate', () => {
   assert.equal(pullUrl('Pull request can be found here: https://github.com/microsoft/winget-pkgs/pull/491000\n'), 'https://github.com/microsoft/winget-pkgs/pull/491000');
   assert.equal(pullUrl('nothing'), undefined);
 });
 
-function fake(pulls, created = { status: 0, stdout: 'Pull request can be found here: https://github.com/microsoft/winget-pkgs/pull/491000\n' }, merged = []) {
+// merged: the versions winget-pkgs has; none means the package is not there yet and the folder answers 404.
+function fake(pulls, created = { status: 0, stdout: 'Pull request can be found here: https://github.com/microsoft/winget-pkgs/pull/491000\n' }, merged = ['0.9.0']) {
   const calls = [];
   const run = args => {
     calls.push(args);
-    if (args[0] === 'api' && !merged.some(version => args[1].endsWith(`/manifests/s/Somafet/QNotch/${version}`))) throw new Error('HTTP 404');
+    if (args[0] === 'api') {
+      if (!merged.length) throw new Error('gh: Not Found (HTTP 404)');
+      return merged.map(version => `${version}\n`).join('');
+    }
     return args[1] === 'list' ? JSON.stringify(pulls) : '';
   };
   const create = args => { calls.push(['wingetcreate', ...args]); return created; };
@@ -62,9 +72,23 @@ test('winget rerun does not call wingetcreate, and retries closing older PRs aga
 });
 
 test('winget rerun after the version merged does nothing', () => {
-  const { calls, run, create } = fake(open, undefined, ['0.12.0']);
+  const { calls, run, create } = fake(open, undefined, ['0.11.0', '0.12.0']);
   assert.equal(submit(options, run, create), 0);
-  assert.deepEqual(calls, [['api', 'repos/microsoft/winget-pkgs/contents/manifests/s/Somafet/QNotch/0.12.0']]);
+  assert.deepEqual(calls, [['api', 'repos/microsoft/winget-pkgs/contents/manifests/s/Somafet/QNotch', '--jq', '.[] | select(.type == "dir") | .name']]);
+});
+
+test('winget leaves the new-package PR open for a release until the package is in winget-pkgs', () => {
+  const { calls, run, create } = fake(open, undefined, []);
+  assert.equal(submit(options, run, create), 0);
+  assert.equal(calls.some(c => c[0] === 'wingetcreate'), false);
+  assert.deepEqual(calls.filter(c => c[1] === 'close').map(c => [c[2], c.at(-1)]), [469477, 486453].map(n => [String(n), 'Superseded by https://github.com/microsoft/winget-pkgs/pull/489605.']));
+});
+
+test('winget submits the first version when no PR is open and the package is not in winget-pkgs', () => {
+  const { calls, run, create } = fake([], undefined, []);
+  assert.equal(submit(options, run, create), 0);
+  assert.equal(calls.filter(c => c[0] === 'wingetcreate').length, 1);
+  assert.equal(calls.filter(c => c[1] === 'close').length, 0);
 });
 
 test('winget stops when it cannot tell whether the version merged', () => {
