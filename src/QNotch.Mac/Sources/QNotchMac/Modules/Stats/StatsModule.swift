@@ -162,12 +162,17 @@ final class StatsModule: NotchModule {
                 guard let self, self.generation == generation else { return }
                 self.sampling = false
                 self.sampleCount += 1
-                guard reading != self.sample else { return }
-                self.sample = reading
-                if self.cardVisible { self.cards.allObjects.forEach { $0.update(reading, gpuAvailable: self.sampler.gpuAvailable) } }
-                self.refreshSegments()
+                self.show(reading)
             }
         }
+    }
+
+    /// A new reading: the card while it is on screen, and the wings.
+    func show(_ reading: StatsSample) {
+        guard reading != sample else { return }
+        sample = reading
+        if cardVisible { cards.allObjects.forEach { $0.update(reading, gpuAvailable: sampler.gpuAvailable) } }
+        refreshSegments()
     }
 
     /// Smoke snapshots only: one synchronous reading, so the rendered card shows real values.
@@ -261,12 +266,19 @@ final class StatsModule: NotchModule {
 
     private var segmentState = ""
 
+    /// The shell measures the wings again only when a segment shows, hides or changes width: a
+    /// wider value placed in the old wing would not fit beside the camera, and the shell would drop
+    /// the whole cluster. A value of the same width only redraws.
     private func refreshSegments(notify: Bool = true) {
         var signature = ""
         for kind in Kind.allCases {
             let (text, symbol, shown) = segmentContent(kind)
-            for view in segments[kind]?.allObjects ?? [] { view.update(text: text, symbol: symbol, shown: shown) }
-            signature += shown ? "1" : "0"
+            var width: CGFloat = 0
+            for view in segments[kind]?.allObjects ?? [] {
+                view.update(text: text, symbol: symbol, shown: shown)
+                width = max(width, view.textWidth)
+            }
+            signature += shown ? "\(Int(width))," : "-,"
         }
         guard signature != segmentState else { return }
         segmentState = signature
@@ -333,8 +345,16 @@ private final class StatSegmentView: NSStackView {
     private var symbolName: String?
     /// The value assistive tech last got, so an unchanged one is not set again.
     private var spoken: String?
+    /// The text's width with no value wider than its minimum.
+    private let minimum: CGFloat
+
+    /// The text's width in the wing: its minimum, or the value's measured width when that is wider.
+    /// Reads the value's cached size, so it costs no layout pass.
+    var textWidth: CGFloat { max(minimum, text.intrinsicContentSize.width) }
 
     init(kind: StatsModule.Kind) {
+        // Fixed minimum widths so changing digits rarely resize the wings.
+        minimum = kind == .network ? 78 : kind == .clock ? 38 : 28
         super.init(frame: .zero)
         orientation = .horizontal
         spacing = 3
@@ -346,8 +366,6 @@ private final class StatSegmentView: NSStackView {
         }
         icon.contentTintColor = Palette.textTertiary
         icon.setAccessibilityElement(false)
-        // Fixed minimum widths so changing digits never resize the wings.
-        let minimum: CGFloat = kind == .network ? 78 : kind == .clock ? 38 : 28
         text.widthAnchor.constraint(greaterThanOrEqualToConstant: minimum).isActive = true
         [icon, text].forEach(addArrangedSubview)
         icon.isHidden = true
