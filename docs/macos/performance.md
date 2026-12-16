@@ -20,7 +20,7 @@ With no features on, the footprint is about 14.6 MiB; that is AppKit, the notch 
 
 What changed:
 
-- **Wings.** Stats segments draw with a lightweight text view that redraws in place when the width is unchanged; numbers made of the same number of digits keep their measured width. Hidden segments are not updated, and several segment changes in one turn of the run loop apply once. The network rate is sampled only while it is in the wings or the stats card is open.
+- **Wings.** Stats segments draw with a lightweight text view that redraws in place when the width is unchanged; numbers made of the same number of digits keep their measured width. A value that changes a segment's width (a network rate past its minimum width, a clock reaching 10:00) has the wings measured again, so the cluster is never placed in a wing too narrow for it. Hidden segments are not updated, and several segment changes in one turn of the run loop apply once. The network rate is sampled only while it is in the wings or the stats card is open.
 - **Clipboard.** The once-a-second `changeCount` check runs on a utility queue and wakes the main thread only after a change.
 - **Deferred work.** The AI module scans installed apps the first time its panel, search, settings or a slot shortcut needs them; slot shortcuts are registered from the saved slots. The main menu is built when a QNotch window first becomes key. The Media pill looks up the app icon only while something plays.
 - **Less held memory.** The Settings window is released when it closes. Media artwork is decoded once per track into a 256-pixel tile, and the base64 data is not kept. The banked AI usage request uses an ephemeral URL session. Rounded fonts are cached.
