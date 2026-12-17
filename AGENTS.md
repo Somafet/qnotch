@@ -19,6 +19,10 @@ Run checks for each affected area. Windows features must leave a freshly publish
 
 Keep personal account details and signing credentials out of public issues, documentation, logs, and source. Describe signing requirements generically; configure the actual identity privately.
 
+When a mistake recurs, add a behavioral check and verify it catches the original failure. Document only constraints the check cannot explain.
+
+After background, timer or pill drawing changes, compare several idle runs with the advertised figures using `node scripts/idle-targets.mjs` ([Measure](spec/diagnostics.md#measure)). Keep the hard limits independent of those targets.
+
 ## Features on both platforms
 
 Windows and macOS are built separately, so behaviour and wording drift unless both builds follow one written contract. [UI conventions](spec/ui-conventions.md) sorts every difference into product contract (must match), platform look (follow the platform) and platform capability (record it).

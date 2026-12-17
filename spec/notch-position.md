@@ -14,7 +14,7 @@ This file defines how the user moves the `{surface}` sideways and where it stays
   - the empty part of the open panel's header: the strip across the top of the panel above the content, including the space between and around the header's controls. Tabs, buttons, cards and other controls in the panel keep their own clicks and drags.
 - **Start.** A drag starts when a press on a handle moves sideways by more than 5 points (DIPs on Windows). A press that ends without moving that far is a plain click. On the collapsed `{surface}`, that opens the panel the way a click does. In the header it does nothing.
 - **Dragging the open panel.** The panel folds back into the `{surface}` the user is carrying. When the drag ends, the panel opens again only if Keep panel open is on. Otherwise it stays closed.
-- **Release.** The `{surface}` keeps its momentum and springs into place. If it would land within 56 points of the center or of a display edge, it snaps to the center or flush with that edge. With reduce motion on, it jumps straight to its final spot.
+- **Release.** The `{surface}` keeps its momentum and springs into place. If it would land within 56 points of the center or of a display edge, it snaps to the center or flush with that edge. With reduce motion on, it jumps straight to its final spot. [landing-v1.json](../tests/fixtures/placement/landing-v1.json) holds the cases for a release without momentum; both platforms' tests run every one.
 - **Double-click** on either handle centers it and saves that spot.
 - **Game mode.** Nothing moves while the game bar shows.
 - **Analytics.** Each drop and each centering double-click records `shell`/`move_notch` with surface `ui`. A press that does not become a drag records nothing.

@@ -107,6 +107,7 @@ When game mode detection sees a fullscreen app in front at the start, the checks
 ```powershell
 $p = Start-Process src\QNotch\bin\Release\net10.0-windows10.0.22621.0\win-x64\QNotch.exe -ArgumentList '--measure', "$PWD\perf" -PassThru
 $p.WaitForExit(); Get-Content perf\performance.json
+node scripts/idle-targets.mjs perf   # against the advertised 0.08% and 42 MB; a miss does not fail
 ```
 
 CPU comes from `QueryProcessCycleTime` (exact cycles) over a calibrated cycle rate; `Process.TotalProcessorTime` is kept as `cpu_percent_one_core_ticks` (sampled on the 15.6 ms clock tick, so noisy at idle). `busiest_threads` lists the threads that used the most CPU over the interval, in exact cycles: `ui` is the dispatcher thread, and others go by their thread description where they have one, such as `.NET TP Worker` or `QNotch stats`. `limits` holds the [hard rules](../../ARCHITECTURE.md#performance-rules-hard) it can measure: `idle_cpu_percent_one_core` at or under 0.1 while collapsed and `resident_bytes` (working set at both ends) under 80 MiB. Demo data means modules that honor read-only settings start no providers, so the number covers the shell, the stats sampler and the clock rather than live media or clipboard work. Close other busy apps first; foreground changes and display events wake the shell. Measure is local only: a shared runner's numbers say nothing about the app.

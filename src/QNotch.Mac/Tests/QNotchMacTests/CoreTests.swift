@@ -1257,6 +1257,33 @@ final class SetupCodeTests: XCTestCase {
 }
 
 final class NudgeTests: XCTestCase {
+    /// The release cases both platforms share (PlacementChecks reads the same file on Windows).
+    func testReleasedPillLandsAsInTheSharedCases() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("tests/fixtures/placement/landing-v1.json"))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let cases = try XCTUnwrap(json["cases"] as? [[String: Any]])
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            let name = try XCTUnwrap(item["name"] as? String)
+            let limit = CGFloat(try XCTUnwrap(item["max"] as? Double, name)), x = CGFloat(try XCTUnwrap(item["x"] as? Double, name))
+            let width: CGFloat = 96
+            let frame = CGRect(x: 0, y: 0, width: 2 * limit + width + 16, height: 1080) // 8 points stay free at each edge
+            let pill = DisplayLayout(frame: frame, visibleFrame: frame, safeTop: 0, cameraGap: nil)
+            XCTAssertEqual(pill.offsetLimit(width: width), limit, name)
+            let expected: CGFloat
+            switch try XCTUnwrap(item["lands"] as? String, name) {
+            case "center": expected = 0
+            case "left": expected = -limit
+            case "right": expected = limit
+            case "stay": expected = x
+            case let other: XCTFail("\(name): unknown landing \(other)"); continue
+            }
+            XCTAssertEqual(pill.snapped(offset: x, width: width), expected, name)
+        }
+    }
+
     func testFloatingPillSnapsAndNotchNeverMoves() {
         var pill = DisplayLayout(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080), visibleFrame: CGRect(x: 0, y: 0, width: 1920, height: 1055), safeTop: 0, cameraGap: nil)
         XCTAssertEqual(pill.snapped(offset: 40, width: 96), 0)
