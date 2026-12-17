@@ -162,6 +162,17 @@ A platform may add its own checks under other names.
 
 Platforms add their own keys (private bytes, wakeups, draw counters). The run fails (exit 1) when any `limits` entry is not `ok`.
 
+The figures the README and the website advertise are lower than the hard limits, and a run between the two passes. `node scripts/idle-targets.mjs <performance.json or dir>...` compares reports with them. It is a review, not a gate: it prints every figure above its target and exits 0, and it never changes a limit or the result of `--measure`.
+
+| Platform | Advertised while idle | Compared with |
+|---|---|---|
+| Windows | 0.08% of one core | `cpu_percent_one_core`, only when `state` is `collapsed` |
+| Windows | 42 MB | The larger of `resident_bytes_start` and `resident_bytes_end` (working set) |
+| macOS | 20 MB | Shown, not judged: the claim is the physical footprint (Memory in Activity Monitor) of a settled app, and `--measure` opens the panel at launch |
+| macOS | No CPU figure | Nothing: never apply the Windows figure |
+
+MB here is 1024 * 1024 bytes, as in Task Manager and Activity Monitor. One 30-second run is noisy, so pass several reports: the script then also gives the mean CPU and the largest memory. `npm test` fails when the README or the website states other figures than the script.
+
 ## Debug channel
 
 A local control channel for driving a running instance: read its state, switch tabs, press controls, type, take snapshots and outlines. It exists so agents can check the real app with real windows.

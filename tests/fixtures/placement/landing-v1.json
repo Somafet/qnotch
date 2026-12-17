@@ -1,0 +1,21 @@
+{
+  "description": "Where a pill released without momentum stays (spec/notch-position.md, Moving it, Release). max is the farthest the pill's center goes from the display's center and x where it was released, in points (DIPs on Windows). lands: center, left or right (flush with that edge), or stay (exactly at x).",
+  "cases": [
+    { "name": "at the center", "max": 400, "x": 0, "lands": "center" },
+    { "name": "just inside the center's pull", "max": 400, "x": 55.5, "lands": "center" },
+    { "name": "just inside the center's pull, left", "max": 400, "x": -55.5, "lands": "center" },
+    { "name": "exactly 56 from the center", "max": 400, "x": 56, "lands": "stay" },
+    { "name": "exactly 56 from the center, left", "max": 400, "x": -56, "lands": "stay" },
+    { "name": "between the center and the edge", "max": 400, "x": -200.25, "lands": "stay" },
+    { "name": "exactly 56 from the right edge", "max": 400, "x": 344, "lands": "stay" },
+    { "name": "exactly 56 from the left edge", "max": 400, "x": -344, "lands": "stay" },
+    { "name": "just inside the right edge's pull", "max": 400, "x": 344.5, "lands": "right" },
+    { "name": "just inside the left edge's pull", "max": 400, "x": -344.5, "lands": "left" },
+    { "name": "past the right edge", "max": 400, "x": 900, "lands": "right" },
+    { "name": "past the left edge", "max": 400, "x": -900, "lands": "left" },
+    { "name": "narrow: the center wins over an edge", "max": 100, "x": 50, "lands": "center" },
+    { "name": "narrow: no point stays between the pulls", "max": 100, "x": 60, "lands": "right" },
+    { "name": "narrower than the center's pull", "max": 40, "x": -40, "lands": "center" },
+    { "name": "no room to move", "max": 0, "x": 25, "lands": "center" }
+  ]
+}

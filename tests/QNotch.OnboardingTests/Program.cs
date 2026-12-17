@@ -258,6 +258,9 @@ await Test("make room: a stretch at the display's edge needs no room on that sid
     Assert(NotchPlacement.Room(line, -496, 8, -10000, 200, 400) == new RoomChoice(false, -10000));
     return Task.CompletedTask;
 });
+await Test("make room, generated title bars: own spot if empty, else the nearest room, else tucked", () => { PlacementChecks.Room(); return Task.CompletedTask; });
+await Test("make room, generated answers: only a new answer that holds for 150 ms moves the pill", () => { PlacementChecks.Confirm(); return Task.CompletedTask; });
+await Test("notch position: a released pill lands as in the shared cases", () => { PlacementChecks.Landing(); return Task.CompletedTask; });
 await Test("make room: on by default, round-trips, and setup codes carry it", () =>
 {
     Assert(new GeneralSettings().MakeRoomForTabs);
