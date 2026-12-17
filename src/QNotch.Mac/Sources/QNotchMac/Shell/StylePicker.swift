@@ -189,6 +189,12 @@ final class StyleTile: NSButton, OutlineRoleProviding {
     var outlineChecked: Bool? { isChosen }
     override func accessibilityRole() -> NSAccessibility.Role? { .radioButton }
     override func accessibilityValue() -> Any? { NSNumber(value: isChosen ? 1 : 0) }
+    /// NSButton's own press runs the action but can report failure.
+    override func accessibilityPerformPress() -> Bool {
+        guard isEnabled else { return false }
+        performClick(nil)
+        return true
+    }
 
     // MARK: Keyboard
 

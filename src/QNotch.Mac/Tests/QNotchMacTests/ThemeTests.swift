@@ -356,7 +356,11 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(tile.accessibilityLabel(), "Default")
         XCTAssertEqual(tile.accessibilityValue() as? Int, 1)
         XCTAssertTrue(tile.accessibilityPerformPress())
-        XCTAssertEqual(chosen.last, "default")
+        XCTAssertEqual(chosen, ["custom", "custom", "default"], "One press, one choice")
+        tile.isEnabled = false
+        XCTAssertFalse(tile.accessibilityPerformPress())
+        XCTAssertEqual(chosen, ["custom", "custom", "default"], "A disabled tile refuses the press")
+        tile.isEnabled = true
         // Every tile lies inside the picker, so none is cut off.
         XCTAssertTrue(tiles.tiles.allSatisfy { picker.bounds.contains(picker.convert($0.bounds, from: $0)) })
     }
