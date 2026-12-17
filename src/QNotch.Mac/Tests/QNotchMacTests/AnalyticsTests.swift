@@ -84,6 +84,70 @@ final class AnalyticsTests: XCTestCase {
         wait(for: [network], timeout: 0.1)
         withExtendedLifetime(clients) {}
     }
+    private static func body(of request: URLRequest) -> [String: Any]? {
+        // URLProtocol may expose the body as a stream.
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while stream.hasBytesAvailable {
+                let count = stream.read(&buffer, maxLength: buffer.count)
+                if count <= 0 { break }; data.append(contentsOf: buffer.prefix(count))
+            }
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+    /// spec/panel-tabs.md: a swipe records the tab it selects; one past an end, or ignored, records nothing.
+    @MainActor
+    func testASwipeRecordsItsTabWithTheGestureSurface() throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = SettingsStore(directory: directory)
+        var settings = GeneralSettings()
+        settings.disabledModules = ModuleList.all.map(\.id)
+        settings.reduceMotion = true
+        XCTAssertTrue(store.save("general", settings))
+        let shell = ShellController(store: store, renderOnly: true)
+        defer { shell.stop(); try? FileManager.default.removeItem(at: directory) }
+        // Real tab ids, so the catalog knows them as targets.
+        for (order, id) in ["media", "timer", "clipboard"].enumerated() {
+            shell.registries.tabs.register(ViewContribution(id: id, title: id, order: order) { NSView() })
+        }
+        shell.updateGeneral { $0.setTabVisible("timer", false) }
+        shell.scrolling.buttonHeld = { false }
+
+        let sent = expectation(description: "batch")
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [AnalyticsURLProtocol.self]
+        var captured: [String: Any]?
+        AnalyticsURLProtocol.status = 200
+        AnalyticsURLProtocol.received = { captured = Self.body(of: $0); sent.fulfill() }
+        let client = ProductAnalytics(configuration: .init(key: "synthetic"), enabled: true, version: "test", session: URLSession(configuration: config)) {
+            AnalyticsIdentity(distinctID: String(repeating: "a", count: 64), installID: String(repeating: "b", count: 64), source: "anonymous")
+        }
+        shell.open(keyboard: false, recordAction: false)
+        let previousClient = Analytics.client
+        Analytics.client = client
+        defer { Analytics.client = previousClient; AnalyticsURLProtocol.received = nil }
+        func swipe(_ step: TabSwipe.Step, follows: Bool = true) throws -> String {
+            shell.scrolling.followsPages = { follows }
+            let frame = try XCTUnwrap(shell.expectedFrame)
+            let point = shell.panel.convertPoint(fromScreen: NSPoint(x: frame.midX, y: frame.midY))
+            ScrollEvents.swipe(step, at: point).forEach(shell.panel.sendEvent)
+            return shell.activeTab
+        }
+        XCTAssertEqual(try swipe(.previous), "home", "past the first tab")
+        XCTAssertEqual(try swipe(.next, follows: false), "home", "ignored")
+        XCTAssertEqual(try swipe(.next), "media")
+        XCTAssertEqual(try swipe(.next), "clipboard", "a hidden tab is skipped")
+        XCTAssertEqual(try swipe(.next), "clipboard", "past the last tab")
+        Analytics.record("shell", "toggle_pin")
+        client.flush()
+        wait(for: [sent], timeout: 2)
+        let events = try XCTUnwrap(captured?["batch"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        XCTAssertEqual(events.map { [$0["action"], $0["target"], $0["surface"]].map { $0 as? String ?? "-" } },
+                       [["select_tab", "media", "gesture"], ["select_tab", "clipboard", "gesture"], ["toggle_pin", "-", "ui"]])
+        client.setEnabled(false)
+    }
     func testPayloadHasOnlyApprovedPropertiesAndOptOutDropsQueue() throws {
         let sent = expectation(description: "batch")
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [AnalyticsURLProtocol.self]
@@ -91,17 +155,7 @@ final class AnalyticsTests: XCTestCase {
         var captured: [String: Any]?
         AnalyticsURLProtocol.status = 200
         AnalyticsURLProtocol.received = { request in
-            // URLProtocol may expose the body as a stream.
-            var data = request.httpBody ?? Data()
-            if let stream = request.httpBodyStream {
-                stream.open(); defer { stream.close() }
-                var buffer = [UInt8](repeating: 0, count: 4096)
-                while stream.hasBytesAvailable {
-                    let count = stream.read(&buffer, maxLength: buffer.count)
-                    if count <= 0 { break }; data.append(contentsOf: buffer.prefix(count))
-                }
-            }
-            captured = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            captured = Self.body(of: request)
             sent.fulfill()
         }
         defer { AnalyticsURLProtocol.received = nil }

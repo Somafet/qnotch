@@ -42,12 +42,18 @@ final class NotchPanel: NSPanel {
     var escaped: (() -> Void)?
     /// Printable keys typed while no text field has focus (type-to-search).
     var typed: ((String) -> Void)?
+    /// Scrolling, before the content sees it; true consumes the event.
+    var scrolled: ((NSEvent) -> Bool)?
+    /// When the last mouse press had been dealt with. A control that follows a drag returns only after it.
+    private(set) var pressHandled: TimeInterval = 0
     override var canBecomeKey: Bool { keyboardAllowed }
     override var canBecomeMain: Bool { false }
     // The layout already clamps to the selected display. AppKit's normal window constraint
     // would push a bezel-attached panel back below the menu bar.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel, scrolled?(event) == true { return }
+        defer { if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { pressHandled = ProcessInfo.processInfo.systemUptime } }
         // Consume the opening click so it cannot also hit a newly revealed control.
         if event.type == .leftMouseDown, canNudge?(event.locationInWindow) == true, trackNudge(event) { return }
         if event.type == .leftMouseDown, clicked?(event.locationInWindow) == true { return }

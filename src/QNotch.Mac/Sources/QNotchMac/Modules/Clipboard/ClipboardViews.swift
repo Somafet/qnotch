@@ -44,7 +44,7 @@ final class ClipboardTabView: NSView, ClipboardDisplay, TabHeaderProviding {
     private let chips: ChipPicker
     private let count = line("", size: 11, color: Palette.textTertiary)
     private let clear: HoverButton
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private let list = FlippedColumn()
     private let empty = line("", size: 12, color: Palette.textTertiary)
     private static let filters: [ClipKind?] = [nil, .text, .code, .image]

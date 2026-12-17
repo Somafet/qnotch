@@ -72,7 +72,7 @@ final class NotificationsCardView: NSView, NotificationsDisplay {
 final class NotificationsTabView: NSView, NotificationsDisplay, TabHeaderProviding {
     private(set) var tabHeaderActions: NSView = NSView()
     private weak var module: NotificationsModule?
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private let list = FlippedList()
     private let count = line("", size: 11, color: Palette.textTertiary)
     private let quiet = line("", size: 11, color: .systemOrange)

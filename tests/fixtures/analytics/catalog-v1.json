@@ -8,6 +8,7 @@
   "surfaces": [
     "ui",
     "hotkey",
+    "gesture",
     "cli",
     "tray",
     "onboarding"

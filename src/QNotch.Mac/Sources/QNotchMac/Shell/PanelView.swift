@@ -162,7 +162,7 @@ final class PanelView: NSView {
 final class SearchView: NSView, NSTextFieldDelegate {
     let field = NSTextField()
     private let results = SearchResultsColumn()
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private var rows: [(background: FillView, button: HoverButton)] = []
     private var selectedIndex: Int?
     private let find: (String) -> [SearchHit]

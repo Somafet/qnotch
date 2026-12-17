@@ -39,6 +39,7 @@ final class Satellite {
             self.shell.satellitePressed(self, segment: self.segmentID(at: NSEvent.mouseLocation))
             return true
         }
+        panel.scrolled = { [weak self] event in self?.shell.scrolling.ignore(event); return false }
         panel.canNudge = { [weak self] _ in self?.layout.integratesCameraHousing == false }
         panel.nudged = { [weak self] dx in self?.nudge(by: dx) }
         panel.nudgeEnded = { [weak self] doubleClick, velocity in self?.endNudge(center: doubleClick, velocity: velocity) }

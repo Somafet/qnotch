@@ -117,6 +117,14 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         panel.nudged = { [weak self] dx in self?.nudge(by: dx) }
         panel.nudgeEnded = { [weak self] doubleClick, velocity in self?.endNudge(center: doubleClick, velocity: velocity) }
         panel.typed = { [weak self] text in self?.typeToSearch(text) }
+        panel.scrolled = { [weak self] event in
+            guard let self else { return false }
+            guard self.state.expanded else { self.scrolling.ignore(event); return false }
+            return self.scrolling.handle(event, in: self.panel)
+        }
+        scrolling.covers = { [weak self] point in self?.panelCovers(point) ?? false }
+        scrolling.busy = { [weak self] in self?.ignoresSwipes ?? true }
+        scrolling.swiped = { [weak self] step in self?.swipeTab(step) }
         registerShellSearch()
         shortcuts.add("toggle", title: L.t("shell.toggle-panel"), hint: L.t("shell.opens-or-closes-the-panel-and"), gesture: "ctrl+opt+n", order: 0) { [weak self] in
             self?.toggleFromKeyboard()
@@ -1064,6 +1072,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             order.compactMap { id in items.first { $0.id == id } }.map { PanelView.Tab(id: $0.id, symbol: $0.symbol, title: $0.title) }
     }
 
+    /// The tabs in the strip now, left to right: hidden ones only while selected.
+    var shownTabIDs: [String] { tabs.map(\.id) }
+
     /// Every tab in strip order, hidden ones included.
     private var tabStripIDs: [String] {
         ["home"] + registries.tabs.items.filter { $0.id == "search" }.map(\.id) +
@@ -1117,6 +1128,22 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             if let input = contentCache["tab." + id] as? PanelKeyboardContent { input.focusKeyboard() }
             else { panel.makeFirstResponder(nil) }
         }
+    }
+
+    // MARK: Swipe between tabs
+
+    let scrolling = PanelScrolling()
+
+    /// Anywhere over the panel. A morph's padded window is not the panel.
+    private func panelCovers(_ point: NSPoint) -> Bool { expectedFrame?.containsPointer(panel.convertPoint(toScreen: point)) == true }
+
+    /// Under a sheet, such as the Calculator's Export, a click on a tab does nothing either.
+    private var ignoresSwipes: Bool { editing || dropScreen != nil || gameActive || panel.attachedSheet != nil }
+
+    /// The neighbouring tab, as a click on its button selects it; nothing past the first or last.
+    private func swipeTab(_ step: TabSwipe.Step) {
+        guard let next = TabSwipe.neighbour(of: activeTab, in: shownTabIDs, step) else { return }
+        Analytics.withSurface("gesture") { selectTab(next) }
     }
 
     func searchResultsChanged() {

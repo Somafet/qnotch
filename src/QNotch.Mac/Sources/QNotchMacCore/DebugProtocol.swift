@@ -6,7 +6,7 @@ import Foundation
 /// refused. Pure, so the app, the `debug` verb and tests share it.
 public enum DebugProtocol {
     public static let maxRequest = 64 * 1024
-    public static let commands = ["ping", "state", "open", "close", "select-tab", "settings", "onboarding", "outline",
+    public static let commands = ["ping", "state", "open", "close", "select-tab", "swipe", "settings", "onboarding", "outline",
                                   "snapshot", "press", "type", "key", "hotkey", "game-mode", "headphones-event", "quit"]
 
     public struct Request {
@@ -171,6 +171,7 @@ public enum DebugCLI {
           open [--tab ID]                   Opens the panel with the keyboard, optionally on a tab
           close                             Closes the panel
           select-tab --id ID                Opens the panel if needed and selects the tab
+          swipe --direction next|previous   Swipes once over the open tab's content, as a trackpad does
           settings [--section ID] [--close true]
           onboarding [--close true]         Opens the welcome tour as Settings does, or closes it
           outline [--window panel|pill|settings|onboarding]

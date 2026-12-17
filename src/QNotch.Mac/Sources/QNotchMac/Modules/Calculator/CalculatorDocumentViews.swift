@@ -322,13 +322,13 @@ final class HistoryCard: OverlayCard, NSTableViewDataSource, NSTableViewDelegate
         table.delegate = self
         table.identifier = NSUserInterfaceItemIdentifier("calculator-history-list")
         table.setAccessibilityLabel(CalculatorText.versions)
-        let list = NSScrollView()
+        let list = PanelScrollView()
         list.documentView = table
         list.drawsBackground = false
         list.hasVerticalScroller = true
         list.autohidesScrollers = true
         list.scrollerStyle = .overlay
-        let text = NSScrollView()
+        let text = PanelScrollView()
         text.drawsBackground = false
         text.hasVerticalScroller = true
         text.autohidesScrollers = true

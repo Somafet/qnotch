@@ -322,7 +322,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
         embed(stack, in: document, inset: NSEdgeInsets(top: 0, left: 0, bottom: 8, right: 0), fill: true)
-        let scroll = NSScrollView()
+        let scroll = PanelScrollView()
         scroll.documentView = document
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
