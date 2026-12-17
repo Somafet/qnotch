@@ -42,6 +42,7 @@ public static class ModuleList
         new("github", L.Id("github.module.title"), L.Id("github.module.description"), () => new GithubModule(), Glyph: Glyphs.Github, Setup: c => GithubSetup.Create(c)),
         new("filetray", L.Id("filetray.module.title"), L.Id("filetray.module.description"), () => new FileTrayModule(), Glyph: Glyphs.Folder,
             Tip: _ => L.T("filetray.module.tour-tip")),
+        new("devices", L.Id("devices.module.title"), L.Id("devices.module.description"), () => new Devices.DevicesModule(), Glyph: "", DefaultEnabled: false),
         new("taildrop", L.Id("taildrop.module.title"), L.Id("taildrop.module.description"), () => new TaildropModule(),
             Glyph: TaildropModule.Icon, Tip: _ => L.T("taildrop.module.tour-tip"), DefaultEnabled: false),
         new("notifications", L.Id("notifications.module.title"), L.Id("notifications.module.description"), () => new NotificationsModule(), Early: true,
@@ -66,7 +67,7 @@ public static class ModuleList
     public static readonly IReadOnlyList<(string Title, string[] Ids)> TourGroups =
     [
         (L.Id("tour.group.at-a-glance"), ["stats", "media", "weather", "capture", "timer", "volume", "headphones"]),
-        (L.Id("tour.group.get-things-done"), ["clipboard", "search", "calculator", "note", "filetray", "colorpicker", "scheduled"]),
+        (L.Id("tour.group.get-things-done"), ["clipboard", "search", "calculator", "note", "filetray", "devices", "colorpicker", "scheduled"]),
         (L.Id("tour.group.for-developers"), ["agents", "ai", "github", "notifications", "taildrop", "terminal"]),
     ];
 

@@ -300,6 +300,7 @@
     "stats_network",
     "stats_power_peek",
     "tab_visibility",
+    "devices",
     "taildrop",
     "telemetry",
     "terminal",

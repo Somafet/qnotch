@@ -35,6 +35,10 @@ Alternatively, launch the executable with `--data-dir /absolute/temporary/direct
 
 ## Behavior and availability
 
+- Settings, **Devices** adds trusted Macs and Windows PCs for encrypted text/file sharing over
+  reachable IPv4 LAN connections. Networking is off by default. See [device sharing](../devices.md)
+  for pairing, permissions, transfer limits and the scope of cross-platform validation.
+
 - Settings, General, **Show menu-bar icon** applies immediately and is saved as `showMenuBarIcon` in `general.json`. New settings and older files without the key default to visible. Hiding it leaves the notch, modules, login launch and accessory/Dock behavior unchanged. To restore it, use the notch’s Settings button or reopen QNotch from Finder or Spotlight. Settings, **About** has Quit, updates and storage/display diagnostics; **Game mode** has the session override (Automatic, On, Off). ⌘, opens Settings and ⌘Q quits while a QNotch window has focus. No disabled shortcut is enabled for recovery. Menu-bar visibility is local and is not carried in setup codes.
 
 - Settings, General, **Hide from screen sharing** ([spec](../../spec/screen-capture.md)) is off by default and saved as `hideFromCapture` in `general.json`. On, it sets `sharingType = .none` on every window the notch shows (surface, peek, glance, panel, drop screen, game wings, All displays satellites) and on a File tray Quick Look preview, at once and for windows made later, so screenshots, recordings and screen sharing show what is behind them. Settings, the welcome tour, alerts and file dialogs stay visible. Menus, tooltips, the colour sampler loupe, the File tray share picker and drag images are system windows and are still captured. Recording the README GIFs needs it off.

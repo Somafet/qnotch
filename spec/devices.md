@@ -72,7 +72,7 @@ revive cleared text. The bounded journal retains current branches, not an unboun
 `clipboard` is null or `{counter, author, text}`. Order by logical counter then ordinal author
 UUID, and apply only strictly newer stamps. A local copy advances the last observed counter.
 Clipboard text is kept in memory, never in the sync journal; only the last stamp is persisted
-to reject replay after restart. Native clipboard writes suppress their own capture event.
+to reject replay after restart. Native clipboard writes suppress their own capture event. While local sharing is off, do not queue clipboard updates. Never automatically share text containing the invitation prefix `qnotch-device:`.
 
 Local sync journals store note branches and the editor's active clock. A note file that differs
 from every journal branch after restart is recovered as an independent branch, preserving both
@@ -97,7 +97,7 @@ restarts and revoked trust. A Windows loopback test cannot establish macOS execu
 
 ## Shared controls
 
-- The feature and Settings section are both called **Devices** (id `devices`). Local sharing defaults off. Show **Local sharing** and **Listening port** first. Only the stopped listener permits port changes. Diagnostics never start networking or load saved peers.
+- The feature and Settings section are both called **Devices** (id `devices`). The module and Local sharing both default off. Enable Devices under Features. The analytics target is the fixed module id only. Never record invitations, peer metadata, content or paths. Show **Local sharing** and **Listening port** first. Only the stopped listener permits port changes. Diagnostics never start networking or load saved peers.
 - When sharing is on, show the address choice, **Create invitation**, the generated invitation only while available, a field for an incoming invitation and **Add device**. Require approval on the inviting computer.
 - With a paired device selected, show **Allow incoming text and files**, **Sync notes with this device**, **Automatically share clipboard text**, any conflicting versions with **Use version {0}**, then **Check connection** and **Remove device**. Sync requires receiving permission and separate opt-in on each computer.
 - Show a text field, **Send text**, **Send file** and **Cancel**. Disable sends without an active peer or during another operation. Enable cancellation during an operation. Show transfer status and **Open received folder**. Native file dialogs, symbols and capitalization follow the platform.
