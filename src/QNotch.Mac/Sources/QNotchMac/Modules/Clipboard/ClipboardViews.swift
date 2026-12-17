@@ -171,11 +171,9 @@ private final class CopyRow: FillView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(L.t("clipboard.copies-it-again", entry.line, entry.meta))
-        if compact {
-            let item = ClosureMenuItem(title: L.t("clipboard.delete")) { [weak module] in module?.remove(entry) }
-            menu = NSMenu()
-            menu?.addItem(item)
-        }
+        menu = NSMenu()
+        if entry.text != nil && module.canShare { menu?.addItem(ClosureMenuItem(title: L.t("devices.send-to-device")) { [weak module] in module?.sendToDevice(entry) }) }
+        menu?.addItem(ClosureMenuItem(title: L.t("clipboard.delete")) { [weak module] in module?.remove(entry) })
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 

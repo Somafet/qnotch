@@ -11,6 +11,7 @@ if (args.Contains("--analytics-idle-measure")) { AnalyticsChecks.Measure(); retu
 
 // The checks compare English text: load the English catalog, as a diagnostics run does.
 QNotch.Core.L.Init(null, "en");
+if (args.Contains("--devices-idle")) { DeviceSyncChecks.MeasureIdle(); return 0; }
 
 var tests = new List<(string Name, Action Run)>
 {
@@ -75,6 +76,7 @@ var tests = new List<(string Name, Action Run)>
         Require(Near(QNotch.Modules.Stats.GpuSampler.Busy(0, 10_500_000, 1.0), 100));                             // a little over: full
         Require(QNotch.Modules.Stats.GpuSampler.Busy(0, 1, 0) is null);
     }),
+    ("Devices sync coordinator preserves conflicts, suppresses clipboard echoes and restores its journal", DeviceSyncChecks.Run),
     ("Home sizes preserve defaults, reject unsupported choices and survive reload", () =>
     {
         var cards = new Registry<CardDescriptor>();

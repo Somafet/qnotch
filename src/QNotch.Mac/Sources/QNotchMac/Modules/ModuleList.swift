@@ -65,6 +65,8 @@ enum ModuleList {
                    symbol: "mic.fill", tint: .systemGreen) { CaptureModule() },
         ModuleInfo(id: "filetray", title: L.id("filetray.module.title"), detail: L.id("filetray.module.description"),
                    symbol: "tray.full.fill", tint: .systemBlue) { FileTrayModule() },
+        ModuleInfo(id: "devices", title: L.id("devices.module.title"), detail: L.id("devices.module.description"),
+                   symbol: "desktopcomputer", tint: .systemBlue) { DevicesModule() },
         ModuleInfo(id: "taildrop", title: L.id("taildrop.module.title"), detail: L.id("taildrop.module.description"),
                    symbol: "paperplane.fill", tint: .systemIndigo) { TaildropModule() },
         ModuleInfo(id: "clipboard", title: L.id("clipboard.module.title"), detail: L.id("clipboard.module.description"),
