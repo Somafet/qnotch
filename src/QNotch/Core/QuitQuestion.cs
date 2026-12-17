@@ -12,7 +12,7 @@ public static class QuitQuestion
     /// <summary>The fixed answers in display order: the analytics target and the button text. Skip, Esc and closing record <see cref="Skipped"/>.</summary>
     public static readonly IReadOnlyList<(string Target, string Label)> Answers =
     [
-        ("quit_in_the_way", L.T("shell.quit.it-gets-in-my-way")),
+        (InTheWay, L.T("shell.quit.it-gets-in-my-way")),
         ("quit_not_useful", L.T("shell.quit.nothing-in-it-id-use")),
         ("quit_missing_feature", L.T("shell.quit.its-missing-something-i-need")),
         ("quit_not_working", L.T("shell.quit.something-didnt-work")),
@@ -21,6 +21,44 @@ public static class QuitQuestion
     ];
 
     public const string Skipped = "quit_skipped";
+
+    /// <summary>The answer that opens the second step with the settings that get the pill out of the way (<see cref="Fixes"/>).</summary>
+    public const string InTheWay = "quit_in_the_way";
+
+    /// <summary>What <see cref="InTheWay"/> sends as <c>fix</c> when the user quits anyway.</summary>
+    public const string NoFix = "none";
+
+    /// <summary>Every fix in display order, with its <c>fix</c> value, button text and description.</summary>
+    static readonly IReadOnlyList<(string Id, string Label, string Hint, Func<GeneralSettings, bool> Offer, Action<GeneralSettings> Apply)> AllFixes =
+    [
+        ("thin_line", L.T("settings.general.thin-line"), L.T("shell.quit.fix.thin-line.hint"), gs => !gs.ThinLine, gs => gs.ThinLine = true),
+        ("make_room_for_tabs", L.T("settings.general.make-room-for-tabs"), L.T("shell.quit.fix.make-room.hint"), gs => !gs.MakeRoomForTabs && !gs.ThinLine, gs => gs.MakeRoomForTabs = true),
+        ("open_on_click", L.T("shell.quit.fix.open-on-click"), L.T("shell.quit.fix.open-on-click.hint"), gs => gs.OpenOn != PanelOpenTrigger.Click, gs => gs.OpenOn = PanelOpenTrigger.Click),
+    ];
+
+    /// <summary>The fixes that are not in effect yet.</summary>
+    public static IReadOnlyList<(string Id, string Label, string Hint)> Fixes(GeneralSettings gs) =>
+        AllFixes.Where(f => f.Offer(gs)).Select(f => (f.Id, f.Label, f.Hint)).ToList();
+
+    /// <summary>The thin line already stays clear of what is under it, so it and Stay out of the way turn each other off.</summary>
+    public static bool Excludes(string a, string b) => (a, b) is ("thin_line", "make_room_for_tabs") or ("make_room_for_tabs", "thin_line");
+
+    /// <summary>The <c>fix</c> value for the fixes that are on: their ids in display order joined by +, or <see cref="NoFix"/>.</summary>
+    public static string FixValue(IReadOnlyCollection<string> on) =>
+        string.Join('+', AllFixes.Select(f => f.Id).Where(on.Contains)) is { Length: > 0 } value ? value : NoFix;
+
+    /// <summary>Applies the fixes of a <see cref="FixValue"/> to the live settings. False for <see cref="NoFix"/>, null or an unknown value: the app quits.</summary>
+    public static bool ApplyFix(GeneralSettings gs, string? value)
+    {
+        if (value is null or NoFix || !FixIds.Contains(value)) return false;
+        var ids = value.Split('+');
+        foreach (var f in AllFixes) if (ids.Contains(f.Id)) f.Apply(gs);
+        return true;
+    }
+
+    /// <summary>Every value <c>fix</c> can have.</summary>
+    public static readonly IReadOnlyList<string> FixIds =
+        ["thin_line", "make_room_for_tabs", "open_on_click", "thin_line+open_on_click", "make_room_for_tabs+open_on_click", NoFix];
 
     /// <summary>The answer that opens the second step, which asks what was missing.</summary>
     public const string MissingFeature = "quit_missing_feature";

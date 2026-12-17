@@ -116,6 +116,33 @@ await Test("quit question what's missing text is cleaned", () =>
     return Task.CompletedTask;
 });
 
+await Test("quit question fixes: only what is not in effect yet, and applying one changes just that setting", () =>
+{
+    string Offered(GeneralSettings gs) => string.Join(",", QuitQuestion.Fixes(gs).Select(f => f.Id));
+    Assert(Offered(new()) == "thin_line,open_on_click", Offered(new()));
+    Assert(Offered(new() { MakeRoomForTabs = false }) == "thin_line,make_room_for_tabs,open_on_click");
+    Assert(Offered(new() { ThinLine = true, MakeRoomForTabs = false }) == "open_on_click");                    // the thin line leaves it nothing to do
+    Assert(Offered(new() { ThinLine = true, OpenOn = PanelOpenTrigger.Click }) == "");                         // nothing left: the app quits
+    Assert(QuitQuestion.Fixes(new() { MakeRoomForTabs = false }).All(f => f.Label.Length is > 0 and <= 40 && f.Hint.Length > 0));
+    var gs = new GeneralSettings();
+    Assert(QuitQuestion.ApplyFix(gs, "thin_line") && gs is { ThinLine: true, MakeRoomForTabs: true, OpenOn: PanelOpenTrigger.Hover });
+    Assert(QuitQuestion.ApplyFix(gs, "open_on_click") && gs.OpenOn == PanelOpenTrigger.Click);
+    var off = new GeneralSettings { MakeRoomForTabs = false };
+    Assert(QuitQuestion.ApplyFix(off, "make_room_for_tabs") && off is { MakeRoomForTabs: true, ThinLine: false });
+    var both = new GeneralSettings { MakeRoomForTabs = false };
+    Assert(QuitQuestion.ApplyFix(both, "make_room_for_tabs+open_on_click") && both is { MakeRoomForTabs: true, ThinLine: false, OpenOn: PanelOpenTrigger.Click });
+    Assert(QuitQuestion.FixValue([]) == "none" && QuitQuestion.FixValue(["open_on_click", "thin_line"]) == "thin_line+open_on_click");  // display order
+    Assert(QuitQuestion.Excludes("thin_line", "make_room_for_tabs") && QuitQuestion.Excludes("make_room_for_tabs", "thin_line") && !QuitQuestion.Excludes("thin_line", "open_on_click"));
+    // Every value the cards can produce is in the fixed list, and nothing else is.
+    string[] ids = ["thin_line", "make_room_for_tabs", "open_on_click"];
+    var values = Enumerable.Range(0, 8).Select(n => ids.Where((_, i) => (n >> i & 1) == 1).ToList())
+        .Where(on => !on.Any(a => on.Any(b => QuitQuestion.Excludes(a, b)))).Select(on => QuitQuestion.FixValue(on));
+    Assert(values.ToHashSet().SetEquals(QuitQuestion.FixIds) && QuitQuestion.FixIds.Count == 6);
+    Assert(!QuitQuestion.ApplyFix(new(), "thin_line+make_room_for_tabs") && !QuitQuestion.ApplyFix(new(), "thin_line+other"));
+    Assert(!QuitQuestion.ApplyFix(gs, QuitQuestion.NoFix) && !QuitQuestion.ApplyFix(gs, null) && !QuitQuestion.ApplyFix(gs, "other"));
+    return Task.CompletedTask;
+});
+
 // ---------- notch position (spec/notch-position.md) ----------
 
 await Test("notch position: new installs get one spot, installs with app spots keep them, a saved choice wins", () =>

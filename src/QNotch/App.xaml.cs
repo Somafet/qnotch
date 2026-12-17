@@ -275,8 +275,9 @@ public partial class App : Application
 
     bool _quitting;
 
-    /// <summary>The two quit paths a user takes (tray menu, Settings, About): asks the first-week question when it is due, then quits. Every
-    /// other exit (sign-out, restart, update, the debug channel's quit) calls Shutdown directly and never asks. Never blocks the quit.</summary>
+    /// <summary>The two quit paths a user takes (tray menu, Settings, About): asks the first-week question when it is due, then quits, unless
+    /// the user picked a fix there (spec/analytics.md, Fixes). Every
+    /// other exit (sign-out, restart, update, the debug channel's quit) calls Shutdown directly and never asks.</summary>
     void QuitByUser(GeneralSettings gs, string surface)
     {
         if (_quitting) return; // a second Quit while the question is open
@@ -286,22 +287,24 @@ public partial class App : Application
             var analyticsOn = gs.ShareUsageData && Analytics.EnvironmentAllows && Analytics.Current is not null;
             var normalRun = _store is { ReadOnly: false } && !_debugControl;
             if (QuitQuestion.ShouldAsk(gs.FirstRunAt, gs.QuitQuestionAsked, analyticsOn, normalRun, _shell?.Mode == ShellMode.GameBar, DateTimeOffset.UtcNow))
-                AskQuitReason(gs, surface);
+                if (AskQuitReason(gs, surface)) { _quitting = false; return; }
         }
         catch (Exception ex) { Log.Error("Quit question failed", ex); }
         Shutdown();
     }
 
+    /// <summary>Returns whether a fix was applied, so QNotch keeps running.</summary>
     // The dialog lives in its own method (never inlined), so a normal start does not load its types.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    void AskQuitReason(GeneralSettings gs, string surface)
+    bool AskQuitReason(GeneralSettings gs, string surface)
     {
         // Asked once: on disk before the window opens, because the app exits right after (saves are debounced; OnExit flushes as well).
         gs.QuitQuestionAsked = true;
         _store!.Save("general", gs);
         _store.Flush();
-        if (Shell.Onboarding.QuitQuestionWindow.Ask() is ({ } target, var missing))
-            Analytics.TrackQuitReason(surface, target, missing); // OnExit's Analytics.Dispose flushes the queue, this event included
+        if (Shell.Onboarding.QuitQuestionWindow.Ask(gs) is not ({ } target, var missing, var fix)) return false;
+        Analytics.TrackQuitReason(surface, target, missing, fix); // OnExit's Analytics.Dispose flushes the queue, this event included
+        return QuitQuestion.ApplyFix(gs, fix);
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

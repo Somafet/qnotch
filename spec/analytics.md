@@ -25,7 +25,7 @@ Package-manager channels are recognized locally from the executable's install fo
 
 A new Windows install is asked once, when the user quits, for the main reason. The question appears only when the install's first run was less than 7 days ago, it was never asked before, analytics is enabled (the local preference and the environment override, with delivery configured), the run is a normal one (not `--snapshot`, `--smoke-test`, `--measure`, `--debug-control` or read-only) and the shell is not in game mode. It never follows another exit: sign-out or shutdown, Restart now, an update install, the debug channel's `quit`, a second instance leaving or a crash. Only the two quit commands a user chooses ask: the tray menu and Settings, About. An install from before the question has no recorded first-run date and is never asked.
 
-Choosing an answer, Skip, Esc or closing the dialog records `shell`/`quit_reason` with the same surface as the `quit` that triggered it (`tray` for the tray menu, `ui` for Settings), then quits. `quit` is unchanged. The `target` is one of seven fixed ids and nothing else: `quit_in_the_way` (It gets in my way), `quit_not_useful` (Nothing in it I'd use), `quit_missing_feature` (It's missing something I need), `quit_not_working` (Something didn't work), `quit_just_trying` (Just having a look), `quit_back_later` (Closing it for now, I'll be back) and `quit_skipped`. The first step has no text field. Every way out of the dialog quits; it cannot cancel the quit. The first-run date and the asked flag are local `GeneralSettings` values, excluded from setup codes. The Mac has no such question.
+Choosing an answer, Skip, Esc or closing the dialog records `shell`/`quit_reason` with the same surface as the `quit` that triggered it (`tray` for the tray menu, `ui` for Settings), then quits. The one exception is a fix picked in [Fixes](#fixes-second-step), which keeps QNotch running. `quit` is unchanged: it counts the command, also when a fix then keeps QNotch running. The `target` is one of seven fixed ids and nothing else: `quit_in_the_way` (It gets in my way), `quit_not_useful` (Nothing in it I'd use), `quit_missing_feature` (It's missing something I need), `quit_not_working` (Something didn't work), `quit_just_trying` (Just having a look), `quit_back_later` (Closing it for now, I'll be back) and `quit_skipped`. The first step has no text field. Every way out of the dialog quits, except a picked fix. The first-run date and the asked flag are local `GeneralSettings` values, excluded from setup codes. The Mac has no such question.
 
 ### What's missing (second step)
 
@@ -44,6 +44,41 @@ Choosing **It's missing something I need** does not quit at once. The same windo
 The step has no Back button. The first step's fine print stays as it is ("Sends only the answer you pick, or that you skipped. No text."), because that step sends no text.
 
 Send records `quit_reason` with `target` `quit_missing_feature` and one more property, `missing_feature`: the text, trimmed, with every run of whitespace or control characters turned into one space, and cut to 200 characters without splitting a character. Skip, Esc, the close button and any other close record the same event without `missing_feature`: the answer was already chosen. Every way out still quits. `missing_feature` is the only free text in any QNotch event, it is allowed only on this event with this target, and it is never logged locally.
+
+### Fixes (second step)
+
+Choosing **It gets in my way** does not quit at once. The same window widens and switches to a second step with the settings that get the pill out of the way, as a row of cards. Each card is a toggle button with a small animated picture of what it does. **Keep using QNotch** applies every card that is on, closes the window and keeps QNotch running.
+
+| Part | Wording or behaviour | Automation id |
+| --- | --- | --- |
+| Heading | Keep it out of your way | |
+| Prompt | Turn on what helps. You can change it back in Settings, General. | |
+| Shrink to a thin line | "The pill rests as a thin line at the top edge of the screen." Turns on [Shrink to a thin line](notch-position.md#the-thin-line-windows). Shown while that is off | `quit-fix-thin-line` |
+| Stay out of the way | "The pill moves aside for tabs and buttons under it." Turns on [Stay out of the way](notch-position.md#setting-stay-out-of-the-way-windows). Shown while that and the thin line are off | `quit-fix-make-room` |
+| Open only on click | "Moving the pointer over the pill no longer opens the panel." Sets [Open on](settings.md#general-opening-and-closing-the-panel) to Click. Shown while it is Hover | `quit-fix-open-on-click` |
+| Tip | You can also drag the pill sideways, out of the way. | |
+| Fine print | Sends your answer and the changes you turn on. No text. | |
+| Quit anyway | Link button in the footer, before the accent button | `quit-fix-quit` |
+| Keep using QNotch | Accent button, last in the footer. Disabled until a card is on | `quit-fix-keep` |
+| Close | The same top-right close button as the first step | `quit-reason-close` |
+
+- The cards sit side by side in the order above, equally wide and tall: the picture on top, then the name with a check mark circle, then the description. A card that is on has an accent outline and a filled check mark. A setting that is already in effect has no card. When none is left to offer, the answer quits at once, as the other answers do.
+- All cards start off. Any number can be on, except that **Shrink to a thin line** and **Stay out of the way** turn each other off: the line already stays clear of what is under it.
+- Turning a card on changes nothing yet. Keep using QNotch changes the settings, as their Settings rows do, and they apply at once. It records no `settings`/`change`.
+- Quit anyway, Esc, the close button and any other close quit and apply nothing, whatever is on.
+- The step has no Back button, like What's missing.
+
+Each picture is the top of a screen with browser tabs and the pill, without words. It loops while the step is open:
+
+| Card | Loop | Still picture |
+| --- | --- | --- |
+| Shrink to a thin line | The pill covers a tab, shrinks to the line, and the pointer clicks the tab that was under it | The line, and the pointer on the selected tab |
+| Stay out of the way | A tab opens under the pill, the pill glides aside, and the pointer clicks the tab | The pill beside the tabs, and the pointer on the selected tab |
+| Open only on click | The pointer rests on the pill and leaves, and nothing opens; it comes back and clicks, and the panel opens; a click outside closes it | The open panel with the click on the pill |
+
+With [reduced motion](ui-conventions.md#motion) the still pictures show instead. Only opacity and transforms animate, and everything stops when the window closes.
+
+The answer is recorded once, when the step closes: `quit_reason` with `target` `quit_in_the_way` and one more property, `fix`. It is `none` (quit anyway) or the cards that were on, in the order above and joined by `+`: `thin_line`, `make_room_for_tabs`, `open_on_click`, `thin_line+open_on_click` or `make_room_for_tabs+open_on_click`. `fix` is allowed only on this event with this target, and it is left out when the step was not shown. The question is still asked once only: a later quit does not ask again.
 
 ## Privacy and identity
 
