@@ -114,6 +114,7 @@ internal sealed partial class SmokeTest
             await Check("placement", () => Task.FromResult(Placement()));
             await Check("placement-displays", PlacementDisplays);
             await Check("all-displays", AllDisplaysCheck);
+            await Check("thin-line", ThinLineCheck);
             await Check("presentation", PresentationCheck);
             await Check("card-sizes", CardSizesCheck);
             await Check("hover-keeps-focus", HoverKeepsFocus);

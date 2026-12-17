@@ -29,6 +29,9 @@ internal sealed class Satellite : Window
     /// <summary>Sideways offset from the display's center, like <see cref="NotchWindow.SetNotchX"/>.</summary>
     static readonly DependencyProperty XProperty = DependencyProperty.Register(nameof(X), typeof(double), typeof(Satellite), new(0.0, (d, _) => ((Satellite)d).Place()));
 
+    /// <summary>0 = the pill, 1 = the tucked line, like the notch window's.</summary>
+    static readonly DependencyProperty TuckProperty = DependencyProperty.Register("Tuck", typeof(double), typeof(Satellite), new(0.0, (d, _) => ((Satellite)d).ApplyTuck()));
+
     readonly NotchWindow _main;
     readonly SegmentStrips _strips;
     readonly StackPanel _pill = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 18, 1), VerticalAlignment = VerticalAlignment.Center };
@@ -43,7 +46,7 @@ internal sealed class Satellite : Window
     readonly Fling _fling = new();
     nint _hwnd;
     bool _dirty, _exact, _pressed, _armed, _dragging;
-    DoubleAnimation? _slide;
+    DoubleAnimation? _slide, _tucking;
     double _width, _grabPx, _grabX, _velocity;
     int _number;
     Border? _peek;
@@ -241,6 +244,58 @@ internal sealed class Satellite : Window
         _peek.Visibility = content is not null ? Visibility.Visible : Visibility.Collapsed;
         _pill.Visibility = content is not null ? Visibility.Collapsed : Visibility.Visible;
         Invalidate(exact: content is null);
+        UpdateTuck(); // a peek shows at full height, then the pill tucks again
+    }
+
+    // ---------- tucked line (spec/notch-position.md, The thin line; see NotchWindow) ----------
+
+    public bool Tucked { get; private set; }
+
+    /// <summary>Tucks the pill into the thin line, or brings it back.</summary>
+    public void SetTucked(bool on)
+    {
+        if (Tucked == on) return;
+        Tucked = on;
+        UpdateTuck();
+    }
+
+    double _tuckTo;
+
+    void UpdateTuck()
+    {
+        var to = Tucked && _peek?.Visibility != Visibility.Visible ? 1.0 : 0.0;
+        if (_tuckTo == to) return;
+        _tuckTo = to;
+        var from = (double)GetValue(TuckProperty);
+        if (!Motion.Enabled || Parked || !IsVisible)
+        {
+            _tucking = null;
+            SetValue(TuckProperty, to);
+            BeginAnimation(TuckProperty, null);
+            return;
+        }
+        // As in Glide: the end value is set when the tween completes.
+        var tuck = new DoubleAnimation(from, to, TimeSpan.FromMilliseconds(NotchWindow.TuckMs)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
+        tuck.Completed += (_, _) =>
+        {
+            if (_tucking != tuck) return;
+            _tucking = null;
+            SetValue(TuckProperty, to);
+            BeginAnimation(TuckProperty, null);
+        };
+        _tucking = tuck;
+        BeginAnimation(TuckProperty, tuck);
+    }
+
+    void ApplyTuck()
+    {
+        var tuck = (double)GetValue(TuckProperty);
+        Surface.Height = NotchWindow.PillH + (NotchWindow.TuckH - NotchWindow.PillH) * tuck;
+        var r = NotchWindow.PillR + (NotchWindow.TuckH / 2 - NotchWindow.PillR) * tuck;
+        Surface.CornerRadius = new CornerRadius(0, 0, r, r);
+        _pillLayer.Opacity = 1 - tuck;
+        _glance.Opacity = 1 - tuck; // transparent pixels let clicks through
+        _glance.IsHitTestVisible = tuck < 0.01;
     }
 
     /// <summary>Applies the presentation settings again (Settings, Features).</summary>

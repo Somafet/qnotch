@@ -755,15 +755,21 @@ internal sealed class TourWindow : Window
     FrameworkElement TabsHero()
     {
         _tabsDemo?.Stop();
-        _tabsDemo = new TourTabs(() => Anim && StepId == "tabs" && WindowState != WindowState.Minimized, () => _c.MakeRoomForTabs);
+        _tabsDemo = new TourTabs(() => Anim && StepId == "tabs" && WindowState != WindowState.Minimized, () => _c.MakeRoomForTabs, () => _c.ThinLine);
         return _tabsDemo.Hero;
     }
 
-    /// <summary>The same switch as Settings, General, Make room for tabs; the tour writes it when it ends.</summary>
+    /// <summary>The same switches as Settings, General, Shrink to a thin line and Make room for tabs; the tour writes them when it ends.</summary>
     FrameworkElement TabsContent()
     {
-        var row = Pref(L.T("settings.general.make-room-for-tabs"), L.T("settings.general.make-room-for-tabs.hint"), _c.MakeRoomForTabs,
+        var room = Pref(L.T("settings.general.make-room-for-tabs"), L.T("settings.general.make-room-for-tabs.hint"), _c.MakeRoomForTabs,
             on => { _c.SetMakeRoomForTabs(on); _tabsDemo?.Changed(); }, "tabs-make-room");
+        room.Margin = new Thickness(0, 12, 0, 0);
+        void ShowRoom() => room.Visibility = _c.ThinLine ? Visibility.Collapsed : Visibility.Visible;
+        var thin = Pref(L.T("settings.general.thin-line"), L.T("settings.general.thin-line.hint"), _c.ThinLine,
+            on => { _c.SetThinLine(on); ShowRoom(); _tabsDemo?.Changed(); }, "tabs-thin-line");
+        ShowRoom();
+        var row = new StackPanel { Children = { thin, room } };
         var card = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(16, 12, 14, 12), Margin = new Thickness(0, 18, 0, 12), Width = 540, VerticalAlignment = VerticalAlignment.Top, Child = row };
         card.SetResourceReference(Border.BackgroundProperty, "CardBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");

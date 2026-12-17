@@ -415,6 +415,8 @@
     "settings.general.some-settings-could-not-be-saved": "Non è stato possibile salvare alcune impostazioni, vedi il log. Riavvia QNotch per caricare ciò che è stato salvato.",
     "settings.general.start-with-windows": "Avvia con Windows",
     "settings.general.start-with-windows.hint": "Aggiunge QNotch alle app che si avviano al login.",
+    "settings.general.thin-line": "Riduci a una linea sottile",
+    "settings.general.thin-line.hint": "La pillola resta una linea sottile lungo il bordo superiore dello schermo. Si apre allo stesso modo e torna grande per un momento quando c'è un avviso da mostrare.",
     "settings.hotkeys.add-ctrl-or-alt": "Aggiungi Ctrl o Alt",
     "settings.hotkeys.click-a-box-then-press-the": "Fai clic su una casella, poi premi la nuova scorciatoia. Esc annulla, Backspace disattiva la scorciatoia.",
     "settings.hotkeys.click-then-press-the-new-shortcut.tip": "Fai clic, poi premi la nuova scorciatoia",

@@ -16,6 +16,7 @@ namespace QNotch.Shell;
 /// work runs on the thread pool, so a busy app never holds the UI thread, and an app that does not answer within 100 ms leaves the pill
 /// as it is. An answer that would move the pill is confirmed by a second check at least 150 ms later: an app redrawing its title bar as
 /// it gains or loses focus can for a moment report all of it as taken (Firefox does).
+/// With Shrink to a thin line on, the pill is tucked all the time instead, at its own spot, and nothing is checked or watched.
 /// </summary>
 internal sealed class TitleBarRoom : IDisposable
 {
@@ -63,7 +64,7 @@ internal sealed class TitleBarRoom : IDisposable
         {
             _applied = _pending = null; // nothing placed on this display yet: its first answer applies at once
             _confirm.Stop();
-            if (_started && _gs.MakeRoomForTabs) Follow(_front);
+            if (_started && Wanted) Follow(_front);
         };
         _nudge.SpotChanged += Check;
         _nudge.RoomFollows = () => Active;
@@ -78,6 +79,7 @@ internal sealed class TitleBarRoom : IDisposable
             if (m == ShellMode.Collapsed) Check(); // the open panel never moves: what changed meanwhile applies once it closes
         };
         _gs.PropertyChanged += OnSetting;
+        _w.SetTucked(_gs.ThinLine); // before the first frame, so the pill never shows at full height first
     }
 
     /// <summary>Snapshot and smoke runs: never checks, so the window that happens to be in front never changes the images.</summary>
@@ -98,13 +100,16 @@ internal sealed class TitleBarRoom : IDisposable
         return pid == (uint)Environment.ProcessId;
     }
 
-    bool Active => _started && _gs.MakeRoomForTabs && !_game;
+    /// <summary>The settings ask for making room: the thin line is never in the way, so it does not.</summary>
+    bool Wanted => _gs.MakeRoomForTabs && !_gs.ThinLine;
+    bool Active => _started && Wanted && !_game;
 
     void OnSetting(object? s, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(GeneralSettings.MakeRoomForTabs)) return;
-        if (_gs.MakeRoomForTabs) Follow(_front);
-        else { _watch.Stop(); Clear(); }
+        if (e.PropertyName is not (nameof(GeneralSettings.MakeRoomForTabs) or nameof(GeneralSettings.ThinLine))) return;
+        if (!Wanted) { _watch.Stop(); Clear(); return; }
+        _w.SetTucked(false); // the thin line went off: back to the pill now, and the check tucks it again if it has no room
+        Follow(_front);
     }
 
     void OnForeground(nint hwnd)
@@ -113,7 +118,7 @@ internal sealed class TitleBarRoom : IDisposable
         // the setting on from Settings watches the app behind it.
         if (hwnd == 0 || Ours(hwnd)) return;
         _front = hwnd;
-        if (!_started || !_gs.MakeRoomForTabs) return;
+        if (!_started || !Wanted) return;
         // A window coming to the front on another display leaves the watch on the window under the pill, where tabs still open and close.
         // It still checks: the window under the pill may have closed or hidden, and focus went elsewhere because of it.
         if (Elsewhere(hwnd)) { _retries = 0; _confirms = 0; Check(); _late.Stop(); _late.Start(); }
@@ -142,7 +147,7 @@ internal sealed class TitleBarRoom : IDisposable
         _late.Start(); // a window that just came up may still be laying out its title bar
     }
 
-    /// <summary>Back to the own spot, untucked, and any answer still on its way is dropped.</summary>
+    /// <summary>Back to the own spot, untucked unless the pill is always the thin line, and any answer still on its way is dropped.</summary>
     void Clear()
     {
         _seq++;
@@ -153,10 +158,10 @@ internal sealed class TitleBarRoom : IDisposable
         _last = null;
         _pending = null;
         _applied = new RoomChoice(false, _nudge.OwnSpot);
-        _w.SetTucked(false);
+        _w.SetTucked(_gs.ThinLine);
         _nudge.MakeRoom(null);
         _placedOwn = _nudge.OwnSpot;
-        Say("own spot");
+        Say(_gs.ThinLine ? "always a thin line" : "own spot");
     }
 
     /// <summary>Logs where the pill went, only when that changes: enough to see why it moved without a line per check.</summary>

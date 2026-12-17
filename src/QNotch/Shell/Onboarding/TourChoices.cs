@@ -19,7 +19,7 @@ public sealed class TourChoices
 
     readonly List<string> _ids;
     readonly HashSet<string> _defaultOff;
-    bool _updatesTouched, _startTouched, _tabsTouched;
+    bool _updatesTouched, _startTouched, _tabsTouched, _thinTouched;
 
     public TourChoices(TourMode mode, GeneralSettings gs, IEnumerable<string> moduleIds, IEnumerable<string>? defaultOff = null)
     {
@@ -36,6 +36,7 @@ public sealed class TourChoices
         Updates = mode == TourMode.FirstRun || gs.CheckForUpdates;
         StartWithWindows = mode == TourMode.FirstRun || gs.StartWithWindows;
         MakeRoomForTabs = gs.MakeRoomForTabs; // on for a fresh install
+        ThinLine = gs.ThinLine;
     }
 
     public TourMode Mode { get; }
@@ -63,6 +64,10 @@ public sealed class TourChoices
     public bool MakeRoomForTabs { get; private set; }
     public void SetMakeRoomForTabs(bool on) { MakeRoomForTabs = on; _tabsTouched = true; }
 
+    /// <summary>The tabs step's other switch: the same setting as Settings, General, Shrink to a thin line.</summary>
+    public bool ThinLine { get; private set; }
+    public void SetThinLine(bool on) { ThinLine = on; _thinTouched = true; }
+
     /// <summary>DisabledModules after the tour: ids the tour does not offer (an old id, a module of a newer version) stay, then the switched-off
     /// ones in <paramref name="ids"/> order.</summary>
     public static List<string> DisabledModules(IEnumerable<string> ids, IReadOnlySet<string> off, IEnumerable<string> existing)
@@ -74,8 +79,8 @@ public sealed class TourChoices
 
     /// <summary>
     /// Writes the result into <paramref name="gs"/> (the caller saves it). Finished: everything as shown. Skipped: features as toggled so far,
-    /// updates on unless the user turned them off (on demand: unchanged unless touched), Start with Windows and Make room for tabs only if
-    /// touched. A first run always
+    /// updates on unless the user turned them off (on demand: unchanged unless touched), Start with Windows, Make room for tabs and the thin
+    /// line only if touched. A first run always
     /// records the update choice, because the tour showed it, so Settings, About does not ask again.
     /// </summary>
     public void Apply(GeneralSettings gs, TourEnd end)
@@ -93,6 +98,7 @@ public sealed class TourChoices
         }
         if (finished || _startTouched) gs.StartWithWindows = StartWithWindows;
         if (finished || _tabsTouched) gs.MakeRoomForTabs = MakeRoomForTabs;
+        if (finished || _thinTouched) gs.ThinLine = ThinLine;
         gs.OnboardingDone = true;
     }
 }

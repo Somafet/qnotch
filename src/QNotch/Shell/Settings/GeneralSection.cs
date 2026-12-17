@@ -58,10 +58,20 @@ public static class GeneralSection
         var positionControls = new StackPanel { Orientation = Orientation.Horizontal, Children = { position, reset } };
         var positionRow = UiKit.Row(L.T("settings.general.notch-position"), "", positionControls);
         page.Children.Add(positionRow);
-        // spec/notch-position.md, Making room for tabs: the pill slides off or tucks away from the tabs of the window in front.
+        // spec/notch-position.md, The thin line: the pill always rests tucked.
+        var thin = BoundToggle(gs, nameof(GeneralSettings.ThinLine));
+        System.Windows.Automation.AutomationProperties.SetAutomationId(thin, "thin-line");
+        page.Children.Add(UiKit.Row(L.T("settings.general.thin-line"), L.T("settings.general.thin-line.hint"), thin));
+        // spec/notch-position.md, Making room for tabs: the pill slides off or tucks away from the tabs of the window in front. The thin line
+        // leaves it nothing to do.
         var room = BoundToggle(gs, nameof(GeneralSettings.MakeRoomForTabs));
         System.Windows.Automation.AutomationProperties.SetAutomationId(room, "make-room-for-tabs");
-        page.Children.Add(UiKit.Row(L.T("settings.general.make-room-for-tabs"), L.T("settings.general.make-room-for-tabs.hint"), room));
+        var roomRow = UiKit.Row(L.T("settings.general.make-room-for-tabs"), L.T("settings.general.make-room-for-tabs.hint"), room);
+        page.Children.Add(roomRow);
+        void ShowRoom() => roomRow.Visibility = thin.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+        ShowRoom();
+        thin.Checked += (_, _) => ShowRoom();
+        thin.Unchecked += (_, _) => ShowRoom();
         void ShowPosition()
         {
             UiKit.SetRowHint(monitorRow, gs.AllDisplays ? L.T("settings.general.all-displays.hint") : L.T("settings.general.monitor.hint"));
@@ -197,7 +207,7 @@ public static class GeneralSection
     static CheckBox BoundToggle(GeneralSettings gs, string prop)
     {
         var t = UiKit.Toggle();
-        t.Click += (_, _) => { Analytics.Track("settings", "change", target: prop switch { nameof(GeneralSettings.Pinned) => "pinned", nameof(GeneralSettings.StartWithWindows) => "login", nameof(GeneralSettings.HideFromCapture) => "hide_from_capture", nameof(GeneralSettings.MakeRoomForTabs) => "make_room_for_tabs", _ => "telemetry" }, enabled: t.IsChecked); };
+        t.Click += (_, _) => { Analytics.Track("settings", "change", target: prop switch { nameof(GeneralSettings.Pinned) => "pinned", nameof(GeneralSettings.StartWithWindows) => "login", nameof(GeneralSettings.HideFromCapture) => "hide_from_capture", nameof(GeneralSettings.MakeRoomForTabs) => "make_room_for_tabs", nameof(GeneralSettings.ThinLine) => "thin_line", _ => "telemetry" }, enabled: t.IsChecked); };
         t.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, new Binding(prop) { Source = gs, Mode = BindingMode.TwoWay });
         return t;
     }
