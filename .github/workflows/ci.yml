@@ -13,10 +13,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Pull requests run only the platform jobs their changes affect (scripts/ci-platforms.mjs). Pushes to main run both.
+  # Runs only the platform jobs the changes affect (scripts/ci-platforms.mjs).
+  # A push to main is compared with the last commit on main that passed, so a change whose own run failed or was cancelled is still checked.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       windows: ${{ steps.platforms.outputs.windows }}
       macos: ${{ steps.platforms.outputs.macos }}
@@ -33,9 +37,18 @@ jobs:
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+            base=HEAD^1
+          else
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty') || base=
+            # Without an earlier commit that passed, or when rerunning that commit itself, run everything.
+            if [ "$base" = "$GITHUB_SHA" ] || ! { [ -n "$base" ] && git fetch --quiet --no-tags --depth=1 origin "$base"; }; then base=; fi
+          fi
+          if [ -n "$base" ]; then
+            echo "Comparing with $base"
+            git diff --name-only --no-renames "$base" HEAD > "$RUNNER_TEMP/changed.txt"
             node scripts/ci-platforms.mjs "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
           else
             node scripts/ci-platforms.mjs --all | tee -a "$GITHUB_OUTPUT"

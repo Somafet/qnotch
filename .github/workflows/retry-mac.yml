@@ -1,0 +1,32 @@
+name: Retry Mac CI
+
+# GitHub often has no Mac free and cancels the job after about 15 minutes. This reruns CI when that is the only thing that went wrong.
+# It runs from main with a write token, so it must never check out or run a pull request's code.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    if: github.repository == 'Somafet/qnotch' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    # The longest wait is 45 minutes.
+    timeout-minutes: 60
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Rerun if the Mac job never got a machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: node scripts/retry-unstarted-mac.mjs "$RUN_ID" "$ATTEMPT"
