@@ -29,7 +29,7 @@ var tests = new List<(string Name, Action Run)>
     ("Headphones: the AirPods broadcast parser against every shared fixture case", HeadphonesChecks.Parser),
     ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),
     ("Headphones: peek and card text, unknown and stale levels, settings and catalog", HeadphonesChecks.Text),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away", CardRenderingChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag", CardRenderingChecks.Run),
     ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
     {
         // spec/battery-peeks.md, When peeks fire.

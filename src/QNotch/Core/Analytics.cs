@@ -136,9 +136,9 @@ internal sealed class Analytics : IDisposable
     internal static void Track(string module, string action, string surface = "ui", string? target = null, bool? enabled = null) => Current?.Record(module, action, ActionSurface.Value ?? surface, target, enabled);
 
     /// <summary>Tracks a continuous control (slider drag, wheel, arrow keys) once per gesture: a burst of calls with gaps under
-    /// <see cref="Gestures.Gap"/> counts as one action.</summary>
-    internal static void TrackGesture(string module, string action, string surface = "ui")
-    { if (Gestures.Starts(module + "/" + action, Environment.TickCount64)) Track(module, action, surface); }
+    /// <see cref="Gestures.Gap"/> counts as one action. Each <paramref name="target"/> has its own gesture.</summary>
+    internal static void TrackGesture(string module, string action, string surface = "ui", string? target = null)
+    { if (Gestures.Starts(module + "/" + action + "/" + target, Environment.TickCount64)) Track(module, action, surface, target); }
 
     internal static class Gestures
     {

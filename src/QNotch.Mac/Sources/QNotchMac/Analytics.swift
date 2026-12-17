@@ -31,9 +31,10 @@ enum Analytics {
     }
     private static var gestures = AnalyticsGestures()
     /// A continuous control (slider drag, wheel spin, arrow-key run) records once per gesture, not per step.
-    static func recordGesture(_ module: String, _ action: String) {
-        guard gestures.starts(module + "/" + action, at: ProcessInfo.processInfo.systemUptime) else { return }
-        record(module, action)
+    /// Each target has its own gesture.
+    static func recordGesture(_ module: String, _ action: String, target: String? = nil) {
+        guard gestures.starts(module + "/" + action + "/" + (target ?? ""), at: ProcessInfo.processInfo.systemUptime) else { return }
+        record(module, action, target: target)
     }
 
     // MARK: Lifecycle (qnotch_active): once per launch and once per UTC day while running.
@@ -80,6 +81,8 @@ enum Analytics {
     }
 
     static func setting(_ target: String, enabled: Bool? = nil) { record("settings", "change", target: target, enabled: enabled) }
+    /// A settings slider: call it on every step, also while it is dragged.
+    static func settingGesture(_ target: String) { recordGesture("settings", "change", target: target) }
     static func consent(_ enabled: Bool) { client?.setEnabled(enabled && !forcedOff) }
     static func withSurface(_ value: String, _ body: () -> Void) {
         let previous = surface; surface = value; defer { surface = previous }; body()

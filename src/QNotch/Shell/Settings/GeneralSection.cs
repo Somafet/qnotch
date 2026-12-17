@@ -105,11 +105,11 @@ public static class GeneralSection
         System.Windows.Automation.AutomationProperties.SetAutomationId(openOn, "open-on");
         page.Children.Add(UiKit.Row(L.T("settings.general.open-on"), L.T("settings.general.open-on.hint"), openOn));
         var hoverDelay = UiKit.Row(L.T("settings.general.hover-delay"), "",
-            SliderBox(0, 600, 10, gs.HoverDwellMs, v => { Analytics.Track("settings", "change", target: "hover_delay"); gs.HoverDwellMs = v; }, "ms"));
+            SliderBox(0, 600, 10, gs.HoverDwellMs, v => { Analytics.TrackGesture("settings", "change", target: "hover_delay"); gs.HoverDwellMs = v; }, "ms"));
         page.Children.Add(hoverDelay);
         // Click mode shows only what it uses: a dragged file still waits for the hover delay, and a click outside closes the panel.
         var closeDelay = UiKit.Row(L.T("settings.general.close-delay"), L.T("settings.general.close-delay.hint"),
-            SliderBox(100, 1500, 50, gs.LeaveDelayMs, v => { Analytics.Track("settings", "change", target: "close_delay"); gs.LeaveDelayMs = v; }, "ms"));
+            SliderBox(100, 1500, 50, gs.LeaveDelayMs, v => { Analytics.TrackGesture("settings", "change", target: "close_delay"); gs.LeaveDelayMs = v; }, "ms"));
         page.Children.Add(closeDelay);
         void ShowTrigger(bool click)
         {
@@ -216,6 +216,7 @@ public static class GeneralSection
         return t;
     }
 
+    /// <param name="set">Runs on every step of a drag, so record the change with <see cref="Analytics.TrackGesture"/>.</param>
     public static FrameworkElement SliderBox(int min, int max, int step, int value, Action<int> set, string unit)
     {
         var label = new TextBlock { Width = 64, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = $"{value} {unit}" };

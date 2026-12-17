@@ -64,14 +64,14 @@ public static class GameModeSection
 
         // Look
         page.Children.Add(Section(L.T("settings.gamemode.bar")));
-        page.Children.Add(UiKit.Row(L.T("settings.gamemode.opacity"), null, Slider(30, 100, 5, s.Opacity * 100, v => $"{v:0}%", v => { QNotch.Core.Analytics.Track("settings", "change", target: "game_opacity"); s.Opacity = v / 100; game.SettingsChanged(); }, out _)));
-        page.Children.Add(UiKit.Row(L.T("settings.gamemode.height"), null, Slider(16, 40, 2, s.Height, v => $"{v:0} px", v => { QNotch.Core.Analytics.Track("settings", "change", target: "game_height"); s.Height = v; game.SettingsChanged(); }, out _)));
+        page.Children.Add(UiKit.Row(L.T("settings.gamemode.opacity"), null, Slider(30, 100, 5, s.Opacity * 100, v => $"{v:0}%", v => { QNotch.Core.Analytics.TrackGesture("settings", "change", target: "game_opacity"); s.Opacity = v / 100; game.SettingsChanged(); }, out _)));
+        page.Children.Add(UiKit.Row(L.T("settings.gamemode.height"), null, Slider(16, 40, 2, s.Height, v => $"{v:0} px", v => { QNotch.Core.Analytics.TrackGesture("settings", "change", target: "game_height"); s.Height = v; game.SettingsChanged(); }, out _)));
 
         // Position
         bool sync = false;
         Slider sx = null!, sy = null!;
-        var xBox = Slider(-1500, 1500, 10, s.OffsetX, v => Math.Abs(v) >= 1500 ? L.T("settings.gamemode.edge") : $"{v:0} px", v => { if (sync) return; QNotch.Core.Analytics.Track("settings", "change", target: "game_position"); s.OffsetX = v; game.SettingsChanged(); }, out sx);
-        var yBox = Slider(0, 400, 4, s.OffsetY, v => $"{v:0} px", v => { if (sync) return; QNotch.Core.Analytics.Track("settings", "change", target: "game_position"); s.OffsetY = v; game.SettingsChanged(); }, out sy);
+        var xBox = Slider(-1500, 1500, 10, s.OffsetX, v => Math.Abs(v) >= 1500 ? L.T("settings.gamemode.edge") : $"{v:0} px", v => { if (sync) return; QNotch.Core.Analytics.TrackGesture("settings", "change", target: "game_position"); s.OffsetX = v; game.SettingsChanged(); }, out sx);
+        var yBox = Slider(0, 400, 4, s.OffsetY, v => $"{v:0} px", v => { if (sync) return; QNotch.Core.Analytics.TrackGesture("settings", "change", target: "game_position"); s.OffsetY = v; game.SettingsChanged(); }, out sy);
         var presets = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (label, x) in new[] { (L.T("settings.gamemode.left"), -10000.0), (L.T("settings.gamemode.center"), 0.0), (L.T("settings.gamemode.right"), 10000.0) })
         {
@@ -127,6 +127,7 @@ public static class GameModeSection
     static TextBlock Muted(string text) =>
         new() { Text = text, Style = Res<Style>("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 12) };
 
+    /// <param name="set">Runs on every step of a drag, so record the change with <see cref="QNotch.Core.Analytics.TrackGesture"/>.</param>
     static StackPanel Slider(double min, double max, double step, double value, Func<double, string> format, Action<double> set, out Slider slider)
     {
         var label = new TextBlock { Width = 64, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = format(value) };
