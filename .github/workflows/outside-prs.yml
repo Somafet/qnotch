@@ -1,0 +1,31 @@
+name: Outside pull request
+
+# Asks the maintainer's cloud task to evaluate a pull request that someone else opened.
+# It runs from main with a secret, so it must never check out or run a pull request's code. Only the number is sent:
+# the task starts from main and reads the rest itself.
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  evaluate:
+    if: github.repository == 'Somafet/qnotch' && github.event.pull_request.user.login != 'Somafet' && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start the evaluation
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          TOKEN: ${{ secrets.PR_EVALUATION_TOKEN }}
+        # The answer links to a private session, so it stays out of this public log.
+        run: |
+          if [ -z "$TOKEN" ]; then echo '::error::The PR_EVALUATION_TOKEN secret is missing.'; exit 1; fi
+          curl --silent --show-error --fail --max-time 60 --output /dev/null \
+            -X POST https://api.anthropic.com/v1/claude_code/routines/trig_01TsaSumLJoGh5Pbsv2tMSvV/fire \
+            -H "Authorization: Bearer $TOKEN" \
+            -H 'anthropic-beta: experimental-cc-routine-2026-04-01' \
+            -H 'anthropic-version: 2023-06-01' \
+            -H 'Content-Type: application/json' \
+            -d "{\"text\": \"PR $NUMBER\"}"
