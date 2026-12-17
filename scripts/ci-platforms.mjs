@@ -1,4 +1,4 @@
-// Chooses which platform jobs a pull request needs in CI (CONTRIBUTING.md, Build and check your change).
+// Chooses which platform jobs a change needs in CI (CONTRIBUTING.md, Build and check your change).
 // Usage: node scripts/ci-platforms.mjs <changed-files.txt> | --all
 // Prints windows=true|false and macos=true|false, one per line, for $GITHUB_OUTPUT.
 import { readFileSync } from 'node:fs';
@@ -12,8 +12,10 @@ const RULES = [
   [/^src\/QNotch\/Modules\/Weather\/Icons\//, PLATFORMS],
   [/^(src\/QNotch\.Mac|scripts\/macos|docs\/macos|locales\/macos)\//, ['macos']],
   [/^(src\/QNotch(\.Calculator\.Engine)?|tests\/QNotch\.[^/]+|docs\/windows|locales\/windows)\/|^QNotch\.sln$/, ['windows']],
-  // Read by neither app: the website, other guides and top-level Markdown.
-  [/^(website|docs)\/|^[^/]+\.md$/, []],
+  // Read by neither app: the website, other guides, the written contracts and top-level Markdown.
+  [/^(website|docs)\/|^(spec\/)?[^/]+\.md$/, []],
+  // Checked by the repository job, which always runs.
+  [/^tests\/repository\/|^scripts\/(winget-submit|retry-unstarted-mac)\.mjs$/, []],
 ];
 
 /** Returns the platforms a set of changed repository paths affects. */
