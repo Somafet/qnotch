@@ -116,6 +116,23 @@ await Test("quit question what's missing text is cleaned", () =>
     return Task.CompletedTask;
 });
 
+await Test("quit question fixes: only what is not in effect yet, and applying one changes just that setting", () =>
+{
+    string Offered(GeneralSettings gs) => string.Join(",", QuitQuestion.Fixes(gs).Select(f => f.Id));
+    Assert(Offered(new()) == "thin_line,open_on_click", Offered(new()));
+    Assert(Offered(new() { MakeRoomForTabs = false }) == "thin_line,make_room_for_tabs,open_on_click");
+    Assert(Offered(new() { ThinLine = true, MakeRoomForTabs = false }) == "open_on_click");                    // the thin line leaves it nothing to do
+    Assert(Offered(new() { ThinLine = true, OpenOn = PanelOpenTrigger.Click }) == "");                         // nothing left: the app quits
+    Assert(QuitQuestion.Fixes(new() { MakeRoomForTabs = false }).All(f => f.Label.Length is > 0 and <= 40 && f.Hint.Length > 0));
+    var gs = new GeneralSettings();
+    Assert(QuitQuestion.ApplyFix(gs, "thin_line") && gs is { ThinLine: true, MakeRoomForTabs: true, OpenOn: PanelOpenTrigger.Hover });
+    Assert(QuitQuestion.ApplyFix(gs, "open_on_click") && gs.OpenOn == PanelOpenTrigger.Click);
+    var off = new GeneralSettings { MakeRoomForTabs = false };
+    Assert(QuitQuestion.ApplyFix(off, "make_room_for_tabs") && off is { MakeRoomForTabs: true, ThinLine: false });
+    Assert(!QuitQuestion.ApplyFix(gs, QuitQuestion.NoFix) && !QuitQuestion.ApplyFix(gs, null) && !QuitQuestion.ApplyFix(gs, "other"));
+    return Task.CompletedTask;
+});
+
 // ---------- notch position (spec/notch-position.md) ----------
 
 await Test("notch position: new installs get one spot, installs with app spots keep them, a saved choice wins", () =>

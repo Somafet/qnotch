@@ -136,6 +136,7 @@ internal sealed partial class SmokeTest
             await Check("game-mode", GameModeCheck);
             await Check("accessible-names", () => Task.FromResult(AccessibleNames()));
             await Check("onboarding", Onboarding);
+            await Check("quit-fixes", () => Task.FromResult(QuitFixes()));
             await Check("debug-channel", () => Foreground(DebugChannelCheck));
             foreach (var (name, c) in modules.ToList()) await Check(name, c.Run);
         }

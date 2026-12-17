@@ -121,10 +121,14 @@ public static class GeneralSection
         ShowTrigger(gs.OpenOn == PanelOpenTrigger.Click);
         openOn.SelectionChanged += (_, _) =>
         {
+            var chosen = openOn.SelectedIndex == 1 ? PanelOpenTrigger.Click : PanelOpenTrigger.Hover;
+            ShowTrigger(chosen == PanelOpenTrigger.Click);
+            if (chosen == gs.OpenOn) return; // it followed a change made elsewhere
             Analytics.Track("settings", "change", target: "open_on");
-            gs.OpenOn = openOn.SelectedIndex == 1 ? PanelOpenTrigger.Click : PanelOpenTrigger.Hover;
-            ShowTrigger(gs.OpenOn == PanelOpenTrigger.Click);
+            gs.OpenOn = chosen;
         };
+        // The quit question can change it while this page is open. A weak handler: the page comes and goes, the settings stay.
+        System.ComponentModel.PropertyChangedEventManager.AddHandler(gs, (_, _) => openOn.SelectedIndex = gs.OpenOn == PanelOpenTrigger.Click ? 1 : 0, nameof(GeneralSettings.OpenOn));
 
         page.Children.Add(UiKit.Row(L.T("settings.general.keep-panel-open"), L.T("settings.general.keep-panel-open.hint"), BoundToggle(gs, nameof(GeneralSettings.Pinned))));
         page.Children.Add(UiKit.Row(L.T("settings.general.start-with-windows"), L.T("settings.general.start-with-windows.hint"), BoundToggle(gs, nameof(GeneralSettings.StartWithWindows))));

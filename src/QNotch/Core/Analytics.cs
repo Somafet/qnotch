@@ -159,14 +159,16 @@ internal sealed class Analytics : IDisposable
 
     /// <summary>The quit question's answer. <paramref name="missing"/> is the only free text QNotch ever sends (spec/analytics.md, What's
     /// missing): cleaned here and kept only on <see cref="QuitQuestion.MissingFeature"/>.</summary>
-    internal static void TrackQuitReason(string surface, string target, string? missing) => Current?.RecordQuitReason(surface, target, missing);
+    /// <param name="fix">What the fixes step ended with, kept only on <see cref="QuitQuestion.InTheWay"/> and only as one of <see cref="QuitQuestion.FixIds"/>.</param>
+    internal static void TrackQuitReason(string surface, string target, string? missing, string? fix) => Current?.RecordQuitReason(surface, target, missing, fix);
 
-    internal void RecordQuitReason(string surface, string target, string? missing) =>
-        Record("shell", "quit_reason", surface, target, null, target == QuitQuestion.MissingFeature ? QuitQuestion.CleanMissing(missing) : null);
+    internal void RecordQuitReason(string surface, string target, string? missing, string? fix = null) =>
+        Record("shell", "quit_reason", surface, target, null, target == QuitQuestion.MissingFeature ? QuitQuestion.CleanMissing(missing) : null,
+            target == QuitQuestion.InTheWay && fix is not null && QuitQuestion.FixIds.Contains(fix) ? fix : null);
 
-    internal void Record(string module, string action, string surface = "ui", string? target = null, bool? enabled = null) => Record(module, action, surface, target, enabled, null);
+    internal void Record(string module, string action, string surface = "ui", string? target = null, bool? enabled = null) => Record(module, action, surface, target, enabled, null, null);
 
-    void Record(string module, string action, string surface, string? target, bool? enabled, string? missing)
+    void Record(string module, string action, string surface, string? target, bool? enabled, string? missing, string? fix)
     {
         lock (_gate)
         {
@@ -180,6 +182,7 @@ internal sealed class Analytics : IDisposable
             if (target is not null) properties["target"] = target;
             if (enabled is not null) properties["enabled"] = enabled.Value;
             if (missing is not null) properties["missing_feature"] = missing;
+            if (fix is not null) properties["fix"] = fix;
             Enqueue("qnotch_action", ids.Distinct, properties);
         }
     }

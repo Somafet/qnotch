@@ -151,7 +151,7 @@ internal static class AnalyticsChecks
         Check(targets.SetEquals(AnalyticsCatalog.Targets));
         // Every module can be named: qnotch_active's modules, tab and feature events drop an id the catalog lacks.
         foreach (var m in ModuleList.All) Check(AnalyticsCatalog.Targets.Contains(Analytics.Canonical(m.Id)!));
-        await QuitReasonAsync(targets);
+        await QuitReasonAsync(targets, catalog.RootElement.GetProperty("quit_fixes").EnumerateArray().Select(f => f.GetString()!));
         var lifecycle = catalog.RootElement.GetProperty("lifecycle");
         Check(lifecycle.GetProperty("event").GetString() == "qnotch_active");
         Check(new[] { "launch", "day" }.SequenceEqual(lifecycle.GetProperty("reasons").EnumerateArray().Select(r => r.GetString())));
@@ -224,7 +224,7 @@ internal static class AnalyticsChecks
     }
 
     /// <summary>The first-week quit question: shell/quit_reason with one of the seven fixed targets, free text only as the cleaned missing_feature of quit_missing_feature, and it leaves with the exit flush.</summary>
-    static async Task QuitReasonAsync(HashSet<string> catalogTargets)
+    static async Task QuitReasonAsync(HashSet<string> catalogTargets, IEnumerable<string> fixes)
     {
         Check(AnalyticsCatalog.Allows("shell", "quit") && AnalyticsCatalog.Allows("shell", "quit_reason"));
         Check(QuitQuestion.Targets.Count() == 7 && QuitQuestion.Targets.All(t => AnalyticsCatalog.Targets.Contains(t) && catalogTargets.Contains(t)));
@@ -239,10 +239,17 @@ internal static class AnalyticsChecks
         analytics.RecordQuitReason("ui", "quit_missing_feature", null);
         analytics.RecordQuitReason("ui", "quit_not_working", "text on another answer is dropped");
         analytics.RecordQuitReason("ui", "quit_missing_feature", "   ");
-        Check(analytics.Buffered == 7);
+        analytics.RecordQuitReason("tray", "quit_in_the_way", null, "thin_line");
+        analytics.RecordQuitReason("tray", "quit_in_the_way", "dropped", QuitQuestion.NoFix);
+        analytics.RecordQuitReason("tray", "quit_in_the_way", null, "some other text");
+        analytics.RecordQuitReason("tray", "quit_not_useful", null, "thin_line");
+        Check(analytics.Buffered == 11);
         analytics.Dispose(); // exit: the best-effort flush includes an answer recorded a moment before
         var sent = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties")).ToArray();
-        Check(sent.Length == 7);
+        Check(sent.Length == 11);
+        Check(sent[7].GetProperty("fix").GetString() == "thin_line" && sent[8].GetProperty("fix").GetString() == "none" && !sent[8].TryGetProperty("missing_feature", out _));
+        Check(sent.Where((_, i) => i is not (7 or 8)).All(p => !p.TryGetProperty("fix", out _))); // fixed values only, and only on this answer
+        Check(QuitQuestion.FixIds.SequenceEqual(fixes));
         Check(sent[3].GetProperty("target").GetString() == "quit_missing_feature" && sent[3].GetProperty("missing_feature").GetString() == "calendar sync"
             && sent[3].GetProperty("surface").GetString() == "tray");
         Check(sent[4].GetProperty("target").GetString() == "quit_missing_feature" && !sent[4].TryGetProperty("missing_feature", out _));
