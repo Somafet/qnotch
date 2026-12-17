@@ -291,6 +291,14 @@ final class AiModule: NotchModule {
         }
     }
 
+    /// Writes the requests to a CLI. One that has already exited (an npm install whose `node` is not on
+    /// QNotch's PATH ends at once) closes the pipe, and a plain write would then end QNotch with SIGPIPE.
+    static func send(_ requests: String, to input: Pipe) {
+        let handle = input.fileHandleForWriting
+        _ = fcntl(handle.fileDescriptor, F_SETNOSIGPIPE, 1)
+        try? handle.write(contentsOf: Data(requests.utf8)) // reading the answer then finds none
+    }
+
     /// Where Claude Code's CLI usually is; an app started from Finder has no shell PATH.
     static func claudeExecutable() -> String? {
         let home = NSHomeDirectory()
@@ -324,7 +332,7 @@ final class AiModule: NotchModule {
         defer { if process.isRunning { process.terminate() } }
         // Reading blocks; stopping the process ends the read.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 20) { if process.isRunning { process.terminate() } }
-        input.fileHandleForWriting.write(Data(ClaudeUsage.requests.utf8))
+        Self.send(ClaudeUsage.requests, to: input)
         // Only the answer to the usage request is parsed; the CLI's other lines (its initialize
         // answer runs to tens of kilobytes) are skipped unread.
         let marker = Data("\"qnotch-usage\"".utf8)
@@ -448,7 +456,7 @@ final class AiModule: NotchModule {
         {"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read","params":null}
 
         """
-        input.fileHandleForWriting.write(Data(requests.utf8))
+        Self.send(requests, to: input)
         let deadline = Date().addingTimeInterval(15)
         var buffer = Data()
         let reader = output.fileHandleForReading
