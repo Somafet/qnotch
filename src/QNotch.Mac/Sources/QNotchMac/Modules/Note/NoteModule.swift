@@ -99,7 +99,7 @@ final class NoteModule: NotchModule {
 
 private final class NoteCardView: NSView, NSTextViewDelegate {
     private weak var module: NoteModule?
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private let editor = NoteTextView()
     private let footer = line("", size: 11, color: Palette.textTertiary)
     private let state = NSImageView()

@@ -780,7 +780,7 @@ final class CalculatorTabView: NSView, SheetEditorHost, ResultPillHost, SheetTab
 }
 
 /// The editor's scroll view: overlay scroller and a soft fade where the sheet continues, in place of a rule.
-final class SheetScrollView: NSScrollView {
+final class SheetScrollView: PanelScrollView {
     var scrolled: (() -> Void)?
     private let mask = CAGradientLayer()
 

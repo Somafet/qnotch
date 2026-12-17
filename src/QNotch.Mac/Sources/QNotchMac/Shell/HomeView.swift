@@ -4,7 +4,7 @@ import QNotchMacCore
 /// Home: the registered cards in a three-column grid that scrolls when it overflows. In edit mode
 /// (Windows EditMode) cards jiggle and can be dragged to a new place; their content is not
 /// clickable. The jiggle loops only while editing and is skipped when motion is reduced.
-final class HomeView: NSScrollView {
+final class HomeView: PanelScrollView {
     static let columns = 3, rowHeight: CGFloat = 148, gap = PanelMetrics.cardGap
     private let document = GridDocument()
 

@@ -68,7 +68,7 @@ final class TerminalModule: NotchModule {
 
 final class TerminalTabView: NSView, PanelKeyboardContent {
     private let module: TerminalModule
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     let terminal: TerminalCanvas
     private let footer = line("", size: 10, color: Palette.textTertiary)
     private let help = line(L.t("terminal.quick-commands-paste-copy-selection-search"), size: 10, color: Palette.textTertiary)

@@ -130,7 +130,7 @@ final class DropScreenView: NSView {
     private let title = line("", size: 15, weight: .semibold, color: Palette.textPrimary)
     private let body = NSView()
     private let stack = NSStackView()
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private weak var highlighted: DropTile?
     /// A tile was pressed with accessibility: the shell ends the screen and drops.
     var pressed: ((DropTile) -> Void)?

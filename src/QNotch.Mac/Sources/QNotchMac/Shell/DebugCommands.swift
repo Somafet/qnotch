@@ -83,6 +83,13 @@ final class DebugCommands {
                 guard self.shell.state.expanded, self.shell.activeTab == id else { throw Failure("the panel did not show the \(id) tab") }
                 return [:]
             })
+        case "swipe":
+            let direction = try args.required("direction", for: command)
+            guard let step = TabSwipe.Step(rawValue: direction) else { throw Failure("direction must be next or previous") }
+            guard shell.state.expanded else { throw Failure("the panel is not open") }
+            guard let body = shell.currentBody, body.window === shell.panel else { throw Failure("the panel shows no tab") }
+            ScrollEvents.swipe(step, at: body.convert(NSPoint(x: body.bounds.midX, y: body.bounds.midY), to: nil)).forEach(shell.panel.sendEvent)
+            return Step()
         case "settings":
             if try args.bool("close") {
                 shell.settings?.window.close()

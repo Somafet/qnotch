@@ -51,7 +51,7 @@ final class ExplanationCard: OverlayCard {
     init(text value: String, title heading: String = CalculatorText.explanation, id: String = "calculator-explanation-card") {
         super.init(id: id, label: heading)
         let title = Self.title(heading)
-        let scroll = NSScrollView()
+        let scroll = PanelScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
@@ -153,7 +153,7 @@ final class AllSheetsCard: OverlayCard, NSTextFieldDelegate {
     private let tabs: [CalculatorTab]
     private let current: UUID
     private let list = FlippedView()
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private var shown: [CalculatorTab] = []
     private var rows: [(background: FillView, button: HoverButton)] = []
     private(set) var selected: Int?

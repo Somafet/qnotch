@@ -21,6 +21,13 @@ final class DebugChannelTests: XCTestCase {
         XCTAssertEqual(try DebugProtocol.parse(Data(#"{"id":"a","cmd":"state"}"#.utf8)).get().id as? String, "a")
     }
 
+    func testSwipeIsOnTheCommandLine() throws {
+        let swipe = try DebugCLI.parse(["swipe", "--direction", "previous"])
+        XCTAssertEqual(swipe.command, "swipe")
+        XCTAssertEqual(swipe.args["direction"] as? String, "previous")
+        XCTAssertTrue(DebugCLI.help.contains("swipe --direction next|previous"))
+    }
+
     func testRejectsMalformedRequests() {
         for (line, message, id) in [("nope", "not a JSON object", nil), ("[1]", "not a JSON object", nil), (#"{"id":7}"#, "no cmd", 7),
                                     (#"{"id":7,"cmd":"ping","args":[1]}"#, "args must be an object", 7)] as [(String, String, Int?)] {

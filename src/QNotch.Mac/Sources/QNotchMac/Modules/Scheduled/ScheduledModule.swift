@@ -219,7 +219,7 @@ final class ScheduledTabView: NSView, ScheduledDisplay, TabHeaderProviding {
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
         embed(list, in: document, inset: NSEdgeInsets(top: 0, left: 0, bottom: 6, right: 0), fill: true)
-        let scroll = NSScrollView()
+        let scroll = PanelScrollView()
         scroll.documentView = document
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true

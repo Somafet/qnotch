@@ -11,6 +11,8 @@ find "$output" -maxdepth 1 -type f \( -name '*.png' -o -name '*.txt' -o -name '*
 # The app uses a fresh temporary data root and deletes it on exit.
 "$repo_root/dist/macos/QNotch.app/Contents/MacOS/QNotch" --smoke-test "$output" "$@" &
 app_pid=$!
+# A sleeping display scrolls nothing (tab-swipe): wake it, and keep it on while the app runs.
+caffeinate -du -w "$app_pid" &
 trap 'kill "$app_pid" 2>/dev/null || true' EXIT
 # Bound the native app test without requiring GNU timeout on macOS.
 for ((attempt=0; attempt<300; attempt++)); do

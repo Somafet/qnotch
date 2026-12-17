@@ -187,7 +187,7 @@ final class TaildropTabView: NSView, TaildropDisplay {
     private let saveButton: HoverButton
     private let message = line("", size: 11, color: .systemRed)
     private let grid = NSStackView()
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private let noticeHost = NSView()
     private let footer: TaildropFooter
     private var shownTargets: [TaildropTarget] = []

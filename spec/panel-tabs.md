@@ -1,6 +1,6 @@
 # Panel tabs
 
-This file defines switching tabs with a sideways swipe, requested in [#202](https://github.com/Somafet/qnotch/issues/202). The rest of the tab strip (its order, hidden tabs, edit mode) is not written down here yet. Until it is, each app's source is the reference. Windows implements the swipe; macOS does not yet.
+This file defines switching tabs with a sideways swipe, requested in [#202](https://github.com/Somafet/qnotch/issues/202). The rest of the tab strip (its order, hidden tabs, edit mode) is not written down here yet. Until it is, each app's source is the reference. Both platforms implement the swipe.
 
 ## Swipe between tabs
 
@@ -9,10 +9,10 @@ With the pointer over the open panel, a sideways two-finger swipe on a touchpad 
 ### Input
 
 - **What counts:** anything the OS delivers as horizontal scrolling, from any device: a two-finger touchpad swipe, a Magic Mouse swipe, a tilt or horizontal wheel.
-- **Axis:** the start of a gesture decides its axis for the whole gesture. It is sideways when its horizontal travel is at least twice its vertical travel, and vertical otherwise. A vertical gesture scrolls as it does today and never switches tabs. No part of a sideways gesture reaches the content, so its vertical drift does not change the volume or the timer's minutes.
+- **Axis:** the start of a gesture decides its axis for the whole gesture, once it has travelled far enough to tell ([Platform notes](#platform-notes)). It is sideways when its horizontal travel is at least twice its vertical travel, and vertical otherwise. A vertical gesture scrolls as it does today, its first bit of travel included, and never switches tabs. No part of a sideways gesture reaches the content, so its vertical drift does not change the volume or the timer's minutes.
 - **Direction:** follows the system's scroll direction. Input that would scroll a wide page toward its right end selects the next tab, the one to its right in the strip. Input toward the left end selects the previous tab. With a touchpad's default (natural) scrolling, fingers moving left show the next tab, as when turning a page.
-- **One tab per swipe:** a gesture switches once, when its horizontal travel passes the threshold. The rest of that gesture is ignored, including any momentum after the fingers lift. Moving two tabs takes two swipes.
-- **End of a gesture:** on macOS, a gesture with scroll phases runs from `began` to `ended` or `cancelled`, and the momentum events after it belong to it. Input without phases (a wheel), and all input on Windows, ends a gesture after about 200 ms without horizontal input. A held tilt wheel therefore switches once.
+- **One tab per swipe:** a gesture switches once, when its horizontal travel passes the threshold. The rest of that gesture is ignored, including any momentum after the fingers lift. Momentum counts toward the threshold, so a short flick can switch. Moving two tabs takes two swipes.
+- **End of a gesture:** on macOS, a gesture with scroll phases runs from `began` to `ended` or `cancelled`, and the momentum events after it belong to it. Input without phases (a wheel), and all input on Windows, ends a gesture with a pause of about 200 ms. Only horizontal input keeps a sideways gesture going, so a held tilt wheel switches once and vertical scrolling soon works again after a swipe. Any input keeps a vertical gesture going, so sideways drift in a long scroll never switches tabs.
 - **Threshold:** platform tuning. Set it on real hardware and record it here once it is settled. Starting values: 120 wheel units on Windows (one notch, so one tilt-wheel click switches), and on macOS 50 points of precise horizontal delta or one line from a wheel.
 
 ### Where it works
@@ -20,7 +20,7 @@ With the pointer over the open panel, a sideways two-finger swipe on a touchpad 
 - Anywhere over the open panel, including the header, the tab strip and the tab's content. It works the same whether the panel opened by hover, a click or the keyboard.
 - Not on the collapsed `{surface}`. Sideways scrolling there does nothing.
 - **Content that scrolls sideways keeps the gesture.** A gesture that starts over a view whose content is wider than the view scrolls that view for the whole gesture. It does not switch tabs, even when the view reaches its end. Built in, that applies only to the Calculator's sheet tab strip while its sheets don't fit. Windows' strip takes horizontal scrolling for this, as the Mac's already does. When the sheets fit, the strip does not scroll and the swipe switches tabs.
-- **Ignored** while Home is in edit mode, while a mouse button is held (a card, tab, file or text drag), while the [drop screen](drop-screen.md) shows, and in game mode.
+- **Ignored** while Home is in edit mode, while a mouse button is held (a card, tab, file or text drag), while a menu opened from the panel is open, while the [drop screen](drop-screen.md) shows, and in game mode. A gesture that is ignored at any point stays ignored until it ends. So does one that starts over the collapsed `{surface}`, if the panel opens meanwhile.
 
 ### Result
 
@@ -34,14 +34,18 @@ With the pointer over the open panel, a sideways two-finger swipe on a touchpad 
 
 - **Windows:** WPF has no horizontal wheel event, so the panel window's message hook handles `WM_MOUSEHWHEEL`. A positive delta points toward the right end. Windows sends wheel input to the window under the pointer only while *Scroll inactive windows when I hover over them* is on, which is the default. When it is off, a panel opened by hover gets no swipes.
   - **Two messages:** Windows reports the two axes as separate messages and gives no phases. The axis is decided after 12 wheel units of travel on both axes together, once both axes' queued messages are counted. Vertical input that arrives before that is kept back, then sent on unchanged in a vertical gesture and dropped in a sideways one. If the gesture ends sooner, the travel so far decides.
-  - **End of a vertical gesture:** it lasts while vertical input keeps coming, not only horizontal input, so sideways drift in a long scroll never switches tabs. It ends after the same 200 ms without input.
-  - **Menus:** a swipe is also ignored while a menu or list opened from the panel is open.
-- **macOS:** follows Trackpad › More Gestures › **Swipe between pages** (`NSEvent.isSwipeTrackingFromScrollEventsEnabled`). When it is off, or allows only three-finger swipes, sideways scrolling over the panel does nothing. A negative `scrollingDeltaX` points toward the right end.
+  - **Second swipe:** without phases, a swipe made while the first one's momentum still arrives belongs to the first, and switches nothing until there is a pause.
+- **macOS:** follows Trackpad › More Gestures › **Swipe between pages** (`NSEvent.isSwipeTrackingFromScrollEventsEnabled`). When it is off, or allows only three-finger swipes, sideways scrolling over the panel does nothing, the debug command `swipe` included. Content that scrolls sideways itself still scrolls. A negative `scrollingDeltaX` points toward the right end.
+  - **Axis:** it is decided after 4 points of travel, or at the end of a shorter gesture.
+  - **Second swipe:** a new gesture has its own phases, so a second swipe switches again even while the first one's momentum is running.
+  - **Wheel clicks:** macOS reports a slow click as a fraction of a line, so each horizontal click counts as at least one line.
+  - **Also ignored** while a share picker is open, or a sheet such as the Calculator's Export.
+  - **Scroll views:** AppKit's responsive scrolling reads a gesture's later events, and the start of the next gesture, straight from the queue, which loses a swipe made right after scrolling a list. Every scroll view in the panel is a `PanelScrollView`, which opts out. `tab-swipe` fails on one that isn't.
 
 ### Identifiers and checks
 
 - There are no new controls and no new text, so no identifiers or translation strings.
-- **Analytics:** a swipe records `shell`/`select_tab` with the new tab as `target` and the surface `gesture`. A swipe at either end or an ignored gesture records nothing.
+- **Analytics:** a swipe records `shell`/`select_tab` with the new tab as `target` and the surface `gesture` from the [catalog](../tests/fixtures/analytics/catalog-v1.json). A swipe at either end or an ignored gesture records nothing.
 - **Smoke check `tab-swipe`** ([Diagnostics](diagnostics.md#smoke-checks)) sends synthetic horizontal scrolling to the open panel with at least three tabs showing. It checks that:
   - from the first tab, one gesture toward the right end selects the next tab, and a gesture with several thresholds' worth of travel still moves only one tab;
   - a gesture the other way comes back, and one more past the first tab changes nothing;
@@ -52,6 +56,4 @@ With the pointer over the open panel, a sideways two-finger swipe on a touchpad 
 
 ## Known gaps
 
-- macOS does not implement the swipe, its smoke check or the `swipe` debug command yet.
-- The analytics [catalog](../tests/fixtures/analytics/catalog-v1.json) does not list the surface `gesture` yet. It gains it with the macOS implementation, whose surface list must match the catalog exactly. Windows already sends it.
-- The Windows threshold is still the starting value. It has not been tried on a touchpad.
+- Both thresholds are still the starting values. No check uses a real touchpad.

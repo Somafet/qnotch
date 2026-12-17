@@ -10,7 +10,7 @@ import AppKit
 enum CalculatorSmoke {
     typealias Failure = NativeSmokeTest.Failure
 
-    private static func page(_ shell: ShellController) -> CalculatorTabView? {
+    static func page(_ shell: ShellController) -> CalculatorTabView? {
         func walk(_ view: NSView) -> CalculatorTabView? {
             if let page = view as? CalculatorTabView { return page }
             for child in view.subviews { if let found = walk(child) { return found } }

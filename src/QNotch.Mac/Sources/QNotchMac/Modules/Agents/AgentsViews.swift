@@ -41,7 +41,7 @@ final class AgentsTabView: NSView {
         list.orientation = .vertical
         list.alignment = .leading
         list.spacing = 6
-        let scroll = NSScrollView()
+        let scroll = PanelScrollView()
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
         embed(list, in: document, inset: 0)

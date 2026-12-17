@@ -62,7 +62,7 @@ enum NativeSmokeTest {
             try TerminalSmoke.check(run)
             (timer, note) = try checkShell(run, layout: layout)
         } catch { return finish(error) }
-        afterWake(shell: shell, timer: timer) {
+        afterWake(shell: shell, timer: timer, note: note) {
             do { try checkAfterWake(run, timer: timer, note: note) } catch { return finish(error) }
             // Keep panel open: the pointer leaving does not close it, also after the close delay.
             shell.pointerLeft()
@@ -72,16 +72,19 @@ enum NativeSmokeTest {
                     if let error { return finish(error) }
                     exerciseCalculatorThenAgents(run) { error in
                         if let error { return finish(error) }
-                        exerciseOnboarding(run) { error in
+                        TabSwipeSmoke.exercise(run) { error in
                             if let error { return finish(error) }
-                            guard shell.registries.searchSources.items.contains(where: { $0.find("updates").contains { $0.title == L.t("settings.about.title") } }) else {
-                                return finish(Failure("settings-search", "Search does not find the About page"))
-                            }
-                            run.pass("settings-search")
-                            exerciseDebugChannel(run) { error in
+                            exerciseOnboarding(run) { error in
                                 if let error { return finish(error) }
-                                // Last: a click opening activates QNotch, and its late focus events must not reach other checks.
-                                HoverTargetSmoke.exerciseClickOpening(run, done: finish)
+                                guard shell.registries.searchSources.items.contains(where: { $0.find("updates").contains { $0.title == L.t("settings.about.title") } }) else {
+                                    return finish(Failure("settings-search", "Search does not find the About page"))
+                                }
+                                run.pass("settings-search")
+                                exerciseDebugChannel(run) { error in
+                                    if let error { return finish(error) }
+                                    // Last: a click opening activates QNotch, and its late focus events must not reach other checks.
+                                    HoverTargetSmoke.exerciseClickOpening(run, done: finish)
+                                }
                             }
                         }
                     }
@@ -98,6 +101,8 @@ enum NativeSmokeTest {
             return done(Failure("debug-channel", "The channel did not open: \(error)"))
         }
         let path = channel.path
+        // The swipes below are checked whatever this Mac's own setting and mouse are doing.
+        let restoreScrolling = TabSwipeSmoke.ignoreThisMac(run.shell)
         DispatchQueue.global().async {
             func ask(_ cmd: String, _ args: [String: Any] = [:]) throws -> [String: Any] {
                 var line = try JSONSerialization.data(withJSONObject: ["id": cmd, "cmd": cmd, "args": args])
@@ -121,10 +126,17 @@ enum NativeSmokeTest {
                 let state = try ask("state")
                 guard state["panel"] as? String == "open", state["tab"] as? String == "timer" else { throw Failure("debug-channel", "select-tab did not open Timer: \(state)") }
                 guard (try ask("outline")["text"] as? String)?.contains("#tab-timer selected") == true else { throw Failure("debug-channel", "the outline does not show Timer selected") }
+                for direction in ["next", "previous"] {
+                    let expected = DispatchQueue.main.sync { TabSwipe.Step(rawValue: direction).flatMap { TabSwipe.neighbour(of: run.shell.activeTab, in: run.shell.shownTabIDs, $0) } }
+                    _ = try ask("swipe", ["direction": direction])
+                    let tab = try ask("state")["tab"] as? String
+                    guard tab != nil, tab == expected else { throw Failure("debug-channel", "swipe \(direction) showed \(tab ?? "no tab"), not \(expected ?? "any tab")") }
+                }
                 _ = try ask("close")
             } catch { failure = error }
             DispatchQueue.main.async {
                 DebugChannel.stop()
+                restoreScrolling()
                 if failure == nil { run.pass("debug-channel") }
                 done(failure)
             }
@@ -245,13 +257,16 @@ enum NativeSmokeTest {
     }
 
     /// The countdown finished hidden, the note saved; then summon, Escape, the hotkeys and module switches.
-    /// Waits out the note debounce (1.6s), then until the 1s timer's wake has opened the panel, up to 5s in all.
-    /// The wake is an async chain on the main run loop; a fixed delay failed whenever a slow runner stalled it.
-    /// The assertions in `checkAfterWake` stay strict: a wake that never opens still fails at the deadline.
-    private static func afterWake(shell: ShellController, timer: TimerModule, _ body: @escaping () -> Void) {
+    /// Waits out the note debounce (1.6s), then until the 1s timer's wake has opened the panel and the note is
+    /// saved, up to 5s in all. The wake is an async chain on the main run loop and the save runs on a
+    /// utility-priority queue; a fixed delay failed whenever a slow runner stalled either.
+    /// The assertions in `checkAfterWake` stay strict: a wake that never opens, or a note that never saves,
+    /// still fails at the deadline.
+    private static func afterWake(shell: ShellController, timer: TimerModule, note: NoteModule?, _ body: @escaping () -> Void) {
         let deadline = Date().addingTimeInterval(5)
         func poll() {
-            if (timer.wakeCount >= 1 && shell.state.presentation == .hover) || Date() >= deadline { return body() }
+            let woke = timer.wakeCount >= 1 && shell.state.presentation == .hover, saved = note?.status != .editing
+            if woke && saved || Date() >= deadline { return body() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: poll)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: poll)
@@ -261,7 +276,9 @@ enum NativeSmokeTest {
         let shell = run.shell
         if note != nil {
             let saved = try? String(contentsOf: shell.store.directory.appendingPathComponent("note.txt"), encoding: .utf8)
-            guard saved == "Smoke note\nsecond line", note?.status == .saved else { throw Failure("note-save", "Note was not saved atomically after the debounce") }
+            guard saved == "Smoke note\nsecond line", note?.status == .saved else {
+                throw Failure("note-save", "Note was not saved atomically after the debounce (status: \(note.map { "\($0.status)" } ?? "-"), file: \(saved.map { "\($0.count) characters" } ?? "none"))")
+            }
             run.pass("note-save")
         }
         if let clipboard = shell.module(ClipboardModule.self) {

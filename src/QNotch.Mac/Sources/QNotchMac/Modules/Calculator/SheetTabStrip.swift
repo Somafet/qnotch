@@ -15,7 +15,7 @@ protocol SheetTabStripDelegate: AnyObject {
 /// points; past that the row scrolls with the wheel, chevrons on the sides that have more, and an all-sheets
 /// button. Only the tabs in view exist. A closed tab collapses in place while its neighbours spring over, and
 /// Undo brings it back from the same spot; every move starts from where things are on screen.
-final class SheetTabStrip: NSView {
+final class SheetTabStrip: NSView, SidewaysScrolling {
     static let minTabWidth: CGFloat = 92, maxTabWidth: CGFloat = 150, gap: CGFloat = 2, inset: CGFloat = 2
     static let chevronWidth: CGFloat = 22, allWidth: CGFloat = 28, addWidth: CGFloat = 30, height: CGFloat = 30
 
@@ -188,8 +188,11 @@ final class SheetTabStrip: NSView {
         place()
     }
 
+    /// While the sheets don't fit, a swipe over the strip scrolls it and never switches the panel's tab.
+    var scrollsSideways: Bool { contentWidth > viewWidth }
+
     override func scrollWheel(with event: NSEvent) {
-        guard contentWidth > viewWidth else { return super.scrollWheel(with: event) }
+        guard scrollsSideways else { return super.scrollWheel(with: event) }
         let delta = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
         setOffset(offset - delta * (event.hasPreciseScrollingDeltas ? 1 : 12))
     }

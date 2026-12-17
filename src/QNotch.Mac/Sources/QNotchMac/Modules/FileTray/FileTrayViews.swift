@@ -52,7 +52,7 @@ final class FileTrayCardView: NSView, FileTrayDisplay {
 final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
     private(set) var tabHeaderActions: NSView = NSView()
     private weak var module: FileTrayModule?
-    private let scroll = NSScrollView()
+    private let scroll = PanelScrollView()
     private let grid = FlippedStack()
     private let status = line("", size: 11, color: Palette.textTertiary)
     private let count = line("", size: 11, color: Palette.textTertiary)
