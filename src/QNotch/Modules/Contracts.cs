@@ -89,6 +89,15 @@ public interface IExclusiveKeyboardInput
 /// <summary>A control with its own middle-click action. The debug channel presses it through the action a real click would reach.</summary>
 public interface IMiddleClickTarget { void MiddleClick(bool releasedInside); }
 
+/// <summary>A view whose content can be wider than the view. While it is, a sideways swipe that starts over it scrolls it and the panel keeps
+/// its tab (spec/panel-tabs.md, Where it works).</summary>
+public interface ISidewaysScroll
+{
+    bool OverflowsSideways { get; }
+    /// <summary>Scrolls by <paramref name="delta"/> wheel units, positive toward the right end.</summary>
+    void ScrollSideways(int delta);
+}
+
 /// <summary>
 /// What a setup row (<see cref="ModuleInfo.Setup"/>) and a tip may use. The welcome tour builds rows before the module exists, so a row
 /// uses only static helpers, these settings and the credential store: no providers, bus, shell or timers. The running module picks up what

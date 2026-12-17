@@ -128,6 +128,7 @@ internal sealed partial class SmokeTest
             await Check("hide-from-capture", HideFromCapture);
             await Check("open-on-click", () => Foreground(OpenOnClick));
             await Check("drop-screen", DropScreenCheck);
+            await Check("tab-swipe", TabSwipeCheck);
             await Check("notify-cli", () => Module("notify-cli"));
             await Check("notify-transport", () => Module("notify-transport"));
             await Check("agents-hook", () => Module("agents-hook"));

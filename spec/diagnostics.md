@@ -136,6 +136,7 @@ Other controls should get kebab-case ids prefixed with their module or area (`ti
 | `filetray-paste` | With a stand-in clipboard, Paste adds copied files at the front of the File tray, does nothing without files, and a hovered panel takes no paste ([File tray](file-tray.md#identifiers-and-checks)) |
 | `hide-from-capture` | With Hide from screen sharing on, every window the notch shows (and one opened afterwards) is excluded from capture and the Settings window is not; turned off, all are back to the default ([Hide from screen sharing](screen-capture.md#checks)). `skip: not offered` where the platform does not offer it |
 | `battery-peeks` | On a stand-in battery, plugging in, unplugging and crossing 20% and 10% show the right peeks once, the starting reading and the turned-off switches show none, and without a battery the settings group is hidden ([Battery peeks](battery-peeks.md#checks)) |
+| `tab-swipe` | Sideways scrolling over the open panel moves one tab per gesture, stops at the ends, leaves sideways-scrolling content and vertical scrolling alone, and never gives a hovered panel the keyboard ([Panel tabs](panel-tabs.md#identifiers-and-checks)) |
 | `game-mode` | Forced game mode stops the panel opening and shows the game wings or bar |
 | `accessible-names` | Every interactive control in every view's outline has a name |
 | `onboarding` | The tour does not open by itself; opened on demand it steps through every step, Return continues, Esc skips |
@@ -190,6 +191,7 @@ A local control channel for driving a running instance: read its state, switch t
 | `open` | `tab?` | Opens the panel with keyboard focus, optionally on a tab |
 | `close` | | Closes the panel |
 | `select-tab` | `id` | Opens the panel if needed and selects the tab |
+| `swipe` | `direction` (`next` or `previous`) | Sends one whole sideways gesture over the open panel's tab content ([Panel tabs](panel-tabs.md#identifiers-and-checks)) |
 | `settings` | `section?`, `close?` | Opens Settings (on a section) or closes it |
 | `onboarding` | `close?` | Opens the welcome tour as Settings does, or closes it |
 | `outline` | `window?` | `{ "text" }`: the outline of `panel` (default), `pill`, `settings` or `onboarding`; an error when that window is not shown |

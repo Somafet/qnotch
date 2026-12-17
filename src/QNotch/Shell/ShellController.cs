@@ -55,6 +55,8 @@ public sealed class ShellController : IShell
         GameMode = new GameModeController(this, store, foreground, segments);
         _editMode = new EditModeController(this, layout);
         _tabReorder = new TabReorderController(this, window);
+        Swipe = new TabSwipe(window, this);
+        TabsTakeKeyboard = !store.ReadOnly;
         Nudge = new NotchNudge(window, this, settings, store, foreground);
         Room = new TitleBarRoom(window, this, Nudge, settings, foreground);
         Displays = new AllDisplays(window, this, settings, segments);
@@ -94,6 +96,8 @@ public sealed class ShellController : IShell
     internal const int TuckedHoverMs = 400;
     /// <summary>The pill on every display (spec/all-displays.md).</summary>
     internal AllDisplays Displays { get; }
+    /// <summary>Swiping between tabs (spec/panel-tabs.md).</summary>
+    internal TabSwipe Swipe { get; }
     internal System.Windows.Threading.Dispatcher Dispatcher => _w.Dispatcher;
 
     public bool IsPinned => _general.Pinned;
@@ -191,6 +195,7 @@ public sealed class ShellController : IShell
             if (!Ours(h)) _otherForeground = h;
         };
         _w.Source.AddHook(SettingsHook);
+        _w.Source.AddHook(Swipe.Hook);
         _started = true;
 
         _w.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
@@ -714,7 +719,24 @@ public sealed class ShellController : IShell
         if (id == _activeTab) return;
         _activeTab = id;
         TabChanged?.Invoke(id);
-        if (_mode == ShellMode.Expanded && !_store.ReadOnly && slot.Child is IPanelKeyboardInput) { _w.EnableKeyboard(); FocusActiveInput(); }
+        if (_mode == ShellMode.Expanded && TabsTakeKeyboard && (!_swiping || _w.HasKeyboard) && slot.Child is IPanelKeyboardInput) { _w.EnableKeyboard(); FocusActiveInput(); }
+    }
+
+    bool _swiping;
+
+    /// <summary>Selecting a tab with its own input takes the keyboard. Off in a diagnostic run, except while the tab-swipe check needs it.</summary>
+    internal bool TabsTakeKeyboard { get; set; }
+
+    /// <summary>A sideways swipe over the panel (spec/panel-tabs.md): does what a click on the neighbouring tab does, except that it never
+    /// gives the panel the keyboard. Past the first or last tab it does nothing.</summary>
+    internal void SwipeTab(int step)
+    {
+        var shown = _w.TabStrip.Children.OfType<FrameworkElement>().Where(b => b.Visibility == Visibility.Visible).Select(b => (string)b.Tag).ToList();
+        if (SwipeGesture.Neighbour(shown, _activeTab, step) is not { } id) return;
+        QNotch.Core.Analytics.Track("shell", "select_tab", "gesture", id);
+        _swiping = true; // selecting checks the tab's button, which selects again: the flag covers both
+        try { SelectTab(id); }
+        finally { _swiping = false; }
     }
 
     /// <summary>Registered tabs in strip order: the saved order first, then the rest by their default Order.</summary>
