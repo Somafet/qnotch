@@ -79,6 +79,14 @@ internal sealed class DebugCommands : IDisposable
                 Render.Save(el, crop, path, bg ?? (Brush)el.FindResource("WindowBrush"));
                 return (new JsonObject { ["path"] = path }, null);
             }
+            case "swipe":
+            {
+                var step = a.Need("direction") switch { "next" => 1, "previous" => -1, var d => throw new DebugException($"unknown direction {d}: use next or previous") };
+                if (_h.Shell.Mode != ShellMode.Expanded) throw new DebugException("the panel is not open (use open or select-tab)");
+                await SwipeInput.Send(_h.Window, _h.Window.TabHost, SwipeInput.Swipe(step));
+                await Settle();
+                return (new JsonObject(), null);
+            }
             case "quit": return (new JsonObject(), () => Dispatcher.BeginInvoke(_h.Quit));
         }
         if (_h.ModuleCommands.Find(cmd) is { } module) return (await RunModule(module, args), null);

@@ -24,6 +24,7 @@ var tests = new List<(string Name, Action Run)>
     ("Collapsed network rates read the same interfaces as an open panel", IdleChecks.Network),
     ("Title bar location hook: own moves at once, other events pause it, a move in the pause still counts", IdleChecks.LocationHook),
     ("Cached pill text follows a theme switch: the inherited color changes the drawn line", IdleChecks.TextColor),
+    ("Swipe between tabs: the axis, the threshold, one switch per gesture, its end, and both ends of the strip", SwipeChecks.Run),
     ("Drop screen targets: File tray and Taildrop tiles, and the reasons a tile is off", DropChecks.Run),
     ("Headphones: the AirPods broadcast parser against every shared fixture case", HeadphonesChecks.Parser),
     ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),

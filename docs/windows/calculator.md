@@ -22,7 +22,7 @@ Every edit is evaluated off the UI thread with no debounce; a newer edit cancels
 
 `SheetTabList` is the UI-free state, checked by `tests/QNotch.CalculatorTests`. A closed sheet leaves the strip at once and stays in the store until its undo window ends, or until QNotch quits, so a crash in that window loses nothing. It keeps its name and counts toward the 256 sheet limit until then. All waiting closes share one deadline, moved on by each close and undo.
 
-The strip creates only the tabs in view. Tabs share the width between 92 and 150 DIPs; past that the row scrolls with the wheel, chevrons and the all-sheets list.
+The strip creates only the tabs in view. Tabs share the width between 92 and 150 DIPs; past that the row scrolls with the wheel, a sideways swipe, chevrons and the all-sheets list.
 
 | Input | Action |
 | --- | --- |

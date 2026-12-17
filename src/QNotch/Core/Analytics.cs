@@ -171,7 +171,7 @@ internal sealed class Analytics : IDisposable
         lock (_gate)
         {
             if (_disposed || !_enabled()) { _queue.Clear(); _failed = []; return; }
-            if (!AnalyticsCatalog.Allows(module, action) || surface is not ("ui" or "hotkey" or "cli" or "tray" or "onboarding")) return;
+            if (!AnalyticsCatalog.Allows(module, action) || surface is not ("ui" or "hotkey" or "cli" or "tray" or "onboarding" or "gesture")) return;
             target = Canonical(target);
             if (target is not null && !AnalyticsCatalog.Targets.Contains(target)) return;
             if (Identity() is not { } ids) return;

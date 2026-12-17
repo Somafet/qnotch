@@ -11,10 +11,10 @@ namespace Calc.Windows;
 
 /// <summary>
 /// One row of sheet tabs that never wraps and never pushes the buttons beside it away. Every tab has the same width: shared out between
-/// the tabs, within a minimum and a maximum. Past the minimum the row scrolls: the wheel, chevrons on the sides that have more, and an
-/// all-sheets button. Only the tabs in view exist, so 256 sheets cost what ten do.
+/// the tabs, within a minimum and a maximum. Past the minimum the row scrolls: the wheel, a sideways swipe, chevrons on the sides that have
+/// more, and an all-sheets button. Only the tabs in view exist, so 256 sheets cost what ten do.
 /// </summary>
-internal sealed class SheetTabStrip : Grid
+internal sealed class SheetTabStrip : Grid, ISidewaysScroll
 {
     internal const double MinTabWidth = 92, MaxTabWidth = 150, ChevronWidth = 22, TabGap = 2, AllButtonWidth = 28, AddButtonWidth = 30;
     const double WheelStep = 0.5; // of a wheel notch's 120 units, in DIPs per unit
@@ -174,10 +174,16 @@ internal sealed class SheetTabStrip : Grid
 
     void OnWheel(object sender, MouseWheelEventArgs e)
     {
-        if (ContentWidth <= _view) return;
+        if (!OverflowsSideways) return;
         SetOffset(_offset - e.Delta * WheelStep);
         e.Handled = true;
     }
+
+    public bool OverflowsSideways => ContentWidth > _view;
+    public void ScrollSideways(int delta) => SetOffset(_offset + delta * WheelStep);
+
+    /// <summary>What the row shows now, for the smoke test.</summary>
+    internal (IReadOnlyList<SheetTab> Tabs, Guid Active, double Offset) Showing => (_tabs, _active, _offset);
 
     void Page(int direction) => SetOffset(_offset + direction * Math.Max(Step, _view - 2 * ChevronWidth - Step));
 
