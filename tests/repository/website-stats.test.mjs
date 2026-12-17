@@ -34,7 +34,7 @@ function relay(path, init = {}) {
 
 test('relay forwards an event POST to PostHog without the prefix, with the visitor IP and no cookie', async () => {
   const body = new Uint8Array([31, 139, 8, 0, 1, 2, 3]);
-  const { response, calls } = await relay('/qn/e/?compression=gzip-js&ver=1.447.12', {
+  const { response, calls } = await relay('/qn/e/?compression=gzip-js&ver=1.458.9', {
     method: 'POST',
     body,
     headers: {
@@ -48,7 +48,7 @@ test('relay forwards an event POST to PostHog without the prefix, with the visit
   assert.equal(response.status, 200);
   assert.equal(calls.length, 1);
   const [{ url, options }] = calls;
-  assert.equal(url, 'https://upstream.test/e/?compression=gzip-js&ver=1.447.12');
+  assert.equal(url, 'https://upstream.test/e/?compression=gzip-js&ver=1.458.9');
   assert.equal(options.method, 'POST');
   assert.equal(options.redirect, 'manual');
   assert.equal(options.headers.get('x-forwarded-for'), '203.0.113.7');
@@ -76,6 +76,15 @@ test('relay forwards only the capture paths, and only POST', async () => {
     assert.equal(response.status, 405, method);
     assert.equal(calls.length, 0, method);
   }
+});
+
+test('posthog-js is pinned exactly, locked to that version, and imported from the build the spec names', () => {
+  const pin = JSON.parse(read('website/package.json')).dependencies['posthog-js'];
+  assert.match(pin, /^\d+\.\d+\.\d+$/, 'an upgrade can change what visitors send, so it is made on purpose');
+  assert.equal(JSON.parse(read('website/package-lock.json')).packages['node_modules/posthog-js'].version, pin);
+  const build = read('spec/website-analytics.md').match(/from its `(dist\/[\w.-]+)` build/)[1];
+  const imports = [...read('website/src/scripts/stats.ts').matchAll(/import\('(posthog-js[^']*)'\)/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(imports)], [`posthog-js/${build}`]);
 });
 
 test('every event the site sends is in the catalog and the spec, and every cataloged event is sent', () => {
