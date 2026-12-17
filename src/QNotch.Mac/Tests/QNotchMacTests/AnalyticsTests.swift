@@ -149,6 +149,48 @@ final class AnalyticsTests: XCTestCase {
                        [["select_tab", "media", "gesture"], ["select_tab", "clipboard", "gesture"], ["toggle_pin", "-", "ui"]])
         client.setEnabled(false)
     }
+    /// spec/themes.md, Privacy: a change of the selection, and nothing about the style or about what did not change it.
+    @MainActor
+    func testAStyleRecordsOnlyThatItChanged() throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = SettingsStore(directory: directory)
+        var settings = GeneralSettings()
+        settings.disabledModules = ModuleList.all.map(\.id)
+        settings.reduceMotion = true
+        XCTAssertTrue(store.save("general", settings))
+        let shell = ShellController(store: store, renderOnly: true)
+        let page = SettingsController(shell: shell, selected: "appearance")
+        defer { shell.stop(); Palette.style = nil; try? FileManager.default.removeItem(at: directory) }
+
+        let sent = expectation(description: "batch")
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [AnalyticsURLProtocol.self]
+        var captured: [String: Any]?
+        AnalyticsURLProtocol.status = 200
+        AnalyticsURLProtocol.received = { captured = Self.body(of: $0); sent.fulfill() }
+        let client = ProductAnalytics(configuration: .init(key: "synthetic"), enabled: true, version: "test", session: URLSession(configuration: config)) {
+            AnalyticsIdentity(distinctID: String(repeating: "a", count: 64), installID: String(repeating: "b", count: 64), source: "anonymous")
+        }
+        let previousClient = Analytics.client
+        Analytics.client = client
+        defer { Analytics.client = previousClient; AnalyticsURLProtocol.received = nil }
+        let themes = root.appendingPathComponent("tests/fixtures/themes")
+        shell.chooseStyle("default")
+        page.importTheme(from: nil)
+        page.importTheme(from: themes.appendingPathComponent("invalid/empty.qnotchtheme"))
+        shell.chooseStyle("midnight") // 1
+        shell.chooseStyle("midnight")
+        page.exportTheme(to: directory.appendingPathComponent("export.qnotchtheme"))
+        page.importTheme(from: themes.appendingPathComponent("valid/plain.qnotchtheme")) // 2
+        page.importTheme(from: themes.appendingPathComponent("valid/darkest.qnotchtheme")) // 3: over a selected Custom
+        client.flush()
+        wait(for: [sent], timeout: 2)
+        let events = try XCTUnwrap(captured?["batch"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        XCTAssertEqual(events.map { [$0["module"], $0["action"], $0["target"]].map { $0 as? String ?? "-" } },
+                       Array(repeating: ["settings", "change", "theme"], count: 3))
+        XCTAssertTrue(events.allSatisfy { $0["enabled"] == nil })
+        client.setEnabled(false)
+    }
     func testPayloadHasOnlyApprovedPropertiesAndOptOutDropsQueue() throws {
         let sent = expectation(description: "batch")
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [AnalyticsURLProtocol.self]

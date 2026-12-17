@@ -107,7 +107,8 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         window.returnPressed = { [weak self] in self?.advance() }
         window.escaped = { [weak self] in self?.skipTour() }
         window.intercept = { [weak self] event in self?.pressed(event) ?? false }
-        window.contentView = makeRoot()
+        // A style does not color the tour (spec/themes.md): everything in it is built with Default's colors.
+        window.contentView = Palette.plain(makeRoot)
         window.setContentSize(Self.windowSize)
         if !firstRun {
             if let updater = shell.updater { updatesChoice = updater.checksAutomatically }
@@ -183,7 +184,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
             if let view = connectRows[info.id] { return (info, view) }
             let id = info.id
             let context = ModuleSetupContext(settings: shell.store, running: { [weak shell] in shell?.module(id) })
-            guard let view = setup(context) else {
+            guard let view = Palette.plain({ setup(context) }) else {
                 connectNone.insert(info.id)
                 return nil
             }
@@ -393,7 +394,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         contentCaps = nil
         moments = []
         parts = nil
-        let built = build(step)
+        let built = Palette.plain { build(step) }
         built.wantsLayer = true
         built.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(built)
@@ -429,7 +430,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     }
 
     private func refreshFooter() {
-        dots.set(count: steps.count, index: index)
+        Palette.plain { dots.set(count: steps.count, index: index) }
         back.isHidden = index == 0
         let skipText = step == .welcome ? L.t("tour.skip-setup") : L.t("tour.skip")
         if skip.text != skipText {
@@ -509,7 +510,8 @@ final class OnboardingController: NSObject, NSWindowDelegate {
     // MARK: Loops
 
     /// The current step's loop, if any, while the window is on screen.
-    private func startLoops() {
+    private func startLoops() { Palette.plain(makeLoops) }
+    private func makeLoops() {
         stopLoops()
         guard Motion.moves, presented, !ending, windowShown else { return }
         switch step {

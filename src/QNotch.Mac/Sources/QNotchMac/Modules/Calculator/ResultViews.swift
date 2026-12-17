@@ -249,7 +249,7 @@ final class ResultCardView: FillView {
             if !muted.isEmpty { views.append(Self.wrapping(muted, size: 12, weight: .regular, color: Palette.textSecondary)) }
         }
         stack = column(views, spacing: 4)
-        super.init(fill: Palette.rgb(0x222228), stroke: CalculatorContrast.strongStroke, radius: 9)
+        super.init(fill: Palette.raised, stroke: CalculatorContrast.strongStroke, radius: 9)
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         NSLayoutConstraint.activate([

@@ -8,15 +8,16 @@ using Calc.Documents.Export;
 
 namespace Calc.Windows;
 
-/// <summary>Colours and type for one rendering. Images take the sheet's current theme; paper uses the light palette.</summary>
+/// <summary>Colours and type for one rendering. Images take the app's Theme and Accent color, not the notch's style; paper uses the light palette.</summary>
 internal sealed record ExportTheme(Brush Background, Brush Source, Brush Result, Brush Error, Brush Accent, Brush Divider, FontFamily Family, double FontSize, double LineHeight)
 {
     internal static ExportTheme FromResources(FrameworkElement owner, FontFamily family, double size)
     {
-        Brush Find(string key) => owner.TryFindResource(key) as Brush ?? Brushes.Black;
-        return new(Find("CardBrush"), Find("TextPrimaryBrush"), Find("AccentBrush"), Find("TextSecondaryBrush"), Find("WarningBrush"), Find("StrokeBrush"),
+        return new(Find(owner, "CardBrush"), Find(owner, "TextPrimaryBrush"), Find(owner, "AccentBrush"), Find(owner, "TextSecondaryBrush"), Find(owner, "WarningBrush"), Find(owner, "StrokeBrush"),
             family, size, Math.Ceiling(size * (family.LineSpacing > 0 ? family.LineSpacing : 1.4)));
     }
+    /// <summary>The sheet's own brush (Windows high contrast), else the app's: never the one a style gives the notch window.</summary>
+    internal static Brush Find(FrameworkElement owner, string key) => (owner.Resources[key] ?? Application.Current.TryFindResource(key)) as Brush ?? Brushes.Black;
     internal static ExportTheme Paper(double size, double lineHeight)
     {
         static Brush Hex(string hex) { var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); brush.Freeze(); return brush; }

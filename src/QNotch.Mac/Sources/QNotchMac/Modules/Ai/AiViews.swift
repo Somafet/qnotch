@@ -32,7 +32,8 @@ private final class UsageBar: FillView {
 
 /// The Claude row's account choice, drawn as text with a chevron (Windows AccountPicker): click for
 /// a menu of the signed-in accounts.
-private final class AccountPicker: NSButton {
+private final class AccountPicker: NSButton, StyledFocus {
+    let focusRadius: CGFloat = 4
     private let prefix: String
     private let size: CGFloat
     private let names: [String]

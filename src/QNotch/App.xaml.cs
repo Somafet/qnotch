@@ -105,6 +105,7 @@ public partial class App : Application
         {
             gs.Pinned = false; gs.DisabledModules = DiagnosticRun.BootDisabled(diag); gs.ProfileName = "Alex"; gs.ProfileImagePath = "";
             gs.LocalEnabledModules = ModuleList.All.Where(i => !i.DefaultEnabled && !gs.DisabledModules.Contains(i.Id)).Select(i => i.Id).ToList();
+            gs.Style = diag.Style ?? SurfaceStyles.Default; // whatever is saved, so the pictures and numbers stay comparable
             gs.Theme = diag.Appearance switch { "light" => ThemeChoice.Light, "dark" => ThemeChoice.Dark, _ => ThemeChoice.System };
         }
         // Welcome tour: only on a fresh install. Settings from before it existed record it as done, silently.
@@ -117,6 +118,7 @@ public partial class App : Application
         gs.NotchPosition ??= NotchPlacement.Resolve(null, gs.NotchSpots.Count);
         Motion.Refresh(gs.ReduceMotion);
         ThemeManager.Apply(gs);
+        var styles = new SurfaceStyles(gs, ThemeManager.SetStyle, Paths.DataDir, _store.ReadOnly);
         var bus = new EventBus(Dispatcher);
         var cards = new Registry<CardDescriptor>();
         var tabs = new Registry<TabDescriptor>();
@@ -165,7 +167,7 @@ public partial class App : Application
         sections.Register(new SettingsSectionDescriptor("features", L.T("settings.features.title"), Glyphs.Apps, 5, () => FeaturesSection.Create(gs, _store!, ModuleList.All, bootDisabled, Restart, layout, tabs, segments)));
         sections.Register(new SettingsSectionDescriptor("general", L.T("settings.general.title"), Glyphs.Settings, 0, () => GeneralSection.Create(gs, _store!, SetupCode.All(ModuleList.All), Restart, shell.Nudge.ResetAll, shell.Nudge.SetMode)));
         sections.Register(new SettingsSectionDescriptor("about", L.T("settings.about.title"), "\uE946", 1000, () => AboutSection.Create(gs, updates, () => ShowTour(gs, _store!, shortcuts, shell), () => QuitByUser(gs, "ui"))));
-        sections.Register(new SettingsSectionDescriptor("appearance", L.T("settings.appearance.title"), Glyphs.Color, 10, () => AppearanceSection.Create(gs, layout)));
+        sections.Register(new SettingsSectionDescriptor("appearance", L.T("settings.appearance.title"), Glyphs.Color, 10, () => AppearanceSection.Create(gs, layout, styles)));
         sections.Register(new SettingsSectionDescriptor("hotkeys", L.T("settings.hotkeys.title"), "", 7, () => HotkeysSection.Create(shortcuts)));
         sections.Register(new SettingsSectionDescriptor("sounds", L.T("settings.sounds.title"), Glyphs.Volume, 8, () => SoundsSection.Create(sounds)));
         sections.Register(new SettingsSectionDescriptor("gamemode", L.T("settings.gamemode.title"), Glyphs.Game, 20, () => GameModeSection.Create(shell.GameMode, shortcuts, segments)));

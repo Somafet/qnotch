@@ -37,6 +37,9 @@ public struct GeneralSettings: Codable, Equatable {
     public var pinned = false
     /// One of `accents`, or nil to follow the macOS accent color.
     public var accent: String?
+    /// The selected style (spec/themes.md): `NotchTheme.defaultStyle`, a built-in one or `NotchTheme.customStyle`.
+    /// A local preference, never part of setup codes.
+    public var style = NotchTheme.defaultStyle
     /// Header name; nil uses the account's first name.
     public var profileName: String?
     /// Home cards the user hid (by card id).
@@ -100,7 +103,7 @@ public struct GeneralSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case shareUsageData, displayID, allDisplays, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone, hideFromCapture
+        case shareUsageData, displayID, allDisplays, reduceMotion, showMenuBarIcon, disabledModules, enabledOptionalModules, timerEnabled, hoverOpensSegment, hoverDelayMs, closeDelayMs, openOnClick, pinned, accent, style, profileName, hiddenCards, hiddenTabs, hiddenNotchModules, cardOrder, cardSizes, tabOrder, pillOffsets, betaUpdates, language, onboardingDone, hideFromCapture
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -119,6 +122,7 @@ public struct GeneralSettings: Codable, Equatable {
         openOnClick = c.value(.openOnClick, false)
         pinned = c.value(.pinned, false)
         accent = c.value(.accent, String?.none).flatMap { Self.accents.contains($0) ? $0 : nil }
+        style = NotchTheme.knownStyle(c.value(.style, String?.none))
         profileName = c.value(.profileName, String?.none)
         hiddenCards = c.value(.hiddenCards, [])
         hiddenTabs = c.value(.hiddenTabs, [])
@@ -148,6 +152,7 @@ public struct GeneralSettings: Codable, Equatable {
         try c.encode(openOnClick, forKey: .openOnClick)
         try c.encode(pinned, forKey: .pinned)
         try c.encodeIfPresent(accent, forKey: .accent)
+        try c.encode(style, forKey: .style)
         try c.encodeIfPresent(profileName, forKey: .profileName)
         try c.encode(hiddenCards, forKey: .hiddenCards)
         try c.encode(hiddenTabs, forKey: .hiddenTabs)

@@ -102,7 +102,7 @@ public partial class CalculatorSurface
             var data = new DataObject();
             // Applications that understand PNG keep the transparency; the bitmap fallback is drawn over the sheet background.
             data.SetData("PNG", new MemoryStream(ExportRenderer.Png(image)));
-            data.SetImage(transparent ? ExportRenderer.Flatten(image, (System.Windows.Media.Brush)FindResource("CardBrush")) : image);
+            data.SetImage(transparent ? ExportRenderer.Flatten(image, ExportTheme.Find(this, "CardBrush")) : image);
             SheetClipboard.SetDataObject(data);
         }, Omitted(T["imageCopied"], omitted));
     }

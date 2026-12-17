@@ -15,6 +15,8 @@ namespace QNotch.Modules.Terminal;
 internal sealed class TerminalSurface : FrameworkElement, IExclusiveKeyboardInput
 {
     const double FontSize = 12, CellWidth = 7.2, CellHeight = 17, PadX = PanelMetrics.TextInset - PanelMetrics.Gap - 1, PadY = 8, CornerRadius = PanelMetrics.CardRadius - 1; // text lines up with the caption; clip inside the card's 1px border
+    /// <summary>Follows a brush that is new with every theme, accent and style, so the surface draws itself again.</summary>
+    static readonly DependencyProperty ThemeProbeProperty = DependencyProperty.Register("ThemeProbe", typeof(Brush), typeof(TerminalSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     readonly TerminalBuffer _buffer;
     readonly Action<string> _send, _status;
     readonly Action<int, int> _resize;
@@ -28,6 +30,7 @@ internal sealed class TerminalSurface : FrameworkElement, IExclusiveKeyboardInpu
     {
         _buffer = buffer; _send = send; _resize = resize; _takeKeyboard = takeKeyboard; _status = status;
         Focusable = true;
+        SetResourceReference(ThemeProbeProperty, "AccentBrush");
         AutomationProperties.SetName(this, L.T("terminal.terminal-input-and-output"));
         AutomationProperties.SetAutomationId(this, "terminal-input");
         IsVisibleChanged += (_, _) => { _visible = IsVisible; if (_visible) { UpdateSize(); InvalidateVisual(); } };

@@ -37,7 +37,7 @@ internal sealed class DropScreen : Grid
         _recheck.Tick += (_, _) => Build();
         Visibility = Visibility.Collapsed;
         AllowDrop = true;
-        SetResourceReference(BackgroundProperty, "SurfaceBrush");
+        Background = Brushes.Transparent; // takes the drag; the surface under it shows, as it does under the header and the tabs it covers
         AutomationProperties.SetAutomationId(this, "drop-screen");
         AutomationProperties.SetName(this, L.T("shell.drop-files"));
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(70) });

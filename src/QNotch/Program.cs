@@ -15,9 +15,10 @@ static class Program
     {
         if (args.Length > 0 && ModuleList.Verbs.TryGetValue(args[0], out var verb)) return verb(args[1..]);
         if (args.Length > 0 && args[0] == "debug") return DebugCli.Run(args[1..]); // the shell's own verb: the debug channel client
+        var diag = DiagnosticOptions.Parse(args);
+        if (diag.RunsOnce && Refusal(diag) is { } refusal) { Console.Error.WriteLine(refusal); return 2; } // first: a refused run leaves nothing behind
         // Set before Paths loads. --data-dir replaces the data root and wins over QNOTCH_DATA_DIR (inherited by --restart); without either,
         // --snapshot, --smoke-test and --measure get a fresh temporary root, deleted when they exit.
-        var diag = DiagnosticOptions.Parse(args);
         string? temp = null;
         if (diag.DataDir is { } dataDir) Environment.SetEnvironmentVariable("QNOTCH_DATA_DIR", dataDir);
         else if (diag.RunsOnce && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("QNOTCH_DATA_DIR")))
@@ -28,14 +29,20 @@ static class Program
         // The interface language is fixed for the whole run, before any text is built (spec/localization.md).
         // Render-and-exit runs show English, or --language for a snapshot or smoke test, so their checks see fixed text.
         var rendersViews = diag.Mode is DiagnosticMode.Snapshot or DiagnosticMode.SmokeTest;
-        if (rendersViews && diag.Language is { } asked && !Core.L.Codes.Contains(asked, StringComparer.OrdinalIgnoreCase))
-        {
-            Console.Error.WriteLine($"--language: unknown language '{asked}'. Known: {string.Join(", ", Core.L.Codes)}");
-            return 2;
-        }
         Core.L.Init(Core.L.SavedPreference(), rendersViews ? diag.Language ?? "en" : diag.RunsOnce ? "en" : null);
         try { return RunApp(); }
         finally { if (temp is not null) DeleteTemp(temp); }
+    }
+
+    /// <summary>Why a render-and-exit run cannot start: a language or style it does not know. Null when it can.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)] // keeps the style types out of Main's JIT
+    static string? Refusal(DiagnosticOptions diag)
+    {
+        if (diag.Mode != DiagnosticMode.Measure && diag.Language is { } asked && !Core.L.Codes.Contains(asked, StringComparer.OrdinalIgnoreCase))
+            return $"--language: unknown language '{asked}'. Known: {string.Join(", ", Core.L.Codes)}";
+        if (diag.Style is { } look && !Core.SurfaceStyles.Ids.Contains(look))
+            return $"--style: unknown style '{look}'. Known: {string.Join(", ", Core.SurfaceStyles.Ids)}";
+        return null;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)] // keeps App (and WPF) out of Main's JIT

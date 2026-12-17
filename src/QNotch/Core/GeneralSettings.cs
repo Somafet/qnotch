@@ -28,6 +28,8 @@ public sealed partial class GeneralSettings : ObservableObject
     [ObservableProperty] string _gameModeHotkey = "Ctrl+Alt+G";
     [ObservableProperty] string _accentColor = "#5B9DFF";
     [ObservableProperty] ThemeChoice _theme = ThemeChoice.System;
+    /// <summary>Appearance, Style (spec/themes.md): one of <see cref="SurfaceStyles.Ids"/>, and Default for anything else. A local preference: never in setup codes.</summary>
+    [ObservableProperty] [property: JsonConverter(typeof(StyleValueConverter))] string _style = SurfaceStyles.Default;
     [ObservableProperty] bool _reduceMotion;
     [ObservableProperty] string _profileName = Environment.UserName;
     [ObservableProperty] string _profileImagePath = "";

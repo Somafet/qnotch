@@ -41,6 +41,7 @@ public partial class NotchWindow : Window
     public NotchWindow()
     {
         InitializeComponent();
+        Theme.ThemeManager.Cover(this);
         Surface.MouseEnter += (_, _) => HoverEntered?.Invoke();
         Surface.MouseLeave += (_, _) => HoverLeft?.Invoke();
         Glance.MouseEnter += (_, _) => HoverEntered?.Invoke();

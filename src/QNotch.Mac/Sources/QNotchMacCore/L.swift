@@ -221,14 +221,15 @@ public enum L {
     /// The rule behind `defaultDirectory`. An executable inside an app bundle (`X.app/Contents/MacOS/…`) reads that
     /// bundle's resources or nothing: an incomplete app never picks up a `locales` folder beside or above it.
     /// Only a binary outside a bundle walks up from itself and from `code`, the bundle its code is in (the test bundle).
-    static func directory(resources: URL?, executable: URL?, code: URL?, hasEnglish: (URL) -> Bool) -> URL? {
-        if let bundled = resources?.appendingPathComponent("locales", isDirectory: true), hasEnglish(bundled) { return bundled }
+    /// `name` is the folder to find: the built-in themes (`NotchTheme`) are found the same way.
+    static func directory(named name: String = "locales", resources: URL?, executable: URL?, code: URL?, hasEnglish: (URL) -> Bool) -> URL? {
+        if let bundled = resources?.appendingPathComponent(name, isDirectory: true), hasEnglish(bundled) { return bundled }
         if let executable, isInsideApp(executable) { return nil }
         for start in [executable, code].compactMap({ $0 }) {
             var folder = start.resolvingSymlinksInPath()
             for _ in 0..<10 {
                 folder.deleteLastPathComponent()
-                let candidate = folder.appendingPathComponent("locales", isDirectory: true)
+                let candidate = folder.appendingPathComponent(name, isDirectory: true)
                 if hasEnglish(candidate) { return candidate }
                 if folder.path == "/" { break }
             }

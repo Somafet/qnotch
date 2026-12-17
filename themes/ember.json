@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Ember",
+  "top": "#2D1C13",
+  "bottom": "#0E0B0A",
+  "card": "#2A1E17",
+  "border": "#573F2E",
+  "accent": "#FFB783",
+  "opacity": 100
+}

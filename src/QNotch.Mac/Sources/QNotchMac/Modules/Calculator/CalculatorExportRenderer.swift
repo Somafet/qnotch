@@ -14,10 +14,12 @@ enum CalculatorExportRenderer {
         var accent: NSColor
         var divider: NSColor
 
-        /// The sheet's own colours (images).
+        /// The sheet's own colours (images), as Default shows them: a style does not change exported pictures.
         static func sheet(fontSize: CGFloat) -> Theme {
-            Theme(fontSize: fontSize, lineHeight: (fontSize * SheetTextView.lineSpacing).rounded(), background: Palette.card, source: Palette.textPrimary,
-                  result: Palette.accent, error: Palette.textSecondary, accent: Palette.accent, divider: Palette.stroke)
+            Palette.plain {
+                Theme(fontSize: fontSize, lineHeight: (fontSize * SheetTextView.lineSpacing).rounded(), background: Palette.card, source: Palette.textPrimary,
+                      result: Palette.accent, error: Palette.textSecondary, accent: Palette.accent, divider: Palette.stroke)
+            }
         }
         /// Ink on paper (PDF and print): the Windows PDF colours.
         static func paper(fontSize: CGFloat, lineHeight: CGFloat) -> Theme {

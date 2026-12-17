@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Graphite",
+  "top": "#202124",
+  "bottom": "#111214",
+  "card": "#26272A",
+  "border": "#5A5C61",
+  "accent": "#D5D9E0",
+  "opacity": 100
+}

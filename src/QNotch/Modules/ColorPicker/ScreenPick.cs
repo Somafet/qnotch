@@ -170,6 +170,7 @@ internal static unsafe partial class ScreenPick
             SetWindowLong(_previewHwnd, GWL_EXSTYLE, GetWindowLong(_previewHwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
         };
         QNotch.Shell.CaptureExclusion.Cover(_preview);
+        QNotch.Theme.ThemeManager.Cover(_preview);
         _preview.Show();
     }
 

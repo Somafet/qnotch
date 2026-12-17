@@ -19,8 +19,9 @@ Shared options:
 - `--only <pattern>` (snapshot and smoke-test): renders only views whose file name without `.png` matches. `*` matches any run of characters; separate several patterns with commas (`--only "tab-*,settings-general"`). The report still ends in `done`.
 - `--language <code>` (snapshot and smoke-test): renders in that [interface language](localization.md#diagnostics) and adds a `language: <code>` line to the report. Default: English, whatever the saved or system language is. An unknown code is an error: a message on standard error and exit code 2.
 - `--appearance light|dark` (snapshot and smoke-test): forces the appearance for the run. Default: the system's. Windows keeps its legacy positional `light` argument as an alias.
+- `--style <id>` (snapshot, smoke-test and measure; Windows only): the [style](themes.md#tiles) for the run, by its saved value, and a `style: <id>` line in a snapshot or smoke report. `custom` is the only way to show the user's imported style: it reads `custom.qnotchtheme` from the data root, so pass `--data-dir`; a missing or invalid file shows Default. Default: Default, whatever is saved. An unknown id is an error, as with `--language`.
 
-`--snapshot`, `--smoke-test` and `--measure` never take the single-instance lock, so they run next to a normal instance. Without `--data-dir` they use a fresh temporary data root and delete it on exit. They use demo data (a connected GitHub account, a chosen place, sample clipboard entries, sample files) and keep secrets in memory. They skip or complete every animation, so images show the settled state. Exit code 0 when the report ends in `done`, 1 otherwise.
+`--snapshot`, `--smoke-test` and `--measure` never take the single-instance lock, so they run next to a normal instance. Without `--data-dir` they use a fresh temporary data root and delete it on exit. They use demo data (a connected GitHub account, a chosen place, sample clipboard entries, sample files) and keep secrets in memory. They skip or complete every animation, so images show the settled state. The user's imported style is private: without `--style custom` they never read its file, and no picture, outline or report has its tile or name. Exit code 0 when the report ends in `done`, 1 otherwise.
 
 ## Snapshot files
 
@@ -54,7 +55,8 @@ done
 
 - `<view>: ok` for each written view, `check <name>: ok` for each smoke check, `check <name>: skip: <reason>` for a check the platform cannot run. Free-form `<key>: <value>` lines are allowed (`version`, `startup_seconds`).
 - With `--only`, the report has an `only: <patterns>` line.
-- With `--language`, the report has a `language: <code>` line.
+- With `--language`, the report has a `language: <code>` line; with `--style`, a `style: <id>` line.
+- A view is `ok` only when it was on screen as it was drawn: a panel view fails when the panel closed, and the drop screen when it does not show.
 - Any `FAILED: …` line fails the run. The last line is `done` only when every view and check passed.
 
 `node scripts/check-snapshots.mjs <dir>` validates a snapshot or smoke directory on either platform: the report ends in `done` with no `FAILED` line, every PNG has an outline and every outline a PNG, file names follow the table above, the required views (`pill`, `tab-home`, `tab-home-edit`, at least one `settings-*` and every `onboarding-*` step both platforms have) are present unless the report has an `only:` line, and every outline parses. Both CI jobs run it on their artifacts.

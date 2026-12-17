@@ -49,6 +49,8 @@ final class GithubSignInView: NSStackView {
     private let pulse: FillView
     private let waiting: NSStackView
     private var wasWaiting = false
+    /// Made for the welcome tour, whose colors a style does not change.
+    private let plain = Palette.isPlain
 
     private let clientId: String
 
@@ -241,7 +243,9 @@ final class GithubSignInView: NSStackView {
 
     private func button(_ title: String, primary: Bool = false, _ action: @escaping () -> Void) -> NSView {
         switch look {
-        case .notch: return HoverButton(title, style: primary ? .accent : .plain, action: action)
+        case .notch:
+            let make = { HoverButton(title, style: primary ? .accent : .plain, action: action) }
+            return plain ? Palette.plain(make) : make()
         case .settings: return actionButton(title, action)
         }
     }

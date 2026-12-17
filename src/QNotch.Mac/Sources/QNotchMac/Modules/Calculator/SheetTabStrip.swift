@@ -263,6 +263,11 @@ final class SheetTabStrip: NSView, SidewaysScrolling {
         rightShade.frame = NSRect(x: track.bounds.width - Self.inset - Self.chevronWidth, y: Self.inset, width: Self.chevronWidth, height: height)
         left.frame = leftShade.bounds
         right.frame = rightShade.bounds
+        // The shades cover tabs in the track's own color, which a style's gradient changes with the height.
+        if Palette.isStyled {
+            let color = NotchSurfaceView.background(behind: track).blended(withFraction: Palette.control.alphaComponent, of: .white)
+            for shade in [leftShade, rightShade] where shade.fill != color { shade.fill = color }
+        }
     }
 
     private func take() -> SheetTabView {

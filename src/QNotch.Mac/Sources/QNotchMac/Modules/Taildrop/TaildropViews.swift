@@ -10,7 +10,7 @@ private func resultColor(_ result: TaildropResult) -> NSColor { result.success ?
 /// One device: click to choose files (dragged files go through the notch's drop screen).
 /// Offline devices, and every other device while a send runs, are disabled. A native control, so focus, Space/Return and
 /// VoiceOver's press work like a button.
-final class TaildropTile: NSControl, OutlineRoleProviding {
+final class TaildropTile: NSControl, OutlineRoleProviding, StyledFocus {
     let device: TaildropTarget
     private weak var module: TaildropModule?
     private let compact: Bool
@@ -118,8 +118,9 @@ final class TaildropTile: NSControl, OutlineRoleProviding {
     override func keyDown(with event: NSEvent) {
         if [" ", "\r"].contains(event.charactersIgnoringModifiers) { press() } else { super.keyDown(with: event) }
     }
+    var focusRadius: CGFloat { layer?.cornerRadius ?? 8 }
     override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: layer?.cornerRadius ?? 8, yRadius: layer?.cornerRadius ?? 8).fill() }
+    override func drawFocusRingMask() { NSBezierPath(roundedRect: bounds, xRadius: focusRadius, yRadius: focusRadius).fill() }
 }
 
 // MARK: - Footer

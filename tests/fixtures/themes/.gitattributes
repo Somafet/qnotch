@@ -1,0 +1,2 @@
+# Byte fixtures: exact sizes, line ends and invalid UTF-8 must survive checkout.
+*.qnotchtheme binary

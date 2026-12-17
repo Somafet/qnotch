@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Brightest allowed style1",
+  "top": "#343450",
+  "bottom": "#343450",
+  "card": "#2C2C48",
+  "border": "#606080",
+  "accent": "#A1A1A1",
+  "opacity": 100
+}
