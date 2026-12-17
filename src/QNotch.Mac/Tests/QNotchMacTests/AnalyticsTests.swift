@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import QNotchMacCore
 @testable import QNotchMac
@@ -290,6 +291,39 @@ final class AnalyticsTests: XCTestCase {
         client.setEnabled(false)
         client.lifecycle(reason: "day", channel: "direct", modules: [])
         XCTAssertEqual(client.bufferedCount, 0)
+    }
+
+    /// A drag or a run of arrow keys on a settings slider records one action; saving does not change.
+    func testSettingsSlidersRecordOncePerGesture() {
+        _ = NSApplication.shared
+        let client = ProductAnalytics(configuration: .init(key: "synthetic"), enabled: true, version: "test") { nil }
+        let previous = Analytics.client
+        defer { Analytics.client = previous; client.setEnabled(false) }
+        Analytics.client = client
+
+        var saved: [Int] = []
+        let hover = SettingsSlider("Hover delay", target: "hover_delay", value: 100, range: 0...600, step: 10) { saved.append($0) }
+        hover.follow(dragging: false) // a click that changes nothing
+        XCTAssertEqual(client.bufferedCount, 0)
+        saved = []
+        for value in stride(from: 101, through: 300, by: 1) { hover.slider.doubleValue = Double(value); hover.follow(dragging: true) }
+        XCTAssertEqual(saved, [])
+        hover.follow(dragging: false)
+        XCTAssertEqual(saved, [300])
+        XCTAssertEqual(client.bufferedCount, 1)
+
+        // Another setting right after it is its own action. Arrow keys save every step.
+        saved = []
+        let close = SettingsSlider("Close delay", target: "close_delay", value: 100, range: 0...1500, step: 50) { saved.append($0) }
+        for value in stride(from: 150, through: 500, by: 50) { close.slider.doubleValue = Double(value); close.follow(dragging: false) }
+        XCTAssertEqual(saved, Array(stride(from: 150, through: 500, by: 50)))
+        XCTAssertEqual(client.bufferedCount, 2)
+
+        saved = []
+        let opacity = SettingsController.opacitySlider(70) { saved.append($0) }
+        for value in 71...80 { opacity.doubleValue = Double(value); opacity.sendAction(opacity.action, to: opacity.target) }
+        XCTAssertEqual(saved, Array(71...80))
+        XCTAssertEqual(client.bufferedCount, 3)
     }
 
     func testGesturesCoalesceAndRunStateReportsPreviousExit() throws {

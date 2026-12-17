@@ -239,11 +239,11 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             self?.refreshIssue()
         }
         picker.identifier = NSUserInterfaceItemIdentifier("display")
-        let hover = SettingsSlider(L.t("settings.general.hover-delay"), value: shell.general.hoverDelayMs, range: GeneralSettings.hoverRange, step: 10) { [weak self] value in
-            Analytics.setting("hover_delay"); self?.shell.updateGeneral { $0.hoverDelayMs = value }
+        let hover = SettingsSlider(L.t("settings.general.hover-delay"), target: "hover_delay", value: shell.general.hoverDelayMs, range: GeneralSettings.hoverRange, step: 10) { [weak self] value in
+            self?.shell.updateGeneral { $0.hoverDelayMs = value }
         }
-        let leave = SettingsSlider(L.t("settings.general.close-delay"), value: shell.general.closeDelayMs, range: GeneralSettings.closeRange, step: 50) { [weak self] value in
-            Analytics.setting("close_delay"); self?.shell.updateGeneral { $0.closeDelayMs = value }
+        let leave = SettingsSlider(L.t("settings.general.close-delay"), target: "close_delay", value: shell.general.closeDelayMs, range: GeneralSettings.closeRange, step: 50) { [weak self] value in
+            self?.shell.updateGeneral { $0.closeDelayMs = value }
         }
         // Rows that only matter for hover opening; hidden (not disabled) while Open on is Click.
         var hoverOnly: [NSView] = []
@@ -656,6 +656,23 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     func refreshGameMode() { if window.isVisible, selected == "gamemode" { select("gamemode", animated: false) } }
 
+    /// Saves when the drag ends, like `SettingsSlider`.
+    static func opacitySlider(_ value: Int, changed: @escaping (Int) -> Void) -> NSSlider {
+        let opacity = NSSlider(value: Double(value), minValue: 30, maxValue: 100, target: nil, action: nil)
+        opacity.controlSize = .small
+        opacity.widthAnchor.constraint(equalToConstant: 140).isActive = true
+        var last = value
+        opacity.onAction { [weak opacity] in
+            guard let opacity else { return }
+            let value = Int(opacity.doubleValue.rounded())
+            if value != last { last = value; Analytics.settingGesture("game_opacity") }
+            if NSApp.currentEvent?.type != .leftMouseDragged { changed(value) }
+        }
+        opacity.isContinuous = true
+        opacity.setAccessibilityLabel(L.t("settings.gamemode.opacity"))
+        return opacity
+    }
+
     private func gameModePage() -> NSView {
         let width = Self.contentWidth
         let game = shell.gameMode!
@@ -665,15 +682,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         }
         let auto = ActionSwitch(L.t("settings.gamemode.automatic-detection"), value: game.settings.autoDetect) { value in Analytics.setting("game_auto_detect", enabled: value); game.set { $0.autoDetect = value } }
         let any = ActionSwitch(L.t("settings.gamemode.any-full-screen-app"), value: game.settings.anyFullScreen) { value in Analytics.setting("game_any_fullscreen", enabled: value); game.set { $0.anyFullScreen = value } }
-        let opacity = NSSlider(value: Double(game.settings.opacity), minValue: 30, maxValue: 100, target: nil, action: nil)
-        opacity.controlSize = .small
-        opacity.widthAnchor.constraint(equalToConstant: 140).isActive = true
-        opacity.onAction { [weak opacity] in
-            guard let opacity, NSApp.currentEvent?.type != .leftMouseDragged else { return }
-            Analytics.setting("game_opacity"); game.set { $0.opacity = Int(opacity.doubleValue.rounded()) }
-        }
-        opacity.isContinuous = true
-        opacity.setAccessibilityLabel(L.t("settings.gamemode.opacity"))
+        let opacity = Self.opacitySlider(game.settings.opacity) { value in game.set { $0.opacity = value } }
         // One switch per feature that shows something beside the notch.
         let owners = Array(Set(shell.registries.segments.items.compactMap { shell.registries.segments.owner(of: $0.id) }))
         let features = ModuleList.all.filter { owners.contains($0.id) }
@@ -919,17 +928,22 @@ private final class NavRow: NSButton, OutlineRoleProviding {
     }
 }
 
-/// Slider with a live "120 ms" readout; saves when the drag ends (not on every pixel).
-private final class SettingsSlider: NSStackView {
-    private let slider: NSSlider
+/// Slider with a live "120 ms" readout; saves when the drag ends (not on every pixel) and records the
+/// change of `target` once per gesture.
+final class SettingsSlider: NSStackView {
+    let slider: NSSlider
     private let readout = NSTextField(labelWithString: "")
+    private let target: String
     private let step: Int
+    private var shown: Int
     private let changed: (Int) -> Void
 
-    init(_ title: String, value: Int, range: ClosedRange<Int>, step: Int, changed: @escaping (Int) -> Void) {
+    init(_ title: String, target: String, value: Int, range: ClosedRange<Int>, step: Int, changed: @escaping (Int) -> Void) {
         slider = NSSlider(value: Double(value), minValue: Double(range.lowerBound), maxValue: Double(range.upperBound), target: nil, action: nil)
+        self.target = target
         self.step = step
         self.changed = changed
+        shown = value
         super.init(frame: .zero)
         orientation = .horizontal
         spacing = 8
@@ -951,14 +965,18 @@ private final class SettingsSlider: NSStackView {
 
     private var snapped: Int { Int((slider.doubleValue / Double(step)).rounded()) * step }
     private func show(_ value: Int) {
+        shown = value
         readout.stringValue = "\(value) ms"
         slider.setAccessibilityValue(L.p("settings.general.milliseconds", value))
     }
 
-    @objc private func moved() {
-        show(snapped)
-        let event = NSApp.currentEvent?.type
-        if event != .leftMouseDragged { slider.doubleValue = Double(snapped); changed(snapped) }
+    @objc private func moved() { follow(dragging: NSApp.currentEvent?.type == .leftMouseDragged) }
+
+    func follow(dragging: Bool) {
+        let value = snapped
+        if value != shown { Analytics.settingGesture(target) }
+        show(value)
+        if !dragging { slider.doubleValue = Double(value); changed(value) }
     }
 }
 
