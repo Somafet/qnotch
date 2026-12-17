@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Lagoon",
+  "top": "#0A272B",
+  "bottom": "#031215",
+  "card": "#0C2A30",
+  "border": "#1D5556",
+  "accent": "#7FEBC9",
+  "opacity": 94
+}

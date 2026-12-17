@@ -283,6 +283,14 @@ extension SheetTextView {
     }
 }
 
+/// Selected in the style's accent color; macOS uses its own.
+private final class StyledRowView: NSTableRowView {
+    override func drawSelection(in dirtyRect: NSRect) {
+        Palette.accentSoft.setFill()
+        bounds.fill()
+    }
+}
+
 /// Saved versions on the left, the selected one's text on the right, Restore asking once more before it acts.
 final class HistoryCard: OverlayCard, NSTableViewDataSource, NSTableViewDelegate {
     private let history: CalculatorVersionHistory
@@ -375,7 +383,7 @@ final class HistoryCard: OverlayCard, NSTableViewDataSource, NSTableViewDelegate
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        let view = NSTableRowView()
+        let view: NSTableRowView = Palette.isStyled ? StyledRowView() : NSTableRowView()
         view.setAccessibilityLabel(CalculatorWorkspace.versionLabel(history.versions[row]))
         return view
     }

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Orchid",
+  "top": "#301338",
+  "bottom": "#150919",
+  "card": "#2B1737",
+  "border": "#5E3769",
+  "accent": "#FF9FD0",
+  "opacity": 100
+}

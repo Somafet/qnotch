@@ -1,0 +1,160 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Media;
+
+namespace QNotch.Core;
+
+/// <summary>Why a theme file was refused, or could not be written (spec/themes.md, Errors).</summary>
+public enum ThemeErrorCode { Read, TooLarge, NotATheme, NewerVersion, Fields, Name, Opacity, Color, Save, Export }
+
+/// <param name="Field">The key of the color that cannot be used; only with <see cref="ThemeErrorCode.Color"/>.</param>
+public sealed record ThemeError(ThemeErrorCode Code, string? Field = null);
+
+/// <summary>
+/// One theme file (spec/themes.md, Theme file): the colors of a style. Data only. Reading checks everything before it returns and never
+/// repairs a value, so an instance read from a file always holds colors the app's fixed text stays readable on.
+/// </summary>
+public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card, Color Border, Color Accent, int Opacity)
+{
+    public const string Extension = ".qnotchtheme";
+    public const int MaxBytes = 8192;
+
+    static readonly string[] Keys = ["version", "name", "top", "bottom", "card", "border", "accent", "opacity"];
+    static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>Reads at most one byte more than a theme may have, then checks it.</summary>
+    public static ThemeFile? Load(string path, out ThemeError? error)
+    {
+        var buffer = new byte[MaxBytes + 1];
+        int length;
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+            length = file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            error = new(ThemeErrorCode.Read);
+            return null;
+        }
+        return Read(buffer.AsSpan(0, length), out error);
+    }
+
+    /// <summary>Checks the bytes of a file in the contract's order and reports the first problem.</summary>
+    public static ThemeFile? Read(ReadOnlySpan<byte> bytes, out ThemeError? error)
+    {
+        if (bytes.Length > MaxBytes) { error = new(ThemeErrorCode.TooLarge); return null; }
+        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
+        try
+        {
+            var text = Utf8.GetString(bytes);
+            if (text.Contains('\0')) throw new JsonException();
+            using var json = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            return Check(json.RootElement, out error);
+        }
+        catch (Exception ex) when (ex is DecoderFallbackException or JsonException or InvalidOperationException) // the last: an escaped half of a surrogate pair in a key
+        {
+            error = new(ThemeErrorCode.NotATheme);
+            return null;
+        }
+    }
+
+    static ThemeFile? Check(JsonElement root, out ThemeError? error)
+    {
+        ThemeFile? Fail(out ThemeError? e, ThemeErrorCode code, string? field = null) { e = new(code, field); return null; }
+
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var v) || Whole(v) is not { } version || version < 1) return Fail(out error, ThemeErrorCode.NotATheme);
+        if (version > 1) return Fail(out error, ThemeErrorCode.NewerVersion);
+        // Every key is there and there are no more: with duplicates refused, these are exactly the eight.
+        if (root.GetPropertyCount() != Keys.Length || !Keys.All(k => root.TryGetProperty(k, out _))) return Fail(out error, ThemeErrorCode.Fields);
+        if (Text(root.GetProperty("name")) is not { } name || !IsName(name)) return Fail(out error, ThemeErrorCode.Name);
+        if (Whole(root.GetProperty("opacity")) is not { } percent || percent is < 85 or > 100) return Fail(out error, ThemeErrorCode.Opacity);
+        var opacity = (int)percent;
+
+        // A see-through background is blended over a white window here, so it has to be darker.
+        bool Background(Color c) => Blended(c.R) <= 100 * 52 && Blended(c.G) <= 100 * 52 && Blended(c.B) <= 100 * 80;
+        int Blended(byte c) => c * opacity + 255 * (100 - opacity);
+        var colors = new Color[5];
+        for (var i = 0; i < colors.Length; i++)
+        {
+            var key = Keys[i + 2];
+            if (Hex(Text(root.GetProperty(key))) is not { } c || !(key switch
+                {
+                    "card" => c is { R: <= 44, G: <= 44, B: <= 72 },
+                    "border" => c is { R: <= 96, G: <= 96, B: <= 128 },
+                    "accent" => 21 * c.R + 72 * c.G + 7 * c.B >= 16100,
+                    _ => Background(c),
+                })) return Fail(out error, ThemeErrorCode.Color, key);
+            colors[i] = c;
+        }
+        error = null;
+        return new(name, colors[0], colors[1], colors[2], colors[3], colors[4], opacity);
+    }
+
+    /// <summary>A JSON number with a whole value, however it is written (94, 94.0, 9.4e1).</summary>
+    static double? Whole(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var d) && d == Math.Floor(d) ? d : null;
+
+    static string? Text(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.String) return null;
+        try { return e.GetString(); }
+        catch (InvalidOperationException) { return null; } // an escaped half of a surrogate pair
+    }
+
+    static bool IsName(string s) => s.Length is >= 1 and <= 24 && char.IsAsciiLetterOrDigit(s[0]) && char.IsAsciiLetterOrDigit(s[^1])
+        && s.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-');
+
+    static Color? Hex(string? s) => s is { Length: 7 } && s[0] == '#' && s.AsSpan(1).IndexOfAnyExcept(HexDigits) < 0
+        ? Color.FromRgb(Convert.ToByte(s[1..3], 16), Convert.ToByte(s[3..5], 16), Convert.ToByte(s[5..7], 16)) : null;
+
+    static readonly System.Buffers.SearchValues<char> HexDigits = System.Buffers.SearchValues.Create("0123456789abcdefABCDEF");
+
+    /// <summary>The canonical form both apps write. No value needs escaping: a name has none of the characters that do.</summary>
+    public string Write()
+    {
+        static string Hex(Color c) => $"\"#{c.R:X2}{c.G:X2}{c.B:X2}\"";
+        return string.Join('\n', "{", "  \"version\": 1,", $"  \"name\": \"{Name}\",", $"  \"top\": {Hex(Top)},", $"  \"bottom\": {Hex(Bottom)},", $"  \"card\": {Hex(Card)},",
+            $"  \"border\": {Hex(Border)},", $"  \"accent\": {Hex(Accent)},", string.Create(CultureInfo.InvariantCulture, $"  \"opacity\": {Opacity}"), "}", "");
+    }
+
+    /// <summary>Writes the canonical form to a temporary file that then replaces <paramref name="path"/>: a failure leaves the old file as it was.</summary>
+    public bool TrySave(string path)
+    {
+        string? temp = null;
+        try
+        {
+            temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
+            using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(Utf8.GetBytes(Write()));
+                file.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
+        {
+            try { if (temp is not null) File.Delete(temp); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+            return false;
+        }
+    }
+}
+
+/// <summary>Reads <see cref="GeneralSettings.Style"/>: a value that is not text counts as Default instead of failing the whole settings file.</summary>
+sealed class StyleValueConverter : JsonConverter<string>
+{
+    public override bool HandleNull => true;
+    public override string Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            try { return reader.GetString()!; }
+            catch (InvalidOperationException) { return SurfaceStyles.Default; } // an escaped half of a surrogate pair
+        }
+        reader.Skip();
+        return SurfaceStyles.Default;
+    }
+    public override void Write(Utf8JsonWriter writer, string value, JsonSerializerOptions options) => writer.WriteStringValue(value);
+}

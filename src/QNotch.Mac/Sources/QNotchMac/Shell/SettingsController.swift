@@ -54,7 +54,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         ("features", L.t("settings.features.title"), "square.grid.2x2.fill", .systemBlue, "modules enable disable turn on off"),
         ("hotkeys", L.t("settings.hotkeys.title"), "command", .systemIndigo, "shortcuts keyboard keys"),
         ("sounds", L.t("settings.sounds.title"), "speaker.wave.2.fill", .systemPink, "audio chime alert"),
-        ("appearance", L.t("settings.appearance.title"), "paintbrush.fill", .systemPurple, "accent color name photo picture cards motion animation"),
+        ("appearance", L.t("settings.appearance.title"), "paintbrush.fill", .systemPurple, "style theme background accent color name photo picture cards motion animation"),
         ("gamemode", L.t("settings.gamemode.title"), "gamecontroller.fill", .systemGreen, "games full screen fullscreen focus")
     ]
 
@@ -175,7 +175,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         }
         issue = nil
         issueBanner = nil
-        let content = page.make()
+        let content = Palette.plain(page.make) // a style does not color Settings (spec/themes.md)
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
         embed(content, in: document, inset: NSEdgeInsets(top: 44, left: Self.pagePadding, bottom: 30, right: Self.pagePadding))
@@ -454,8 +454,65 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     @objc private func openLoginItems() { Analytics.record("settings", "open_login_items"); SMAppService.openSystemSettingsLoginItems() }
 
+    // MARK: Style (spec/themes.md)
+
+    private weak var stylePicker: StylePicker?
+    /// Shown with Default only: a style brings its own accent color.
+    private weak var accentRow: NSView?
+
+    private func refreshStyle() {
+        stylePicker?.show(shell.style, custom: shell.customTheme)
+        accentRow?.isHidden = shell.style != NotchTheme.defaultStyle
+    }
+
+    private func chooseStyle(_ style: String) {
+        stylePicker?.error = nil
+        shell.chooseStyle(style)
+        refreshStyle()
+    }
+
+    private static let themeTypes = [UTType(filenameExtension: NotchTheme.fileExtension) ?? .data]
+
+    private func chooseTheme() {
+        stylePicker?.error = nil
+        let panel = NSOpenPanel()
+        panel.title = L.t("settings.appearance.style.choose")
+        // A sheet shows no title; its message is in that place.
+        panel.message = panel.title
+        panel.allowedContentTypes = Self.themeTypes
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.beginSheetModal(for: window) { [weak self] response in self?.importTheme(from: response == .OK ? panel.url : nil) }
+    }
+
+    private func saveTheme() {
+        stylePicker?.error = nil
+        guard let theme = shell.theme(shell.style) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = Self.themeTypes
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = "QNotch \(theme.name).\(NotchTheme.fileExtension)"
+        panel.beginSheetModal(for: window) { [weak self] response in self?.exportTheme(to: response == .OK ? panel.url : nil) }
+    }
+
+    /// The open dialog's answer; nil when it was cancelled.
+    func importTheme(from url: URL?) {
+        guard let url else { return }
+        do { try shell.importTheme(from: url) } catch { stylePicker?.error = error as? ThemeError ?? .read }
+        refreshStyle()
+    }
+
+    /// The save dialog's answer; nil when it was cancelled.
+    func exportTheme(to url: URL?) {
+        guard let url else { return }
+        do { try shell.exportTheme(to: url) } catch { stylePicker?.error = .export }
+    }
+
     private func appearancePage() -> NSView {
         let width = Self.contentWidth
+        let style = StylePicker(width: width, choose: { [weak self] in self?.chooseStyle($0) }, importing: { [weak self] in self?.chooseTheme() },
+                                exporting: { [weak self] in self?.saveTheme() })
         let accent = AccentPicker(selected: shell.general.accent) { [weak self] value in
             Analytics.setting("accent"); self?.shell.updateGeneral { $0.accent = value }
             self?.select("appearance", animated: false)
@@ -491,9 +548,14 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             return settingsRow(card.title, control: toggle, width: width)
         }
         if cards.isEmpty { cards = [settingsRow(L.t("settings.appearance.no-cards"), detail: L.t("settings.appearance.no-cards.hint"), width: width)] }
+        let accentRow = settingsRow(L.t("settings.appearance.accent-color"), detail: L.t("settings.appearance.accent-color.hint"), control: accent, width: width)
+        stylePicker = style
+        self.accentRow = accentRow
+        refreshStyle()
         return page(L.t("settings.appearance.title"), [
             settingsGroup([
-                settingsRow(L.t("settings.appearance.accent-color"), detail: L.t("settings.appearance.accent-color.hint"), control: accent, width: width),
+                style,
+                accentRow,
                 settingsRow(L.t("settings.appearance.reduce-motion"), detail: L.t("settings.appearance.reduce-motion.hint"), control: motion, width: width)
             ], footer: L.t("settings.appearance.the-notch-is-always-dark-like"), width: width),
             settingsGroup([

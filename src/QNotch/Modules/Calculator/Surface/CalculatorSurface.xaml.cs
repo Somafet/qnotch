@@ -81,7 +81,7 @@ public partial class CalculatorSurface : UserControl
             startupStarted = true;
             await Evaluate();
         };
-        SetResourceReference(ThemeProbeProperty, "TextPrimaryBrush");
+        SetResourceReference(ThemeProbeProperty, "AccentBrush"); // new with every theme, accent and style
         SystemParameters.StaticPropertyChanged += SystemAppearanceChanged;
         host.FunctionsChanged(functions);
     }

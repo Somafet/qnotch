@@ -180,7 +180,7 @@ final class TerminalCanvas: NSView, NSTextInputClient {
                 let selected = selection?.contains(row * screen.columns + column) == true
                 let fg = color(cell.style.inverse ? cell.style.background : cell.style.foreground, foreground: true)
                 let bg = color(cell.style.inverse ? cell.style.foreground : cell.style.background, foreground: false)
-                (selected ? NSColor.selectedTextBackgroundColor : bg).setFill(); rect.fill()
+                (selected ? Palette.textSelection : bg).setFill(); rect.fill()
                 if !cell.continuation {
                     (cell.text as NSString).draw(at: rect.origin, withAttributes: [.font: cell.style.bold ? NSFont.monospacedSystemFont(ofSize: 13, weight: .bold) : font,
                                                                                .foregroundColor: fg])

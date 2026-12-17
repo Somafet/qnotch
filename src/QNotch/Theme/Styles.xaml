@@ -234,6 +234,47 @@
         </Setter>
     </Style>
 
+    <!-- Settings, Appearance, Style (Shell/Settings/StylePicker.cs): a preview as Content, the style's name in Tag. The ring is the selection;
+         the box around the name is the keyboard focus, which moves without selecting. -->
+    <Style x:Key="StyleTileFocus">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Margin="-2,50,-2,-2" RadiusX="5" RadiusY="5" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.5"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="StyleTile" TargetType="RadioButton">
+        <Setter Property="Width" Value="72"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource StyleTileFocus}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel Background="Transparent">
+                        <Grid x:Name="Bd" Height="44" RenderTransformOrigin="0.5,0.5">
+                            <ContentPresenter/>
+                            <Border x:Name="Ring" Margin="-4" CornerRadius="12" BorderThickness="2" BorderBrush="Transparent"/>
+                        </Grid>
+                        <TextBlock x:Name="Name" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="12" Margin="2,8,2,2" TextAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+                            <Setter TargetName="Name" Property="FontWeight" Value="SemiBold"/>
+                            <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="RenderTransform" Value="{DynamicResource PressScale}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Toggle switch: use on CheckBox -->
     <Style x:Key="ToggleSwitch" TargetType="CheckBox">
         <Setter Property="MinHeight" Value="28"/>

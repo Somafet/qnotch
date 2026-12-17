@@ -81,10 +81,18 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         general = store.load("general", default: GeneralSettings())
         Motion.userReduced = general.reduceMotion
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
+        // A diagnostic run starts with Default whatever is saved, so its pictures and numbers stay comparable. It never
+        // reads the Custom file, so an imported name is in no picture, outline or report that is shared.
+        if Runtime.diagnostics {
+            general.style = NotchTheme.defaultStyle
+        } else {
+            customTheme = try? NotchTheme(contentsOf: store.directory.appendingPathComponent(NotchTheme.customFileName))
+        }
         NotchPanel.hiddenFromCapture = general.hideFromCapture
         sounds = SoundRegistry(store: store)
         shortcuts = ShortcutRegistry(store: store)
         super.init()
+        Palette.style = theme(general.style)
         panel.alphaValue = renderOnly ? 0 : 1
         panel.ignoresMouseEvents = renderOnly
         panel.delegate = self
@@ -177,7 +185,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         })
         let workspace = NSWorkspace.shared.notificationCenter
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.present(.none)
+            guard let self else { return }
+            // Reduce transparency makes a style's background opaque.
+            for surface in [self.surface] + self.satellites.values.map(\.surface) { surface.applyStyle() }
+            self.present(.none)
         })
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.systemDidWake()
@@ -320,7 +331,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         Motion.userReduced = general.reduceMotion
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
         NotchPanel.hiddenFromCapture = general.hideFromCapture
-        if previous.accent != general.accent || previous.profileName != general.profileName {
+        let theme = self.theme(general.style)
+        if theme != Palette.style {
+            showStyle(theme)
+        } else if previous.accent != general.accent || previous.profileName != general.profileName {
             accentChanged()
         }
         if disabled != general.disabledModules || previous.enabledOptionalModules != general.enabledOptionalModules {
@@ -1548,6 +1562,52 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         context.draw(crop, in: CGRect(x: 0, y: 0, width: pixels, height: pixels))
         guard let scaled = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: scaled).representation(using: .png, properties: [:])
+    }
+
+    // MARK: Style (spec/themes.md)
+
+    /// The imported style; nil without one, when its file is missing or damaged, and at the start of a diagnostic run.
+    private(set) var customTheme: NotchTheme?
+    private var customThemeURL: URL { store.directory.appendingPathComponent(NotchTheme.customFileName) }
+
+    /// The theme a saved value stands for; nil for Default.
+    func theme(_ style: String) -> NotchTheme? { style == NotchTheme.customStyle ? customTheme : NotchTheme.builtIn[style] }
+
+    /// The style on screen. A saved Custom whose file is gone shows Default.
+    var style: String { theme(general.style) == nil ? NotchTheme.defaultStyle : general.style }
+
+    func chooseStyle(_ style: String) {
+        guard style != self.style, style == NotchTheme.defaultStyle || theme(style) != nil else { return }
+        Analytics.setting("theme"); updateGeneral { $0.style = style }
+    }
+
+    /// Checks the file, replaces the Custom style and selects it. A failure (a `ThemeError`) changes nothing.
+    func importTheme(from url: URL) throws {
+        let theme = try NotchTheme(contentsOf: url)
+        do {
+            try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+            try theme.write(to: customThemeURL)
+        } catch { throw ThemeError.save }
+        customTheme = theme
+        Analytics.setting("theme"); updateGeneral { $0.style = NotchTheme.customStyle }
+    }
+
+    /// Writes the style on screen.
+    func exportTheme(to url: URL) throws {
+        guard let theme = self.theme(general.style) else { throw ThemeError.export }
+        do { try theme.write(to: url) } catch { throw ThemeError.export }
+    }
+
+    private func showStyle(_ theme: NotchTheme?) {
+        let accent = Palette.accent
+        Palette.style = theme
+        // A peek on screen keeps its line, in the new accent color.
+        if let line = peekLine, peekShown, line.tint == accent {
+            let next = PeekLine(symbol: line.symbol, tint: Palette.accent, leading: line.leading, trailing: line.trailing, gauge: line.gauge)
+            peekLine = next
+            for strip in strips { strip.buildPeek(next) }
+        }
+        accentChanged()
     }
 
     // MARK: Surface

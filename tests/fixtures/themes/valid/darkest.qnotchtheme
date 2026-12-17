@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Pitch-Black 2",
+  "top": "#000000",
+  "bottom": "#000000",
+  "card": "#000000",
+  "border": "#000000",
+  "accent": "#80D0FF",
+  "opacity": 100
+}

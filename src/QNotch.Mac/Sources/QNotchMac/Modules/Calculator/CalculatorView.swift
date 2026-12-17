@@ -860,7 +860,7 @@ final class NoticeBar: FillView {
     let undo = HoverButton(CalculatorText.undo, style: .row, label: CalculatorText.undo) {}
 
     init() {
-        super.init(fill: Palette.rgb(0x222228), stroke: Palette.strokeStrong, radius: 9)
+        super.init(fill: Palette.raised, stroke: Palette.strokeStrong, radius: 9)
         identifier = NSUserInterfaceItemIdentifier("calculator-notice")
         text.identifier = NSUserInterfaceItemIdentifier("calculator-notice-text")
         undo.identifier = NSUserInterfaceItemIdentifier("calculator-undo-close")

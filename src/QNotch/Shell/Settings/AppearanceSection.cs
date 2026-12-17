@@ -12,9 +12,11 @@ public static class AppearanceSection
 {
     static readonly string[] Accents = ["#5B9DFF", "#7C83FF", "#B07CFF", "#FF7CB0", "#FF7A6B", "#FFB54D", "#4CD98C", "#3CC8D9"];
 
-    public static FrameworkElement Create(GeneralSettings gs, CardLayout layout)
+    public static FrameworkElement Create(GeneralSettings gs, CardLayout layout, SurfaceStyles styles)
     {
         var page = UiKit.Page(L.T("settings.appearance.title"));
+
+        page.Children.Add(new StylePicker(styles));
 
         // Theme: segmented control
         var seg = new StackPanel { Orientation = Orientation.Horizontal };
@@ -28,7 +30,8 @@ public static class AppearanceSection
         }
         var segBox = new Border { CornerRadius = new CornerRadius(8), Child = seg };
         segBox.SetResourceReference(Border.BackgroundProperty, "ControlBrush");
-        page.Children.Add(UiKit.Row(L.T("settings.appearance.theme"), L.T("settings.appearance.theme.hint"), segBox));
+        var themeRow = UiKit.Row(L.T("settings.appearance.theme"), L.T("settings.appearance.theme.hint"), segBox);
+        page.Children.Add(themeRow);
 
         // Accent swatches
         var sw = new StackPanel { Orientation = Orientation.Horizontal };
@@ -50,7 +53,10 @@ public static class AppearanceSection
             sw.Children.Add(ring);
         }
         Mark();
-        page.Children.Add(UiKit.Row(L.T("settings.appearance.accent-color"), null, sw));
+        var accentRow = UiKit.Row(L.T("settings.appearance.accent-color"), null, sw);
+        page.Children.Add(accentRow);
+        // Only Default uses them (spec/themes.md): they keep their values while a style hides them.
+        UiKit.Watch(page, styles, () => themeRow.Visibility = accentRow.Visibility = styles.Selected == SurfaceStyles.Default ? Visibility.Visible : Visibility.Collapsed, nameof(SurfaceStyles.Selected));
 
         page.Children.Add(UiKit.Row(L.T("settings.appearance.reduce-motion"), L.T("settings.appearance.reduce-motion.hint"), UiKit.Toggle(gs.ReduceMotion, v => { QNotch.Core.Analytics.Track("settings", "change", target: "reduce_motion", enabled: v); gs.ReduceMotion = v; })));
 

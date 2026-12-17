@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "A",
+  "top": "#101031",
+  "bottom": "#101031",
+  "card": "#2C2C48",
+  "border": "#606080",
+  "accent": "#FFFFFF",
+  "opacity": 85
+}

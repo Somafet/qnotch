@@ -150,7 +150,7 @@ public partial class CalculatorSurface
         {
             var tip = new ToolTip { Content = card, Style = (Style)FindResource("ResultCardTip"),
                 Placement = PlacementMode.Custom, CustomPopupPlacementCallback = CardBelowRightEdge };
-            tip.Opened += (_, _) => card.Open(key => TryFindResource(key), QNotch.Theme.ThemeManager.IsDark, SystemParameters.HighContrast);
+            tip.Opened += (_, _) => card.Open(key => TryFindResource(key), QNotch.Theme.ThemeManager.IsNotchDark, SystemParameters.HighContrast);
             button.ToolTip = tip;
         }
         button.SetResourceReference(ForegroundProperty, answer.Error is null && answer.Pending is null ? "AccentBrush" : "TextSecondaryBrush");

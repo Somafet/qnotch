@@ -36,6 +36,10 @@ Windows only. The Notch position row is defined in [Notch position](notch-positi
 
 The Hide from screen sharing row is defined in [Hide from screen sharing](screen-capture.md#setting). Both platforms have it.
 
+## Appearance: style
+
+The Style row, the first row of the Appearance page, is defined in [Themes](themes.md#settings-style): the built-in styles, one imported style, and when the Theme and Accent color rows show. Both platforms have it.
+
 ## Known gaps
 
 These are places where the current apps don't follow this file yet. Fix them the next time you change the row.

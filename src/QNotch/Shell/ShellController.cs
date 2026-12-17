@@ -833,8 +833,11 @@ public sealed class ShellController : IShell
         if (msg == Native.WM_SETTINGCHANGE)
         {
             Motion.Refresh(_general.ReduceMotion);
-            if (_general.Theme == ThemeChoice.System && lParam != 0 &&
-                System.Runtime.InteropServices.Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet") ThemeManager.Apply(_general);
+            if (lParam != 0 && System.Runtime.InteropServices.Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
+            {
+                if (_general.Theme == ThemeChoice.System) ThemeManager.Apply(_general);
+                ThemeManager.RefreshTransparency();
+            }
         }
         return 0;
     }

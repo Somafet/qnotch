@@ -88,7 +88,7 @@ final class NotchSurface {
 
     /// Attaches to the display's edge. `world`: see `NotchSurfaceView.configure`.
     func configure(_ layout: DisplayLayout, world: CGRect) {
-        view.configure(world: world, integrated: layout.integratesTopBand, band: layout.topBandHeight)
+        view.configure(world: world, integrated: layout.integratesTopBand, band: layout.topBandHeight, housing: layout.integratesCameraHousing)
         menuBarRevealed = false
         panel.level = layout.integratesTopBand ? Self.attachedLevel : .floating
     }

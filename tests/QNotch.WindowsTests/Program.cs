@@ -30,7 +30,11 @@ var tests = new List<(string Name, Action Run)>
     ("Headphones: the AirPods broadcast parser against every shared fixture case", HeadphonesChecks.Parser),
     ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),
     ("Headphones: peek and card text, unknown and stale levels, settings and catalog", HeadphonesChecks.Text),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag", CardRenderingChecks.Run),
+    ("Themes: every shared fixture, the built-in files, canonical text and round trips", ThemeChecks.Files),
+    ("Themes: import, export and choosing apply, save and record once; a failure changes nothing; the next start", ThemeChecks.Selection),
+    ("Themes: general.json without or with a wrong style, and setup codes leave the style alone", ThemeChecks.Storage),
+    ("Render-and-exit runs: the imported style stays private without --style custom, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker and what a style recolors", CardRenderingChecks.Run),
     ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
     {
         // spec/battery-peeks.md, When peeks fire.

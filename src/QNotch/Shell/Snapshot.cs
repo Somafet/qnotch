@@ -14,7 +14,7 @@ internal sealed record SnapshotScene(NotchWindow Window, ShellController Shell, 
     CardLayout Cards, Registry<DemoState> Demos, Action<Action<FrameworkElement, string>> Tour);
 
 /// <summary>
-/// Dev tool (spec/diagnostics.md): <c>QNotch.exe --snapshot &lt;dir&gt; [--only &lt;patterns&gt;] [--appearance light|dark]</c> renders the pill in each
+/// Dev tool (spec/diagnostics.md): <c>QNotch.exe --snapshot &lt;dir&gt; [--only &lt;patterns&gt;] [--appearance light|dark] [--style &lt;id&gt;]</c> renders the pill in each
 /// state, every tab, every Home card, the game bar, every settings section and every welcome tour step to PNG at 2x, each with its outline,
 /// then exits. Runs next to a normal instance (no mutex, off-screen, nothing is saved).
 /// </summary>
@@ -33,7 +33,7 @@ internal static partial class Snapshot
         exit(Finish(Path.Combine(dir, "snapshot.txt"), report, ok) ? 0 : 1);
     }
 
-    /// <summary>The report's first lines: <c>version</c>, <c>self-contained</c> and, with <c>--only</c> or <c>--language</c>, <c>only</c> and <c>language</c>.</summary>
+    /// <summary>The report's first lines: <c>version</c>, <c>self-contained</c> and, with <c>--only</c>, <c>--language</c> or <c>--style</c>, those.</summary>
     public static List<string> Begin(DiagnosticOptions options)
     {
         var asm = typeof(Snapshot).Assembly;
@@ -44,6 +44,7 @@ internal static partial class Snapshot
         };
         if (options.Only.Count > 0) report.Add("only: " + string.Join(",", options.Only));
         if (options.Language is not null) report.Add("language: " + L.Code);
+        if (options.Style is not null) report.Add("style: " + options.Style);
         return report;
     }
 
@@ -79,6 +80,12 @@ internal static partial class Snapshot
             if (!Wants(name)) return;
             try { render(Path.Combine(dir, name + ".png")); report.Add($"{name}: ok"); }
             catch (Exception ex) { Fail(name, Reason(ex)); Log.Warn($"Snapshot of {name} failed", ex); }
+        }
+        // An open panel view. The guard runs in the same dispatcher turn as the picture, so what it saw is what is drawn.
+        void Panel(string path)
+        {
+            if (shell.Mode != ShellMode.Expanded) throw new InvalidOperationException("the panel closed before the picture");
+            Notch(path, NotchWindow.PanelH + 8);
         }
         void Notch(string path, double height) => Render.Save(w.RootElement, new Rect(0, 0, NotchWindow.WinW, height), path, Desk);
 
@@ -128,6 +135,8 @@ internal static partial class Snapshot
         var cards = scene.Cards.Ordered.Select(c => (c.Id, Name: Name("card-", c.Id))).ToList();
         if (tabs.Select(t => t.Name).Concat(cards.Select(c => c.Name)).Append("tab-home-edit").Append("panel-drop").Any(Wants))
         {
+            // No pointer is over the off-screen panel, so anything that asks whether it left (Home leaving edit mode) would close it under the next view.
+            using var hold = shell.HoldOpen();
             shell.OpenPanel();
             await Task.Delay(600);
             foreach (var (id, name) in tabs)
@@ -136,13 +145,18 @@ internal static partial class Snapshot
                     shell.SelectTab(id);
                     await Task.Delay(350);
                     if (shell.ActiveTab != id) throw new InvalidOperationException($"the panel did not show the {id} tab");
-                    Notch(p, NotchWindow.PanelH + 8);
+                    Panel(p);
                 });
             await View("tab-home-edit", async p =>
             {
                 shell.SelectTab("home");
                 shell.IsEditMode = true;
-                try { await Task.Delay(400); Notch(p, NotchWindow.PanelH + 8); }
+                try
+                {
+                    await Task.Delay(400);
+                    if (!shell.IsEditMode) throw new InvalidOperationException("Home left edit mode");
+                    Panel(p);
+                }
                 finally { shell.IsEditMode = false; }
             });
             // The drop screen for two demo files, with every registered source's targets.
@@ -150,7 +164,12 @@ internal static partial class Snapshot
             {
                 var demo = Path.Combine(Path.GetTempPath(), "QNotch demo");
                 shell.ShowDropScreen([Path.Combine(demo, "holiday-photos.zip"), Path.Combine(demo, "trip-notes.pdf")]);
-                try { await Task.Delay(400); Notch(p, NotchWindow.PanelH + 8); }
+                try
+                {
+                    await Task.Delay(400);
+                    if (shell.DropView is not { IsShown: true, IsVisible: true, ActualHeight: > 0 }) throw new InvalidOperationException("the panel did not show the drop screen");
+                    Panel(p);
+                }
                 finally { shell.HideDropScreen(); }
             });
             if (cards.Any(c => Wants(c.Name)))

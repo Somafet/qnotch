@@ -45,6 +45,14 @@ mkdir -p "$locales/shared" "$locales/macos"
 cp "$repo_root/locales/shared/"*.json "$locales/shared/"
 cp "$repo_root/locales/macos/"*.json "$locales/macos/"
 [[ -f "$locales/shared/en.json" && -f "$locales/macos/en.json" ]] || { echo 'The English catalogs are missing from locales/.' >&2; exit 1; }
+# The built-in styles (spec/themes.md), the files both apps share.
+themes="$app/Contents/Resources/themes"
+rm -rf "$themes"
+mkdir -p "$themes"
+cp "$repo_root/themes/"*.json "$themes/"
+for style in midnight lagoon ember orchid graphite; do
+    [[ -f "$themes/$style.json" ]] || { echo "The $style style is missing from themes/." >&2; exit 1; }
+done
 # The debug channel's headphones-event takes these broadcast fixtures by name (spec/headphones.md, Diagnostics).
 mkdir -p "$app/Contents/Resources/diagnostics"
 cp "$repo_root/tests/fixtures/headphones/proximity-pairing.json" "$app/Contents/Resources/diagnostics/headphones-fixtures.json"

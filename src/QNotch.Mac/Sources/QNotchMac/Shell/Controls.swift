@@ -208,7 +208,7 @@ final class CardView: FillView {
 
 /// A borderless button with hover and press feedback. Keyboard focus, accessibility and actions
 /// stay native (NSButton); only the look is custom. The fill is the button's own layer background.
-final class HoverButton: NSButton, OutlineRoleProviding {
+final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     /// `link`: a small accent-colored text action for a page's caption strip (10 pt, no fill until hovered).
     enum Style { case icon, plain, accent, accentCircle, chip, tab, row, link }
 
@@ -228,6 +228,8 @@ final class HoverButton: NSButton, OutlineRoleProviding {
     private var tracking: NSTrackingArea?
     private var fixedSize: NSSize?
     private var radius: CGFloat = 8
+    /// Made for a place no style colors (Settings, the welcome tour), so it keeps Default's colors when it changes too.
+    private let plain = Palette.isPlain
 
     init(_ title: String = "", symbol: String? = nil, style: Style, symbolSize: CGFloat = 14, label accessibility: String? = nil, action: @escaping () -> Void) {
         self.style = style
@@ -320,18 +322,23 @@ final class HoverButton: NSButton, OutlineRoleProviding {
         super.viewDidMoveToWindow()
         if hovering || pressing { hovering = false; pressing = false; refresh(animated: false) }
     }
+    var focusRadius: CGFloat { radius }
     override var focusRingMaskBounds: NSRect { bounds }
     override func drawFocusRingMask() {
         NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
     }
 
     private func refresh(animated: Bool) {
+        if plain { Palette.plain { paint(animated: animated) } } else { paint(animated: animated) }
+    }
+
+    private func paint(animated: Bool) {
         let fill: NSColor?
         var foreground = tint ?? Palette.textPrimary
         switch style {
         case .accent, .accentCircle:
             let accent = Palette.accent
-            fill = pressing ? accent.blended(withFraction: 0.2, of: .black) : hovering ? accent.blended(withFraction: 0.15, of: .white) : accent
+            fill = pressing ? accent.blended(withFraction: 0.2, of: .black) : hovering ? Palette.accentHover : accent
             foreground = Palette.onAccent
         case .plain:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : Palette.control
@@ -344,7 +351,7 @@ final class HoverButton: NSButton, OutlineRoleProviding {
         case .link:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : nil
             // Accent, like links elsewhere (Windows LinkButton); a lighter accent on hover, as the accent button does.
-            if tint == nil { foreground = hovering || pressing ? Palette.accent.blended(withFraction: 0.15, of: .white) ?? Palette.accent : Palette.accent }
+            if tint == nil { foreground = hovering || pressing ? Palette.accentHover : Palette.accent }
         case .icon, .row:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : nil
             if style == .icon, tint == nil { foreground = hovering ? Palette.textPrimary : Palette.textSecondary }

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Test",
+  "top": "#101820",
+  "bottom": "#080C10",
+  "card": "#182028",
+  "border": "#614050",
+  "accent": "#80D0FF",
+  "opacity": 95
+}

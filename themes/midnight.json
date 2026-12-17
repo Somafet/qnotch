@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Midnight",
+  "top": "#1A1D46",
+  "bottom": "#0A0B1D",
+  "card": "#1D2144",
+  "border": "#3B4179",
+  "accent": "#A9B4FF",
+  "opacity": 100
+}

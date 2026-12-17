@@ -6,6 +6,11 @@ enum RenderDiagnostics {
     static var drawCount = 0
 }
 
+/// A control with the system's focus ring, which the notch draws itself while a style is selected.
+protocol StyledFocus: NSView {
+    var focusRadius: CGFloat { get }
+}
+
 final class NotchPanel: NSPanel {
     /// Hide from screen sharing (spec/screen-capture.md). Every window the notch shows is a
     /// NotchPanel (surface, peek, glance, panel, drop screen, game wings, All displays satellites),
@@ -60,6 +65,46 @@ final class NotchPanel: NSPanel {
         super.sendEvent(event)
     }
     override func cancelOperation(_ sender: Any?) { escaped?() }
+
+    // MARK: Focus in a style's colors
+
+    private let focusRing = CALayer()
+    /// The field editor serves every field, so it gets macOS's own selection color back with Default.
+    private var systemSelection: [NSAttributedString.Key: Any]?
+
+    @discardableResult override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let made = super.makeFirstResponder(responder)
+        colorFocus()
+        return made
+    }
+    override func becomeKey() { super.becomeKey(); colorFocus() }
+    override func resignKey() { super.resignKey(); colorFocus() }
+
+    /// macOS draws the focus ring and selected text in the system accent color, which a style does not change (spec/themes.md).
+    private func colorFocus() {
+        focusRing.removeFromSuperlayer()
+        if let text = firstResponder as? NSTextView {
+            if Palette.isStyled {
+                if text.isFieldEditor, systemSelection == nil { systemSelection = text.selectedTextAttributes }
+                text.selectedTextAttributes[.backgroundColor] = Palette.textSelection
+            } else if text.isFieldEditor, let system = systemSelection {
+                text.selectedTextAttributes = system
+                systemSelection = nil
+            }
+        }
+        guard Palette.isStyled, isKeyWindow, let view = firstResponder as? StyledFocus, let layer = view.layer else { return }
+        view.focusRingType = .none
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        focusRing.frame = layer.bounds.insetBy(dx: -3, dy: -3)
+        focusRing.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        focusRing.cornerRadius = view.focusRadius + 3
+        focusRing.cornerCurve = layer.cornerCurve
+        focusRing.borderWidth = 2
+        focusRing.borderColor = Palette.accent.cgColor
+        layer.addSublayer(focusRing)
+        CATransaction.commit()
+    }
 
     /// A press that moves 5 points sideways drags the notch; a double-click re-centers it. The
     /// release reports the pointer's sideways speed, so a flick can throw it.
@@ -203,6 +248,8 @@ final class NotchSurfaceView: NSView {
     private let backdrop = ShapeView()
     private let outline = ShapeView()
     private let clip = CAShapeLayer()
+    /// The selected style's background; nil with Default, whose flat fill is the backdrop's own.
+    private(set) var gradient: SurfaceGradient?
     private var tracking: NSTrackingArea?
     private var generation = 0
     /// Global rectangle covered by `world`.
@@ -211,6 +258,8 @@ final class NotchSurfaceView: NSView {
     private(set) var shapeRect = CGRect.zero
     private(set) var integrated = false
     private(set) var band: CGFloat = 0
+    /// The band is beside a camera housing, so it stays black.
+    private(set) var housing = false
     private(set) var isMorphing = false
 
     override init(frame: NSRect) {
@@ -218,15 +267,14 @@ final class NotchSurfaceView: NSView {
         wantsLayer = true
         world.wantsLayer = true
         addSubview(world)
-        backdrop.shape.fillColor = Palette.surface.cgColor
         outline.shape.fillColor = nil
-        outline.shape.strokeColor = Palette.strokeStrong.cgColor
         outline.shape.lineWidth = 1
         outline.shape.opacity = 0
         clip.fillColor = NSColor.black.cgColor
         world.addSubview(backdrop)
         world.addSubview(outline)
         setAccessibilityElement(false)
+        applyStyle()
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -277,16 +325,55 @@ final class NotchSurfaceView: NSView {
     override func draggingEnded(_ sender: NSDraggingInfo) { fileDragEnded?() }
 
     /// Sets the region content can occupy (the expanded surface plus room for a spring overshoot).
-    func configure(world rect: CGRect, integrated: Bool, band: CGFloat) {
+    func configure(world rect: CGRect, integrated: Bool, band: CGFloat, housing: Bool = false) {
         worldRect = rect
         self.integrated = integrated
         self.band = band
+        self.housing = housing
         let bounds = CGRect(origin: .zero, size: rect.size)
         world.setFrameSize(rect.size)
         backdrop.frame = bounds
         outline.frame = bounds
         clip.frame = bounds
+        applyStyle()
         syncToWindow()
+    }
+
+    /// Colors the shape with the selected style (spec/themes.md), at once.
+    func applyStyle() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        outline.shape.strokeColor = Palette.outline.cgColor
+        guard let theme = Palette.style else {
+            backdrop.shape.fillColor = Palette.surface.cgColor
+            gradient?.layer.removeFromSuperlayer()
+            gradient = nil
+            return
+        }
+        let gradient = self.gradient ?? SurfaceGradient()
+        if self.gradient == nil {
+            self.gradient = gradient
+            backdrop.shape.fillColor = nil
+            backdrop.shape.addSublayer(gradient.layer)
+        }
+        gradient.configure(theme, bounds: backdrop.bounds, band: housing ? band : nil, scale: window?.backingScaleFactor ?? 2)
+        if let path = backdrop.shape.path { gradient.move(to: local(shapeRect), path: path) }
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if gradient != nil { applyStyle() }
+    }
+
+    /// The one flat color of the background behind `view`, for what covers something on it.
+    static func background(behind view: NSView) -> NSColor {
+        var ancestor = view.superview
+        while let next = ancestor, !(next is NotchSurfaceView) { ancestor = next.superview }
+        guard let theme = Palette.style, let surface = ancestor as? NotchSurfaceView else { return Palette.surface }
+        let ends = SurfaceGradient.ends(surface.local(surface.shapeRect), band: surface.housing ? surface.band : nil)
+        let y = surface.world.convert(NSPoint(x: 0, y: view.bounds.midY), from: view).y
+        return Palette.color(theme.top.mix(theme.bottom, Double(min(1, max(0, (ends.top - y) / (ends.top - ends.bottom))))))
     }
 
     /// Keeps world content fixed on screen after the window frame changes.
@@ -362,14 +449,15 @@ final class NotchSurfaceView: NSView {
         if animated {
             world.layer?.mask = clip
             let parameters = style.spring(momentum: velocity != 0)
-            func animation(from: Any?, to: Any) -> CAAnimation {
-                let spring = Motion.spring("path", response: parameters.response, dampingRatio: parameters.dampingRatio, velocity: velocity)
+            func animation(_ keyPath: String = "path", from: Any?, to: Any) -> CAAnimation {
+                let spring = Motion.spring(keyPath, response: parameters.response, dampingRatio: parameters.dampingRatio, velocity: velocity)
                 spring.fromValue = from
                 spring.toValue = to
                 return spring
             }
             backdrop.shape.add(animation(from: fromShape, to: shapePath), forKey: "morph")
             clip.add(animation(from: fromShape, to: shapePath), forKey: "morph")
+            gradient?.move(to: target, path: shapePath, from: fromShape) { animation($0, from: $1, to: $2) }
             if let fromEdge { outline.shape.add(animation(from: fromEdge, to: edgePath), forKey: "morph") }
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = fromOpacity
@@ -378,6 +466,7 @@ final class NotchSurfaceView: NSView {
             outline.shape.add(fade, forKey: "fade")
         } else {
             for layer in [backdrop.shape, outline.shape, clip] { layer.removeAllAnimations() }
+            gradient?.move(to: target, path: shapePath)
             world.layer?.mask = nil
             isMorphing = false
         }

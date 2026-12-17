@@ -181,6 +181,7 @@ enum NativeSmokeTest {
         run.pass("game-mode")
         try AllDisplaysSmoke.check(run)
         try HideFromCaptureSmoke.check(run)
+        try StyleSmoke.check(run)
         if let capture = shell.module(CaptureModule.self) {
             let real = capture.state
             capture.apply(CaptureState(microphone: true, microphoneApps: ["FaceTime"], camera: true))
