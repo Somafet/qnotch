@@ -29,6 +29,7 @@ Behavior:
 
 - The same status segments, in the same order and with the same visibility, as the collapsed `{surface}` on the active display. On Windows that includes the glance strip.
 - Its own display's layout: scale on Windows, camera housing or virtual notch on macOS. On macOS, a wing that is narrower on one display drops segments there only. The Windows pill never drops segments.
+- The thin line on every display while [Shrink to a thin line](notch-position.md#the-thin-line-windows) is on (Windows).
 - The same hover feedback, menu-bar yielding (macOS) and position rules as the `{surface}` has today.
 - While the panel is open, satellites keep showing status.
 - A peek shows on every display at once and ends on all of them at once. As today, no peek shows anywhere while the panel is open.

@@ -452,7 +452,7 @@ public sealed class ShellController : IShell
     internal void SatelliteHover(Satellite s, bool over)
     {
         _satelliteDwell?.Stop();
-        if (over && !_hoverQuiet && !OpensOnClick) Start(ref _satelliteDwell, _general.HoverDwellMs, () => UseSatellite(s, click: false, stay: !CanAutoClose));
+        if (over && !_hoverQuiet && !OpensOnClick) Start(ref _satelliteDwell, HoverDwell(s.Tucked), () => UseSatellite(s, click: false, stay: !CanAutoClose));
     }
 
     internal void SatelliteClick(Satellite s) => UseSatellite(s, click: true, stay: false);
@@ -506,12 +506,13 @@ public sealed class ShellController : IShell
         if (!_hovering && _leave?.IsEnabled != true) StartLeave();
     }
 
+    int HoverDwell(bool tucked) => tucked ? Math.Max(_general.HoverDwellMs, TuckedHoverMs) : _general.HoverDwellMs;
+
     void OnHoverEnter()
     {
         _hovering = true;
         _leave?.Stop();
-        var dwell = _w.Tucked ? Math.Max(_general.HoverDwellMs, TuckedHoverMs) : _general.HoverDwellMs;
-        if (_mode == ShellMode.Collapsed && !_hoverQuiet && !OpensOnClick) Start(ref _dwell, dwell, () => { QNotch.Core.Analytics.Track("shell", "open_panel", "ui"); OpenPanel(); });
+        if (_mode == ShellMode.Collapsed && !_hoverQuiet && !OpensOnClick) Start(ref _dwell, HoverDwell(_w.Tucked), () => { QNotch.Core.Analytics.Track("shell", "open_panel", "ui"); OpenPanel(); });
     }
 
     /// <summary>While the pill is pressed or sliding (NotchNudge), the pointer being over it does not open the panel.</summary>
@@ -813,6 +814,7 @@ public sealed class ShellController : IShell
         switch (e.PropertyName)
         {
             case nameof(GeneralSettings.AllDisplays): Displays.Sync(); break;
+            case nameof(GeneralSettings.ThinLine): Displays.SyncThinLine(); break; // the notch window's own pill: TitleBarRoom
             case nameof(GeneralSettings.MonitorIndex): _w.SetMonitor(_general.MonitorIndex); break;
             case nameof(GeneralSettings.AccentColor) or nameof(GeneralSettings.Theme): ThemeManager.Apply(_general); break;
             case nameof(GeneralSettings.ReduceMotion): Motion.Refresh(_general.ReduceMotion); break;

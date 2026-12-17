@@ -240,6 +240,15 @@ await Test("make room: on by default, round-trips, and setup codes carry it", ()
     return Task.CompletedTask;
 });
 
+await Test("thin line: off by default, round-trips, and setup codes carry it", () =>
+{
+    Assert(!new GeneralSettings().ThinLine);
+    var back = System.Text.Json.JsonSerializer.Deserialize<GeneralSettings>(System.Text.Json.JsonSerializer.Serialize(new GeneralSettings { ThinLine = true }, SettingsStore.Json), SettingsStore.Json)!;
+    Assert(back.ThinLine);
+    Assert(SetupCode.ShellSections.Single(s => s.Id == "general").Shared.Fields.Contains("ThinLine"));
+    return Task.CompletedTask;
+});
+
 // ---------- feature choices ----------
 
 await Test("declared feature defaults apply; DisabledModules lists switched-off default-on modules in order", () =>
@@ -335,6 +344,24 @@ await Test("make room for tabs: the tabs step follows open, starts at the settin
     t.SetMakeRoomForTabs(true);
     t.Apply(touched, TourEnd.Skipped);
     Assert(touched.MakeRoomForTabs);
+    return Task.CompletedTask;
+});
+await Test("thin line: the tabs step starts at the setting, applies on finish or when touched, and leaves make room as it was", () =>
+{
+    var gs = new GeneralSettings();
+    var c = new TourChoices(TourMode.FirstRun, gs, Ids(), DefaultOff());
+    Assert(!c.ThinLine); // off for a fresh install
+    c.SetThinLine(true);
+    c.Apply(gs, TourEnd.Skipped);
+    Assert(gs.ThinLine && gs.MakeRoomForTabs);
+    var skipped = new GeneralSettings { ThinLine = true };
+    new TourChoices(TourMode.OnDemand, skipped, Ids(), DefaultOff()).Apply(skipped, TourEnd.Skipped);
+    Assert(skipped.ThinLine); // untouched: a skip leaves it
+    var off = new TourChoices(TourMode.OnDemand, skipped, Ids(), DefaultOff());
+    Assert(off.ThinLine);
+    off.SetThinLine(false);
+    off.Apply(skipped, TourEnd.Finished);
+    Assert(!skipped.ThinLine);
     return Task.CompletedTask;
 });
 await Test("on demand: a skip changes nothing but the flag", () =>

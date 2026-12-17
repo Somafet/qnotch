@@ -138,6 +138,7 @@ internal sealed class AllDisplays
     Satellite New(MonitorInfo m)
     {
         var s = new Satellite(_w, m, _segments, _shell.Presentation) { X = Spot };
+        s.SetTucked(_gs.ThinLine);
         s.Hovered += _shell.SatelliteHover;
         s.Clicked += _shell.SatelliteClick;
         s.Pressed += _shell.SatellitePressed;
@@ -245,6 +246,8 @@ internal sealed class AllDisplays
     }
 
     public void ShowPeek(PeekContent? content) { foreach (var s in _satellites.Values) s.ShowPeek(content); }
+
+    public void SyncThinLine() { foreach (var s in _satellites.Values) s.SetTucked(_gs.ThinLine); }
 
     public void SyncSegments() { foreach (var s in _satellites.Values) s.Sync(); }
 

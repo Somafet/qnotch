@@ -54,6 +54,7 @@ The website follows the same reduced-motion rule (colour and opacity changes sta
 | Where a moved notch stays ([Notch position](notch-position.md)) | One spot, or a spot per app | One spot per display | Capability |
 | Moving the notch | Every display | Only displays without a camera housing | Capability |
 | [Stay out of the way](notch-position.md#making-room-for-tabs-windows) | The pill slides off or tucks away from the tabs, buttons and other title bar controls of the windows under it; the welcome tour has a `tabs` step that shows it | No row and no tour step: the notch sits in the menu bar, above every app's tabs | Capability |
+| [Shrink to a thin line](notch-position.md#the-thin-line-windows) | The pill can rest as a 5 DIP line all the time, not only when it has no room | No row: the notch sits in the menu bar or around the camera housing | Capability |
 | Open hovered feature | Not yet | Available | Capability |
 | [Swipe between tabs](panel-tabs.md#platform-notes) | Always on; a hovered panel gets swipes only while Windows scrolls inactive windows | Follows the system's Swipe between pages setting | Capability |
 | What [Hide from screen sharing](screen-capture.md#platform-notes) leaves out | The pill and panel windows, the menus and tooltips opened from them, and the colour picker magnifier | The notch and panel windows. Menus, tooltips, the colour sampler loupe, the File tray share picker and drag images are system windows QNotch cannot set | Capability |

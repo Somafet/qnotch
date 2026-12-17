@@ -125,12 +125,36 @@ One check runs at a time. A check that would move the pill, tuck it or bring it 
 
 | Row | Control | Shown | Description |
 | --- | --- | --- | --- |
-| Stay out of the way | Switch, default on; identifier `make-room-for-tabs` (the identifier, storage and analytics names keep the feature's first name) | Always, after Notch position | "When tabs, buttons or other controls are under the pill, it slides to an empty part of the title bar, or tucks into a thin line until you point at it." |
+| Stay out of the way | Switch, default on; identifier `make-room-for-tabs` (the identifier, storage and analytics names keep the feature's first name) | After Shrink to a thin line, while that is off | "When tabs, buttons or other controls are under the pill, it slides to an empty part of the title bar, or tucks into a thin line until you point at it." |
 
 - A change applies at once. Turning it off brings the pill back to its own spot, untucked.
+- [Shrink to a thin line](#the-thin-line-windows) leaves it nothing to do, so the row is hidden while that is on. Its saved value is kept and applies again as soon as that is off.
 - Storage: `MakeRoomForTabs` in `general.json`, default `true`. Setup codes carry it.
 - The welcome tour shows the same switch in its own step, with an animation of the pill making room ([Onboarding, `tabs`](onboarding.md#3-tabs-windows)).
 - Analytics: `settings`/`change` with target `make_room_for_tabs` and `enabled`.
+
+## The thin line (Windows)
+
+For someone who finds the pill in the way even where no controls are under it. With **Shrink to a thin line** on, the collapsed pill always rests as [the tucked line](#the-tucked-line), not only when it has no room. It is the same line: 5 DIPs tall, as wide as the pill, at the top edge, without segments or glance strip. Hover, click, drag, peek, panel and [motion](#motion) are the ones defined there.
+
+- **Spot.** The line stays at the spot Notch position keeps. It never slides aside for tabs: whatever is under the pill shows below the line and takes its own clicks.
+- **Nothing is checked.** The windows under the pill are not asked or watched while it is on.
+- **All displays.** The pill on every display is the line.
+- **Game mode.** The game bar looks and works as it does with the setting off. The pill is the line again when the game ends.
+
+The Mac has no such setting: its notch sits in the menu bar, or around the camera housing.
+
+### Setting: Shrink to a thin line (Windows)
+
+| Row | Control | Shown | Description |
+| --- | --- | --- | --- |
+| Shrink to a thin line | Switch, default off; identifier `thin-line` | Always, after Notch position | "The pill rests as a thin line at the top edge of the screen. It opens the same way, and grows back for a moment to show an alert." |
+
+- A change applies at once, with the tuck's motion. Turning it off brings the pill back, and Stay out of the way, if that is on, checks at once.
+- Storage: `ThinLine` in `general.json`, default `false`. Setup codes carry it.
+- The welcome tour offers the same switch in its `tabs` step ([Onboarding, `tabs`](onboarding.md#3-tabs-windows)).
+- Analytics: `settings`/`change` with target `thin_line` and `enabled`.
+- Smoke check `thin-line`: turned on, the pill is 5 DIPs tall at its own spot, a peek shows at full height and tucks again, and the panel opens from it; turned off, the pill is back at full height.
 
 ## Known gaps
 

@@ -12,7 +12,7 @@ namespace QNotch.Shell.Onboarding;
 /// <summary>
 /// The hero of the tour's tabs step (spec/onboarding.md, Motion, `tabs`): the top of a maximized browser with the pill hanging over its tab
 /// strip. A loop shows tabs opening under the pill, the pill gliding aside, then tucking into a line that a click goes through, then the tabs
-/// closing again. It runs only while <see cref="Start"/>ed and full motion is on; otherwise it shows one settled frame. Opacity and render
+/// closing again. With Shrink to a thin line on, the pill is the line for the whole round. It runs only while <see cref="Start"/>ed and full motion is on; otherwise it shows one settled frame. Opacity and render
 /// transforms only, all in browser coordinates (DIPs from the strip's left edge).
 /// </summary>
 internal sealed class TourTabs
@@ -26,7 +26,7 @@ internal sealed class TourTabs
     const double Aside = TabLeft + 3 * TabStep + TabW + 4 + PlusW + 8 + PillW / 2;
     const int Tabs = 6, Base = 2;
 
-    readonly Func<bool> _anim, _on;
+    readonly Func<bool> _anim, _on, _thin;
     readonly Canvas _stage;
     readonly List<Grid> _tabs = [];
     readonly List<Border> _selected = [];
@@ -42,9 +42,10 @@ internal sealed class TourTabs
 
     /// <param name="anim">Full motion right now (the loop stops when it turns false).</param>
     /// <param name="on">The tour's Make room for tabs switch.</param>
-    public TourTabs(Func<bool> anim, Func<bool> on)
+    /// <param name="thin">Its Shrink to a thin line switch.</param>
+    public TourTabs(Func<bool> anim, Func<bool> on, Func<bool> thin)
     {
-        _anim = anim; _on = on;
+        _anim = anim; _on = on; _thin = thin;
         _stage = new Canvas { Width = BrowserW, Height = BrowserH, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, ClipToBounds = true };
         _stage.Children.Add(Browser());
 
@@ -188,8 +189,8 @@ internal sealed class TourTabs
         _pointer.Opacity = 0;
     }
 
-    /// <summary>The one frame without motion: four tabs, the pill aside (switch on) or over them (switch off).</summary>
-    void Settled() => Snap(4, _on() ? Aside : Own, false);
+    /// <summary>The one frame without motion: four tabs, the pill aside (Make room for tabs on), over them (off) or the thin line.</summary>
+    void Settled() => Snap(4, _on() && !_thin() ? Aside : Own, _thin());
 
     void Open(int i)
     {
@@ -247,7 +248,12 @@ internal sealed class TourTabs
     // ---------- the loop ----------
 
     /// <summary>One round, in ms from its start. The last entry ends it; the next round starts from two tabs again.</summary>
-    List<(int, Action)> Round() => _on()
+    List<(int, Action)> Round() => _thin()
+        ? [
+            (900, () => Open(2)), (1150, () => Open(3)), (2000, PointIn), (2650, Click), (3700, PointOut),
+            (4300, () => Open(4)), (4550, () => Open(5)), (6300, () => CloseTo(Base)), (7900, () => { }),
+        ]
+        : _on()
         ? [
             (900, () => Open(2)), (1150, () => Open(3)), (1600, () => PillTo(Aside, false)),
             (3000, () => Open(4)), (3250, () => Open(5)), (3700, () => PillTo(Own, true)),
@@ -265,7 +271,7 @@ internal sealed class TourTabs
     {
         Stop();
         if (!_anim()) { Settled(); return; }
-        Snap(Base, Own, false);
+        Snap(Base, Own, _thin());
         _plan = Round();
         _next = 0;
         Schedule(_plan[0].Ms);

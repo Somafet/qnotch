@@ -19,7 +19,7 @@ namespace QNotch.Shell;
 public partial class NotchWindow : Window
 {
     public const double WinW = 760, WinH = 430, PanelW = 720, PanelH = 380, PillH = 38, PillR = 16, PanelR = Theme.PanelMetrics.Radius, TuckH = 5;
-    const double TuckMs = 180;
+    internal const double TuckMs = 180;
     const double OpenMs = 240, CloseMs = 180;
     internal const double TabW = 40, TabGap = 2;
 
@@ -504,7 +504,7 @@ public partial class NotchWindow : Window
         }
     }
 
-    // ---------- tucked line (making room for tabs, spec/notch-position.md) ----------
+    // ---------- tucked line (making room for tabs and the thin line, spec/notch-position.md) ----------
 
     // 0 = the pill, 1 = the tucked line. Tweened by its own Rendering hook, which exists only while the height changes.
     double _tuck, _tuckFrom, _tuckTo;

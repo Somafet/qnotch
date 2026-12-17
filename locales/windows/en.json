@@ -414,6 +414,8 @@
     "settings.general.some-settings-could-not-be-saved": "Some settings could not be saved, see the log. Restart QNotch to load what was saved.",
     "settings.general.start-with-windows": "Start with Windows",
     "settings.general.start-with-windows.hint": "Adds QNotch to your sign-in items.",
+    "settings.general.thin-line": "Shrink to a thin line",
+    "settings.general.thin-line.hint": "The pill rests as a thin line at the top edge of the screen. It opens the same way, and grows back for a moment to show an alert.",
     "settings.hotkeys.add-ctrl-or-alt": "Add Ctrl or Alt",
     "settings.hotkeys.click-a-box-then-press-the": "Click a box, then press the new shortcut. Esc cancels, Backspace turns the shortcut off.",
     "settings.hotkeys.click-then-press-the-new-shortcut.tip": "Click, then press the new shortcut",

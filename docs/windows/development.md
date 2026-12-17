@@ -78,6 +78,7 @@ The report is `smoke.txt`: the snapshot lines, then `check <name>: ok`, `check <
 | --- | --- |
 | `placement` | Window and pill top center of the chosen monitor (DIPs), 760 x 430 window, 38 DIP pill |
 | `all-displays` | Turns All displays on with the connected displays: one surface at the top edge of each, a satellite press moves the panel to its display, turning it off removes the satellites. With one display: `skip: one display` |
+| `thin-line` | Turns Shrink to a thin line on (with All displays, when two are connected): every pill is 5 DIPs tall at its own spot, a peek shows at full height, resting on the line opens the panel only after 400 ms, the panel closes back into it, and it is still the line after the game bar. Turned off, the pills are back |
 | `hover-keeps-focus` | The hover path opens the panel; the foreground window stays the other app's |
 | `hotkey-toggle`, `hotkey-search` | The shortcut actions open the panel with the keyboard (Search with focus in `search-field`) and toggle closes it again, handing the foreground back. Windows lets a process take the foreground only in some cases (the real hotkey qualifies); when it refuses, the check reports a skip saying so |
 | `escape-collapses` | Escape through the window's key handling closes the panel and releases the keyboard |

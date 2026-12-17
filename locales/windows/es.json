@@ -415,6 +415,8 @@
     "settings.general.some-settings-could-not-be-saved": "No se pudieron guardar algunos ajustes; consulta el log. Reinicia QNotch para cargar lo que sí se guardó.",
     "settings.general.start-with-windows": "Iniciar con Windows",
     "settings.general.start-with-windows.hint": "Añade QNotch a los elementos de inicio de sesión.",
+    "settings.general.thin-line": "Reducir a una línea fina",
+    "settings.general.thin-line.hint": "La píldora descansa como una línea fina en el borde superior de la pantalla. Se abre igual que siempre y recupera su tamaño un momento para mostrar un aviso.",
     "settings.hotkeys.add-ctrl-or-alt": "Añade Ctrl o Alt",
     "settings.hotkeys.click-a-box-then-press-the": "Haz clic en un recuadro y pulsa el nuevo atajo. Esc cancela y Retroceso desactiva el atajo.",
     "settings.hotkeys.click-then-press-the-new-shortcut.tip": "Haz clic y pulsa el nuevo atajo",

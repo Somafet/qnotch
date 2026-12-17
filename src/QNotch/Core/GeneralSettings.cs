@@ -69,6 +69,8 @@ public sealed partial class GeneralSettings : ObservableObject
 
     /// <summary>Settings, General, Make room for tabs (spec/notch-position.md): the pill slides off or tucks away from the tabs of the window in front.</summary>
     [ObservableProperty] bool _makeRoomForTabs = true;
+    /// <summary>Settings, General, Shrink to a thin line (spec/notch-position.md): the collapsed pill always rests as the tucked line. Make room for tabs has nothing to do then.</summary>
+    [ObservableProperty] bool _thinLine;
 
     /// <summary>The one spot used with <see cref="NotchPositionMode.Everywhere"/>, stored like a <see cref="NotchSpots"/> value. Saved by NotchNudge.</summary>
     public double NotchX { get; set; }
