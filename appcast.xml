@@ -5,6 +5,31 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <title>QNotch for Mac</title>
 <link>https://github.com/Somafet/qnotch</link>
 <item>
+<title>QNotch 0.11.0</title>
+<pubDate>Thu, 17 Dec 2026 13:25:56 GMT</pubDate>
+<sparkle:version>20</sparkle:version>
+<sparkle:shortVersionString>0.11.0</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+<sparkle:fullReleaseNotesLink>https://github.com/Somafet/qnotch/releases/tag/macos-v0.11.0</sparkle:fullReleaseNotesLink>
+<description sparkle:format="markdown">## What's Changed
+* Windows: the GPU figure shows a percentage again instead of n/a by @Somafet in https://github.com/Somafet/qnotch/pull/198
+* Releases: stop closing the waiting winget new-package PR on every release by @Somafet in https://github.com/Somafet/qnotch/pull/200
+* macOS: network speeds stay in the left wing when the rate gets wider by @Somafet in https://github.com/Somafet/qnotch/pull/201
+* Website: visit counting moves to posthog-js 1.458.9 by @Somafet in https://github.com/Somafet/qnotch/pull/203
+* Windows: swipe sideways over the open panel to switch tabs by @Somafet in https://github.com/Somafet/qnotch/pull/204
+* Windows: the pill can rest as a thin line all the time by @Somafet in https://github.com/Somafet/qnotch/pull/206
+* Windows: &quot;It gets in my way&quot; on quitting offers the fixes by @Somafet in https://github.com/Somafet/qnotch/pull/205
+* macOS: swipe sideways over the open panel to switch tabs by @Somafet in https://github.com/Somafet/qnotch/pull/207
+* CI: rerun checks when GitHub had no Mac, and ask for fewer Macs by @Somafet in https://github.com/Somafet/qnotch/pull/210
+* macOS: an AI command line tool that exits at once no longer ends QNotch by @Somafet in https://github.com/Somafet/qnotch/pull/209
+* Settings sliders record one action per drag, not per step by @Somafet in https://github.com/Somafet/qnotch/pull/208
+
+
+**Full Changelog**: https://github.com/Somafet/qnotch/compare/macos-v0.10.0...macos-v0.11.0</description>
+<enclosure url="https://github.com/Somafet/qnotch/releases/download/macos-v0.11.0/QNotch-macos-arm64.zip" length="7282302" type="application/octet-stream" sparkle:edSignature="VQurP8VyuXWOiWiU9SD91p8D4I/Sy8WTwPZaNP4Mq8X/E6tWdZWuqWQnwtP4nweUB48uhun21gP1EjNn333NDQ=="/>
+</item>
+<item>
 <title>QNotch 0.10.0</title>
 <pubDate>Thu, 10 Dec 2026 20:38:18 GMT</pubDate>
 <sparkle:version>19</sparkle:version>
@@ -359,6 +384,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: fc8S+3mt17TY7p5ncdoNO+I4Huy4lhGjLRo1PkUSISaaPu6/qeXjMMAR2ZU3llZm2D8aA9emHJMa11wl34hcBg==
-length: 28669
+edSignature: XIU0d+SE1+tW/08vMXSYJT/y330d6R5fzJ8xsLl3/7ONhLEipUiZMV7A9Z1xzL2vE4TksTBoiQPQeZ5NUoitDQ==
+length: 30904
 -->
