@@ -72,7 +72,7 @@ final class NotchPanel: NSPanel {
     /// The field editor serves every field, so it gets macOS's own selection color back with Default.
     private var systemSelection: [NSAttributedString.Key: Any]?
 
-    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    @discardableResult override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let made = super.makeFirstResponder(responder)
         colorFocus()
         return made
