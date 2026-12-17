@@ -129,6 +129,16 @@ await Test("quit question fixes: only what is not in effect yet, and applying on
     Assert(QuitQuestion.ApplyFix(gs, "open_on_click") && gs.OpenOn == PanelOpenTrigger.Click);
     var off = new GeneralSettings { MakeRoomForTabs = false };
     Assert(QuitQuestion.ApplyFix(off, "make_room_for_tabs") && off is { MakeRoomForTabs: true, ThinLine: false });
+    var both = new GeneralSettings { MakeRoomForTabs = false };
+    Assert(QuitQuestion.ApplyFix(both, "make_room_for_tabs+open_on_click") && both is { MakeRoomForTabs: true, ThinLine: false, OpenOn: PanelOpenTrigger.Click });
+    Assert(QuitQuestion.FixValue([]) == "none" && QuitQuestion.FixValue(["open_on_click", "thin_line"]) == "thin_line+open_on_click");  // display order
+    Assert(QuitQuestion.Excludes("thin_line", "make_room_for_tabs") && QuitQuestion.Excludes("make_room_for_tabs", "thin_line") && !QuitQuestion.Excludes("thin_line", "open_on_click"));
+    // Every value the cards can produce is in the fixed list, and nothing else is.
+    string[] ids = ["thin_line", "make_room_for_tabs", "open_on_click"];
+    var values = Enumerable.Range(0, 8).Select(n => ids.Where((_, i) => (n >> i & 1) == 1).ToList())
+        .Where(on => !on.Any(a => on.Any(b => QuitQuestion.Excludes(a, b)))).Select(on => QuitQuestion.FixValue(on));
+    Assert(values.ToHashSet().SetEquals(QuitQuestion.FixIds) && QuitQuestion.FixIds.Count == 6);
+    Assert(!QuitQuestion.ApplyFix(new(), "thin_line+make_room_for_tabs") && !QuitQuestion.ApplyFix(new(), "thin_line+other"));
     Assert(!QuitQuestion.ApplyFix(gs, QuitQuestion.NoFix) && !QuitQuestion.ApplyFix(gs, null) && !QuitQuestion.ApplyFix(gs, "other"));
     return Task.CompletedTask;
 });

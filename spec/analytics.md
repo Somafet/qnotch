@@ -47,26 +47,38 @@ Send records `quit_reason` with `target` `quit_missing_feature` and one more pro
 
 ### Fixes (second step)
 
-Choosing **It gets in my way** does not quit at once. The same window switches to a second step with the settings that get the pill out of the way. One click applies a fix, closes the window and keeps QNotch running.
+Choosing **It gets in my way** does not quit at once. The same window widens and switches to a second step with the settings that get the pill out of the way, as a row of cards. Each card is a toggle button with a small animated picture of what it does. **Keep using QNotch** applies every card that is on, closes the window and keeps QNotch running.
 
 | Part | Wording or behaviour | Automation id |
 | --- | --- | --- |
 | Heading | Keep it out of your way | |
-| Prompt | One click changes it and keeps QNotch running. You can change it back in Settings, General. | |
+| Prompt | Turn on what helps. You can change it back in Settings, General. | |
 | Shrink to a thin line | "The pill rests as a thin line at the top edge of the screen." Turns on [Shrink to a thin line](notch-position.md#the-thin-line-windows). Shown while that is off | `quit-fix-thin-line` |
 | Stay out of the way | "The pill moves aside for tabs and buttons under it." Turns on [Stay out of the way](notch-position.md#setting-stay-out-of-the-way-windows). Shown while that and the thin line are off | `quit-fix-make-room` |
 | Open only on click | "Moving the pointer over the pill no longer opens the panel." Sets [Open on](settings.md#general-opening-and-closing-the-panel) to Click. Shown while it is Hover | `quit-fix-open-on-click` |
 | Tip | You can also drag the pill sideways, out of the way. | |
-| Fine print | Sends your answer and the fix you pick. No text. | |
-| Quit anyway | Link button in the footer | `quit-fix-quit` |
+| Fine print | Sends your answer and the changes you turn on. No text. | |
+| Quit anyway | Link button in the footer, before the accent button | `quit-fix-quit` |
+| Keep using QNotch | Accent button, last in the footer. Disabled until a card is on | `quit-fix-keep` |
 | Close | The same top-right close button as the first step | `quit-reason-close` |
 
-- Each fix is a button with its name and, under it, its description, in the order above. A fix that is already in effect is not shown. When none is left to offer, the answer quits at once, as the other answers do.
-- A fix only changes its setting, as the Settings row does, and applies at once. It records no `settings`/`change`.
-- Quit anyway, Esc, the close button and any other close quit.
+- The cards sit side by side in the order above, equally wide and tall: the picture on top, then the name with a check mark circle, then the description. A card that is on has an accent outline and a filled check mark. A setting that is already in effect has no card. When none is left to offer, the answer quits at once, as the other answers do.
+- All cards start off. Any number can be on, except that **Shrink to a thin line** and **Stay out of the way** turn each other off: the line already stays clear of what is under it.
+- Turning a card on changes nothing yet. Keep using QNotch changes the settings, as their Settings rows do, and they apply at once. It records no `settings`/`change`.
+- Quit anyway, Esc, the close button and any other close quit and apply nothing, whatever is on.
 - The step has no Back button, like What's missing.
 
-The answer is recorded once, when the step closes: `quit_reason` with `target` `quit_in_the_way` and one more property, `fix`, one of `thin_line`, `make_room_for_tabs`, `open_on_click` or `none` (quit anyway). `fix` is allowed only on this event with this target, and it is left out when the step was not shown. The question is still asked once only: a later quit does not ask again.
+Each picture is the top of a screen with browser tabs and the pill, without words. It loops while the step is open:
+
+| Card | Loop | Still picture |
+| --- | --- | --- |
+| Shrink to a thin line | The pill covers a tab, shrinks to the line, and the pointer clicks the tab that was under it | The line, and the pointer on the selected tab |
+| Stay out of the way | A tab opens under the pill, the pill glides aside, and the pointer clicks the tab | The pill beside the tabs, and the pointer on the selected tab |
+| Open only on click | The pointer rests on the pill and leaves, and nothing opens; it comes back and clicks, and the panel opens; a click outside closes it | The open panel with the click on the pill |
+
+With [reduced motion](ui-conventions.md#motion) the still pictures show instead. Only opacity and transforms animate, and everything stops when the window closes.
+
+The answer is recorded once, when the step closes: `quit_reason` with `target` `quit_in_the_way` and one more property, `fix`. It is `none` (quit anyway) or the cards that were on, in the order above and joined by `+`: `thin_line`, `make_room_for_tabs`, `open_on_click`, `thin_line+open_on_click` or `make_room_for_tabs+open_on_click`. `fix` is allowed only on this event with this target, and it is left out when the step was not shown. The question is still asked once only: a later quit does not ask again.
 
 ## Privacy and identity
 

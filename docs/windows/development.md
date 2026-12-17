@@ -54,7 +54,7 @@ Every PNG is rendered at 2x and has a text outline with the same name (`.txt`):
 | `peek-headphones-connected.png` | The pill with the Headphones connected peek of the demo AirPods: the earbud icon, the name and a battery ring at 70 |
 | `quit-question.png` | The first-week quit question (Windows only) |
 | `quit-question-missing.png` | Its what's-missing step, with the text box (Windows only) |
-| `quit-question-fixes.png` | Its fixes step after "It gets in my way", with every fix on offer (Windows only) |
+| `quit-question-fixes.png` | Its fixes step after "It gets in my way", with every card on offer, the first one on, and the still pictures (Windows only) |
 
 `snapshot.txt` starts with `version:`, `self-contained:` and, with `--only`, `only:` lines, then lists `<view>: ok` or `FAILED: <view>: <reason>` for each view; a failed view does not stop the others. The last line is `done` only when every view passed; the exit code is then 0, otherwise 1. Other output, such as the hotkey parse checks, goes to `snapshot.log`. `node scripts/check-snapshots.mjs <dir>` checks the report, that every PNG has an outline and every outline a PNG, the file names, the required views and the outline format. Inspect changed PNGs and attach them to UI pull requests. CI disables native runtime error dialogs, checks the exit code, applies a 120-second timeout, runs the checker and uploads `snapshots` even on failure.
 
@@ -95,7 +95,7 @@ The report is `smoke.txt`: the snapshot lines, then `check <name>: ok`, `check <
 | `tab-swipe` | Posts wheel messages to QNotch's own window (the pointer does not move): one tab per sideways gesture whatever its travel, nothing past the ends, with a button held or in edit mode; vertical drift never reaches the content and a vertical gesture reaches it whole; a swipe through every tab of a hovered panel takes no keyboard; over an overflowing Calculator sheet strip the strip scrolls |
 | `accessible-names` | Every interactive control line in every outline written has a name |
 | `onboarding` | No tour opened by itself; one opened on demand (off screen, settings copied) steps through every step with Return and finishes; another skips with Esc |
-| `quit-fixes` | In windows of its own, off screen: "It gets in my way" offers only the fixes not in effect, a fix and Quit anyway end the question with the right answer, with nothing to offer it ends at once, and an open General page follows the fixes |
+| `quit-fixes` | In windows of its own, off screen: "It gets in my way" offers only the fixes not in effect as cards, Keep using QNotch is enabled only while one is on and ends the question with those, Quit anyway ends it with none, the thin line and Stay out of the way turn each other off, the pictures loop only while the window is open, with nothing to offer it ends at once, and an open General page follows the fixes |
 | `debug-channel` | No debug pipe in the run; a private one opened in process answers `ping`, `state`, `select-tab`, `outline`, an unknown command and `close` as documented |
 
 When game mode detection sees a fullscreen app in front at the start, the checks that take the foreground (`hotkey-toggle`, `hotkey-search`, `escape-collapses`, `open-on-click`, `debug-channel`) skip rather than interrupt it. CI runs the smoke test after the snapshot (240-second timeout, the checker, `smoke` uploaded even on failure).

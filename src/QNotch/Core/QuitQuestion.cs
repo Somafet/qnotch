@@ -40,15 +40,25 @@ public static class QuitQuestion
     public static IReadOnlyList<(string Id, string Label, string Hint)> Fixes(GeneralSettings gs) =>
         AllFixes.Where(f => f.Offer(gs)).Select(f => (f.Id, f.Label, f.Hint)).ToList();
 
-    /// <summary>Applies a picked fix to the live settings. False for <see cref="NoFix"/>, null or an unknown id: the app quits.</summary>
-    public static bool ApplyFix(GeneralSettings gs, string? id)
+    /// <summary>The thin line already stays clear of what is under it, so it and Stay out of the way turn each other off.</summary>
+    public static bool Excludes(string a, string b) => (a, b) is ("thin_line", "make_room_for_tabs") or ("make_room_for_tabs", "thin_line");
+
+    /// <summary>The <c>fix</c> value for the fixes that are on: their ids in display order joined by +, or <see cref="NoFix"/>.</summary>
+    public static string FixValue(IReadOnlyCollection<string> on) =>
+        string.Join('+', AllFixes.Select(f => f.Id).Where(on.Contains)) is { Length: > 0 } value ? value : NoFix;
+
+    /// <summary>Applies the fixes of a <see cref="FixValue"/> to the live settings. False for <see cref="NoFix"/>, null or an unknown value: the app quits.</summary>
+    public static bool ApplyFix(GeneralSettings gs, string? value)
     {
-        foreach (var f in AllFixes) if (f.Id == id) { f.Apply(gs); return true; }
-        return false;
+        if (value is null or NoFix || !FixIds.Contains(value)) return false;
+        var ids = value.Split('+');
+        foreach (var f in AllFixes) if (ids.Contains(f.Id)) f.Apply(gs);
+        return true;
     }
 
     /// <summary>Every value <c>fix</c> can have.</summary>
-    public static IEnumerable<string> FixIds => AllFixes.Select(f => f.Id).Append(NoFix);
+    public static readonly IReadOnlyList<string> FixIds =
+        ["thin_line", "make_room_for_tabs", "open_on_click", "thin_line+open_on_click", "make_room_for_tabs+open_on_click", NoFix];
 
     /// <summary>The answer that opens the second step, which asks what was missing.</summary>
     public const string MissingFeature = "quit_missing_feature";

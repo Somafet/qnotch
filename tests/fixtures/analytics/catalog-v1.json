@@ -315,6 +315,8 @@
     "thin_line",
     "make_room_for_tabs",
     "open_on_click",
+    "thin_line+open_on_click",
+    "make_room_for_tabs+open_on_click",
     "none"
   ],
   "lifecycle": {

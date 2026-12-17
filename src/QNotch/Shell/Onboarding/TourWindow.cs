@@ -1196,12 +1196,12 @@ internal sealed class TourWindow : Window
     }
 
     /// <summary>Keyboard focus ring for the tour's controls (the shared styles hide focus visuals for mouse users).</summary>
-    internal static Style FocusRing()
+    internal static Style FocusRing(double radius = 9)
     {
         var rect = new FrameworkElementFactory(typeof(Rectangle));
         rect.SetValue(Shape.StrokeThicknessProperty, 2.0);
-        rect.SetValue(Rectangle.RadiusXProperty, 9.0);
-        rect.SetValue(Rectangle.RadiusYProperty, 9.0);
+        rect.SetValue(Rectangle.RadiusXProperty, radius);
+        rect.SetValue(Rectangle.RadiusYProperty, radius);
         rect.SetValue(FrameworkElement.MarginProperty, new Thickness(-3));
         rect.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
         var style = new Style();

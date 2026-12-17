@@ -239,7 +239,7 @@ internal static class AnalyticsChecks
         analytics.RecordQuitReason("ui", "quit_missing_feature", null);
         analytics.RecordQuitReason("ui", "quit_not_working", "text on another answer is dropped");
         analytics.RecordQuitReason("ui", "quit_missing_feature", "   ");
-        analytics.RecordQuitReason("tray", "quit_in_the_way", null, "thin_line");
+        analytics.RecordQuitReason("tray", "quit_in_the_way", null, "thin_line+open_on_click");
         analytics.RecordQuitReason("tray", "quit_in_the_way", "dropped", QuitQuestion.NoFix);
         analytics.RecordQuitReason("tray", "quit_in_the_way", null, "some other text");
         analytics.RecordQuitReason("tray", "quit_not_useful", null, "thin_line");
@@ -247,7 +247,7 @@ internal static class AnalyticsChecks
         analytics.Dispose(); // exit: the best-effort flush includes an answer recorded a moment before
         var sent = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties")).ToArray();
         Check(sent.Length == 11);
-        Check(sent[7].GetProperty("fix").GetString() == "thin_line" && sent[8].GetProperty("fix").GetString() == "none" && !sent[8].TryGetProperty("missing_feature", out _));
+        Check(sent[7].GetProperty("fix").GetString() == "thin_line+open_on_click" && sent[8].GetProperty("fix").GetString() == "none" && !sent[8].TryGetProperty("missing_feature", out _));
         Check(sent.Where((_, i) => i is not (7 or 8)).All(p => !p.TryGetProperty("fix", out _))); // fixed values only, and only on this answer
         Check(QuitQuestion.FixIds.SequenceEqual(fixes));
         Check(sent[3].GetProperty("target").GetString() == "quit_missing_feature" && sent[3].GetProperty("missing_feature").GetString() == "calendar sync"
