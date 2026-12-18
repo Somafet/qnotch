@@ -194,8 +194,36 @@ enum StyleSmoke {
                         && near(layer.endPoint, CGPoint(x: (center.x + catchlights.radius) / rim.width, y: (center.y + catchlights.radius) / rim.height)),
                         "the \(name) catchlight is not at the outline's corner")
         }
-        try require(catchlights.upper.x < shape.minX + 8 && catchlights.lower.x > shape.maxX - 8 && catchlights.lower.y < shape.minY + 8
-                    && catchlights.upper.y <= shape.maxY - (band ?? 0) + 0.01, "the catchlights are not at the top left and bottom right")
+        // Where the outline comes nearest each corner, wherever that is: beside a camera housing the sides stand
+        // `DisplayLayout.flare` in, so it is not a fixed distance from the corner.
+        let top = shape.maxY - (band ?? 0)
+        for (name, center, corner) in [("top-left", catchlights.upper, CGPoint(x: shape.minX, y: top)), ("bottom-right", catchlights.lower, CGPoint(x: shape.maxX, y: shape.minY))] {
+            if let problem = nearestProblem(center, on: edge, to: corner) { try require(false, "the \(name) catchlight \(problem)") }
+        }
+        try require(catchlights.upper.y <= top + 0.01, "the top-left catchlight is in the camera housing's strip")
+    }
+
+    /// Why `point` is not the point of `edge` nearest `corner`, or nil when it is, checked against Core Graphics' own stroke of
+    /// the path rather than by following it the way `GlassEdges.nearest` does: `point` is within 0.25 of the outline, and no
+    /// point of the outline is 0.65 or more nearer `corner`. A 0.5-wide stroke of an outline point that near would cover one
+    /// of the points 0.25 apart probed within `distance - 0.4` of the corner; the stroke at `point` itself stays out of them.
+    static func nearestProblem(_ point: CGPoint, on edge: CGPath, to corner: CGPoint) -> String? {
+        let stroke = edge.copy(strokingWithWidth: 0.5, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        guard stroke.contains(point) else { return String(format: "at %.2f, %.2f is not on the outline", point.x, point.y) }
+        let distance = hypot(point.x - corner.x, point.y - corner.y), reach = distance - 0.4, step: CGFloat = 0.25
+        // Most of the probes round a corner lie outside the outline's bounds: skip those without asking the stroke.
+        let bounds = stroke.boundingBoxOfPath
+        guard reach > 0 else { return nil }
+        let count = Int(reach / step)
+        for i in -count...count {
+            for j in -count...count {
+                let dx = CGFloat(i) * step, dy = CGFloat(j) * step
+                let probe = CGPoint(x: corner.x + dx, y: corner.y + dy)
+                guard dx * dx + dy * dy <= reach * reach, bounds.contains(probe), stroke.contains(probe) else { continue }
+                return String(format: "is %.2f from the corner, but the outline passes %.2f from it", distance, hypot(dx, dy))
+            }
+        }
+        return nil
     }
 
     /// The surface as it shows, with what a view's own picture leaves out (spec/themes.md, Glass): the tint, with the reflection

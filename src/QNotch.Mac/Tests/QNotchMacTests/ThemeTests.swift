@@ -54,13 +54,23 @@ final class ThemeTests: XCTestCase {
 
     /// A shell on this test's directory with no modules and one Home card.
     private func makeShell(_ change: (inout GeneralSettings) -> Void = { _ in }) -> ShellController {
+        seed(change)
+        return launch()
+    }
+
+    /// Saves this test's settings (no modules, reduced motion) with `change`, as a regular run would have left them.
+    private func seed(_ change: (inout GeneralSettings) -> Void = { _ in }) {
         let store = SettingsStore(directory: directory)
         var settings = store.load("general", default: GeneralSettings())
         settings.disabledModules = ModuleList.all.map(\.id)
         settings.reduceMotion = true
         change(&settings)
         XCTAssertTrue(store.save("general", settings))
-        let shell = ShellController(store: store, renderOnly: true)
+    }
+
+    /// A shell on this test's directory with one Home card, from what is saved there now; nothing is written first.
+    private func launch() -> ShellController {
+        let shell = ShellController(store: SettingsStore(directory: directory), renderOnly: true)
         shell.registries.cards.register(ViewContribution(id: "fixture", title: "Fixture", order: 0) { NSView() })
         shells.append(shell)
         return shell
@@ -309,42 +319,69 @@ final class ThemeTests: XCTestCase {
 
     @MainActor
     func testDiagnosticRunsLeaveTheCustomFileOut() throws {
-        let theme = try NotchTheme(contentsOf: fixture("valid/darkest.qnotchtheme"))
+        // Names no page text contains by chance, so finding one in the outline can only mean the file was read.
+        let theme = try NotchTheme(data: Data(##"""
+            {"version": 1, "name": "Qzxv Custom Sentinel", "top": "#201018", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95}
+            """##.utf8))
         try theme.write(to: custom)
         let bytes = try Data(contentsOf: custom)
-        let packBytes = try Data(contentsOf: pack("valid/eight.qnotchpack"))
+        // The eight-theme fixture (version 1 wrapper, glass entries) with every name replaced.
+        var object = try XCTUnwrap(NotchTheme.object(Data(contentsOf: self.pack("valid/eight.qnotchpack"))) as? [String: Any])
+        let names = (1...8).map { "Qzxv Sentinel \($0)" }
+        var entries = try XCTUnwrap(object["themes"] as? [[String: Any]])
+        XCTAssertEqual(entries.count, names.count)
+        for index in entries.indices { entries[index]["name"] = names[index] }
+        object["themes"] = entries
+        let packBytes = try JSONSerialization.data(withJSONObject: object)
         try packBytes.write(to: collection)
-        let names = try ThemeCollection(contentsOf: collection).themes.map(\.name)
-        for saved in ["custom", "pack-2"] {
-            Runtime.diagnostics = true
-            defer { Runtime.diagnostics = false }
-            let shell = makeShell { $0.style = saved }
-            XCTAssertEqual(shell.style, "default")
-            XCTAssertNil(shell.customTheme)
-            XCTAssertNil(shell.collection)
-            XCTAssertNil(Palette.style)
+        let pack = try ThemeCollection(contentsOf: collection)
+        XCTAssertEqual(pack.themes.map(\.name), names)
+        XCTAssertNotEqual(pack.themes[0], pack.themes[1])
+        let sentinels = [theme.name] + pack.themes.map(\.name) + ["Qzxv", "Sentinel"]
+        let expected: [String: NotchTheme] = ["custom": theme, "pack-2": pack.themes[1]]
+
+        for choice in ["custom", "pack-2"] {
+            seed { $0.style = choice }
+            do {
+                Runtime.diagnostics = true
+                defer { Runtime.diagnostics = false }
+                let shell = launch()
+                XCTAssertEqual(shell.style, "default", choice)
+                XCTAssertNil(shell.customTheme, choice)
+                XCTAssertNil(shell.collection, choice)
+                XCTAssertNil(Palette.style, choice)
+                let settings = SettingsController(shell: shell, selected: "appearance")
+                settings.select("appearance", animated: false)
+                let page = try XCTUnwrap(settings.window.contentView)
+                XCTAssertNotNil(find("style-default", in: page), choice)
+                XCTAssertNotNil(find("style-frost", in: page), choice)
+                XCTAssertNil(find("style-custom", in: page), choice)
+                XCTAssertNil(find("style-pack-1", in: page), choice)
+                XCTAssertNil(find("style-pack-2", in: page), choice)
+                let outline = Outline.text(for: page)
+                XCTAssertFalse(outline.contains("style-custom") || outline.contains("style-pack"), outline)
+                for name in sentinels { XCTAssertFalse(outline.localizedCaseInsensitiveContains(name), "\(choice): \(name)") }
+            }
+            // The run wrote nothing: both files and the saved choice are as they were.
+            XCTAssertEqual(try Data(contentsOf: custom), bytes, "\(choice): the Custom file stays")
+            XCTAssertEqual(try Data(contentsOf: collection), packBytes, "\(choice): the collection stays")
+            XCTAssertEqual(saved().style, choice, "The diagnostics run kept the saved choice")
+
+            // The next regular launch, from what is saved and with nothing written first, has the saved style again.
+            let want = try XCTUnwrap(expected[choice])
+            let shell = launch()
+            XCTAssertEqual(shell.style, choice)
+            XCTAssertEqual(shell.customTheme, theme, choice)
+            XCTAssertEqual(shell.collection, pack, choice)
+            XCTAssertEqual(Palette.style, want, choice)
             let settings = SettingsController(shell: shell, selected: "appearance")
             settings.select("appearance", animated: false)
-            let page = try XCTUnwrap(settings.window.contentView)
-            XCTAssertNotNil(find("style-default", in: page))
-            XCTAssertNotNil(find("style-frost", in: page))
-            XCTAssertNil(find("style-custom", in: page))
-            XCTAssertNil(find("style-pack-1", in: page))
-            let outline = Outline.text(for: page)
-            XCTAssertFalse(outline.contains("style-custom") || outline.contains("style-pack"), outline)
-            for name in [theme.name] + names { XCTAssertFalse(outline.contains(name), name) }
+            let page = settings.window.contentView
+            XCTAssertEqual((find("style-custom", in: page) as? StyleTile)?.name, theme.name, choice)
+            XCTAssertEqual((find("style-pack-1", in: page) as? StyleTile)?.name, pack.themes[0].name, choice)
+            XCTAssertEqual((find("style-pack-2", in: page) as? StyleTile)?.name, pack.themes[1].name, choice)
+            XCTAssertEqual((find("style-" + choice, in: page) as? StyleTile)?.isChosen, true, choice)
         }
-        XCTAssertEqual(try Data(contentsOf: custom), bytes, "The file stays")
-        XCTAssertEqual(try Data(contentsOf: collection), packBytes, "The collection stays")
-
-        // The next regular launch has the saved Custom style again.
-        let shell = makeShell()
-        XCTAssertEqual(shell.style, "custom")
-        XCTAssertEqual(shell.customTheme, theme)
-        XCTAssertEqual(Palette.style, theme)
-        let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
-        XCTAssertEqual((find("style-custom", in: settings.window.contentView) as? StyleTile)?.name, theme.name)
     }
 
     func testSetupCodesLeaveTheStyleAlone() throws {
@@ -728,10 +765,23 @@ final class ThemeTests: XCTestCase {
                 let edge = try XCTUnwrap(surface.edgePath)
                 let catchlights = GlassEdges.catchlights(shape, edge: edge, band: housing ? surface.band : nil)
                 XCTAssertEqual(catchlights.radius, min(32, 0.5 * (shape.height - strip)), accuracy: 0.01)
-                XCTAssertLessThan(catchlights.upper.x, shape.minX + 8)
-                XCTAssertGreaterThan(catchlights.upper.y, shape.maxY - strip - 8)
-                XCTAssertGreaterThan(catchlights.lower.x, shape.maxX - 8)
-                XCTAssertLessThan(catchlights.lower.y, shape.minY + 8)
+                let top = shape.maxY - strip, lowerCorner = CGPoint(x: shape.maxX, y: shape.minY)
+                // Checked against Core Graphics' own stroke of the outline: on it, and nothing of it nearer the corner.
+                for (point, corner, what) in [(catchlights.upper, CGPoint(x: shape.minX, y: top), "top-left"), (catchlights.lower, lowerCorner, "bottom-right")] {
+                    XCTAssertNil(StyleSmoke.nearestProblem(point, on: edge, to: corner), "\(what), \(housing ? "housing" : "virtual")")
+                }
+                XCTAssertLessThanOrEqual(catchlights.upper.y, top + 0.01, "Not in the camera housing's strip")
+                // The open panel's bottom-right corner is a circular arc of radius 26 less half the hairline, its side
+                // `DisplayLayout.flare` further in beside a camera housing. The point of an arc nearest a point outside it is
+                // on the line from the arc's center, the arc's radius short of that point; beside a housing that is further
+                // from the corner across than up.
+                let arc = PanelMetrics.bottomRadius - 0.5, side = 0.5 + (surface.integrated ? DisplayLayout.flare : 0)
+                let center = CGPoint(x: shape.maxX - side - arc, y: shape.minY + 0.5 + arc)
+                XCTAssertGreaterThan(catchlights.lower.x, center.x, "On the bottom-right arc")
+                XCTAssertLessThan(catchlights.lower.y, center.y, "On the bottom-right arc")
+                XCTAssertEqual(hypot(catchlights.lower.x - center.x, catchlights.lower.y - center.y), arc, accuracy: 0.08, "On the bottom-right arc")
+                XCTAssertEqual(hypot(lowerCorner.x - catchlights.lower.x, lowerCorner.y - catchlights.lower.y),
+                               hypot(lowerCorner.x - center.x, lowerCorner.y - center.y) - arc, accuracy: 0.08, "As near the corner as the outline comes")
                 let size = edges.rimFill.bounds.size
                 for (layer, center, kind) in [(edges.upperCatchlight, catchlights.upper, NotchTheme.Glass.Catchlight.upper), (edges.lowerCatchlight, catchlights.lower, .lower)] {
                     XCTAssertEqual(layer.type, .radial)
