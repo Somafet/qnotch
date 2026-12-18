@@ -91,9 +91,21 @@ When a game is in front, the notch steps aside and keeps only a slim status disp
 
 Press Ctrl+Alt+N to toggle the panel and Ctrl+Alt+F to search. On a Mac, that's Control+Option+N and Control+Option+F. Any tab can have a shortcut of its own in Settings, Hotkeys. Features differ by platform: see the [Windows guide](docs/windows/README.md) and the [Mac parity table](docs/macos/parity.md).
 
-**[Download for Windows](https://github.com/Somafet/qnotch/releases/latest/download/QNotch-self-contained.zip)** · **[Download for Mac](https://qnot.ch/mac/)**
-
 ## Install
+
+<div align="center">
+
+| | Windows (x64) | Mac (Apple silicon) |
+| :-- | :-: | :-: |
+| **Download** | [QNotch-self-contained.zip](https://github.com/Somafet/qnotch/releases/latest/download/QNotch-self-contained.zip) | [QNotch-macos-arm64.dmg](https://qnot.ch/download/QNotch-macos-arm64.dmg) |
+| **Package manager** | [Scoop](#windows) · [Chocolatey](#windows) | [Homebrew](#mac) |
+| **Store** | [Microsoft Store](https://apps.microsoft.com/detail/9MTFK5R4799F) (paid) | — |
+
+Not sure which one? Take the download. The package managers and the Store give you the same app.
+
+[All releases](https://github.com/Somafet/qnotch/releases) · [Try the live demo](https://qnot.ch)
+
+</div>
 
 ### Windows
 
@@ -101,6 +113,7 @@ Windows 10 version 2004 or newer, x64.
 
 - **Free download:** [`QNotch-self-contained.zip`](https://github.com/Somafet/qnotch/releases/latest/download/QNotch-self-contained.zip) runs without installing anything. [`QNotch.exe`](https://github.com/Somafet/qnotch/releases/latest/download/QNotch.exe) is smaller and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 - **Scoop:** `scoop bucket add qnotch https://github.com/Somafet/scoop-bucket`, then `scoop install qnotch/qnotch`.
+- **Chocolatey:** `choco install qnotch`, from an administrator terminal. Update it with `choco upgrade qnotch`.
 - **[Microsoft Store](https://apps.microsoft.com/detail/9MTFK5R4799F):** an optional, paid way to support development. It's the same app, installs without a SmartScreen warning, and updates through the Store.
 
 The free downloads are not code-signed yet, so Windows may say "Windows protected your PC" on first run. Click **More info**, then **Run anyway**. [First-run and update details](docs/windows/README.md#install).
