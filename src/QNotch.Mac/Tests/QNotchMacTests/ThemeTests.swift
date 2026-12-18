@@ -1031,6 +1031,38 @@ final class ThemeTests: XCTestCase {
         XCTAssertGreaterThan(corner.brightnessComponent, bottom.brightnessComponent + 0.08, "The bottom-right catchlight")
     }
 
+    /// The style check reads its glass pictures as the sRGB values they hold. CI's collapsed Frost tint is 44 47 56 @0.98 in
+    /// the written PNG; read through NSBitmapImageRep and a conversion to sRGB it came out near 58 62 73.
+    func testStylePicturesReadStraightSRGBFromTheTop() throws {
+        let picture = try XCTUnwrap(StyleSmoke.Picture(width: 4, height: 3))
+        let context = picture.context
+        func fill(_ x: Int, _ y: Int, _ values: [CGFloat], _ alpha: CGFloat) {
+            context.setFillColor(CGColor(srgbRed: values[0] / 255, green: values[1] / 255, blue: values[2] / 255, alpha: alpha))
+            context.fill(CGRect(x: x, y: y, width: 1, height: 1))
+        }
+        // Drawing space starts at the bottom left; rows are read from the top. Each value stays within 1 after premultiplying.
+        fill(0, 2, [44, 47, 56], 249 / 255)
+        fill(3, 0, [30, 36, 48], 128 / 255)
+        func expect(_ x: Int, _ y: Int, _ wanted: [Double], _ what: String) throws {
+            let found = try XCTUnwrap(picture.pixel(x: x, y: y), what)
+            XCTAssertEqual(found.count, 4, what)
+            for (value, expected) in zip(found.prefix(3), wanted.prefix(3)) { XCTAssertEqual(value, expected, accuracy: 1, what) }
+            XCTAssertEqual(found[3], wanted[3], accuracy: 0.005, what)
+        }
+        try expect(0, 0, [44, 47, 56, 249.0 / 255], "a dark, nearly opaque tint at the top left")
+        try expect(3, 2, [30, 36, 48, 128.0 / 255], "a dark, half clear tint at the bottom right, unpremultiplied")
+        try expect(3, 0, [0, 0, 0, 0], "a clear pixel at the top right")
+        try expect(0, 2, [0, 0, 0, 0], "a clear pixel at the bottom left")
+        for (x, y) in [(-1, 0), (0, -1), (4, 0), (0, 3)] { XCTAssertNil(picture.pixel(x: x, y: y), "\(x), \(y) is outside") }
+
+        // The written image holds the same sRGB bytes.
+        let image = try XCTUnwrap(picture.image)
+        XCTAssertEqual(image.colorSpace?.name as String?, CGColorSpace.sRGB as String)
+        XCTAssertEqual(image.bytesPerRow, context.bytesPerRow)
+        let written = try XCTUnwrap(image.dataProvider?.data as Data?), canvas = try XCTUnwrap(context.data)
+        XCTAssertEqual(written.prefix(3 * context.bytesPerRow), Data(bytes: canvas, count: 3 * context.bytesPerRow))
+    }
+
     @MainActor
     func testASatelliteUsesTheStyle() throws {
         let shell = makeShell { $0.style = "ember" }

@@ -229,7 +229,7 @@ enum StyleSmoke {
     /// The surface as it shows, with what a view's own picture leaves out (spec/themes.md, Glass): the tint, with the reflection
     /// and the bevel when `light` is on, in the shape's clip; the rim and its catchlights on the open panel's outline; then the
     /// content. Neither the glow nor the compositor's backdrop is in it.
-    private static func composite(_ surface: NotchSurfaceView, light: Bool) throws -> CGImage {
+    private static func composite(_ surface: NotchSurfaceView, light: Bool) throws -> Picture {
         guard let gradient = surface.gradient, let shape = surface.shapePath else { throw NativeSmokeTest.Failure("style", "no tint to draw") }
         // The content alone: everything drawn here comes from the layers below.
         let layers = [gradient.layer, surface.edges?.layer].compactMap { $0 }
@@ -251,9 +251,8 @@ enum StyleSmoke {
             content = try ShellController.image(of: surface)
         }
         let scale = CGFloat(content.width) / max(1, surface.bounds.width)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let context = CGContext(data: nil, width: content.width, height: content.height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw NativeSmokeTest.Failure("style", "no canvas") }
+        guard let picture = Picture(width: content.width, height: content.height) else { throw NativeSmokeTest.Failure("style", "no canvas") }
+        let context = picture.context
         context.scaleBy(x: scale, y: scale)
         context.saveGState()
         let origin = surface.world.frame.origin
@@ -274,8 +273,33 @@ enum StyleSmoke {
         if light, surface.outlined, let edges = surface.edges { edges.drawRim(in: context) }
         context.restoreGState()
         context.draw(content, in: surface.bounds)
-        guard let image = context.makeImage() else { throw NativeSmokeTest.Failure("style", "no picture") }
-        return image
+        return picture
+    }
+
+    /// An 8-bit sRGB canvas, premultiplied, R G B A in memory, rows from the top. Its pixels are read from its own bytes, so
+    /// they are the sRGB values its image (and the written PNG) holds: no color conversion on the way.
+    struct Picture {
+        let context: CGContext
+
+        init?(width: Int, height: Int) {
+            guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),
+                  context.bitsPerPixel == 32 else { return nil }
+            self.context = context
+        }
+
+        var image: CGImage? { context.makeImage() }
+
+        /// Straight red, green and blue (0 to 255) and alpha (0 to 1) of column `x`, row `y` counted from the top; nil outside.
+        /// A fully clear pixel is 0 0 0 @0.
+        func pixel(x: Int, y: Int) -> [Double]? {
+            guard x >= 0, y >= 0, x < context.width, y < context.height, let data = context.data else { return nil }
+            let offset = y * context.bytesPerRow + x * 4
+            let bytes = (0..<4).map { Double(data.load(fromByteOffset: offset + $0, as: UInt8.self)) }
+            guard bytes[3] > 0 else { return [0, 0, 0, 0] }
+            return bytes.prefix(3).map { min(255, $0 * 255 / bytes[3]) } + [bytes[3] / 255]
+        }
     }
 
     /// The reflection, the bevel and (open) the bottom-right catchlight as drawn: each point of the lit picture is the tint
@@ -289,19 +313,19 @@ enum StyleSmoke {
         guard let glass = theme.glass, let window = surface.window else { return }
         // The pointer light only shows under the pointer; these pictures have none.
         surface.pointerMoved(to: nil)
-        let lit = try composite(surface, light: true), plain = try composite(surface, light: false)
+        let litImage = try composite(surface, light: true), plainImage = try composite(surface, light: false)
+        guard let lit = litImage.image else { throw NativeSmokeTest.Failure("style", "\(phase): no picture") }
         run.write(name, shell.panel.contentView, picture: lit)
-        let litImage = NSBitmapImageRep(cgImage: lit), plainImage = NSBitmapImageRep(cgImage: plain)
         let scale = CGFloat(lit.width) / max(1, surface.bounds.width)
         let shape = surface.shapeRect.offsetBy(dx: -window.frame.minX, dy: -window.frame.minY)
         let band: CGFloat = surface.housing ? surface.band : 0, top = shape.maxY - band
         let w = Double(shape.width), h = Double(max(1, top - shape.minY)), collapsed = !surface.outlined
         /// Straight color (0 to 255) and alpha (0 to 1) of the pixel holding `point`, and the point at that pixel's center.
-        func pixel(_ image: NSBitmapImageRep, _ point: CGPoint) -> (color: [Double], at: CGPoint)? {
+        func pixel(_ image: Picture, _ point: CGPoint) -> (color: [Double], at: CGPoint)? {
             let x = Int(point.x * scale), y = Int((surface.bounds.height - point.y) * scale)
-            guard let found = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return nil }
+            guard let found = image.pixel(x: x, y: y) else { return nil }
             let center = CGPoint(x: (CGFloat(x) + 0.5) / scale, y: surface.bounds.height - (CGFloat(y) + 0.5) / scale)
-            return ([found.redComponent * 255, found.greenComponent * 255, found.blueComponent * 255, found.alphaComponent].map(Double.init), center)
+            return (found, center)
         }
         /// `color` over `under` by source-over, both straight.
         func over(_ under: [Double], _ color: NotchTheme.Color, _ alpha: Double) -> [Double] {
