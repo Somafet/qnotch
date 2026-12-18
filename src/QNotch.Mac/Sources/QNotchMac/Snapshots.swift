@@ -24,8 +24,8 @@ final class SnapshotRun {
     func wants(_ names: [String]) -> Bool { readsAllOutlines || names.contains(where: options.includes) }
 
     /// Writes `<name>.png` and `<name>.txt` when `--only` includes the view. A failure is reported
-    /// and the run goes on.
-    func write(_ name: String, _ view: NSView?, background: NSColor? = nil, missing: String = "nothing to render") {
+    /// and the run goes on. `picture`: drawn already, in place of the view's own picture; the outline is still the view's.
+    func write(_ name: String, _ view: NSView?, background: NSColor? = nil, missing: String = "nothing to render", picture: CGImage? = nil) {
         let included = options.includes(name)
         guard included || readsAllOutlines else { return }
         guard let view else { return fail(name, missing) }
@@ -34,7 +34,7 @@ final class SnapshotRun {
         outlines.append((name, text))
         guard included else { return }
         let image: CGImage
-        do { image = try ShellController.image(of: view, background: background) } catch { return fail(name, error.localizedDescription) }
+        do { image = try picture ?? ShellController.image(of: view, background: background) } catch { return fail(name, error.localizedDescription) }
         lines.append("\(name): ok")
         // Drawing needs the main thread; encoding and writing do not. `finish` waits for them.
         let url = output.appendingPathComponent(name + ".png")

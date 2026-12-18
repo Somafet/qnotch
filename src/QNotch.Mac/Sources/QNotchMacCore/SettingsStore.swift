@@ -37,7 +37,8 @@ public struct GeneralSettings: Codable, Equatable {
     public var pinned = false
     /// One of `accents`, or nil to follow the macOS accent color.
     public var accent: String?
-    /// The selected style (spec/themes.md): `NotchTheme.defaultStyle`, a built-in one or `NotchTheme.customStyle`.
+    /// The selected style (spec/themes.md): `NotchTheme.defaultStyle`, a built-in one, `pack-1` to `pack-8` from the installed
+    /// collection or `NotchTheme.customStyle`.
     /// A local preference, never part of setup codes.
     public var style = NotchTheme.defaultStyle
     /// Header name; nil uses the account's first name.

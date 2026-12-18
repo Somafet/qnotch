@@ -461,7 +461,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     private weak var accentRow: NSView?
 
     private func refreshStyle() {
-        stylePicker?.show(shell.style, custom: shell.customTheme)
+        stylePicker?.show(shell.style, custom: shell.customTheme, collection: shell.collection?.themes ?? [])
         accentRow?.isHidden = shell.style != NotchTheme.defaultStyle
     }
 
@@ -472,6 +472,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     }
 
     private static let themeTypes = [UTType(filenameExtension: NotchTheme.fileExtension) ?? .data]
+    /// Import takes a theme file or a theme collection.
+    private static let importTypes = themeTypes + [UTType(filenameExtension: ThemeCollection.fileExtension) ?? .data]
 
     private func chooseTheme() {
         stylePicker?.error = nil
@@ -479,7 +481,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         panel.title = L.t("settings.appearance.style.choose")
         // A sheet shows no title; its message is in that place.
         panel.message = panel.title
-        panel.allowedContentTypes = Self.themeTypes
+        panel.allowedContentTypes = Self.importTypes
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.beginSheetModal(for: window) { [weak self] response in self?.importTheme(from: response == .OK ? panel.url : nil) }

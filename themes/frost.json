@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "name": "Frost",
+  "top": "#262B3C",
+  "bottom": "#10141C",
+  "card": "#161A24",
+  "border": "#5A6074",
+  "accent": "#CFE4FF",
+  "opacity": 96,
+  "material": "glass",
+  "rimStart": "#F4F9FF",
+  "rimEnd": "#5D6B82",
+  "sheen": 60
+}

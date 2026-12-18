@@ -43,7 +43,9 @@ public partial class NotchWindow : Window
         InitializeComponent();
         Theme.ThemeManager.Cover(this);
         Surface.MouseEnter += (_, _) => HoverEntered?.Invoke();
-        Surface.MouseLeave += (_, _) => HoverLeft?.Invoke();
+        Surface.MouseLeave += (_, _) => { Light.Point(null); HoverLeft?.Invoke(); };
+        // A glass panel's rim lights up near the pointer (GlassLight: nothing without glass, with reduced motion or while collapsed).
+        Surface.MouseMove += (_, e) => { if (_open > 0 && !_gameBar) Light.Point(e.GetPosition(Light)); };
         Glance.MouseEnter += (_, _) => HoverEntered?.Invoke();
         Glance.MouseLeave += (_, _) => HoverLeft?.Invoke();
         // Bubbling KeyDown: an open ComboBox or menu gets Esc first.
@@ -121,6 +123,8 @@ public partial class NotchWindow : Window
     /// <summary>Hides the header and the tabs (laid out, not rendered or announced) while the drop screen covers them.</summary>
     public void CoverPanel(bool cover)
     {
+        _covered = cover;
+        UpdateSheen();
         foreach (UIElement child in PanelLayer.Children)
             if (child != DropHost) child.Visibility = cover ? Visibility.Hidden : Visibility.Visible;
     }
@@ -256,7 +260,8 @@ public partial class NotchWindow : Window
         _pillW = pillWidth;
         _from = _to = 0;
         PillLayer.Visibility = Visibility.Visible;
-        PanelLayer.Visibility = keepPanel ? Visibility.Visible : Visibility.Collapsed;
+        PanelLayer.Visibility = Light.Visibility = keepPanel ? Visibility.Visible : Visibility.Collapsed;
+        Light.Point(null);
         Apply(0);
         // Another scale: move first, so the size Windows suggests for it is the right one (with both at once it scales the new size again).
         _mon = ActiveDisplay?.Invoke() ?? Monitors.Get(_monitorIndex);
@@ -425,11 +430,12 @@ public partial class NotchWindow : Window
     {
         if (_gameBar) return;
         Surface.BeginAnimation(WidthProperty, null);
-        if (open) PanelLayer.Visibility = Visibility.Visible;
+        if (open) PanelLayer.Visibility = Light.Visibility = Visibility.Visible;
         else
         {
             PillLayer.Visibility = Visibility.Visible;
             _pillW = MeasurePill();
+            Light.Point(null);
         }
         _from = _open;
         _to = open ? 1 : 0;
@@ -480,9 +486,11 @@ public partial class NotchWindow : Window
         Surface.Height = Math.Min(Lerp(CollapsedH, PanelH, o), WinH - 4);
         var r = Math.Max(0, Lerp(CollapsedR, PanelR, Clamp01(o)));
         Surface.CornerRadius = new CornerRadius(0, 0, r, r);
+        Light.Radius = Sheen.BottomRadius = r;
+        UpdateSheen();
         PillLayer.Opacity = (1 - Clamp01(o / 0.3)) * (1 - _tuck);
         var po = Clamp01((o - 0.3) / 0.55);
-        PanelLayer.Opacity = po;
+        PanelLayer.Opacity = Light.Opacity = po; // the glow arrives and leaves with the panel: the collapsed pill has none
         PanelShift.Y = (1 - po) * -8;
         ClampShift();
     }
@@ -492,7 +500,7 @@ public partial class NotchWindow : Window
         _open = _to;
         if (_to == 0)
         {
-            PanelLayer.Visibility = Visibility.Collapsed;
+            PanelLayer.Visibility = Light.Visibility = Visibility.Collapsed;
             PillLayer.Opacity = 1 - _tuck;
             Surface.Width = _pillW;
             if (PeekStrip.Visibility == Visibility.Visible) InvalidatePill(); // a peek that began during the close: re-measure was skipped
@@ -575,7 +583,20 @@ public partial class NotchWindow : Window
         Surface.Height = CollapsedH;
         var r = CollapsedR;
         Surface.CornerRadius = new CornerRadius(0, 0, r, r);
+        Sheen.BottomRadius = r;
+        UpdateSheen();
         PillLayer.Opacity = 1 - _tuck;
+    }
+
+    bool _covered;
+
+    /// <summary>A glass style's reflection (spec/themes.md, Glass): wash and highlight lighter on the collapsed pill than on the panel, none on the thin
+    /// line, the game bar or under the drop screen. The catchlights and the bevel stay.</summary>
+    void UpdateSheen()
+    {
+        var open = Clamp01(_open);
+        Sheen.Collapsed = 1 - open;
+        Sheen.Reflect = _gameBar || _covered ? 0 : Math.Max(open, 1 - _tuck);
     }
 
     // ---------- game bar ----------
@@ -585,7 +606,8 @@ public partial class NotchWindow : Window
         StopAnimation();
         Surface.BeginAnimation(WidthProperty, null);
         _open = 0; _to = 0; _gameBar = true;
-        PanelLayer.Visibility = Visibility.Collapsed;
+        PanelLayer.Visibility = Light.Visibility = Visibility.Collapsed;
+        Light.Point(null);
         PillLayer.Visibility = Visibility.Collapsed;
         GameBarHost.Visibility = Visibility.Visible;
         ApplyGameLayout();
@@ -594,11 +616,14 @@ public partial class NotchWindow : Window
     public void ExitGameBar()
     {
         _gameBar = false;
+        (Sheen.Closed, Sheen.TopRadius) = (false, 0);
         GameBarHost.Visibility = Visibility.Collapsed;
         PillLayer.Visibility = Visibility.Visible;
         PillLayer.Opacity = 1 - _tuck;
         Surface.Height = CollapsedH;
         Surface.CornerRadius = new CornerRadius(0, 0, CollapsedR, CollapsedR);
+        Sheen.BottomRadius = CollapsedR;
+        UpdateSheen();
         _pillW = MeasurePill();
         Surface.Width = _pillW;
         Fade(1);
@@ -621,6 +646,9 @@ public partial class NotchWindow : Window
         // Away from the top edge the bar is a free-floating capsule: round all corners.
         Surface.CornerRadius = _offY > 0 ? new CornerRadius(r) : new CornerRadius(0, 0, r, r);
         Surface.BorderThickness = _offY > 0 ? new Thickness(1) : new Thickness(1, 0, 1, 1);
+        // The game bar has the rim, catchlights and bevel, but no reflection.
+        (Sheen.Closed, Sheen.TopRadius, Sheen.BottomRadius) = (_offY > 0, _offY > 0 ? r : 0, r);
+        UpdateSheen();
         Fade(_gameOpacity);
         Reposition();
     }
@@ -644,4 +672,9 @@ public partial class NotchWindow : Window
     internal FrameworkElement RootElement => Root;
     /// <summary>The open or close animation is running (the debug channel waits for it).</summary>
     internal bool IsAnimating => _animating;
+    /// <summary>A glass style's glow and pointer light (for checks).</summary>
+    internal Theme.GlassLight GlassLight => Light;
+    /// <summary>A glass style's reflection and edges on the surface and on the glance strip (for checks).</summary>
+    internal Theme.GlassSheen GlassSheen => Sheen;
+    internal Theme.GlassSheen GlanceGlassSheen => GlanceSheen;
 }

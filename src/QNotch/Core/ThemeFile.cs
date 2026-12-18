@@ -7,51 +7,59 @@ using System.Windows.Media;
 namespace QNotch.Core;
 
 /// <summary>Why a theme file was refused, or could not be written (spec/themes.md, Errors).</summary>
-public enum ThemeErrorCode { Read, TooLarge, NotATheme, NewerVersion, Fields, Name, Opacity, Color, Save, Export }
+public enum ThemeErrorCode { Read, TooLarge, NotATheme, NewerVersion, Fields, Name, Opacity, Color, Material, Sheen, Collection, Save, Export }
 
 /// <param name="Field">The key of the color that cannot be used; only with <see cref="ThemeErrorCode.Color"/>.</param>
 public sealed record ThemeError(ThemeErrorCode Code, string? Field = null);
 
+/// <summary>The edge light of a glass style (spec/themes.md, Glass): the rim's colors and how strong its light is, 0 to 100.</summary>
+public sealed record GlassFinish(Color RimStart, Color RimEnd, int Sheen);
+
 /// <summary>
-/// One theme file (spec/themes.md, Theme file): the colors of a style. Data only. Reading checks everything before it returns and never
-/// repairs a value, so an instance read from a file always holds colors the app's fixed text stays readable on.
+/// One theme file (spec/themes.md, Theme file): the colors of a style, and for a version 2 file its glass. Data only. Reading checks everything
+/// before it returns and never repairs a value, so an instance read from a file always holds colors the app's fixed text stays readable on.
 /// </summary>
-public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card, Color Border, Color Accent, int Opacity)
+public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card, Color Border, Color Accent, int Opacity, GlassFinish? Glass = null)
 {
     public const string Extension = ".qnotchtheme";
     public const int MaxBytes = 8192;
 
     static readonly string[] Keys = ["version", "name", "top", "bottom", "card", "border", "accent", "opacity"];
-    static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    static readonly string[] GlassKeys = [.. Keys, "material", "rimStart", "rimEnd", "sheen"];
+    internal static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>Version 2: glass (spec/themes.md, Glass).</summary>
+    public bool IsGlass => Glass is not null;
 
     /// <summary>Reads at most one byte more than a theme may have, then checks it.</summary>
     public static ThemeFile? Load(string path, out ThemeError? error)
     {
-        var buffer = new byte[MaxBytes + 1];
-        int length;
+        if (ReadFile(path, MaxBytes) is not { } bytes) { error = new(ThemeErrorCode.Read); return null; }
+        return Read(bytes, out error);
+    }
+
+    /// <summary>At most <paramref name="max"/> + 1 bytes of a file, so a larger one is told apart without reading it all; null when it cannot be read.</summary>
+    internal static byte[]? ReadFile(string path, int max)
+    {
+        var buffer = new byte[max + 1];
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
-            length = file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            return buffer[..file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
         {
-            error = new(ThemeErrorCode.Read);
             return null;
         }
-        return Read(buffer.AsSpan(0, length), out error);
     }
 
     /// <summary>Checks the bytes of a file in the contract's order and reports the first problem.</summary>
     public static ThemeFile? Read(ReadOnlySpan<byte> bytes, out ThemeError? error)
     {
         if (bytes.Length > MaxBytes) { error = new(ThemeErrorCode.TooLarge); return null; }
-        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
         try
         {
-            var text = Utf8.GetString(bytes);
-            if (text.Contains('\0')) throw new JsonException();
-            using var json = JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            using var json = Parse(bytes);
             return Check(json.RootElement, out error);
         }
         catch (Exception ex) when (ex is DecoderFallbackException or JsonException or InvalidOperationException) // the last: an escaped half of a surrogate pair in a key
@@ -61,14 +69,25 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
         }
     }
 
-    static ThemeFile? Check(JsonElement root, out ThemeError? error)
+    /// <summary>The encoding rules both file kinds share: one byte order mark skipped, strict UTF-8, no NUL, JSON. Throws on any problem.</summary>
+    internal static JsonDocument Parse(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
+        var text = Utf8.GetString(bytes);
+        if (text.Contains('\0')) throw new JsonException();
+        return JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+    }
+
+    /// <summary>One theme object, in the contract's order (steps 3 to 10).</summary>
+    internal static ThemeFile? Check(JsonElement root, out ThemeError? error)
     {
         ThemeFile? Fail(out ThemeError? e, ThemeErrorCode code, string? field = null) { e = new(code, field); return null; }
 
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var v) || Whole(v) is not { } version || version < 1) return Fail(out error, ThemeErrorCode.NotATheme);
-        if (version > 1) return Fail(out error, ThemeErrorCode.NewerVersion);
-        // Every key is there and there are no more: with duplicates refused, these are exactly the eight.
-        if (root.GetPropertyCount() != Keys.Length || !Keys.All(k => root.TryGetProperty(k, out _))) return Fail(out error, ThemeErrorCode.Fields);
+        if (version > 2) return Fail(out error, ThemeErrorCode.NewerVersion);
+        // Every key is there and there are no more: with duplicates refused, these are exactly the ones of that version.
+        var keys = version == 2 ? GlassKeys : Keys;
+        if (root.GetPropertyCount() != keys.Length || !keys.All(k => root.TryGetProperty(k, out _))) return Fail(out error, ThemeErrorCode.Fields);
         if (Text(root.GetProperty("name")) is not { } name || !IsName(name)) return Fail(out error, ThemeErrorCode.Name);
         if (Whole(root.GetProperty("opacity")) is not { } percent || percent is < 85 or > 100) return Fail(out error, ThemeErrorCode.Opacity);
         var opacity = (int)percent;
@@ -89,8 +108,18 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
                 })) return Fail(out error, ThemeErrorCode.Color, key);
             colors[i] = c;
         }
+        GlassFinish? glass = null;
+        if (version == 2)
+        {
+            if (Text(root.GetProperty("material")) != "glass") return Fail(out error, ThemeErrorCode.Material);
+            // The rim and its glow carry no text, so any color will do.
+            if (Hex(Text(root.GetProperty("rimStart"))) is not { } rimStart) return Fail(out error, ThemeErrorCode.Color, "rimStart");
+            if (Hex(Text(root.GetProperty("rimEnd"))) is not { } rimEnd) return Fail(out error, ThemeErrorCode.Color, "rimEnd");
+            if (Whole(root.GetProperty("sheen")) is not { } sheen || sheen is < 0 or > 100) return Fail(out error, ThemeErrorCode.Sheen);
+            glass = new(rimStart, rimEnd, (int)sheen);
+        }
         error = null;
-        return new(name, colors[0], colors[1], colors[2], colors[3], colors[4], opacity);
+        return new(name, colors[0], colors[1], colors[2], colors[3], colors[4], opacity, glass);
     }
 
     /// <summary>A JSON number with a whole value, however it is written (94, 94.0, 9.4e1).</summary>
@@ -115,12 +144,26 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     public string Write()
     {
         static string Hex(Color c) => $"\"#{c.R:X2}{c.G:X2}{c.B:X2}\"";
-        return string.Join('\n', "{", "  \"version\": 1,", $"  \"name\": \"{Name}\",", $"  \"top\": {Hex(Top)},", $"  \"bottom\": {Hex(Bottom)},", $"  \"card\": {Hex(Card)},",
-            $"  \"border\": {Hex(Border)},", $"  \"accent\": {Hex(Accent)},", string.Create(CultureInfo.InvariantCulture, $"  \"opacity\": {Opacity}"), "}", "");
+        static string Number(string key, int n) => string.Create(CultureInfo.InvariantCulture, $"  \"{key}\": {n}");
+        var lines = new List<string>
+        {
+            "{", $"  \"version\": {(IsGlass ? 2 : 1)},", $"  \"name\": \"{Name}\",", $"  \"top\": {Hex(Top)},", $"  \"bottom\": {Hex(Bottom)},", $"  \"card\": {Hex(Card)},",
+            $"  \"border\": {Hex(Border)},", $"  \"accent\": {Hex(Accent)},", Number("opacity", Opacity),
+        };
+        if (Glass is { } g)
+        {
+            lines[^1] += ",";
+            lines.AddRange(["  \"material\": \"glass\",", $"  \"rimStart\": {Hex(g.RimStart)},", $"  \"rimEnd\": {Hex(g.RimEnd)},", Number("sheen", g.Sheen)]);
+        }
+        lines.AddRange(["}", ""]);
+        return string.Join('\n', lines);
     }
 
     /// <summary>Writes the canonical form to a temporary file that then replaces <paramref name="path"/>: a failure leaves the old file as it was.</summary>
-    public bool TrySave(string path)
+    public bool TrySave(string path) => SaveText(path, Write());
+
+    /// <summary>Writes UTF-8 text without a byte order mark to a temporary file next to <paramref name="path"/>, then replaces it.</summary>
+    internal static bool SaveText(string path, string text)
     {
         string? temp = null;
         try
@@ -128,7 +171,7 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
             temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
             using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                file.Write(Utf8.GetBytes(Write()));
+                file.Write(Utf8.GetBytes(text));
                 file.Flush(flushToDisk: true);
             }
             File.Move(temp, path, overwrite: true);

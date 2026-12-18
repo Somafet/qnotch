@@ -32,9 +32,10 @@ var tests = new List<(string Name, Action Run)>
     ("Headphones: peek and card text, unknown and stale levels, settings and catalog", HeadphonesChecks.Text),
     ("Themes: every shared fixture, the built-in files, canonical text and round trips", ThemeChecks.Files),
     ("Themes: import, export and choosing apply, save and record once; a failure changes nothing; the next start", ThemeChecks.Selection),
+    ("Themes: a collection installs and selects its first theme, leaves Custom, refuses as a whole, exports one theme, and the next start", ThemeChecks.Collections),
     ("Themes: general.json without or with a wrong style, and setup codes leave the style alone", ThemeChecks.Storage),
-    ("Render-and-exit runs: the imported style stays private without --style custom, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker and what a style recolors", CardRenderingChecks.Run),
+    ("Render-and-exit runs: the imported style and collection stay private without --style custom or pack-N, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors and the glass light", CardRenderingChecks.Run),
     ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
     {
         // spec/battery-peeks.md, When peeks fire.

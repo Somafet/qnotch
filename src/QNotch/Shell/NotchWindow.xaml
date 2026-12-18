@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:QNotch.Core"
         xmlns:shell="clr-namespace:QNotch.Shell"
+        xmlns:theme="clr-namespace:QNotch.Theme"
         Title="QNotch" Width="760" Height="430"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ShowInTaskbar="False" ShowActivated="False" Topmost="True" ResizeMode="NoResize"
@@ -12,13 +13,17 @@
     <Grid x:Name="Root">
         <!-- Background shape: the ONLY thing animated per frame (size and corner radius). Hover and file-drag events come from here. -->
         <Border x:Name="Surface" AutomationProperties.AutomationId="pill" VerticalAlignment="Top" HorizontalAlignment="Center" Width="420" Height="38" AllowDrop="True"
-                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource RimBrush}"
                 BorderThickness="1,0,1,1" CornerRadius="0,0,16,16" ClipToBounds="True" RenderTransformOrigin="0.5,0">
             <!-- Squash stretches the pill while it is flung sideways (NotchNudge); Shift moves it inside the window. -->
             <Border.RenderTransform>
                 <TransformGroup><ScaleTransform x:Name="SurfaceSquash"/><TranslateTransform x:Name="SurfaceShift"/></TransformGroup>
             </Border.RenderTransform>
             <Grid>
+                <!-- A glass style's reflection, catchlights and lower bevel (spec/themes.md, Glass): over the tint, under all content. -->
+                <theme:GlassSheen x:Name="Sheen" BottomRadius="16"/>
+                <!-- A glass style's glow and pointer light inside the open panel's rim (spec/themes.md, Glass); shown with the panel only. -->
+                <theme:GlassLight x:Name="Light" Visibility="Collapsed"/>
                 <!-- Collapsed pill content -->
                 <Grid x:Name="PillLayer" Height="38" MinWidth="96" HorizontalAlignment="Center" VerticalAlignment="Top">
                     <!-- Filled by the shell from the registered PillLeft and PillRight segments (ShellController.BuildPill). -->
@@ -79,10 +84,15 @@
 
         <!-- Glance strip: one line under the collapsed pill, filled from the Glance segments -->
         <Border x:Name="Glance" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,44,0,0" Height="24" CornerRadius="12" Padding="10,0,12,0"
-                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource RimBrush}" BorderThickness="1"
                 Visibility="{Binding ShowGlance, Converter={StaticResource BoolToVis}}">
             <Border.RenderTransform><TranslateTransform x:Name="GlanceShift"/></Border.RenderTransform>
-            <StackPanel x:Name="GlanceStrip" Orientation="Horizontal" VerticalAlignment="Center"/>
+            <!-- Centered and sized by the segments, as when they were the border's only child. The sheen fills the border all the same. -->
+            <Grid VerticalAlignment="Center">
+                <!-- A glass style's reflection and edges. -->
+                <theme:GlassSheen x:Name="GlanceSheen" Closed="True" TopRadius="12" BottomRadius="12"/>
+                <StackPanel x:Name="GlanceStrip" Orientation="Horizontal" VerticalAlignment="Center"/>
+            </Grid>
         </Border>
     </Grid>
 </Window>

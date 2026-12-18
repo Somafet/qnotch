@@ -53,13 +53,22 @@ public static class ThemeManager
     /// <summary>In a style's dictionary: its theme, so an element can tell that it sits in a covered window or pop-up.</summary>
     const string StyleKey = "NotchStyle";
 
+    /// <summary>In a glass style's dictionary: its <see cref="GlassFinish"/>, while the glass lights its edges (not with increased contrast).
+    /// <see cref="GlassLight"/> follows it.</summary>
+    public const string GlassKey = "NotchGlass";
+
     /// <summary>The style dictionary an element has merged now.</summary>
     static readonly DependencyProperty WornProperty = DependencyProperty.RegisterAttached("Worn", typeof(ResourceDictionary), typeof(ThemeManager));
 
     static readonly List<WeakReference<Window>> Covered = [];
     static ResourceDictionary? _style, _darkPalette;
     static ThemeFile? _theme;
-    static bool _opaque, _popups;
+    static bool _opaque, _contrast, _popups, _watching;
+
+    /// <summary>Checks only: stand in for Windows' contrast theme and Transparency effects settings (null: ask Windows).</summary>
+    internal static bool? ContrastOverride, TransparencyOffOverride;
+
+    static bool Contrast => ContrastOverride ?? SystemParameters.HighContrast;
 
     /// <summary>Marks a window as part of the notch: it wears the style, now and after every change.</summary>
     public static void Cover(Window w)
@@ -79,17 +88,28 @@ public static class ThemeManager
     /// <summary>Recolors the notch with <paramref name="theme"/>, or gives it the app's own look back (null).</summary>
     public static void SetStyle(ThemeFile? theme)
     {
+        if (!_watching)
+        {
+            // A contrast theme turns the glass into its plain colors, live (spec/themes.md, Glass).
+            _watching = true;
+            SystemParameters.StaticPropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(SystemParameters.HighContrast)) Application.Current?.Dispatcher.BeginInvoke(RefreshTransparency);
+            };
+        }
         _theme = theme;
         _opaque = theme is { Opacity: < 100 } && TransparencyOff();
-        _style = theme is null ? null : StyleBrushes(theme, _opaque);
+        _contrast = theme is { IsGlass: true } && Contrast;
+        _style = theme is null ? null : StyleBrushes(theme, _opaque, _contrast);
         foreach (var r in Covered)
             if (r.TryGetTarget(out var w)) Dress(w, _style);
     }
 
-    /// <summary>Windows colors changed: a see-through style is drawn opaque while Transparency effects is off.</summary>
+    /// <summary>Windows colors changed: a see-through style is drawn opaque while Transparency effects is off, and glass is plain in a contrast theme.</summary>
     public static void RefreshTransparency()
     {
-        if (_theme is { Opacity: < 100 } && TransparencyOff() != _opaque) SetStyle(_theme);
+        if (_theme is null) return;
+        if ((_theme.Opacity < 100 && TransparencyOff() != _opaque) || (_theme.IsGlass && Contrast != _contrast)) SetStyle(_theme);
     }
 
     static void DressPopup(FrameworkElement popup, UIElement? from) =>
@@ -107,27 +127,108 @@ public static class ThemeManager
         e.SetValue(WornProperty, style);
     }
 
-    /// <summary>The dark palette with the style's colors over it (spec/themes.md, How the values are used). Frozen: built once per change.</summary>
-    static ResourceDictionary StyleBrushes(ThemeFile t, bool opaque)
+    /// <summary>The dark palette with the style's colors over it (spec/themes.md, How the values are used, and Glass). Frozen: built once per change.</summary>
+    /// <param name="contrast">A contrast theme is on and the style is glass: its version 1 values at opacity 100, outlined in the strong border.</param>
+    static ResourceDictionary StyleBrushes(ThemeFile t, bool opaque, bool contrast)
     {
         _darkPalette ??= new ResourceDictionary { Source = new Uri(Palette + "Dark.xaml") };
         var onAccent = Frozen(Color.FromRgb(0x0B, 0x0B, 0x0D));
-        return new ResourceDictionary
+        var lit = t.IsGlass && !contrast;
+        var accent = lit ? GlassAccent(t.Accent) : t.Accent;
+        var dict = new ResourceDictionary
         {
             MergedDictionaries = { _darkPalette },
             [StyleKey] = t,
-            ["SurfaceBrush"] = Background(t, opaque),
+            ["SurfaceBrush"] = Background(t, opaque || contrast),
             ["SurfaceRaisedBrush"] = Frozen(t.Card),
             ["CardBrush"] = Frozen(t.Card),
             ["CardHoverBrush"] = Frozen(Mix(t.Card, 0.04)),
-            ["StrokeBrush"] = Frozen(t.Border),
+            // Glass: cards are set into it, darker at the top edge and catching the rim's light at the bottom one.
+            ["StrokeBrush"] = lit ? Inset(t) : Frozen(t.Border),
+            // The outline of the notch itself: the rim for glass, the strong border when contrast asks for a plain one.
+            ["RimBrush"] = lit ? Rim(t) : contrast ? Frozen(Mix(t.Border, 0.12)) : Frozen(t.Border),
             ["StrokeStrongBrush"] = Frozen(Mix(t.Border, 0.12)),
-            ["AccentBrush"] = Frozen(t.Accent),
-            ["AccentHoverBrush"] = Frozen(Mix(t.Accent, 0.18)),
-            ["AccentSoftBrush"] = Frozen(Color.FromArgb(0x38, t.Accent.R, t.Accent.G, t.Accent.B)),
+            ["AccentBrush"] = Frozen(accent),
+            ["AccentHoverBrush"] = Frozen(Mix(accent, 0.18)),
+            ["AccentSoftBrush"] = Frozen(Color.FromArgb(0x38, accent.R, accent.G, accent.B)),
             ["OnAccentBrush"] = onAccent,
             ["ToggleKnobOnBrush"] = onAccent,
         };
+        if (lit)
+        {
+            // Text stays readable on the reflection's brightest tint, #44446A (spec/themes.md, Readable light).
+            dict["TextSecondaryBrush"] = Frozen(GlassSecondary);
+            dict["TextTertiaryBrush"] = Frozen(GlassTertiary);
+            dict[GlassKey] = t.Glass;
+        }
+        return dict;
+    }
+
+    /// <summary>A glass style's rim: <c>rimStart</c> at the top of whatever it outlines to <c>rimEnd</c> at its bottom, at <c>0.35 + 0.65 × sheen / 100</c>.</summary>
+    public static LinearGradientBrush Rim(ThemeFile t)
+    {
+        var g = t.Glass ?? throw new ArgumentException("Not a glass style", nameof(t));
+        var b = new LinearGradientBrush(g.RimStart, g.RimEnd, new Point(0, 0), new Point(0, 1)) { Opacity = RimAlpha(g) };
+        b.Freeze();
+        return b;
+    }
+
+    public static double RimAlpha(GlassFinish g) => 0.35 + 0.65 * g.Sheen / 100.0;
+
+    /// <summary>The outline of a card set into glass: <c>mix(border, #000000, 0.4)</c> at its top to <c>mix(border, rimEnd, 0.2)</c> at its bottom.</summary>
+    public static LinearGradientBrush Inset(ThemeFile t)
+    {
+        var g = t.Glass ?? throw new ArgumentException("Not a glass style", nameof(t));
+        var b = new LinearGradientBrush(Mix(t.Border, Colors.Black, 0.4), Mix(t.Border, g.RimEnd, 0.2), new Point(0, 0), new Point(0, 1));
+        b.Freeze();
+        return b;
+    }
+
+    // ---------- readable light (spec/themes.md, Readable light) ----------
+
+    /// <summary>The brightest the glass tint gets under text, as rendered: the cap of <see cref="Bounded"/>.</summary>
+    public static readonly Color GlassCap = Color.FromRgb(68, 68, 106);
+    /// <summary>Secondary and tertiary text on glass, in place of #A1A1AD and #6F6F7B.</summary>
+    public static readonly Color GlassSecondary = Color.FromRgb(0xBF, 0xC1, 0xD0), GlassTertiary = Color.FromRgb(0x9B, 0x9B, 0xAD);
+
+    /// <summary><c>E(c)</c>: a light color scaled toward black, keeping its hue, until it fits 68, 68, 106; a channel of 0 sets no limit.</summary>
+    public static Color Bounded(Color c)
+    {
+        double k = 1;
+        if (c.R > 0) k = Math.Min(k, 68.0 / c.R);
+        if (c.G > 0) k = Math.Min(k, 68.0 / c.G);
+        if (c.B > 0) k = Math.Min(k, 106.0 / c.B);
+        byte S(byte v) => (byte)Math.Round(v * k, MidpointRounding.AwayFromZero);
+        return Color.FromRgb(S(c.R), S(c.G), S(c.B));
+    }
+
+    /// <summary>The glass accent: <paramref name="accent"/> when it reaches 4.5:1 on <see cref="GlassCap"/>, otherwise mixed toward white in steps of 0.05
+    /// until it does.</summary>
+    public static Color GlassAccent(Color accent) => GlassAccent(accent, out _);
+
+    /// <param name="lift">The <c>t</c> of the mix, 0 when the accent is used as it is.</param>
+    public static Color GlassAccent(Color accent, out double lift)
+    {
+        for (var step = 0; step <= 20; step++)
+        {
+            lift = step * 0.05;
+            var c = step == 0 ? accent : Mix(accent, Colors.White, lift);
+            if (ContrastRatio(c, GlassCap) >= 4.5) return c;
+        }
+        lift = 1;
+        return Colors.White;
+    }
+
+    /// <summary>The WCAG contrast ratio of two opaque sRGB colors.</summary>
+    public static double ContrastRatio(Color a, Color b)
+    {
+        static double L(Color c)
+        {
+            static double Lin(byte v) { var x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B);
+        }
+        double la = L(a), lb = L(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     /// <summary>The style's background: a vertical gradient over the height of whatever it fills, see-through as the style says.</summary>
@@ -139,13 +240,16 @@ public static class ThemeManager
     }
 
     /// <summary>Toward white, each channel rounded to the nearest integer: the same colors as on macOS.</summary>
-    static Color Mix(Color c, double t)
+    static Color Mix(Color c, double t) => Mix(c, Colors.White, t);
+
+    /// <summary><c>mix(a, b, t)</c> of the contract: <c>a + (b - a) × t</c> per sRGB channel, rounded to the nearest integer.</summary>
+    public static Color Mix(Color a, Color b, double t)
     {
-        byte M(byte v) => (byte)Math.Round(v + (255 - v) * t, MidpointRounding.AwayFromZero);
-        return Color.FromRgb(M(c.R), M(c.G), M(c.B));
+        byte M(byte x, byte y) => (byte)Math.Round(x + (y - x) * t, MidpointRounding.AwayFromZero);
+        return Color.FromRgb(M(a.R, b.R), M(a.G, b.G), M(a.B, b.B));
     }
 
-    static bool TransparencyOff() => Personalize("EnableTransparency") == 0;
+    static bool TransparencyOff() => TransparencyOffOverride ?? Personalize("EnableTransparency") == 0;
 
     static SolidColorBrush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 

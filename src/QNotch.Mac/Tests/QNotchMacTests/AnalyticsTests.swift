@@ -183,11 +183,15 @@ final class AnalyticsTests: XCTestCase {
         page.exportTheme(to: directory.appendingPathComponent("export.qnotchtheme"))
         page.importTheme(from: themes.appendingPathComponent("valid/plain.qnotchtheme")) // 2
         page.importTheme(from: themes.appendingPathComponent("valid/darkest.qnotchtheme")) // 3: over a selected Custom
+        page.importTheme(from: themes.appendingPathComponent("packs/invalid/nine.qnotchpack"))
+        page.importTheme(from: themes.appendingPathComponent("packs/valid/eight.qnotchpack")) // 4: a collection
+        page.importTheme(from: themes.appendingPathComponent("packs/valid/one.qnotchpack")) // 5: over a selected collection theme
+        shell.chooseStyle("frost") // 6
         client.flush()
         wait(for: [sent], timeout: 2)
         let events = try XCTUnwrap(captured?["batch"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
         XCTAssertEqual(events.map { [$0["module"], $0["action"], $0["target"]].map { $0 as? String ?? "-" } },
-                       Array(repeating: ["settings", "change", "theme"], count: 3))
+                       Array(repeating: ["settings", "change", "theme"], count: 6))
         XCTAssertTrue(events.allSatisfy { $0["enabled"] == nil })
         client.setEnabled(false)
     }

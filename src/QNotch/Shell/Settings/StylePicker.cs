@@ -11,13 +11,16 @@ using QNotch.Theme;
 
 namespace QNotch.Shell.Settings;
 
-/// <summary>Settings, Appearance, Style (spec/themes.md): one tile per style, drawn from the style's own values, and import and export.</summary>
+/// <summary>Settings, Appearance, Style (spec/themes.md): one tile per style, drawn from the style's own values, and import and export.
+/// The installed collection's tiles and the imported style's tile follow their files: named after the theme, and hidden while there is none.</summary>
 internal sealed class StylePicker : StackPanel
 {
+    /// <summary>Every tile in order; an empty name is the theme's own (a collection place or the imported style).</summary>
     static readonly (string Id, string Name)[] Names =
     [
         (SurfaceStyles.Default, L.Id("settings.appearance.style.default")), ("midnight", L.Id("settings.appearance.style.midnight")), ("lagoon", L.Id("settings.appearance.style.lagoon")),
-        ("ember", L.Id("settings.appearance.style.ember")), ("orchid", L.Id("settings.appearance.style.orchid")), ("graphite", L.Id("settings.appearance.style.graphite")), (SurfaceStyles.CustomId, ""),
+        ("ember", L.Id("settings.appearance.style.ember")), ("orchid", L.Id("settings.appearance.style.orchid")), ("graphite", L.Id("settings.appearance.style.graphite")),
+        ("frost", L.Id("settings.appearance.style.frost")), .. SurfaceStyles.PackIds.Select(id => (id, "")), (SurfaceStyles.CustomId, ""),
     ];
 
     readonly SurfaceStyles _styles;
@@ -67,24 +70,26 @@ internal sealed class StylePicker : StackPanel
         Children.Add(_error);
         IsVisibleChanged += (_, e) => { if (!(bool)e.NewValue) ShowError(null); }; // the page was left
 
-        UiKit.Watch(this, styles, Update, nameof(SurfaceStyles.Selected), nameof(SurfaceStyles.Custom));
+        UiKit.Watch(this, styles, Update, nameof(SurfaceStyles.Selected), nameof(SurfaceStyles.Custom), nameof(SurfaceStyles.Collection));
     }
 
-    /// <summary>Follows the selection and the imported style in place, so the focus stays where it is.</summary>
+    /// <summary>Follows the selection, the collection and the imported style in place, so the focus stays where it is.</summary>
     void Update()
     {
         _updating = true;
         foreach (var tile in _tiles.Tiles)
         {
             var id = (string)tile.DataContext;
-            if (id == SurfaceStyles.CustomId)
+            if (id == SurfaceStyles.CustomId || SurfaceStyles.PackIds.Contains(id))
             {
-                tile.Visibility = _styles.Custom is null ? Visibility.Collapsed : Visibility.Visible;
-                if (_styles.Custom is { } custom && (tile.Tag as string != custom.Name || tile.Content is not Preview { Theme: { } drawn } || drawn != custom))
+                // An imported name can be a built-in style's: the accessibility name says it is not that one.
+                var theme = _styles.Of(id);
+                tile.Visibility = theme is null ? Visibility.Collapsed : Visibility.Visible;
+                if (theme is not null && (tile.Tag as string != theme.Name || tile.Content is not Preview { Theme: { } drawn } || drawn != theme))
                 {
-                    tile.Content = new Preview(custom, tile);
-                    tile.Tag = custom.Name;
-                    AutomationProperties.SetName(tile, L.T("settings.appearance.style.custom", custom.Name));
+                    tile.Content = new Preview(theme, tile);
+                    tile.Tag = theme.Name;
+                    AutomationProperties.SetName(tile, L.T("settings.appearance.style.custom", theme.Name));
                 }
             }
             var selected = id == _styles.Selected;
@@ -100,7 +105,7 @@ internal sealed class StylePicker : StackPanel
     {
         var tile = new RadioButton { Style = (Style)Application.Current.FindResource("StyleTile"), GroupName = "style", DataContext = id, Margin = new Thickness(0, 4, 8, 4), VerticalAlignment = VerticalAlignment.Top };
         AutomationProperties.SetAutomationId(tile, "style-" + id);
-        if (id != SurfaceStyles.CustomId)
+        if (name.Length > 0)
         {
             tile.Content = new Preview(_styles.Of(id), tile);
             tile.Tag = L.T(name);
@@ -139,6 +144,9 @@ internal sealed class StylePicker : StackPanel
             { Code: ThemeErrorCode.Name } => L.T("settings.appearance.style.error.name"),
             { Code: ThemeErrorCode.Opacity } => L.T("settings.appearance.style.error.opacity"),
             { Code: ThemeErrorCode.Color } => L.T("settings.appearance.style.error.color", error.Field),
+            { Code: ThemeErrorCode.Material } => L.T("settings.appearance.style.error.material"),
+            { Code: ThemeErrorCode.Sheen } => L.T("settings.appearance.style.error.sheen"),
+            { Code: ThemeErrorCode.Collection } => L.T("settings.appearance.style.error.collection"),
             { Code: ThemeErrorCode.Save } => L.T("settings.appearance.style.error.save"),
             _ => L.T("settings.appearance.style.error.export"),
         };
@@ -146,10 +154,11 @@ internal sealed class StylePicker : StackPanel
     }
 
     const string Filter = "QNotch (*" + ThemeFile.Extension + ")|*" + ThemeFile.Extension;
+    const string OpenFilter = "QNotch (*" + ThemeFile.Extension + ";*" + ThemeCollection.Extension + ")|*" + ThemeFile.Extension + ";*" + ThemeCollection.Extension;
 
     string? AskOpen()
     {
-        var dialog = new OpenFileDialog { Title = L.T("settings.appearance.style.choose"), Filter = Filter };
+        var dialog = new OpenFileDialog { Title = L.T("settings.appearance.style.choose"), Filter = OpenFilter };
         return dialog.ShowDialog(Window.GetWindow(this)) == true ? dialog.FileName : null;
     }
 
@@ -159,7 +168,8 @@ internal sealed class StylePicker : StackPanel
         return dialog.ShowDialog(Window.GetWindow(this)) == true ? dialog.FileName : null;
     }
 
-    /// <summary>A style in small, 72 x 44, from its own values. Default is drawn with the app's live brushes: it shows the current Theme and Accent color.</summary>
+    /// <summary>A style in small, 72 x 44, from its own values. Default is drawn with the app's live brushes: it shows the current Theme and Accent color.
+    /// Glass draws its outline as the rim with its catchlights, its reflection and lower bevel, and its card as set into it, with no glow or pointer light.</summary>
     sealed class Preview : Grid
     {
         /// <summary>The style drawn; null for Default.</summary>
@@ -181,15 +191,17 @@ internal sealed class StylePicker : StackPanel
 
             var surface = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
             Fill(surface, Border.BackgroundProperty, theme is null ? null : ThemeManager.Background(theme), "SurfaceBrush");
-            Fill(surface, Border.BorderBrushProperty, Own(t => t.Border), "StrokeBrush");
+            Fill(surface, Border.BorderBrushProperty, theme is { IsGlass: true } ? ThemeManager.Rim(theme) : Own(t => t.Border), "StrokeBrush");
+            // Glass: the panel's reflection, catchlights and lower bevel, at the preview's size.
+            if (theme?.Glass is { } glass) surface.Child = new GlassSheen { Finish = glass, Closed = true, TopRadius = 8, BottomRadius = 8, Collapsed = 0 };
             var title = Bar(26, new Thickness(8, 8, 0, 0));
             title.Opacity = 0.7;
             Fill(title, Border.BackgroundProperty, Own(_ => Text), "TextPrimaryBrush");
             var card = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(8, 18, 8, 8) };
             Fill(card, Border.BackgroundProperty, Own(t => t.Card), "CardBrush");
-            Fill(card, Border.BorderBrushProperty, Own(t => t.Border), "StrokeBrush");
+            Fill(card, Border.BorderBrushProperty, theme is { IsGlass: true } ? ThemeManager.Inset(theme) : Own(t => t.Border), "StrokeBrush");
             var accent = Bar(22, new Thickness(14, 25, 0, 0));
-            Fill(accent, Border.BackgroundProperty, Own(t => t.Accent), "AccentBrush");
+            Fill(accent, Border.BackgroundProperty, Own(t => t.IsGlass ? ThemeManager.GlassAccent(t.Accent) : t.Accent), "AccentBrush");
 
             // Light on a dark preview, dark on a light one.
             var disc = new Border { CornerRadius = new CornerRadius(7) };
