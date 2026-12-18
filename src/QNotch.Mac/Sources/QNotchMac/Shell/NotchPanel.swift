@@ -250,7 +250,38 @@ final class NotchSurfaceView: NSView {
     private let clip = CAShapeLayer()
     /// The selected style's background; nil with Default, whose flat fill is the backdrop's own.
     private(set) var gradient: SurfaceGradient?
+    /// A glass style's rim, glow and pointer light, in the outline's layer; nil without glass (spec/themes.md, Glass).
+    private(set) var edges: GlassEdges?
+    /// A glass style's blurred backdrop under the tint; nil without glass, with Reduce transparency or Increase contrast.
+    private(set) var glassBackdrop: GlassBackdrop?
+    /// The outline's flat color; nil while a glass rim takes its place.
+    var outlineColor: CGColor? { outline.shape.strokeColor }
+    /// The shape's fill and outline as they are set, in the world's coordinates.
+    var shapePath: CGPath? { backdrop.shape.path }
+    var edgePath: CGPath? { outline.shape.path }
+    /// Whether the outline shows: the open panel. Only then does glass light its edge.
+    private(set) var outlined = false
+    /// The drop screen is up: glass keeps its tint, rim and bevel, with no reflection, glow or pointer light
+    /// (spec/themes.md, Fallbacks and limits: Elsewhere).
+    var quietsLight = false {
+        didSet {
+            guard oldValue != quietsLight else { return }
+            quietLight()
+            refreshLight()
+        }
+    }
+
+    private func quietLight() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        gradient?.reflection?.showsLight = !quietsLight
+        edges?.showsGlow = !quietsLight
+        CATransaction.commit()
+    }
     private var tracking: NSTrackingArea?
+    /// Pointer moves over the open panel, for the glass pointer light only.
+    private var lightTracking: NSTrackingArea?
+    private lazy var lightOwner = PointerLightTracker(surface: self)
     private var generation = 0
     /// Global rectangle covered by `world`.
     private(set) var worldRect = CGRect.zero
@@ -286,7 +317,36 @@ final class NotchSurfaceView: NSView {
         let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
         tracking = area
         addTrackingArea(area)
+        refreshLight()
         super.updateTrackingAreas()
+    }
+
+    // MARK: Glass pointer light
+
+    /// The pointer light is on: glass with sheen, the open panel, and motion allowed (spec/themes.md, Glass).
+    var lightsPointer: Bool { outlined && !quietsLight && edges != nil && (edges?.glass?.sheen ?? 0) > 0 && Motion.enabled }
+
+    /// Follows pointer moves only while the light is on; otherwise nothing tracks them and the light is gone.
+    func refreshLight() {
+        let wanted = lightsPointer
+        guard wanted != (lightTracking != nil) else { return }
+        if let lightTracking {
+            removeTrackingArea(lightTracking)
+            self.lightTracking = nil
+            edges?.light(at: nil)
+            return
+        }
+        // AppKit coalesces mouse moves, so the light moves at most once per frame.
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: lightOwner)
+        lightTracking = area
+        addTrackingArea(area)
+        if let window, window.frame.contains(NSEvent.mouseLocation) { pointerMoved(to: window.convertPoint(fromScreen: NSEvent.mouseLocation)) }
+    }
+
+    /// `point`: in window coordinates; nil when the pointer left the panel.
+    func pointerMoved(to point: NSPoint?) {
+        guard lightsPointer, let point else { edges?.light(at: nil); return }
+        edges?.light(at: world.convert(point, from: nil))
     }
     override func mouseEntered(with event: NSEvent) { entered?() }
     override func mouseExited(with event: NSEvent) { exited?() }
@@ -343,8 +403,14 @@ final class NotchSurfaceView: NSView {
     func applyStyle() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
-        outline.shape.strokeColor = Palette.outline.cgColor
+        defer {
+            CATransaction.commit()
+            refreshLight()
+        }
+        let glass = Palette.glass
+        // Glass draws its rim in place of the outline.
+        outline.shape.strokeColor = glass == nil ? Palette.outline.cgColor : nil
+        applyGlass(glass)
         guard let theme = Palette.style else {
             backdrop.shape.fillColor = Palette.surface.cgColor
             gradient?.layer.removeFromSuperlayer()
@@ -357,8 +423,39 @@ final class NotchSurfaceView: NSView {
             backdrop.shape.fillColor = nil
             backdrop.shape.addSublayer(gradient.layer)
         }
-        gradient.configure(theme, bounds: backdrop.bounds, band: housing ? band : nil, scale: window?.backingScaleFactor ?? 2)
-        if let path = backdrop.shape.path { gradient.move(to: local(shapeRect), path: path) }
+        gradient.configure(theme, glass: glass, bounds: backdrop.bounds, band: housing ? band : nil, scale: window?.backingScaleFactor ?? 2)
+        if let path = backdrop.shape.path { gradient.move(to: local(shapeRect), path: path, collapsed: !outlined) }
+        quietLight()
+    }
+
+    /// The glass edges and backdrop for `glass`, or none (spec/themes.md, Glass). Set up once per change, like the gradient.
+    private func applyGlass(_ glass: NotchTheme.Glass?) {
+        let scale = window?.backingScaleFactor ?? 2, strip = housing ? band : nil
+        if let glass {
+            let edges = self.edges ?? GlassEdges()
+            if self.edges == nil {
+                self.edges = edges
+                outline.shape.addSublayer(edges.layer)
+            }
+            edges.configure(glass, bounds: outline.bounds, band: strip, scale: scale)
+            if let shape = backdrop.shape.path, let edge = outline.shape.path { edges.move(to: local(shapeRect), shape: shape, edge: edge) }
+        } else {
+            edges?.layer.removeFromSuperlayer()
+            edges = nil
+        }
+        // Less transparency: no backdrop, and the tint at 100.
+        if glass != nil, GlassBackdrop.isAvailable, !DisplayOptions.reduceTransparency {
+            let view = glassBackdrop ?? GlassBackdrop()
+            if glassBackdrop == nil {
+                glassBackdrop = view
+                world.addSubview(view, positioned: .below, relativeTo: backdrop)
+            }
+            view.configure(bounds: backdrop.frame, band: strip, scale: scale)
+            if let shape = backdrop.shape.path { view.move(to: local(shapeRect), path: shape) }
+        } else {
+            glassBackdrop?.removeFromSuperview()
+            glassBackdrop = nil
+        }
     }
 
     override func viewDidChangeBackingProperties() {
@@ -437,6 +534,7 @@ final class NotchSurfaceView: NSView {
         clip.path = shapePath
         outline.shape.path = edgePath
         outline.shape.opacity = outlined ? 1 : 0
+        self.outlined = outlined
         if animated {
             isMorphing = true
             CATransaction.setCompletionBlock { [weak self] in
@@ -457,7 +555,9 @@ final class NotchSurfaceView: NSView {
             }
             backdrop.shape.add(animation(from: fromShape, to: shapePath), forKey: "morph")
             clip.add(animation(from: fromShape, to: shapePath), forKey: "morph")
-            gradient?.move(to: target, path: shapePath, from: fromShape) { animation($0, from: $1, to: $2) }
+            gradient?.move(to: target, path: shapePath, collapsed: !outlined, from: fromShape) { animation($0, from: $1, to: $2) }
+            edges?.move(to: target, shape: shapePath, edge: edgePath, from: (fromShape, fromEdge)) { animation($0, from: $1, to: $2) }
+            glassBackdrop?.move(to: target, path: shapePath, from: fromShape) { animation($0, from: $1, to: $2) }
             if let fromEdge { outline.shape.add(animation(from: fromEdge, to: edgePath), forKey: "morph") }
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = fromOpacity
@@ -466,11 +566,27 @@ final class NotchSurfaceView: NSView {
             outline.shape.add(fade, forKey: "fade")
         } else {
             for layer in [backdrop.shape, outline.shape, clip] { layer.removeAllAnimations() }
-            gradient?.move(to: target, path: shapePath)
+            gradient?.move(to: target, path: shapePath, collapsed: !outlined)
+            edges?.move(to: target, shape: shapePath, edge: edgePath)
+            glassBackdrop?.move(to: target, path: shapePath)
             world.layer?.mask = nil
             isMorphing = false
         }
         CATransaction.commit()
+        refreshLight()
         if !animated { completion() }
     }
+}
+
+/// Receives the pointer light's tracking events, so the surface's own enter and leave stay the shell's.
+private final class PointerLightTracker: NSResponder {
+    private weak var surface: NotchSurfaceView?
+    init(surface: NotchSurfaceView) {
+        self.surface = surface
+        super.init()
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func mouseEntered(with event: NSEvent) { surface?.pointerMoved(to: event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { surface?.pointerMoved(to: event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { surface?.pointerMoved(to: nil) }
 }

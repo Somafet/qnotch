@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "name": "Test",
+  "top": "#101820",
+  "bottom": "#080C10",
+  "card": "#182028",
+  "border": "#304050",
+  "accent": "#80D0FF",
+  "opacity": 95,
+  "material": "glass",
+  "rimStart": "#E0F0FF",
+  "rimEnd": "#405060"
+}

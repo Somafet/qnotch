@@ -50,7 +50,7 @@ themes="$app/Contents/Resources/themes"
 rm -rf "$themes"
 mkdir -p "$themes"
 cp "$repo_root/themes/"*.json "$themes/"
-for style in midnight lagoon ember orchid graphite; do
+for style in midnight lagoon ember orchid graphite frost; do
     [[ -f "$themes/$style.json" ]] || { echo "The $style style is missing from themes/." >&2; exit 1; }
 done
 # The debug channel's headphones-event takes these broadcast fixtures by name (spec/headphones.md, Diagnostics).

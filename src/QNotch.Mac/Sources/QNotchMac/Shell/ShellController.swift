@@ -82,11 +82,12 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         Motion.userReduced = general.reduceMotion
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
         // A diagnostic run starts with Default whatever is saved, so its pictures and numbers stay comparable. It never
-        // reads the Custom file, so an imported name is in no picture, outline or report that is shared.
+        // reads the Custom file or the collection, so an imported name is in no picture, outline or report that is shared.
         if Runtime.diagnostics {
             general.style = NotchTheme.defaultStyle
         } else {
             customTheme = try? NotchTheme(contentsOf: store.directory.appendingPathComponent(NotchTheme.customFileName))
+            collection = try? ThemeCollection(contentsOf: store.directory.appendingPathComponent(ThemeCollection.fileName))
         }
         NotchPanel.hiddenFromCapture = general.hideFromCapture
         sounds = SoundRegistry(store: store)
@@ -185,10 +186,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         })
         let workspace = NSWorkspace.shared.notificationCenter
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            // Reduce transparency makes a style's background opaque.
-            for surface in [self.surface] + self.satellites.values.map(\.surface) { surface.applyStyle() }
-            self.present(.none)
+            self?.displayOptionsChanged()
         })
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.systemDidWake()
@@ -329,6 +327,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         }
         if previous.cardSizes != general.cardSizes { homeView?.applySizes(general.cardSizes) }
         Motion.userReduced = general.reduceMotion
+        if previous.reduceMotion != general.reduceMotion {
+            for surface in [self.surface] + satellites.values.map(\.surface) { surface.refreshLight() }
+        }
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
         NotchPanel.hiddenFromCapture = general.hideFromCapture
         let theme = self.theme(general.style)
@@ -612,6 +613,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 drop(files)
             }
             dropScreen = view
+            surface.quietsLight = true
             dropHold = holdOpen()
             setEditing(false)
             if state.acceptsKeyboard { panel.makeFirstResponder(nil) }
@@ -642,6 +644,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             return
         }
         dropScreen = nil
+        surface.quietsLight = false
         (panelView ?? closingPanel)?.setDropScreen(nil)
         updateVisibility()
         // Released last: if the pointer is outside, the hold's release starts the leave delay.
@@ -1566,14 +1569,31 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     // MARK: Style (spec/themes.md)
 
+    /// Reduce transparency makes a style's background opaque and takes the glass backdrop away; Reduce motion takes the
+    /// pointer light away; Increase contrast draws glass as its version 1 values, which every view takes as it is built.
+    func displayOptionsChanged() {
+        for surface in [self.surface] + satellites.values.map(\.surface) { surface.applyStyle() }
+        if Palette.style?.glass != nil { accentChanged() } else { present(.none) }
+    }
+
     /// The imported style; nil without one, when its file is missing or damaged, and at the start of a diagnostic run.
     private(set) var customTheme: NotchTheme?
     private var customThemeURL: URL { store.directory.appendingPathComponent(NotchTheme.customFileName) }
+    /// The installed theme collection; nil without one, when its file is missing or damaged, and in a diagnostic run.
+    private(set) var collection: ThemeCollection?
+    private var collectionURL: URL { store.directory.appendingPathComponent(ThemeCollection.fileName) }
 
-    /// The theme a saved value stands for; nil for Default.
-    func theme(_ style: String) -> NotchTheme? { style == NotchTheme.customStyle ? customTheme : NotchTheme.builtIn[style] }
+    /// The theme a saved value stands for; nil for Default, and for a `pack-N` the collection does not have.
+    func theme(_ style: String) -> NotchTheme? {
+        if style == NotchTheme.customStyle { return customTheme }
+        if let index = NotchTheme.collectionIndex(style) {
+            guard let themes = collection?.themes, themes.indices.contains(index) else { return nil }
+            return themes[index]
+        }
+        return NotchTheme.builtIn[style]
+    }
 
-    /// The style on screen. A saved Custom whose file is gone shows Default.
+    /// The style on screen. A saved Custom whose file is gone, or a `pack-N` beyond the collection, shows Default.
     var style: String { theme(general.style) == nil ? NotchTheme.defaultStyle : general.style }
 
     func chooseStyle(_ style: String) {
@@ -1581,8 +1601,19 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         Analytics.setting("theme"); updateGeneral { $0.style = style }
     }
 
-    /// Checks the file, replaces the Custom style and selects it. A failure (a `ThemeError`) changes nothing.
+    /// Checks the file, replaces the Custom style and selects it; a `.qnotchpack` replaces the collection and selects its first
+    /// theme, and Custom stays. A failure (a `ThemeError`) changes nothing: the old file is still there.
     func importTheme(from url: URL) throws {
+        if url.pathExtension.lowercased() == ThemeCollection.fileExtension {
+            let collection = try ThemeCollection(contentsOf: url)
+            do {
+                try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+                try collection.write(to: collectionURL)
+            } catch { throw ThemeError.save }
+            self.collection = collection
+            Analytics.setting("theme"); updateGeneral { $0.style = NotchTheme.collectionStyles[0] }
+            return
+        }
         let theme = try NotchTheme(contentsOf: url)
         do {
             try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
@@ -1592,7 +1623,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         Analytics.setting("theme"); updateGeneral { $0.style = NotchTheme.customStyle }
     }
 
-    /// Writes the style on screen.
+    /// Writes the style on screen as one theme file: version 2 for glass. A collection theme exports on its own.
     func exportTheme(to url: URL) throws {
         guard let theme = self.theme(general.style) else { throw ThemeError.export }
         do { try theme.write(to: url) } catch { throw ThemeError.export }

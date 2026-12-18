@@ -136,8 +136,8 @@ func symbol(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular, col
 /// A layer-backed rounded fill. Colors resolve against the view's own appearance, so the same
 /// view works in the dark notch and in the system-appearance Settings window.
 class FillView: NSView {
-    var fill: NSColor? { didSet { needsDisplay = true } }
-    var stroke: NSColor? { didSet { needsDisplay = true } }
+    var fill: NSColor? { didSet { needsDisplay = true; updateInset(insetColors) } }
+    var stroke: NSColor? { didSet { needsDisplay = true; updateInset(insetColors) } }
     var radius: CGFloat { didSet { needsDisplay = true } }
 
     init(fill: NSColor? = nil, stroke: NSColor? = nil, radius: CGFloat = 0) {
@@ -147,18 +147,83 @@ class FillView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerCurve = .continuous
+        // Built with the style on screen, like the colors, so it is there before the first display.
+        updateInset(insetColors)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
         guard let layer else { return }
+        let inset = insetColors
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer.backgroundColor = fill?.cgColor
-            layer.borderColor = stroke?.cgColor
+            layer.borderColor = inset == nil ? stroke?.cgColor : nil
         }
-        layer.borderWidth = stroke == nil ? 0 : 1
+        layer.borderWidth = stroke == nil || inset != nil ? 0 : 1
         layer.cornerRadius = radius
+        updateInset(inset)
+    }
+
+    // MARK: Glass inset (spec/themes.md, Glass)
+
+    /// The gradient outline of an inset card; nil unless a glass style is on and this is a card or raised surface with the
+    /// card outline. A strong outline (edit mode, pop-ups) stays as it is, because it means something.
+    private(set) var insetOutline: CAGradientLayer?
+
+    /// Was drawn in the card or raised fill: a hover fill keeps the inset outline.
+    private var isCard = false
+    private var insetColors: (top: NSColor, bottom: NSColor)? {
+        if let fill, fill == Palette.card || fill == Palette.raised { isCard = true }
+        guard isCard, let inset = Palette.inset, let stroke, stroke == Palette.stroke else { return nil }
+        return inset
+    }
+
+    private func updateInset(_ colors: (top: NSColor, bottom: NSColor)?) {
+        guard let layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard let colors else {
+            insetOutline?.removeFromSuperlayer()
+            insetOutline = nil
+            return
+        }
+        let gradient = insetOutline ?? CAGradientLayer()
+        if insetOutline == nil {
+            insetOutline = gradient
+            // The outline's own shape: a border on the mask has the card's corners exactly.
+            let mask = CALayer()
+            mask.borderWidth = 1
+            mask.borderColor = NSColor.black.cgColor
+            gradient.mask = mask
+            for part in [gradient, mask] { part.autoresizingMask = [.layerWidthSizable, .layerHeightSizable] }
+            layer.insertSublayer(gradient, at: 0)
+        }
+        layer.borderWidth = 0
+        gradient.colors = [colors.top.cgColor, colors.bottom.cgColor]
+        // From the top down, in this view's own direction.
+        gradient.startPoint = CGPoint(x: 0.5, y: isFlipped ? 0 : 1)
+        gradient.endPoint = CGPoint(x: 0.5, y: isFlipped ? 1 : 0)
+        layoutInset()
+    }
+
+    private func layoutInset() {
+        guard let gradient = insetOutline, let layer, let mask = gradient.mask else { return }
+        gradient.frame = layer.bounds
+        gradient.contentsScale = layer.contentsScale
+        mask.frame = gradient.bounds
+        mask.cornerRadius = radius
+        mask.cornerCurve = layer.cornerCurve
+    }
+
+    override func layout() {
+        super.layout()
+        guard insetOutline != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layoutInset()
+        CATransaction.commit()
     }
 
     /// Changes the fill with a short cross-fade (hover and selection feedback).

@@ -36,6 +36,8 @@ internal sealed class Satellite : Window
     readonly SegmentStrips _strips;
     readonly StackPanel _pill = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 18, 1), VerticalAlignment = VerticalAlignment.Center };
     readonly StackPanel _glanceStrip = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>A glass style's reflection, catchlights and bevel, lighter as on the collapsed notch (spec/themes.md, Glass).</summary>
+    readonly GlassSheen _sheen = new() { BottomRadius = NotchWindow.PillR }, _glanceSheen = new() { Closed = true, TopRadius = 12, BottomRadius = 12 };
     readonly Grid _pillLayer = new() { Height = NotchWindow.PillH, MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
     readonly Border _glance = new()
     {
@@ -75,16 +77,16 @@ internal sealed class Satellite : Window
         {
             Height = NotchWindow.PillH, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center, ClipToBounds = true, AllowDrop = true,
             BorderThickness = new Thickness(1, 0, 1, 1), CornerRadius = new CornerRadius(0, 0, NotchWindow.PillR, NotchWindow.PillR),
-            Child = _pillLayer, RenderTransform = _surfaceShift,
+            Child = new Grid { Children = { _sheen, _pillLayer } }, RenderTransform = _surfaceShift,
         };
         AutomationProperties.SetName(Surface, "QNotch");
         _pillLayer.Children.Add(_pill);
-        _glance.Child = _glanceStrip;
+        _glance.Child = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { _glanceSheen, _glanceStrip } }; // centered by the segments, as before
         _glance.RenderTransform = _glanceShift;
         foreach (var part in new[] { Surface, _glance })
         {
             part.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
-            part.SetResourceReference(Border.BorderBrushProperty, "StrokeBrush");
+            part.SetResourceReference(Border.BorderBrushProperty, "RimBrush"); // a glass style's rim
             part.MouseEnter += (_, _) => { if (_slide is null) Hovered?.Invoke(this, true); }; // the pill sliding under a resting pointer is not a hover
             part.MouseLeave += (_, _) => { _pressed = false; Hovered?.Invoke(this, false); };
         }
@@ -124,6 +126,8 @@ internal sealed class Satellite : Window
     }
 
     public Border Surface { get; }
+    /// <summary>The glass reflection and edges on the pill (for checks).</summary>
+    internal GlassSheen GlassSheen => _sheen;
     public MonitorInfo Display { get; private set; }
     /// <summary>1-based place among the connected displays; the AutomationId is <c>pill-n</c>.</summary>
     public int Number { get => _number; set { _number = value; AutomationProperties.SetAutomationId(Surface, $"pill-{value}"); } }
@@ -294,6 +298,8 @@ internal sealed class Satellite : Window
         Surface.Height = NotchWindow.PillH + (NotchWindow.TuckH - NotchWindow.PillH) * tuck;
         var r = NotchWindow.PillR + (NotchWindow.TuckH / 2 - NotchWindow.PillR) * tuck;
         Surface.CornerRadius = new CornerRadius(0, 0, r, r);
+        _sheen.BottomRadius = r;
+        _sheen.Reflect = 1 - tuck; // the thin line has no reflection
         _pillLayer.Opacity = 1 - tuck;
         _glance.Opacity = 1 - tuck; // transparent pixels let clicks through
         _glance.IsHitTestVisible = tuck < 0.01;

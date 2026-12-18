@@ -79,7 +79,7 @@ Drag cards and tabs into your order, and turn off what you don't use. A disabled
 
 Show the notch on every display, with one panel that opens where you are. Give any tab its own shortcut, open the panel on hover or on click, and hide the notch from screen sharing and recordings. Plugging in, unplugging, and a low battery show a short peek. The interface is in English, Spanish and Italian.
 
-Pick a Style in Settings, Appearance, and share it as a `.qnotchtheme` file with Export and Import ([theme format](spec/themes.md)).
+Pick a Style in Settings, Appearance, and share it as a `.qnotchtheme` file with Export and Import ([theme format](spec/themes.md)). Frost is a built-in glass style, and Import also takes a `.qnotchpack` theme collection: it replaces any collection you installed before and keeps your Custom style.
 
 ![Edit mode on the Home panel, with numbered cards ready to rearrange and resize](docs/images/features/layout.gif)
 

@@ -38,7 +38,7 @@ The Hide from screen sharing row is defined in [Hide from screen sharing](screen
 
 ## Appearance: style
 
-The Style row, the first row of the Appearance page, is defined in [Themes](themes.md#settings-style): the built-in styles, one imported style, and when the Theme and Accent color rows show. Both platforms have it.
+The Style row, the first row of the Appearance page, is defined in [Themes](themes.md#settings-style): the built-in styles (Frost is glass), an installed theme collection, one imported style, and when the Theme and Accent color rows show.
 
 ## Known gaps
 

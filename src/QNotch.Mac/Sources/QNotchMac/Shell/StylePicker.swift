@@ -31,10 +31,10 @@ final class StylePicker: NSView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// `custom`: the imported style, nil without one.
-    func show(_ style: String, custom: NotchTheme?) {
+    /// `custom`: the imported style, nil without one. `collection`: the installed collection's themes, in order.
+    func show(_ style: String, custom: NotchTheme?, collection: [NotchTheme] = []) {
         exportButton.isHidden = style == NotchTheme.defaultStyle
-        tiles.show(style, custom: custom)
+        tiles.show(style, custom: custom, collection: collection)
     }
 
     /// The last import's or export's error, until the next choice, import or export; nil takes it away.
@@ -58,6 +58,9 @@ final class StylePicker: NSView {
         case .name: return L.t("settings.appearance.style.error.name")
         case .opacity: return L.t("settings.appearance.style.error.opacity")
         case .color(let key): return L.t("settings.appearance.style.error.color", key)
+        case .material: return L.t("settings.appearance.style.error.material")
+        case .sheen: return L.t("settings.appearance.style.error.sheen")
+        case .collection: return L.t("settings.appearance.style.error.collection")
         case .save: return L.t("settings.appearance.style.error.save")
         case .export: return L.t("settings.appearance.style.error.export")
         }
@@ -72,18 +75,22 @@ final class StyleTiles: NSView {
     private static let names: [(style: String, name: String)] = [
         (NotchTheme.defaultStyle, L.id("settings.appearance.style.default")), ("midnight", L.id("settings.appearance.style.midnight")),
         ("lagoon", L.id("settings.appearance.style.lagoon")), ("ember", L.id("settings.appearance.style.ember")),
-        ("orchid", L.id("settings.appearance.style.orchid")), ("graphite", L.id("settings.appearance.style.graphite"))
+        ("orchid", L.id("settings.appearance.style.orchid")), ("graphite", L.id("settings.appearance.style.graphite")),
+        ("frost", L.id("settings.appearance.style.frost"))
     ]
 
     var choose: ((String) -> Void)?
     var columns = 5
     private(set) var tiles: [StyleTile] = []
+    /// Default and the built-in styles, which never change; the collection's and Custom follow them.
+    private var fixed = 0
 
     init() {
         super.init(frame: .zero)
         for (style, name) in Self.names where style == NotchTheme.defaultStyle || NotchTheme.builtIn[style] != nil {
             add(style).set(NotchTheme.builtIn[style], name: L.t(name))
         }
+        fixed = tiles.count
         setAccessibilityElement(true)
         setAccessibilityRole(.radioGroup)
         setAccessibilityLabel(L.t("settings.appearance.style"))
@@ -99,14 +106,25 @@ final class StyleTiles: NSView {
         return tile
     }
 
-    func show(_ style: String, custom: NotchTheme?) {
-        let last = tiles.last.flatMap { $0.style == NotchTheme.customStyle ? $0 : nil }
-        if let custom {
-            (last ?? add(NotchTheme.customStyle)).set(custom, name: custom.name, accessibility: L.t("settings.appearance.style.custom", custom.name))
-        } else if let last {
-            last.removeFromSuperview()
-            tiles.removeLast()
+    func show(_ style: String, custom: NotchTheme?, collection: [NotchTheme] = []) {
+        // The collection's themes in file order, then Custom. An imported name can be a built-in style's, so its tile says "custom".
+        let wanted = zip(NotchTheme.collectionStyles, collection).map { ($0, $1) } + (custom.map { [(NotchTheme.customStyle, $0)] } ?? [])
+        var previous = Array(tiles[fixed...])
+        tiles.removeSubrange(fixed...)
+        for (id, theme) in wanted {
+            let tile: StyleTile
+            if let index = previous.firstIndex(where: { $0.style == id }) {
+                // Kept, so a focused tile keeps the focus.
+                tile = previous.remove(at: index)
+                tiles.append(tile)
+            } else {
+                tile = add(id)
+            }
+            tile.set(theme, name: theme.name, accessibility: L.t("settings.appearance.style.custom", theme.name))
         }
+        previous.forEach { $0.removeFromSuperview() }
+        // Assistive tech and the outline read the tiles in the order of the views.
+        if subviews != tiles { subviews = tiles }
         for tile in tiles { tile.isChosen = tile.style == style }
         invalidateIntrinsicContentSize()
         needsLayout = true
@@ -133,6 +151,62 @@ final class StyleTiles: NSView {
         for (index, tile) in tiles.enumerated() {
             tile.frame = NSRect(x: CGFloat(index % columns) * (StyleTile.preview.width + Self.gap) - StyleTile.ring,
                                 y: CGFloat(index / columns) * (StyleTile.size.height + 6), width: StyleTile.size.width, height: StyleTile.size.height)
+        }
+    }
+}
+
+/// A glass tile's light at the preview's size (spec/themes.md, Tiles): the reflection and the lower bevel inside the
+/// preview's shape, the catchlights on its rim. No blur, glow or pointer light. The tile is flipped, so y runs down as in the
+/// spec's points.
+enum GlassPreview {
+    private static func gradient(_ color: NotchTheme.Color, alphas: [Double], at locations: [Double]) -> CGGradient? {
+        let colors = alphas.map { Palette.color(color, alpha: CGFloat($0)).cgColor }
+        return CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: locations.map { CGFloat($0) })
+    }
+
+    static func reflection(_ glass: NotchTheme.Glass, in rect: NSRect, clip: NSBezierPath) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        defer { context.restoreGState() }
+        clip.addClip()
+        let w = rect.width, h = rect.height, stops = GlassReflection.locations(from: 0, to: 1)
+        for light in [NotchTheme.Glass.Light.wash, .highlight] {
+            guard let shape = NotchTheme.Glass.ellipse(light),
+                  let gradient = gradient(glass.color(light), alphas: stops.map { glass.alpha(light) * NotchTheme.Glass.falloff($0) }, at: stops) else { continue }
+            context.saveGState()
+            context.translateBy(x: rect.minX + CGFloat(shape.x) * w, y: rect.minY + CGFloat(shape.y) * h)
+            context.scaleBy(x: CGFloat(shape.rx) * w, y: CGFloat(shape.ry) * h)
+            context.drawRadialGradient(gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
+            context.restoreGState()
+        }
+        let normal = NotchTheme.Glass.satinNormal, half = CGFloat(NotchTheme.Glass.satinWidth / 2) * w
+        let center = CGPoint(x: rect.minX + CGFloat(NotchTheme.Glass.satinCenter.x) * w, y: rect.minY + CGFloat(NotchTheme.Glass.satinCenter.y) * h)
+        let offset = CGPoint(x: CGFloat(normal.x) * half, y: CGFloat(normal.y) * half)
+        if let satin = gradient(glass.color(.satin), alphas: stops.map { glass.alpha(.satin) * NotchTheme.Glass.falloff(abs(2 * $0 - 1)) }, at: stops) {
+            context.drawLinearGradient(satin, start: CGPoint(x: center.x - offset.x, y: center.y - offset.y),
+                                       end: CGPoint(x: center.x + offset.x, y: center.y + offset.y), options: [])
+        }
+        // The lower bevel: from the bottom edge up 3; the corners' clip fades it out where the outline rises.
+        if let bevel = gradient(glass.bevelColor, alphas: [glass.bevelAlpha, 0], at: [0, 1]) {
+            context.drawLinearGradient(bevel, start: CGPoint(x: rect.midX, y: rect.maxY),
+                                       end: CGPoint(x: rect.midX, y: rect.maxY - CGFloat(NotchTheme.Glass.bevelWidth)), options: [])
+        }
+    }
+
+    /// On the 1-wide `ring` of a rounded rectangle with corner `radius`: where it is nearest the top-left and bottom-right corners.
+    static func catchlights(_ glass: NotchTheme.Glass, in rect: NSRect, radius: CGFloat, ring: NSBezierPath) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        defer { context.restoreGState() }
+        ring.addClip()
+        // The middle of the corner's arc, half a point inside the edge.
+        let inset = (radius - 0.5) * (1 - 1 / CGFloat(2).squareRoot()) + 0.5
+        let reach = CGFloat(NotchTheme.Glass.catchlightRadius(height: Double(rect.height)))
+        let stops = GlassReflection.locations(from: 0, to: 1)
+        for (kind, center) in [(NotchTheme.Glass.Catchlight.upper, CGPoint(x: rect.minX + inset, y: rect.minY + inset)),
+                               (.lower, CGPoint(x: rect.maxX - inset, y: rect.maxY - inset))] {
+            guard let light = gradient(glass.color(kind), alphas: stops.map { glass.peak(kind) * (1 - $0) * (1 - $0) }, at: stops) else { continue }
+            context.drawRadialGradient(light, startCenter: center, startRadius: 0, endCenter: center, endRadius: reach, options: [])
         }
     }
 }
@@ -235,32 +309,51 @@ final class StyleTile: NSButton, OutlineRoleProviding {
     override func draw(_ dirtyRect: NSRect) {
         let rect = previewRect
         func rounded(_ rect: NSRect, _ radius: CGFloat) -> NSBezierPath { NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius) }
-        /// A 1-wide line just inside `rect`.
-        func outline(_ rect: NSRect, _ radius: CGFloat, _ color: NSColor) {
-            color.setStroke()
-            rounded(rect.insetBy(dx: 0.5, dy: 0.5), radius - 0.5).stroke()
+        /// A 1-wide line just inside `rect`, from `top` at its top to `bottom` at its bottom.
+        func outline(_ rect: NSRect, _ radius: CGFloat, _ top: NSColor, _ bottom: NSColor) {
+            let ring = rounded(rect, radius)
+            ring.append(rounded(rect.insetBy(dx: 1, dy: 1), radius - 1))
+            ring.windingRule = .evenOdd
+            // Flipped, so 90 degrees runs from the top down.
+            NSGradient(colors: [top, bottom], atLocations: [0, 1], colorSpace: .sRGB)?.draw(in: ring, angle: 90)
         }
         Palette.plain {
-            let top: NSColor, bottom: NSColor, card: NSColor, border: NSColor, cardBorder: NSColor, accent: NSColor
+            let top: NSColor, bottom: NSColor, card: NSColor, border: (NSColor, NSColor), cardBorder: (NSColor, NSColor), accent: NSColor
             if let theme {
                 let alpha = CGFloat(theme.opacity) / 100
                 (top, bottom) = (Palette.color(theme.top, alpha: alpha), Palette.color(theme.bottom, alpha: alpha))
-                (card, border, accent) = (Palette.color(theme.card), Palette.color(theme.border), Palette.color(theme.accent))
-                cardBorder = border
+                (card, accent) = (Palette.color(theme.card), Palette.color(theme.glassAccent ?? theme.accent))
+                // Glass: the rim as the outline and an inset card, with no blur, glow or pointer light.
+                if let glass = theme.glass, let inset = theme.insetOutline {
+                    let rim = CGFloat(glass.rimAlpha)
+                    border = (Palette.color(glass.rimStart, alpha: rim), Palette.color(glass.rimEnd, alpha: rim))
+                    cardBorder = (Palette.color(inset.top), Palette.color(inset.bottom))
+                } else {
+                    border = (Palette.color(theme.border), Palette.color(theme.border))
+                    cardBorder = border
+                }
             } else {
                 (top, bottom) = (Palette.surface, Palette.surface)
-                (card, border, accent) = (Palette.card, Palette.outline, Palette.accent)
-                cardBorder = Palette.stroke
+                (card, accent) = (Palette.card, Palette.accent)
+                (border, cardBorder) = ((Palette.outline, Palette.outline), (Palette.stroke, Palette.stroke))
             }
             // Flipped, so 90 degrees runs from the top down.
             NSGradient(colors: [top, bottom], atLocations: [0, 1], colorSpace: .sRGB)?.draw(in: rounded(rect, 8), angle: 90)
-            outline(rect, 8, border)
+            let glass = theme?.glass
+            if let glass { GlassPreview.reflection(glass, in: rect, clip: rounded(rect, 8)) }
+            outline(rect, 8, border.0, border.1)
+            if let glass {
+                let ring = rounded(rect, 8)
+                ring.append(rounded(rect.insetBy(dx: 1, dy: 1), 7))
+                ring.windingRule = .evenOdd
+                GlassPreview.catchlights(glass, in: rect, radius: 8, ring: ring)
+            }
             Palette.textPrimary.withAlphaComponent(0.7).setFill()
             rounded(NSRect(x: rect.minX + 8, y: rect.minY + 8, width: 26, height: 4), 2).fill()
             let inner = NSRect(x: rect.minX + 8, y: rect.minY + 18, width: rect.width - 16, height: rect.height - 26)
             card.setFill()
             rounded(inner, 5).fill()
-            outline(inner, 5, cardBorder)
+            outline(inner, 5, cardBorder.0, cardBorder.1)
             accent.setFill()
             rounded(NSRect(x: inner.minX + 6, y: inner.midY - 2, width: 22, height: 4), 2).fill()
         }

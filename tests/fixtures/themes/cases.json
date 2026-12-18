@@ -8,7 +8,10 @@
     { "file": "valid/darkest.qnotchtheme", "note": "black surfaces and border: there is no minimum", "theme": { "version": 1, "name": "Pitch-Black 2", "top": "#000000", "bottom": "#000000", "card": "#000000", "border": "#000000", "accent": "#80D0FF", "opacity": 100 } },
     { "file": "valid/other-spelling.qnotchtheme", "note": "another key order, lowercase hex, numbers with a fraction or exponent, an escaped character, tabs", "theme": { "version": 1, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95 } },
     { "file": "valid/byte-order-mark.qnotchtheme", "note": "a UTF-8 byte order mark is skipped", "theme": { "version": 1, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95 } },
-    { "file": "valid/size-8192.qnotchtheme", "note": "exactly 8192 bytes", "theme": { "version": 1, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95 } }
+    { "file": "valid/size-8192.qnotchtheme", "note": "exactly 8192 bytes", "theme": { "version": 1, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95 } },
+    { "file": "valid/glass.qnotchtheme", "note": "an ordinary glass file", "theme": { "version": 2, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95, "material": "glass", "rimStart": "#E0F0FF", "rimEnd": "#405060", "sheen": 50 } },
+    { "file": "valid/glass-sheen-0.qnotchtheme", "note": "any rim colors, sheen 0, another key order, lowercase hex, version 2.0", "theme": { "version": 2, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95, "material": "glass", "rimStart": "#FF0000", "rimEnd": "#000000", "sheen": 0 } },
+    { "file": "valid/glass-sheen-100.qnotchtheme", "note": "white rim, sheen 100 written as 1e2", "theme": { "version": 2, "name": "Test", "top": "#101820", "bottom": "#080C10", "card": "#182028", "border": "#304050", "accent": "#80D0FF", "opacity": 95, "material": "glass", "rimStart": "#FFFFFF", "rimEnd": "#FFFFFF", "sheen": 100 } }
   ],
   "invalid": [
     { "file": "invalid/size-8193.qnotchtheme", "note": "one byte too many, otherwise valid", "error": "too-large" },
@@ -22,7 +25,7 @@
     { "file": "invalid/version-fraction.qnotchtheme", "note": "version 1.5", "error": "not-a-theme" },
     { "file": "invalid/version-text.qnotchtheme", "note": "version as text", "error": "not-a-theme" },
     { "file": "invalid/version-boolean.qnotchtheme", "note": "true is not 1", "error": "not-a-theme" },
-    { "file": "invalid/version-2.qnotchtheme", "note": "a later format, with a key version 1 does not know", "error": "newer-version" },
+    { "file": "invalid/version-3.qnotchtheme", "note": "a later format, with a key version 2 does not know", "error": "newer-version" },
     { "file": "invalid/field-missing.qnotchtheme", "note": "no border", "error": "fields" },
     { "file": "invalid/field-unknown.qnotchtheme", "note": "an extra key", "error": "fields" },
     { "file": "invalid/field-case.qnotchtheme", "note": "Top instead of top", "error": "fields" },
@@ -60,6 +63,21 @@
     { "file": "invalid/color-accent-dim.qnotchtheme", "note": "just under the bound: 16093", "error": "color", "field": "accent" },
     { "file": "invalid/color-accent-red.qnotchtheme", "note": "pure red", "error": "color", "field": "accent" },
     { "file": "invalid/two-problems.qnotchtheme", "note": "a bad color and a bad name: the name comes first", "error": "name" },
-    { "file": "invalid/opacity-before-color.qnotchtheme", "note": "a bad color and a bad opacity: the opacity comes first", "error": "opacity" }
+    { "file": "invalid/opacity-before-color.qnotchtheme", "note": "a bad color and a bad opacity: the opacity comes first", "error": "opacity" },
+    { "file": "invalid/glass-version-1.qnotchtheme", "note": "glass keys in a version 1 file", "error": "fields" },
+    { "file": "invalid/glass-v1-keys.qnotchtheme", "note": "version 2 with only the version 1 keys", "error": "fields" },
+    { "file": "invalid/glass-sheen-missing.qnotchtheme", "note": "no sheen", "error": "fields" },
+    { "file": "invalid/glass-material-other.qnotchtheme", "note": "another material", "error": "material" },
+    { "file": "invalid/glass-material-case.qnotchtheme", "note": "Glass instead of glass", "error": "material" },
+    { "file": "invalid/glass-rim-short.qnotchtheme", "note": "three digits", "error": "color", "field": "rimStart" },
+    { "file": "invalid/glass-rim-alpha.qnotchtheme", "note": "eight digits", "error": "color", "field": "rimEnd" },
+    { "file": "invalid/glass-sheen-101.qnotchtheme", "note": "above the range", "error": "sheen" },
+    { "file": "invalid/glass-sheen-negative.qnotchtheme", "note": "below the range", "error": "sheen" },
+    { "file": "invalid/glass-sheen-fraction.qnotchtheme", "note": "not whole", "error": "sheen" },
+    { "file": "invalid/glass-sheen-text.qnotchtheme", "note": "text", "error": "sheen" },
+    { "file": "invalid/glass-top-bright.qnotchtheme", "note": "glass keeps the bounds: red 53 at opacity 95", "error": "color", "field": "top" },
+    { "file": "invalid/glass-accent-before-material.qnotchtheme", "note": "a bad accent and a bad material: the accent comes first", "error": "color", "field": "accent" },
+    { "file": "invalid/glass-material-before-rim.qnotchtheme", "note": "a bad material and a bad rim: the material comes first", "error": "material" },
+    { "file": "invalid/glass-rim-before-sheen.qnotchtheme", "note": "a bad rim and a bad sheen: the rim comes first", "error": "color", "field": "rimEnd" }
   ]
 }
