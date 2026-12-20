@@ -109,6 +109,7 @@ internal sealed class EditModeController
             g.Children.Add(f.Move);
             h.RenderTransformOrigin = new Point(0.5, 0.5);
             h.RenderTransform = g;
+            h.SetResourceReference(UIElement.CacheModeProperty, Theme.ThemeManager.TiltedKey);
             _fx[h] = f;
             Jiggle(h, f);
         }
@@ -124,6 +125,7 @@ internal sealed class EditModeController
         Snap(f.Move, TranslateTransform.YProperty);
         h.ClearValue(UIElement.RenderTransformProperty);
         h.ClearValue(UIElement.RenderTransformOriginProperty);
+        h.ClearValue(UIElement.CacheModeProperty);
         h.IsLifted = false;
         h.ClearValue(Panel.ZIndexProperty);
     }

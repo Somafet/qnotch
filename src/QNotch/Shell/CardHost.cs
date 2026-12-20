@@ -29,6 +29,10 @@ public sealed class CardHost : ContentControl
         System.Windows.Automation.AutomationProperties.SetAutomationId(this, "card-" + descriptor.Id);
     }
 
+    /// <summary>The title's text, inside <paramref name="ancestor"/>.</summary>
+    internal Rect TitleIn(System.Windows.Media.Visual ancestor) => GetTemplateChild("TitleText") is FrameworkElement t
+        ? new Rect(NotchWindow.LayoutPoint(t, ancestor), new Size(Math.Min(t.DesiredSize.Width, t.ActualWidth), t.ActualHeight)) : Rect.Empty;
+
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();

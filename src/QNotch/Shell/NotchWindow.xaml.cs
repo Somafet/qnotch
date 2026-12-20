@@ -122,6 +122,7 @@ public partial class NotchWindow : Window
     {
         _covered = cover;
         UpdateSheen();
+        SyncParts();
         foreach (UIElement child in PanelLayer.Children)
             if (child != DropHost) child.Visibility = cover ? Visibility.Hidden : Visibility.Visible;
     }
@@ -228,6 +229,7 @@ public partial class NotchWindow : Window
     {
         SurfaceShift.X = Fit(_shift, Surface.ActualWidth * SurfaceSquash.ScaleX);
         GlanceShift.X = _gameBar ? 0 : Fit(_shift, Glance.ActualWidth);
+        SyncParts();
         SyncLiquid();
     }
 
@@ -347,7 +349,7 @@ public partial class NotchWindow : Window
     internal static double MeasurePill(UIElement layer)
     {
         layer.Measure(new Size(double.PositiveInfinity, PillH));
-        return Math.Ceiling(layer.DesiredSize.Width / 4) * 4 + 2;
+        return Math.Min(Math.Ceiling(layer.DesiredSize.Width / 4) * 4 + 2, WinW - 2);
     }
 
     /// <summary>Call once after the DataContext is set.</summary>
@@ -441,6 +443,7 @@ public partial class NotchWindow : Window
         }
         _from = _open;
         _to = open ? 1 : 0;
+        if (_from == 0) _spotsStale = true; // what is in the panel can have changed since it was last open
         // A keyboard shortcut opens and closes at once; reduced motion snaps the shape and fades in what arrives.
         if (!animate || Motion.Instant || !Motion.Enabled)
         {
@@ -533,6 +536,7 @@ public partial class NotchWindow : Window
             PanelShift.Y = 0;
             CutPanel(PanelR);
         }
+        SyncParts();
     }
 
     // ---------- tucked line (making room for tabs and the thin line, spec/notch-position.md) ----------
@@ -601,13 +605,14 @@ public partial class NotchWindow : Window
         // The glance strip hides with the pill's content: transparent pixels let clicks through to the tabs.
         Glance.Opacity = 1 - _tuck;
         Glance.IsHitTestVisible = _tuck < 0.01;
-        if (_open > 0 || _animating || _gameBar) { SyncLiquid(); return; }
+        if (_open > 0 || _animating || _gameBar) { SyncParts(); SyncLiquid(); return; }
         Surface.Height = CollapsedH;
         var r = CollapsedR;
         Surface.CornerRadius = new CornerRadius(0, 0, r, r);
         Sheen.BottomRadius = r;
         UpdateSheen();
         PillLayer.Opacity = 1 - _tuck;
+        SyncParts();
         SyncLiquid();
     }
 

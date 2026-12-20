@@ -17,6 +17,10 @@ internal sealed class SegmentStrips : IDisposable
     readonly WindowsPresentationSettings _presentation;
     readonly Action<bool> _glanceChanged;
     readonly List<(SegmentDescriptor D, FrameworkElement View, Border Host)> _segments = [];
+    StateLine? _line;
+
+    /// <summary>What shows next to the line: things that must not go unseen (spec/picture-themes.md, The pill).</summary>
+    static readonly string[] BesideLine = ["capture.pill", "updates.pill"];
 
     /// <param name="glanceChanged">Whether any glance segment shows, now and after every change.</param>
     public SegmentStrips(Registry<SegmentDescriptor> segments, WindowsPresentationSettings presentation, Panel pill, Panel glance, Action<bool> glanceChanged)
@@ -25,9 +29,11 @@ internal sealed class SegmentStrips : IDisposable
         foreach (var slot in new[] { SegmentSlot.PillLeft, SegmentSlot.PillRight, SegmentSlot.Glance })
             foreach (var d in segments.Items)
                 if (d.Slot == slot && SegmentHost.Build(d) is { } view) Add(d, view);
-        if (pill.Children.Count > 0) ((FrameworkElement)pill.Children[^1]).Margin = new Thickness(0);
         Sync();
     }
+
+    /// <summary>The space after a segment; none after the strip's last.</summary>
+    Thickness Gap(SegmentDescriptor d, Border host) => new(0, 0, host == _pill.Children[^1] ? 0 : d.Slot == SegmentSlot.PillLeft ? 18 : 12, 0);
 
     void Add(SegmentDescriptor d, FrameworkElement view)
     {
@@ -36,7 +42,6 @@ internal sealed class SegmentStrips : IDisposable
         else
         {
             view.Margin = new Thickness(0);
-            host.Margin = new Thickness(0, 0, d.Slot == SegmentSlot.PillLeft ? 18 : 12, 0);
             _pill.Children.Add(host);
         }
         _segments.Add((d, view, host));
@@ -46,12 +51,37 @@ internal sealed class SegmentStrips : IDisposable
 
     void OnVisible(object? sender, EventArgs e) => Sync();
 
-    /// <summary>Applies every segment's visibility, and the gap between the visible glance segments.</summary>
+    /// <summary>Shows one thing at a time in place of the segments, or the segments again (null).</summary>
+    public void SetLine(PillStates? states)
+    {
+        if (states is null == _line is null) return;
+        if (_line is not null)
+        {
+            _pill.Children.Remove(_line);
+            _line.Dispose();
+            _line = null;
+        }
+        else _pill.Children.Insert(0, _line = new StateLine(states!));
+        Sync();
+    }
+
+    /// <summary>Whether a style's line leaves this segment in place. The song in the glance strip is in the line already.</summary>
+    static bool StaysWithLine(SegmentDescriptor d) => d.Slot == SegmentSlot.Glance ? d.Id != "media.glance" : BesideLine.Contains(d.Id);
+
+    /// <summary>Applies every segment's visibility, and the gaps between the visible ones next to a line and in the glance strip.</summary>
     public void Sync()
     {
+        FrameworkElement? before = _line;
         foreach (var (d, view, host) in _segments)
-            host.Visibility = (d.Presented is not null || _presentation.SegmentVisible(d.Id)) && view.Visibility == Visibility.Visible
+        {
+            host.Visibility = (d.Presented is not null || _presentation.SegmentVisible(d.Id)) && view.Visibility == Visibility.Visible && (_line is null || StaysWithLine(d))
                 ? Visibility.Visible : Visibility.Collapsed;
+            if (d.Slot == SegmentSlot.Glance) continue;
+            host.Margin = _line is null ? Gap(d, host) : default;
+            if (before is null || host.Visibility != Visibility.Visible) continue;
+            before.Margin = new Thickness(0, 0, 12, 0); // next to the line only some show, so the last of them is not the strip's last
+            before = host;
+        }
         var any = false;
         foreach (FrameworkElement e in _glance.Children)
         {
@@ -66,6 +96,7 @@ internal sealed class SegmentStrips : IDisposable
     {
         foreach (var (_, view, _) in _segments) Visible.RemoveValueChanged(view, OnVisible);
         _segments.Clear();
+        _line?.Dispose();
         _pill.Children.Clear();
         _glance.Children.Clear();
     }

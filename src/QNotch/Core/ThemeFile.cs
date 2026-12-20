@@ -10,7 +10,8 @@ namespace QNotch.Core;
 public enum ThemeErrorCode { Read, TooLarge, NotATheme, NewerVersion, Fields, Name, Opacity, Color, Material, Sheen, Collection, Save, Export }
 
 /// <param name="Field">The key of the color that cannot be used; only with <see cref="ThemeErrorCode.Color"/>.</param>
-public sealed record ThemeError(ThemeErrorCode Code, string? Field = null);
+/// <param name="At">The place of the first problem in a version 2 collection, for authors' tools. Never shown or logged.</param>
+public sealed record ThemeError(ThemeErrorCode Code, string? Field = null, string? At = null);
 
 /// <summary>The edge light of a glass style (spec/themes.md, Glass): the rim's colors and how strong its light is, 0 to 100.</summary>
 public sealed record GlassFinish(Color RimStart, Color RimEnd, int Sheen);
@@ -18,6 +19,7 @@ public sealed record GlassFinish(Color RimStart, Color RimEnd, int Sheen);
 /// <summary>
 /// One theme file (spec/themes.md, Theme file): the colors of a style, and for a version 2 file its glass. Data only. Reading checks everything
 /// before it returns and never repairs a value, so an instance read from a file always holds colors the app's fixed text stays readable on.
+/// A version 3 theme, which only a collection can hold, brings its own text colors and pictures (<see cref="PictureTheme"/>).
 /// </summary>
 public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card, Color Border, Color Accent, int Opacity, GlassFinish? Glass = null)
 {
@@ -31,6 +33,9 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     /// <summary>Version 2: glass (spec/themes.md, Glass).</summary>
     public bool IsGlass => Glass is not null;
 
+    /// <summary>Version 3: what it has besides its colors (spec/picture-themes.md). Null for every theme file.</summary>
+    public PictureTheme? Pictures { get; init; }
+
     /// <summary>Reads at most one byte more than a theme may have, then checks it.</summary>
     public static ThemeFile? Load(string path, out ThemeError? error)
     {
@@ -41,10 +46,10 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     /// <summary>At most <paramref name="max"/> + 1 bytes of a file, so a larger one is told apart without reading it all; null when it cannot be read.</summary>
     internal static byte[]? ReadFile(string path, int max)
     {
-        var buffer = new byte[max + 1];
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+            var buffer = new byte[Math.Min(file.Length, max) + 1];
             return buffer[..file.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or System.Security.SecurityException)
@@ -54,7 +59,7 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     }
 
     /// <summary>Checks the bytes of a file in the contract's order and reports the first problem.</summary>
-    public static ThemeFile? Read(ReadOnlySpan<byte> bytes, out ThemeError? error)
+    public static ThemeFile? Read(ReadOnlyMemory<byte> bytes, out ThemeError? error)
     {
         if (bytes.Length > MaxBytes) { error = new(ThemeErrorCode.TooLarge); return null; }
         try
@@ -62,7 +67,7 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
             using var json = Parse(bytes);
             return Check(json.RootElement, out error);
         }
-        catch (Exception ex) when (ex is DecoderFallbackException or JsonException or InvalidOperationException) // the last: an escaped half of a surrogate pair in a key
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) // the last: an escaped half of a surrogate pair in a key
         {
             error = new(ThemeErrorCode.NotATheme);
             return null;
@@ -70,12 +75,11 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     }
 
     /// <summary>The encoding rules both file kinds share: one byte order mark skipped, strict UTF-8, no NUL, JSON. Throws on any problem.</summary>
-    internal static JsonDocument Parse(ReadOnlySpan<byte> bytes)
+    internal static JsonDocument Parse(ReadOnlyMemory<byte> bytes)
     {
-        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
-        var text = Utf8.GetString(bytes);
-        if (text.Contains('\0')) throw new JsonException();
-        return JsonDocument.Parse(text, new JsonDocumentOptions { AllowDuplicateProperties = false });
+        if (bytes.Span.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
+        if (!System.Text.Unicode.Utf8.IsValid(bytes.Span) || bytes.Span.Contains((byte)0)) throw new JsonException();
+        return JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
     }
 
     /// <summary>One theme object, in the contract's order (steps 3 to 10).</summary>
@@ -103,7 +107,7 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
                 {
                     "card" => c is { R: <= 44, G: <= 44, B: <= 72 },
                     "border" => c is { R: <= 96, G: <= 96, B: <= 128 },
-                    "accent" => 21 * c.R + 72 * c.G + 7 * c.B >= 16100,
+                    "accent" => IsAccent(c),
                     _ => Background(c),
                 })) return Fail(out error, ThemeErrorCode.Color, key);
             colors[i] = c;
@@ -123,19 +127,22 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     }
 
     /// <summary>A JSON number with a whole value, however it is written (94, 94.0, 9.4e1).</summary>
-    static double? Whole(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var d) && d == Math.Floor(d) ? d : null;
+    internal static double? Whole(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetDouble(out var d) && d == Math.Floor(d) ? d : null;
 
-    static string? Text(JsonElement e)
+    internal static string? Text(JsonElement e)
     {
         if (e.ValueKind != JsonValueKind.String) return null;
         try { return e.GetString(); }
         catch (InvalidOperationException) { return null; } // an escaped half of a surrogate pair
     }
 
-    static bool IsName(string s) => s.Length is >= 1 and <= 24 && char.IsAsciiLetterOrDigit(s[0]) && char.IsAsciiLetterOrDigit(s[^1])
+    /// <summary>Bright enough for the text on it.</summary>
+    internal static bool IsAccent(Color c) => 21 * c.R + 72 * c.G + 7 * c.B >= 16100;
+
+    internal static bool IsName(string s) => s.Length is >= 1 and <= 24 && char.IsAsciiLetterOrDigit(s[0]) && char.IsAsciiLetterOrDigit(s[^1])
         && s.All(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-');
 
-    static Color? Hex(string? s) => s is { Length: 7 } && s[0] == '#' && s.AsSpan(1).IndexOfAnyExcept(HexDigits) < 0
+    internal static Color? Hex(string? s) => s is { Length: 7 } && s[0] == '#' && s.AsSpan(1).IndexOfAnyExcept(HexDigits) < 0
         ? Color.FromRgb(Convert.ToByte(s[1..3], 16), Convert.ToByte(s[3..5], 16), Convert.ToByte(s[5..7], 16)) : null;
 
     static readonly System.Buffers.SearchValues<char> HexDigits = System.Buffers.SearchValues.Create("0123456789abcdefABCDEF");
@@ -163,7 +170,9 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     public bool TrySave(string path) => SaveText(path, Write());
 
     /// <summary>Writes UTF-8 text without a byte order mark to a temporary file next to <paramref name="path"/>, then replaces it.</summary>
-    internal static bool SaveText(string path, string text)
+    internal static bool SaveText(string path, string text) => SaveBytes(path, Utf8.GetBytes(text));
+
+    internal static bool SaveBytes(string path, ReadOnlySpan<byte> bytes)
     {
         string? temp = null;
         try
@@ -171,7 +180,7 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
             temp = path + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp";
             using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                file.Write(Utf8.GetBytes(text));
+                file.Write(bytes);
                 file.Flush(flushToDisk: true);
             }
             File.Move(temp, path, overwrite: true);

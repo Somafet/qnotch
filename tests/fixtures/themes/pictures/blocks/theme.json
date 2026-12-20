@@ -1,0 +1,68 @@
+{
+  "version": 3,
+  "name": "Blocks",
+  "top": "#262A33",
+  "bottom": "#171A20",
+  "card": "#2F3440",
+  "border": "#525A6B",
+  "accent": "#9AD8FF",
+  "opacity": 100,
+  "text": "#F6F7FA",
+  "textSecondary": "#C9CED9",
+  "textTertiary": "#AEB5C4",
+  "pictures": {
+    "block": "block.png",
+    "block-up": "block-up.png",
+    "card": "card.png"
+  },
+  "pill": {
+    "content": "line",
+    "end": 48
+  },
+  "parts": [
+    {
+      "from": "end",
+      "x": -60,
+      "y": 6,
+      "width": 44,
+      "height": 44,
+      "pictures": {
+        "rest": "block",
+        "timer-ended": "block-up"
+      },
+      "moves": {
+        "song": [
+          [
+            "block-up",
+            120
+          ],
+          [
+            "block",
+            60
+          ],
+          [
+            "block-up",
+            120
+          ]
+        ]
+      },
+      "panel": {
+        "x": -180,
+        "y": -34
+      }
+    }
+  ],
+  "frames": {
+    "card": {
+      "picture": "card",
+      "scale": 2,
+      "slice": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "across": "repeat"
+    }
+  }
+}

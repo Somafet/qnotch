@@ -4,25 +4,29 @@ using System.Text.Json;
 namespace QNotch.Core;
 
 /// <summary>
-/// A theme collection (spec/themes.md, Theme collection): one to eight glass styles that install together. Data only. The whole file passes or
-/// nothing does, and the error never says which entry or check failed.
+/// A theme collection (spec/themes.md, Theme collection): one to eight styles that install together. Version 1 holds glass styles, version 2 also
+/// picture themes (spec/picture-themes.md). Data only. The whole file passes or nothing does, and the error the user sees never says which entry or
+/// check failed.
 /// </summary>
-public static class ThemeCollection
+/// <param name="Themes">In file order.</param>
+/// <param name="Installed">The bytes of the installed copy: a version 2 file as it was picked, version 1 in its canonical form.</param>
+public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMemory<byte> Installed)
 {
     public const string Extension = ".qnotchpack";
-    public const int MaxBytes = 65536, MaxThemes = 8;
+    /// <summary>The most a collection may have, and the most one of version 1 may have.</summary>
+    public const int MaxBytes = 8 * 1024 * 1024, MaxBytes1 = 65536, MaxThemes = 8;
 
     /// <summary>Whether a picked file is read as a collection: its extension, ignoring ASCII case only.</summary>
     public static bool IsCollection(string path) => Ascii.EqualsIgnoreCase(Path.GetExtension(path), Extension);
 
-    /// <summary>Reads at most one byte more than a collection may have, then checks it.</summary>
-    public static IReadOnlyList<ThemeFile>? Load(string path, out ThemeError? error)
+    /// <summary>Reads at most one byte more than a collection may have, then checks it. The pixels are not looked at (<see cref="PictureTheme.Prepare()"/>).</summary>
+    public static ThemeCollection? Load(string path, out ThemeError? error)
     {
         if (ThemeFile.ReadFile(path, MaxBytes) is not { } bytes) { error = new(ThemeErrorCode.Read); return null; }
         return Read(bytes, out error);
     }
 
-    public static IReadOnlyList<ThemeFile>? Read(ReadOnlySpan<byte> bytes, out ThemeError? error)
+    public static ThemeCollection? Read(ReadOnlyMemory<byte> bytes, out ThemeError? error)
     {
         if (bytes.Length > MaxBytes) { error = new(ThemeErrorCode.TooLarge); return null; }
         error = new(ThemeErrorCode.Collection);
@@ -30,33 +34,55 @@ public static class ThemeCollection
         {
             using var json = ThemeFile.Parse(bytes);
             var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || root.GetPropertyCount() != 2 || !root.TryGetProperty("version", out var version) || !root.TryGetProperty("themes", out var themes)
-                || version.ValueKind != JsonValueKind.Number || !version.TryGetDouble(out var v) || v != 1
-                || themes.ValueKind != JsonValueKind.Array || themes.GetArrayLength() is < 1 or > MaxThemes) return null;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var v) || ThemeFile.Whole(v) is not { } version || version < 1) return null;
+            if (version > 2) { error = new(ThemeErrorCode.NewerVersion); return null; }
+            if (version == 1 && bytes.Length > MaxBytes1) { error = new(ThemeErrorCode.TooLarge); return null; }
+            if (root.GetPropertyCount() != version + 1 || !root.TryGetProperty("themes", out var themes) || themes.ValueKind != JsonValueKind.Array) return null;
+            if (version == 2)
+            {
+                if (themes.EnumerateArray().Any(t => Version(t) > 3)) { error = new(ThemeErrorCode.NewerVersion); return null; }
+                if (!root.TryGetProperty("name", out var name) || ThemeFile.Text(name) is not { } n || !ThemeFile.IsName(n)) { error = error with { At = "name" }; return null; }
+            }
+            if (themes.GetArrayLength() is < 1 or > MaxThemes) return null;
             var read = new List<ThemeFile>();
             foreach (var entry in themes.EnumerateArray())
             {
+                var at = $"themes[{read.Count}]";
+                if (version == 2) error = error with { At = at };
                 // A version 1 entry is a valid theme but not glass: refused too.
-                if (ThemeFile.Check(entry, out _) is not { IsGlass: true } theme) return null;
-                if (read.Any(t => Ascii.EqualsIgnoreCase(t.Name, theme.Name))) return null;
+                var theme = version == 2 && Version(entry) == 3 ? PictureTheme.Read(entry, at) : ThemeFile.Check(entry, out _) is { IsGlass: true } glass ? glass : null;
+                if (theme is null || read.Any(t => Ascii.EqualsIgnoreCase(t.Name, theme.Name))) return null;
                 read.Add(theme);
             }
             error = null;
-            return read;
+            return new(read, version == 2 ? bytes : ThemeFile.Utf8.GetBytes(Write(read)));
         }
-        catch (Exception ex) when (ex is DecoderFallbackException or JsonException or InvalidOperationException)
-        {
-            return null;
-        }
+        catch (PictureTheme.Broken broken) { error = error! with { At = broken.At }; return null; }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
     }
 
-    /// <summary>The canonical form of an installed collection: each theme's canonical form indented by four more spaces.</summary>
+    static double? Version(JsonElement theme) => theme.ValueKind == JsonValueKind.Object && theme.TryGetProperty("version", out var v) ? ThemeFile.Whole(v) : null;
+
+    /// <summary>Decodes and checks every picture of every theme, as an import does. False: the collection cannot be used.</summary>
+    public bool Prepare(out ThemeError? error)
+    {
+        error = null;
+        for (var i = 0; i < Themes.Count && error is null; i++)
+        {
+            if (Themes[i].Pictures is not { } pictures) continue;
+            if (!pictures.Prepare(out var at)) error = new(ThemeErrorCode.Collection, At: $"themes[{i}].{at}");
+            pictures.Release(); // only the one that shows stays decoded
+        }
+        return error is null;
+    }
+
+    /// <summary>The canonical form of a version 1 collection: each theme's canonical form indented by four more spaces.</summary>
     public static string Write(IReadOnlyList<ThemeFile> themes)
     {
         var entries = themes.Select(t => string.Join('\n', t.Write().TrimEnd('\n').Split('\n').Select(l => "    " + l)));
         return "{\n  \"version\": 1,\n  \"themes\": [\n" + string.Join(",\n", entries) + "\n  ]\n}\n";
     }
 
-    /// <summary>Writes the canonical form to a temporary file that then replaces <paramref name="path"/>: a failure leaves the old file as it was.</summary>
-    public static bool TrySave(IReadOnlyList<ThemeFile> themes, string path) => ThemeFile.SaveText(path, Write(themes));
+    /// <summary>Writes the installed copy to a temporary file that then replaces <paramref name="path"/>: a failure leaves the old file as it was.</summary>
+    public bool TrySave(string path) => ThemeFile.SaveBytes(path, Installed.Span);
 }

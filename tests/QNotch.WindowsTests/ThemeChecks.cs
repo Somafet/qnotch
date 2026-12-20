@@ -22,7 +22,7 @@ using QNotch.Shell.Settings;
 using QNotch.Theme;
 
 /// <summary>Themes (spec/themes.md, Checks): the shared fixtures, importing and choosing, what is saved, the picker, and what a style recolors.</summary>
-internal static class ThemeChecks
+internal static partial class ThemeChecks
 {
     static readonly string[] BuiltIns = ["midnight", "lagoon", "ember", "orchid", "graphite", "frost"];
     /// <summary>The tile after Frost, where Windows can show it (LiquidStyleChecks).</summary>
@@ -83,13 +83,15 @@ internal static class ThemeChecks
         {
             var file = c.GetProperty("file").GetString()!;
             packListed.Add(file);
-            var themes = ThemeCollection.Load(Fixture("packs/" + file), out var error);
+            var loaded = ThemeCollection.Load(Fixture("packs/" + file), out var error);
+            var themes = loaded?.Themes;
             var want = c.GetProperty("themes").EnumerateArray().ToList();
             Require(themes is not null && error is null && themes.Count == want.Count && themes.Zip(want).All(p => Matches(p.First, p.Second)), $"packs/{file}: {error}");
             var written = ThemeCollection.Write(themes!);
-            Require(ThemeCollection.Read(Encoding.UTF8.GetBytes(written), out _) is { } again && again.SequenceEqual(themes!), $"packs/{file} changes when it is written and read again");
+            Require(ThemeCollection.Read(Encoding.UTF8.GetBytes(written), out _) is { } again && again.Themes.SequenceEqual(themes!), $"packs/{file} changes when it is written and read again");
+            Require(Encoding.UTF8.GetString(loaded!.Installed.Span) == written, $"packs/{file} is not installed in its canonical form");
         }
-        Require(ThemeCollection.Write(ThemeCollection.Load(Fixture("packs/valid/one.qnotchpack"), out _)!) is var one && Encoding.UTF8.GetBytes(one).SequenceEqual(File.ReadAllBytes(Fixture("packs/valid/one.qnotchpack"))),
+        Require(ThemeCollection.Write(ThemeCollection.Load(Fixture("packs/valid/one.qnotchpack"), out _)!.Themes) is var one && Encoding.UTF8.GetBytes(one).SequenceEqual(File.ReadAllBytes(Fixture("packs/valid/one.qnotchpack"))),
             "packs/valid/one.qnotchpack is not written as its own bytes");
         foreach (var c in packs.RootElement.GetProperty("invalid").EnumerateArray())
         {
@@ -234,7 +236,7 @@ internal static class ThemeChecks
             var customBytes = File.ReadAllBytes(custom);
             Require(Encoding.UTF8.GetString(customBytes) == styles.Custom!.Write() && styles.Custom.Write().Contains("\"version\": 2,"), "an imported glass theme is not saved as version 2");
 
-            var eight = ThemeCollection.Load(Fixture("packs/valid/eight.qnotchpack"), out _)!;
+            var eight = ThemeCollection.Load(Fixture("packs/valid/eight.qnotchpack"), out _)!.Themes;
             var recorded = analytics.Buffered;
             Require(styles.Import(Fixture("packs/valid/eight.qnotchpack")) is null, "a valid collection was refused");
             Require(styles.Selected == "pack-1" && general.Style == "pack-1" && styles.Current == eight[0] && applied[^1] == eight[0] && styles.Collection!.SequenceEqual(eight), "a collection import does not select its first theme");
@@ -321,6 +323,7 @@ internal static class ThemeChecks
             InFolder(Page);
             InFolder(Picker);
             InFolder(Surfaces);
+            InFolder(Pictures);
             ReadableLight();
             Reflection();
         }
@@ -541,7 +544,7 @@ internal static class ThemeChecks
         main.PanelLayer.Visibility = Visibility.Visible;
         main.Root.Measure(new Size(800, 500));
         main.Root.Arrange(new Rect(0, 0, 800, 500));
-        var satellite = new Satellite(main, Monitors.Get(0), new Registry<SegmentDescriptor>(), new()) { Number = 2 };
+        var satellite = new Satellite(main, Monitors.Get(0), new Registry<SegmentDescriptor>(), new(), new ThemeParts(new PillStates(new(), new(), main.Dispatcher))) { Number = 2 };
         var settings = Show(new Border(), 100);
 
         static Dictionary<string, string> Look(FrameworkElement e) => Keys.ToDictionary(k => k, k => e.FindResource(k) is SolidColorBrush b ? b.Color.ToString() : "gradient");

@@ -43,11 +43,28 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         _m.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.HasTimeline)) UpdateTicker();
+            if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Title) or nameof(MediaState.Artist) or nameof(MediaState.AppName)) SetStates();
         };
+        ctx.States.Register(_playing);
+        ctx.States.Register(_paused);
         ctx.Shell.TabChanged += _ => UpdateTicker();
 
         if (ctx.Settings.ReadOnly) { SeedDemo(); return; } // snapshot run: demo track, never touch the OS media sessions
         _provider.Start();
+    }
+
+    readonly PillState _playing = new("playing", "media.pill", Glyphs.Music), _paused = new("paused", "media.pill", Glyphs.Pause);
+    (string Title, string Artist) _song;
+
+    void SetStates()
+    {
+        var text = _m.Title.Length > 0 ? _m.Title : _m.AppName;
+        var playing = _m.HasSession && _m.IsPlaying;
+        _playing.Set(playing, text);
+        _paused.Set(_m.HasSession && !playing, text);
+        if (!playing || _m.Title.Length == 0 || _song == (_m.Title, _m.Artist)) return;
+        _song = (_m.Title, _m.Artist);
+        _playing.Renew();
     }
 
     void SeedDemo()

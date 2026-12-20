@@ -34,7 +34,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type ai:AiProviderItem}">
-                        <Border Width="327" Margin="0,0,10,10" Padding="16,12" CornerRadius="14" BorderThickness="1"
+                        <theme:FramedBorder Slot="card" Width="327" Margin="0,0,10,10" Padding="16,12" CornerRadius="14" BorderThickness="1"
                                 Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,8">
@@ -84,7 +84,7 @@
 
                                 <TextBlock Text="{core:T ai.checking-progress}" Style="{StaticResource Muted}" Visibility="{Binding IsPending, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
-                        </Border>
+                        </theme:FramedBorder>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

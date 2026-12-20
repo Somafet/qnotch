@@ -40,7 +40,10 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
         ctx.Segments.Register(new SegmentDescriptor("stats.game.clock", SegmentSlot.GameBar, 70, () => StatsSegments.GameClock(_st), L.T("stats.clock")));
         ctx.Bus.Subscribe<StatsSample>(Apply);
         InitBatteryPeeks();
-        ctx.Bus.Subscribe<ClockTick>(t => _st.Clock = t.Text);
+        ctx.Bus.Subscribe<ClockTick>(t => { _st.Clock = t.Text; _clock.Set(true, t.Text); });
+        ctx.States.Register(_clock);
+        ctx.States.Register(_batteryLow);
+        ctx.States.Register(_cpuHigh);
 
         // The jobs are added before they are scheduled: a job must never see a null field.
         _thread = new StatsThread();
@@ -51,6 +54,19 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
 
         // Run both at once on resume and on clock or time-zone changes.
         ctx.Shell.AddHwndHook(OnHwndMessage);
+    }
+
+    readonly PillState _clock = new(Shell.PillStates.ClockId, "stats.pill", ""), _batteryLow = new("battery-low", "stats.pill", "\uE851"), _cpuHigh = new("cpu-high", "stats.pill", "\uE950");
+    internal PillState BatteryLow => _batteryLow;
+    internal PillState CpuHigh => _cpuHigh;
+    int _hot;
+
+    /// <summary>What a style may show by itself. The limits are the contract's (spec/picture-themes.md, States): busy from two readings in a row, until it is clearly over.</summary>
+    internal void SetStates(StatsSample s)
+    {
+        _batteryLow.Set(s is { HasBattery: true, Charging: false, BatteryPercent: <= 20 }, $"{s.BatteryPercent}%");
+        _hot = s.Cpu >= 85 ? Math.Min(2, _hot + 1) : s.Cpu < 70 || _hot < 2 ? 0 : 2;
+        _cpuHigh.Set(_hot == 2, $"CPU {s.Cpu}%");
     }
 
     const int WM_TIMECHANGE = 0x1E, WM_POWERBROADCAST = 0x218, PBT_APMRESUMEAUTOMATIC = 0x12, PBT_APMPOWERSTATUSCHANGE = 0x0A;
@@ -132,6 +148,7 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
         st.BatteryText = s.BatteryPercent is { } b ? $"{b}%" : "";
         st.BatteryGlyph = !s.HasBattery ? "" : s.Charging ? Glyphs.BatteryCharging
             : s.BatteryPercent is { } p ? (p >= 95 ? Glyphs.Battery : ((char)(0xE850 + p / 10)).ToString()) : Glyphs.Battery;
+        SetStates(s);
         if (_fast) _card.CopyFrom(st);
         if (!_ctx.Settings.ReadOnly) FeedBattery(new BatteryReading(s.HasBattery, s.BatteryPercent, s.External, s.Charging));
     }

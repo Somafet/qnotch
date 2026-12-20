@@ -343,9 +343,10 @@ internal static class LiquidStage
         cards.Register(new("media", "Now playing", 2, () => new MediaCard(media, null!), DefaultSize: CardSize.Medium));
         cards.Register(new("github", "GitHub", 3, () => new GithubCard(github, null!, null!), DefaultSize: CardSize.Medium));
         cards.Register(new("note", "Note", 4, () => new TextBlock { Text = "Pick up the parcel before six.", TextWrapping = TextWrapping.Wrap }, DefaultSize: CardSize.Small));
-        // HomeView only asks the shell whether the layout is being edited. A real controller would start hooks and timers.
+        // HomeView only asks the shell whether the layout is being edited and says when its cards moved. A real controller would start hooks and timers.
         var shell = (ShellController)RuntimeHelpers.GetUninitializedObject(typeof(ShellController));
         typeof(ShellController).GetField("_vm", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(shell, model);
+        typeof(ShellController).GetField("_w", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(shell, w);
         w.TabHost.Children.Add(new HomeView(new CardLayout(cards, general), shell));
         // The header's tabs as the shell builds them, with Home selected.
         foreach (var glyph in new[] { Glyphs.Home, Glyphs.Music, Glyphs.Clipboard, Glyphs.Robot, Glyphs.Folder })

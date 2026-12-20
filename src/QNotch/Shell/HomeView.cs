@@ -30,7 +30,23 @@ public sealed class HomeView : ScrollViewer
         Content = _root;
         layout.Changed += Rebuild;
         shell.EditModeChanged += () => { foreach (var h in _hosts.Values) h.IsEditMode = shell.IsEditMode; };
+        ScrollChanged += (_, e) => { if (e.VerticalChange != 0) shell.PanelContentMoved(); };
         Rebuild();
+    }
+
+    /// <summary>The cards of the first row inside <paramref name="panel"/>; none while the grid is scrolled or not laid out.</summary>
+    internal IReadOnlyList<CardEdge> FirstRow(System.Windows.Media.Visual panel)
+    {
+        var row = new List<CardEdge>();
+        if (VerticalOffset > 0) return row;
+        foreach (CardHost h in _panel.Children)
+        {
+            if (h.ActualWidth == 0) return [];
+            var at = NotchWindow.LayoutPoint(h, panel);
+            if (row.Count > 0 && at.Y > row[0].Top) break; // the second row begins
+            row.Add(new(at.X, at.X + h.ActualWidth, at.Y, h.TitleIn(panel)));
+        }
+        return row;
     }
 
     void Rebuild()
@@ -73,6 +89,7 @@ public sealed class HomeView : ScrollViewer
             _root.Children.Add(recover);
         }
         _layout.SetHosts(shown);
+        _shell.PanelContentMoved();
     }
 
     static FrameworkElement Create(CardDescriptor d)

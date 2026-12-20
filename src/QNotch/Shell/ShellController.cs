@@ -42,7 +42,7 @@ public sealed class ShellController : IShell
 
     public ShellController(NotchWindow window, GeneralSettings settings, SettingsStore store, Shortcuts shortcuts, ForegroundWatcher foreground,
         CardLayout layout, Registry<TabDescriptor> tabs, Registry<SettingsSectionDescriptor> sections, Registry<SegmentDescriptor> segments,
-        Registry<QuickActionDescriptor>? quickActions = null, Registry<DropSourceDescriptor>? drops = null)
+        Registry<QuickActionDescriptor>? quickActions = null, Registry<DropSourceDescriptor>? drops = null, Registry<PillState>? states = null)
     {
         _w = window; _general = settings; _store = store; _shortcuts = shortcuts; _foreground = foreground;
         _layout = layout; _tabs = tabs; _sections = sections; _segments = segments;
@@ -50,6 +50,8 @@ public sealed class ShellController : IShell
         Drops = drops ?? new();
         Presentation = store.Get<WindowsPresentationSettings>("windows-presentation");
         Presentation.Changed += ApplyPresentation;
+        States = new PillStates(states ?? new(), Presentation, window.Dispatcher);
+        Parts = new ThemeParts(States);
         _vm = new ShellViewModel(settings, () => OpenSettings());
         _w.DataContext = _vm;
         GameMode = new GameModeController(this, store, foreground, segments);
@@ -72,6 +74,10 @@ public sealed class ShellController : IShell
     public ShellMode Mode => _mode;
     public string ActiveTab => _activeTab;
     public WindowsPresentationSettings Presentation { get; }
+    /// <summary>The state the pill is in, while the style uses states.</summary>
+    internal PillStates States { get; }
+    /// <summary>What a picture theme puts on the notch.</summary>
+    internal ThemeParts Parts { get; }
     internal Registry<QuickActionDescriptor> QuickActions { get; }
     internal Registry<DropSourceDescriptor> Drops { get; }
     DropScreen? _drop;
@@ -149,6 +155,10 @@ public sealed class ShellController : IShell
     {
         _strips = new SegmentStrips(_segments, Presentation, _w.PillStrip, _w.GlanceStrip, any => { _anyGlance = any; UpdateGlance(); });
         _w.PillStrip.SizeChanged += (_, _) => _w.InvalidatePill(); // content changed (segment data): re-measure once, coalesced
+        _w.FindCards = () => _activeTab == "home" && !IsEditMode && _tabViews.TryGetValue("home", out var home) && home.Child is HomeView view ? view.FirstRow(_w.PanelLayer) : [];
+        _w.ShowParts(Parts);
+        ApplyStyle();
+        ThemeManager.StyleChanged += ApplyStyle;
         _w.InitPill();
         _w.SetMonitor(_general.MonitorIndex);
         Nudge.Start();
@@ -159,16 +169,21 @@ public sealed class ShellController : IShell
         _w.HoverLeft += OnHoverLeave;
         _w.EscPressed += () => Motion.FromKeyboard(ClosePanel);
         _w.KeyboardFocusLost += KeyboardFocusLost;
-        // The glance strip opens on a click too: a press and its release on it.
-        _w.Glance.MouseLeftButtonDown += (_, e) => _glancePressed = !e.Handled;
-        _w.Glance.MouseLeftButtonUp += (_, e) =>
+        // The glance strip, and what a picture theme hangs out of the pill, open on a click too: a press and its release on it.
+        foreach (var part in new UIElement[] { _w.Glance, _w.PartsView! })
         {
-            if (!_glancePressed || e.Handled) return;
-            _glancePressed = false;
-            e.Handled = true;
-            OpenFromClick();
-        };
-        _w.Glance.MouseLeave += (_, _) => _glancePressed = false;
+            part.MouseLeftButtonDown += (_, e) => _glancePressed = !e.Handled;
+            part.MouseLeftButtonUp += (_, e) =>
+            {
+                if (!_glancePressed || e.Handled) return;
+                _glancePressed = false;
+                e.Handled = true;
+                OpenFromClick();
+            };
+            part.MouseLeave += (_, _) => _glancePressed = false;
+        }
+        _w.PartsView!.MouseEnter += (_, _) => OnHoverEnter();
+        _w.PartsView.MouseLeave += (_, _) => OnHoverLeave();
         _w.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
             _shortcuts.InputCaptured = _w.HasKeyboard && e.NewFocus is IExclusiveKeyboardInput));
         _w.FileDragOver += OnFileDragOver;
@@ -186,6 +201,7 @@ public sealed class ShellController : IShell
         {
             if (e.PropertyName != nameof(ShellViewModel.IsEditMode)) return;
             EditModeChanged?.Invoke();
+            PanelContentMoved();
             if (!_vm.IsEditMode && !_hovering) StartLeave();
         };
         Motion.Changed += () => { _vm.MotionEnabled = Motion.Enabled; if (!Motion.Enabled) IsEditMode = false; };
@@ -245,6 +261,7 @@ public sealed class ShellController : IShell
     {
         _store.Save("windows-presentation", Presentation);
         foreach (var (tab, key) in _tabKeys) _shortcuts.Enable(key, IsTabVisible(tab));
+        States.Refresh();
         _strips?.Sync();
         Displays.SyncSegments();
         _w.InvalidatePill(exact: true);
@@ -255,6 +272,25 @@ public sealed class ShellController : IShell
         else UpdateTabIndicator(false);
         if (!IsTabVisible(_general.LastTab)) _general.LastTab = "home";
     }
+
+    bool _styled;
+
+    /// <summary>The style is another one: what the pill shows, the room it keeps and the parts on it (spec/picture-themes.md). Nothing of it without a picture theme.</summary>
+    void ApplyStyle()
+    {
+        var pictures = ThemeManager.Style?.Pictures;
+        if (_styled && ReferenceEquals(pictures, Parts.Theme)) return;
+        _styled = true;
+        var plan = pictures?.Pill ?? PillPlan.Usual;
+        States.Follow(plan.Line || pictures is { Parts.Count: > 0 });
+        Parts.Wear(pictures);
+        _strips!.SetLine(plan.Line ? States : null);
+        _w.SetPillRoom(plan);
+        Displays.ApplyStyle(plan);
+    }
+
+    /// <summary>The cards or what is around them changed place: a part may stand on one.</summary>
+    internal void PanelContentMoved() => _w.MovePartSpots();
 
     void UpdateGlance() => _vm.ShowGlance = _mode == ShellMode.Collapsed && _anyGlance;
 
@@ -719,6 +755,7 @@ public sealed class ShellController : IShell
         _general.LastTab = id;
         if (id == _activeTab) return;
         _activeTab = id;
+        PanelContentMoved();
         TabChanged?.Invoke(id);
         if (_mode == ShellMode.Expanded && TabsTakeKeyboard && (!_swiping || _w.HasKeyboard) && slot.Child is IPanelKeyboardInput) { _w.EnableKeyboard(); FocusActiveInput(); }
     }

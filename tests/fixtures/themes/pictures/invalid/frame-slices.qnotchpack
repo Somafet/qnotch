@@ -1,0 +1,51 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 3,
+      "name": "A",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "b": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
+      },
+      "pill": {
+        "content": "line",
+        "end": 40
+      },
+      "parts": [
+        {
+          "from": "end",
+          "x": -40,
+          "y": 4,
+          "width": 30,
+          "height": 30,
+          "pictures": {
+            "rest": "a"
+          }
+        }
+      ],
+      "frames": {
+        "card": {
+          "picture": "a",
+          "scale": 1,
+          "slice": [
+            2,
+            0,
+            2,
+            0
+          ]
+        }
+      }
+    }
+  ]
+}

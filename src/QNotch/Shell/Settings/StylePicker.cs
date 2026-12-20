@@ -216,7 +216,8 @@ internal sealed class StylePicker : StackPanel
 
     /// <summary>A style in small, 72 x 44, from its own values. Default is drawn with the app's live brushes: it shows the current Theme and Accent color.
     /// Glass draws its outline as the rim with its catchlights, its reflection and lower bevel, and its card as set into it, with no glow or pointer light.
-    /// Liquid Glass is drawn bent over a made-up background (<see cref="LiquidPreview"/>), with its clear card and its accent.</summary>
+    /// Liquid Glass is drawn bent over a made-up background (<see cref="LiquidPreview"/>), with its clear card and its accent.
+    /// A picture theme has its own text color, and its first part stands on the card.</summary>
     sealed class Preview : Grid
     {
         /// <summary>The style drawn; null for Default.</summary>
@@ -245,7 +246,7 @@ internal sealed class StylePicker : StackPanel
             var inset = liquid is null ? 0 : 3; // its pane is a little smaller than the tile, so the bend shows
             var title = Bar(26, new Thickness(8 + inset, 8, 0, 0));
             title.Opacity = liquid is null ? 0.7 : 0.9;
-            Fill(title, Border.BackgroundProperty, liquid is null ? Own(_ => Text) : (Brush)liquid["TextPrimaryBrush"], "TextPrimaryBrush");
+            Fill(title, Border.BackgroundProperty, liquid is null ? Own(TextOf) : (Brush)liquid["TextPrimaryBrush"], "TextPrimaryBrush");
             var card = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(8 + inset, 18, 8 + inset, 8 + inset) };
             Fill(card, Border.BackgroundProperty, liquid is null ? Own(t => t.Card) : (Brush)liquid["CardBrush"], "CardBrush");
             Fill(card, Border.BorderBrushProperty, liquid is not null ? (Brush)liquid["StrokeBrush"] : theme is { IsGlass: true } ? ThemeManager.Inset(theme) : Own(t => t.Border), "StrokeBrush");
@@ -254,7 +255,7 @@ internal sealed class StylePicker : StackPanel
 
             // Light on a dark preview, dark on a light one.
             var disc = new Border { CornerRadius = new CornerRadius(7) };
-            Fill(disc, Border.BackgroundProperty, Own(_ => Text), "TextPrimaryBrush");
+            Fill(disc, Border.BackgroundProperty, Own(TextOf), "TextPrimaryBrush");
             var check = UiKit.Glyph(Glyphs.Accept, 8);
             check.HorizontalAlignment = HorizontalAlignment.Center;
             check.VerticalAlignment = VerticalAlignment.Center;
@@ -266,8 +267,26 @@ internal sealed class StylePicker : StackPanel
             Children.Add(title);
             Children.Add(card);
             Children.Add(accent);
+            if (Part(theme) is { } part) Children.Add(part);
             Children.Add(badge);
         }
+
+        /// <summary>The first part of a picture theme as it is at rest, on the card's top edge. Null: the theme has none.</summary>
+        static Image? Part(ThemeFile? theme)
+        {
+            if (theme?.Pictures is not { Parts: [var part, ..] } own) return null;
+            const double MaxWidth = 30, MaxHeight = 16, CardTop = 18, Below = 2;
+            var scale = Math.Min(MaxWidth / part.Width, MaxHeight / part.Height);
+            var (width, height) = (part.Width * scale, part.Height * scale);
+            var name = part.Pictures.TryGetValue(PictureTheme.States[^1], out var rest) ? rest : part.Pictures[PictureTheme.States.First(part.Pictures.ContainsKey)];
+            return new Image
+            {
+                Source = own.Pictures[name].Small((int)Math.Ceiling(width * 2)), Width = width, Height = height, Stretch = Stretch.Fill,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, CardTop + Below - height, 12, 0),
+            };
+        }
+
+        static Color TextOf(ThemeFile theme) => theme.Pictures?.Text ?? Text;
 
         /// <summary>The dark palette's primary text, and the text on an accent: a style changes neither.</summary>
         static readonly Color Text = Color.FromRgb(0xF4, 0xF4, 0xF7), Ink = Color.FromRgb(0x0B, 0x0B, 0x0D);

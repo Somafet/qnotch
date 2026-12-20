@@ -1,0 +1,19 @@
+﻿{
+  "themes": [
+    {
+      "textTertiary": "#C0C0C0",
+      "textSecondary": "#D0D0D0",
+      "text": "#FFFFFF",
+      "opacity": 100.0,
+      "accent": "#80d0ff",
+      "border": "#404040",
+      "card": "#202020",
+      "bottom": "#101010",
+      "top": "#101010",
+      "name": "A",
+      "version": 3.0
+    }
+  ],
+  "name": "Examples",
+  "version": 2.0
+}

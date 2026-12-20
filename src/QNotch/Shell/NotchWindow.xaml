@@ -41,7 +41,7 @@
                     <Grid Margin="23,10,17,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <!-- Profile -->
-                        <Grid VerticalAlignment="Center" Margin="0,0,10,0">
+                        <Grid x:Name="ProfileArea" VerticalAlignment="Center" Margin="0,0,10,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Grid Width="32" Height="32">
                                 <Ellipse Fill="{DynamicResource AccentSoftBrush}"/>
@@ -55,15 +55,15 @@
                             </StackPanel>
                         </Grid>
                         <!-- Tabs: one sliding indicator behind the icon buttons -->
-                        <Border Grid.Column="1" VerticalAlignment="Center" Padding="3" CornerRadius="12" Background="{DynamicResource ControlBrush}">
+                        <theme:FramedBorder x:Name="TabsArea" Slot="tabs" Grid.Column="1" VerticalAlignment="Center" Padding="3" CornerRadius="12" Background="{DynamicResource ControlBrush}">
                             <Grid>
-                                <Border x:Name="TabIndicator" Width="40" Height="30" CornerRadius="9" HorizontalAlignment="Left"
+                                <theme:FramedBorder x:Name="TabIndicator" Slot="accent" Width="40" Height="30" CornerRadius="9" HorizontalAlignment="Left"
                                         Background="{DynamicResource ControlHoverBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
                                     <Border.RenderTransform><TranslateTransform x:Name="TabIndicatorShift"/></Border.RenderTransform>
-                                </Border>
+                                </theme:FramedBorder>
                                 <StackPanel x:Name="TabStrip" Orientation="Horizontal"/>
                             </Grid>
-                        </Border>
+                        </theme:FramedBorder>
                         <!-- Actions -->
                         <StackPanel x:Name="PanelActions" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                             <ToggleButton Style="{StaticResource IconToggle}" Content="&#xE70F;" ToolTip="{core:T shell.edit-layout.tip}" Click="OnEditAction" AutomationProperties.AutomationId="panel-edit" IsChecked="{Binding IsEditMode}"

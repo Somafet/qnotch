@@ -1,0 +1,176 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 3,
+      "name": "A",
+      "top": "#000000",
+      "bottom": "#000000",
+      "card": "#000000",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 85,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "b": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC",
+        "side-2048": "iVBORw0KGgoAAAANSUhEUgAACAAAAAABCAYAAABKFE7yAAAAH0lEQVR42u3BAQ0AAADCoPdPbQ43oAAAAAAAAACAewMgAQABr5lLUQAAAABJRU5ErkJggg==",
+        "xxxxxxxxxxxxxxxxxxxxxxxx": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
+      },
+      "pill": {
+        "content": "segments",
+        "start": 120,
+        "end": 120
+      },
+      "parts": [
+        {
+          "from": "end",
+          "x": -138,
+          "y": 0,
+          "width": 160,
+          "height": 62,
+          "pictures": {
+            "agent-waiting": "a",
+            "timer-ended": "a",
+            "battery-low": "a",
+            "timer": "a",
+            "cpu-high": "a",
+            "agent-working": "a",
+            "playing": "a",
+            "paused": "a",
+            "rest": "a"
+          },
+          "moves": {
+            "song": [
+              [
+                "a",
+                30
+              ],
+              [
+                "a",
+                30
+              ],
+              [
+                "a",
+                30
+              ],
+              [
+                "a",
+                30
+              ],
+              [
+                "a",
+                30
+              ],
+              [
+                "a",
+                30
+              ],
+              [
+                "a",
+                30
+              ],
+              [
+                "b",
+                90
+              ]
+            ],
+            "rest": [
+              [
+                "b",
+                300
+              ]
+            ]
+          },
+          "panel": {
+            "x": -160,
+            "y": -38
+          }
+        },
+        {
+          "from": "start",
+          "x": -24,
+          "y": 4,
+          "width": 160,
+          "height": 30,
+          "pictures": {
+            "rest": "a"
+          },
+          "panel": {
+            "x": 560,
+            "y": -720
+          }
+        },
+        {
+          "from": "end",
+          "x": -6,
+          "y": 4,
+          "width": 30,
+          "height": 30,
+          "pictures": {
+            "rest": "a"
+          },
+          "panel": {
+            "x": -720,
+            "y": -6
+          }
+        },
+        {
+          "from": "start",
+          "x": 106,
+          "y": 61,
+          "width": 1,
+          "height": 1,
+          "pictures": {
+            "rest": "a"
+          },
+          "panel": {
+            "x": 0,
+            "y": 0
+          }
+        }
+      ],
+      "frames": {
+        "card": {
+          "picture": "a",
+          "scale": 1,
+          "slice": [
+            1,
+            1,
+            2,
+            2
+          ]
+        },
+        "control": {
+          "picture": "a",
+          "scale": 4
+        },
+        "accent": {
+          "picture": "b"
+        },
+        "field": {
+          "picture": "a",
+          "across": "repeat",
+          "down": "repeat"
+        },
+        "tabs": {
+          "picture": "a",
+          "down": "stretch"
+        },
+        "track": {
+          "picture": "a"
+        },
+        "fill": {
+          "picture": "b"
+        },
+        "thumb": {
+          "picture": "b",
+          "scale": 1
+        }
+      }
+    }
+  ]
+}

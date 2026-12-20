@@ -64,6 +64,38 @@ public enum SegmentSlot { PillLeft, PillRight, Glance, GameBar }
 public sealed record SegmentDescriptor(string Id, SegmentSlot Slot, int Order, Func<FrameworkElement> Factory,
     string Title = "", string? Hint = null, Func<bool>? Presented = null, Action<bool>? SetPresented = null) : IRegistryItem;
 
+/// <summary>
+/// Something a style can show in the pill by itself, in place of the segments, or answer with a picture (spec/picture-themes.md, States). Id is one of
+/// the contract's states (or the shell's clock), Segment the pill segment that shows the same: while the user hides that, the state is never true. Register in
+/// <c>Initialize</c> and keep it current with what the module knows already: never read, count or wait for something because of it. UI thread only.
+/// </summary>
+public sealed class PillState(string id, string segment, string glyph) : IRegistryItem
+{
+    public string Id => id;
+    public int Order => 0; // the contract has the order
+    public string Segment => segment;
+    /// <summary>Segoe Fluent Icons string.</summary>
+    public string Glyph => glyph;
+    public bool On { get; private set; }
+    /// <summary>What the segment says, in its short form. Empty while it is off.</summary>
+    public string Text { get; private set; } = "";
+
+    /// <summary><see cref="On"/> or <see cref="Text"/> is new.</summary>
+    public event Action? Changed;
+    /// <summary>The same state, but for something else: another song.</summary>
+    public event Action? Renewed;
+
+    public void Set(bool on, string text)
+    {
+        if (!on) text = "";
+        if (On == on && Text == text) return;
+        (On, Text) = (on, text);
+        Changed?.Invoke();
+    }
+
+    public void Renew() => Renewed?.Invoke();
+}
+
 /// <summary>One entry of <see cref="ModuleList.All"/>. Create is called only when the module is enabled. Early: registers pill or glance segments, so it initializes before the first frame.
 /// Shared: the fields of the module's settings file (named Id) that a setup code carries, or null for none.
 /// Glyph: its icon in the welcome tour's feature tiles (Segoe Fluent Icons).
@@ -253,6 +285,8 @@ public sealed class ModuleContext
     public required Registry<SettingsSectionDescriptor> SettingsSections { get; init; }
     /// <summary>Small views hosted by the shell outside the panel: pill clusters, glance strip, game bar. Read once, see <see cref="SegmentDescriptor"/>.</summary>
     public required Registry<SegmentDescriptor> Segments { get; init; }
+    /// <summary>What a style can show in the pill in place of the segments, see <see cref="PillState"/>.</summary>
+    public Registry<PillState> States { get; init; } = new();
     /// <summary>Content the Search tab can find, see <see cref="SearchSource"/>. Register in <c>Initialize</c>.</summary>
     public required Registry<SearchSource> Search { get; init; }
     /// <summary>Snapshot run only: pill states the snapshot shows one at a time, see <see cref="DemoState"/>.</summary>
