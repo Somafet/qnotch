@@ -2,6 +2,8 @@
 
 A style recolors the `{surface}`, its panel and the Home cards as one picture: a background gradient, a card color, a border and an accent. A glass style adds light: a still reflection across the tint and light on its edges ([Glass](#glass)). QNotch has six built-in styles, one more on Windows 11 ([Liquid Glass](#liquid-glass-windows)), up to eight from an installed [theme collection](#theme-collection), and one slot for a style the user imports from a file. Default is no style: QNotch looks exactly as it did before this setting existed.
 
+A style in a collection can also bring pictures: something that sits on the `{surface}`, and pictures for cards and buttons. [Picture themes](picture-themes.md) defines those.
+
 Both apps read the same built-in files ([`themes/`](../themes/midnight.json)), follow the same file rules and pass the same [fixtures](../tests/fixtures/themes/cases.json).
 
 ## Settings: Style
@@ -11,7 +13,7 @@ Style is the first row of the Appearance page on both platforms. Its tiles sit u
 | Part | Content | Shown | Identifier |
 | --- | --- | --- | --- |
 | Label | "Style" | Always | |
-| Export | Button "Export…", at the trailing end of the label's line, before Import | Any style except Default and Liquid Glass is selected | `style-export` |
+| Export | Button "Export…", at the trailing end of the label's line, before Import | Any style except Default, Liquid Glass and a [picture theme](picture-themes.md) is selected | `style-export` |
 | Import | Button "Import…", last on the label's line | Always | `style-import` |
 | Tiles | One tile per style, in the order below | Always; collection tiles while a collection is installed, Custom only after an import | `style-default` and the others below |
 | Error | One line under the tiles ([Errors](#errors)) | After a failed import or export | `style-error` |
@@ -104,7 +106,7 @@ Everything else comes from the app's dark palette, unchanged: primary text `#F4F
 
 Where one flat color is needed (a mask or a cut-out ring), use the gradient's color at that position.
 
-A style changes colors only. Sizes, corner radii, spacing, shadows, fonts, sounds and [motion](ui-conventions.md#motion) stay as they are. Windows draws and moves every style through the same code.
+A style changes colors only; only a [picture theme](picture-themes.md) also has pictures and can simplify the collapsed `{surface}`. Sizes, corner radii, spacing, shadows, fonts, sounds and [motion](ui-conventions.md#motion) stay as they are. Windows draws and moves every style through the same code.
 
 When the system asks for less transparency (Windows: Transparency effects off; macOS: Reduce transparency), the background is drawn at 100. There is no blur behind it.
 
@@ -413,16 +415,28 @@ A theme collection has the extension `.qnotchpack`. It holds one to eight glass 
 - No two entries have the same `name`, ignoring ASCII case.
 - The file is at most 65536 bytes (64 KiB), UTF-8, data only, with the same encoding rules as a theme file.
 
+Version 2 is for [picture themes](picture-themes.md). It differs in this:
+
+- It has exactly three keys: `version`, equal to 2, `name`, with the rule of a theme's `name`, and `themes`. The name says which collection this is, so that a later QNotch can keep more than one and replace the right one. It does not show anywhere yet.
+- Each entry is a valid version 2 or version 3 theme.
+- The file is at most 8388608 bytes (8 MiB).
+
 ### Reading a collection
 
-1. Read at most 65537 bytes. The file cannot be read: `read`. More than 65536 bytes: `too-large`.
-2. Every other problem, in any order: `collection`. That covers the encoding and JSON rules of a theme file, the two keys, a `version` other than 1 (later versions included), the number of entries, any entry that fails a theme check, and a repeated name.
+1. Read at most 8388609 bytes. The file cannot be read: `read`. More than 8388608 bytes: `too-large`.
+2. The encoding and JSON rules of a theme file, and a whole `version` of 1 or more. Otherwise: `collection`.
+3. `version` more than 2: `newer-version`, whatever else the file has.
+4. Version 1 with more than 65536 bytes: `too-large`.
+5. Version 2 with an entry whose `version` is a whole number more than 3: `newer-version`.
+6. Every other problem, in any order: `collection`. That covers the keys, the name, the number of entries, any entry that fails a theme check, a repeated name, and a picture that is damaged or makes text unreadable.
+
+macOS reads version 1 only: at most 65537 bytes, and any other `version` is `collection` ([known gap](picture-themes.md#platform-differences)).
 
 The whole file passes or nothing is installed. The error never says which entry or check failed.
 
 ### Writing a collection
 
-The installed copy is canonical: `{`, `  "version": 1,`, `  "themes": [`, then each entry in the [theme canonical form](#writing-a-file) without its final line end, every line indented by four more spaces, entries joined by `,` and a line end, then `  ]`, `}` and a final `\n`. UTF-8 without a byte order mark, `\n` line ends.
+The installed copy of a version 2 collection is the picked file, byte for byte. That of a version 1 collection is canonical: `{`, `  "version": 1,`, `  "themes": [`, then each entry in the [theme canonical form](#writing-a-file) without its final line end, every line indented by four more spaces, entries joined by `,` and a line end, then `  ]`, `}` and a final `\n`. UTF-8 without a byte order mark, `\n` line ends.
 
 ## Import and export
 
@@ -435,7 +449,7 @@ A theme file that passes every check replaces the Custom style and is selected a
 - The order is: check, write the file (`custom.qnotchtheme` or `collection.qnotchpack`, to a temporary file that then replaces the old one), save the selection, apply. When the write fails, the error is `save` and the old file is still there.
 - Only a file the user picks in this dialog is imported. There is no file association, drag and drop, link, command or folder watch.
 
-**Export…** opens the system's save dialog with the suggested name `QNotch {name}.qnotchtheme` (for example `QNotch Lagoon.qnotchtheme`) and writes the selected style as an ordinary theme file in the canonical form, version 2 when it is glass. A collection theme exports the same way, on its own: there is no collection export, and no protection or marking in any file. The suggested name starts with "QNotch" so that no theme name becomes a name Windows reserves, such as `CON`. Cancel changes nothing.
+**Export…** opens the system's save dialog with the suggested name `QNotch {name}.qnotchtheme` (for example `QNotch Lagoon.qnotchtheme`) and writes the selected style as an ordinary theme file in the canonical form, version 2 when it is glass. A glass theme of a collection exports the same way, on its own: there is no collection export, and no protection or marking in any file. The suggested name starts with "QNotch" so that no theme name becomes a name Windows reserves, such as `CON`. A [picture theme](picture-themes.md) cannot be exported, because a theme file has no room for pictures. Cancel changes nothing.
 
 An exported built-in or collection style can be imported again, changed or not. It becomes the Custom style and keeps the name in the file. The name in a built-in file is always the English one; the tile of the built-in style itself shows the translated name.
 
@@ -461,7 +475,7 @@ The error is one line of text in the Settings window, identifier `style-error`, 
 | `save` | "Could not save this theme." |
 | `export` | "Could not export this theme." |
 
-A collection can show only `read`, `too-large`, `collection` and `save`. The text never repeats a value, a name or a path from the file.
+A collection can show only `read`, `too-large`, `newer-version`, `collection` and `save`. The text never repeats a value, a name or a path from the file.
 
 ## Texts
 
@@ -502,12 +516,12 @@ An error's identifier ends in its code. Code still names each identifier in full
 - The selection is a local preference: Windows saves `Style` in `general.json`, macOS saves `style` in its general settings. The value is one of the saved values in [Tiles](#tiles), lowercase on both. A missing or unknown value counts as `default`, and the rest of the file loads as before.
 - A built-in style is saved by its value only. Its colors come from the app, so a later version can refine them.
 - The Custom style is the file `custom.qnotchtheme` in the app's data directory, in the canonical form. The app reads it at launch and checks it like an import. When it is missing or fails, there is no Custom tile, and a saved `custom` shows Default. No error is shown and the file is not deleted.
-- The installed collection is the file `collection.qnotchpack` in the app's data directory, in its canonical form, read and checked at launch the same way. When it is missing or fails, there are no collection tiles. A saved `pack-N` shows Default when there is no collection or it has fewer than N themes.
+- The installed collection is the file `collection.qnotchpack` in the app's data directory, as [written](#writing-a-collection). It is read and checked the same way, but only when it is needed: at launch when one of its themes is selected, otherwise when Settings shows the tiles. When it is missing or fails, there are no collection tiles. A saved `pack-N` shows Default when there is no collection or it has fewer than N themes.
 - The Custom style and the collection stay when another style is selected. Importing again is the only way to change either, and there is no Remove in this version.
 
 ## Distribution
 
-Only the built-in styles, Frost included, ship with QNotch and live in this repository. Other glass finishes are sold separately as `.qnotchpack` files. Their files, names and colors are never committed here, and no fixture or example uses them. The app shows no locked or preview tiles for them, and no store, price or checkout link. A purchase link needs a contract change with a real address first. An installed collection works offline and checks nothing beyond the file rules.
+Only the built-in styles, Frost included, ship with QNotch and live in this repository. Other glass finishes are sold separately as `.qnotchpack` files. Their files, names and colors are never committed here, and no fixture or example uses them. The app shows no locked or preview tiles for them, and no store, price or checkout link. No picture theme ships with QNotch either; the one in the fixtures is only for the checks. A purchase link needs a contract change with a real address first. An installed collection works offline and checks nothing beyond the file rules.
 
 ## Privacy
 
@@ -526,6 +540,7 @@ Only the built-in styles, Frost included, ship with QNotch and live in this repo
 | Outline of the `{surface}` and panel | Drawn in `border`, or the rim for glass | Drawn in `border`, or the rim for glass, only where the app draws an outline today | Look |
 | Glass backdrop | A system backdrop only if it clips to the morphing pill within the limits; otherwise none | A visual effect material, clipped to the notch shape, only if it stays within the limits; otherwise none | Capability |
 | [Liquid Glass](#liquid-glass-windows) | A style of its own on Windows 11 that captures the display to bend what is behind the notch | None. macOS 26 has a glass material of its own, which needs no capture; using it would be a separate contract | Capability |
+| [Picture themes](picture-themes.md) and version 2 collections | Yes | Not yet | Known gap |
 | Alpha of the soft accent | 22% | 24% | Look |
 | Settings window | Follows Theme and Accent color | Follows the macOS appearance and accent | Look |
 
@@ -536,6 +551,7 @@ Shared files:
 - `themes/midnight.json`, `lagoon.json`, `ember.json`, `orchid.json`, `graphite.json`, `frost.json`: the built-in styles, named after their saved value. Both apps bundle these files and read them with the same code as an import. Neither app repeats a color in source.
 - `tests/fixtures/themes/cases.json` lists every theme file fixture. `valid` gives the `theme` each file has to read as, colors in uppercase. `invalid` gives the `error` code and, for `color`, the `field`. The files are in `valid/` and `invalid/` next to it. Read them as bytes: some are not valid text.
 - `tests/fixtures/themes/packs/cases.json` lists every collection fixture the same way: `valid` gives the `themes` in order, `invalid` the `error`. The files are in `packs/valid/` and `packs/invalid/`. `packs/valid/one.qnotchpack` is in the canonical form.
+- `tests/fixtures/themes/pictures/cases.json` lists the version 2 collections ([Picture themes](picture-themes.md#checks)), for a platform that implements them.
 
 Each app's own tests cover:
 

@@ -1,0 +1,44 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 3,
+      "name": "A",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAADkAAAA5CAYAAACMGIOFAAAAr0lEQVR42u3bQQ6AIAxEUY7uEb0R7twYIyiVzvCbcIC3I9NpKYGz7bW2vqIyPSg59EhcOmwkbjr2T9wU7ExgODQDLhSbETgUmhk4BKoA/ARVAr6G2iMVgV1QZWAz1B7pAHyE2iOdgLdQe6Qj8AIFCVIE6Qw8oSBBggQJEiRIkP5IPuggQRKBEGQRSxIur7UqYOGzzH6SdTrlCGouFJaonq1aJKTvSnOZDjrXBOnvQg7pBRE+NDNltQAAAABJRU5ErkJggg=="
+      },
+      "pill": {
+        "content": "line",
+        "end": 40
+      },
+      "parts": [
+        {
+          "from": "end",
+          "x": -40,
+          "y": 4,
+          "width": 30,
+          "height": 30,
+          "pictures": {
+            "rest": "a"
+          }
+        }
+      ],
+      "frames": {
+        "accent": {
+          "picture": "a",
+          "scale": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 1,
+      "name": "A",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100
+    }
+  ]
+}
