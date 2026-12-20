@@ -287,7 +287,7 @@ internal static class LiquidStyleChecks
         // A capture that cannot start: Frost, the style stays selected, no second try until it is chosen again.
         w.Liquid!.Move(w.LiquidNow(LiquidLook.Standard, 1, 0, 0, 760, 430), new LiquidDisplay(1, default, "check", 0));
         w.Liquid.Run(true);
-        var until = Environment.TickCount64 + 8000;
+        var until = Environment.TickCount64 + LiquidChecks.LongMs;
         while (status.State != "border") { Require(Environment.TickCount64 < until, "the refusal is never reported"); Settle(); Thread.Sleep(5); }
         Nothing("border", frost);
         var tries = opened();
@@ -352,7 +352,7 @@ internal static class LiquidStyleChecks
                 styles.Select(Id);
                 Wears(w, clear: false, $"after {before}, waiting");
                 w.Liquid!.Run(true); // never shown, so it is asked to run by hand
-                var until = Environment.TickCount64 + 8000;
+                var until = Environment.TickCount64 + LiquidChecks.LongMs;
                 while (LiquidStatus.Current.State != "on") { Require(Environment.TickCount64 < until, $"after {before} no picture comes up ({LiquidStatus.Current.State})"); Settle(); Thread.Sleep(5); }
                 Wears(w, clear: true, $"after {before}");
                 Wears(satellite, clear: false, $"after {before}, a satellite");

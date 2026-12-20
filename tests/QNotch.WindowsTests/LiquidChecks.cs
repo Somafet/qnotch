@@ -31,6 +31,7 @@ internal static partial class LiquidChecks
         Console.WriteLine("PASS the numbers, the words and what the code can do");
         LiquidEvidence.OnThread(() =>
         {
+            LiquidGlass.Software = software;
             Window();
             LiquidStyleChecks.Run();
             Console.WriteLine("PASS the notch window, its fallbacks and the exclusion from capture");
@@ -440,6 +441,7 @@ internal static partial class LiquidChecks
     /// capture starts: each try meets a failure put in its place.</summary>
     public static void Window()
     {
+        try { new Direct3D(LiquidGlass.Software).Dispose(); } catch (Exception) { LiquidGlass.Software = true; } // a build server without a graphics card
         var (open, capture) = (LiquidGlass.Open, CaptureExclusion.IsOn);
         var (makeHost, make) = (NotchWindow.MakeLiquidHost, NotchWindow.MakeLiquid);
         var frost = SurfaceStyles.BuiltIn("frost");
@@ -513,7 +515,7 @@ internal static partial class LiquidChecks
                 host = w.LiquidHost!.Hwnd;
                 w.Liquid!.Move(w.LiquidNow(Look, 1, 0, 0, 760, 430), new LiquidDisplay(1, default, "check", 0));
                 w.Liquid.Run(true);
-                Pump(() => LiquidStatus.Current.State == code, 8000, $"{code} is never reported");
+                Pump(() => LiquidStatus.Current.State == code, LongMs, $"{code} is never reported");
                 Require(w.Liquid is null && w.LiquidHost is null && !IsWindow(host) && IsWindow(w.Hwnd) && !CaptureExclusion.IsExcluded(w.Hwnd) && IsFrost(w, frost), $"{code}: Frost is not back whole");
                 var owner = GetWindow(w.Hwnd, 4);
                 Require(owner == 0 || (IsWindow(owner) && Native.ClassNameOf(owner) != LiquidHost.ClassName), $"{code}: the notch is owned by a dead window");
@@ -572,13 +574,13 @@ internal static partial class LiquidChecks
             w.LiquidWanted = true;
             LiquidGlass glass = w.Liquid!;
             MadeUp Newest() => sources.Last();
-            void Up(string what) { Pump(() => LiquidStatus.Current.State == "on", 8000, $"{what}: no picture comes up"); Require(glass.Holds && w.IsLiquid && w.LiquidHost!.Wanted, $"{what}: the notch does not wear the glass"); }
+            void Up(string what) { Pump(() => LiquidStatus.Current.State == "on", LongMs, $"{what}: no picture comes up"); Require(glass.Holds && w.IsLiquid && w.LiquidHost!.Wanted, $"{what}: the notch does not wear the glass"); }
             bool Down() => !w.IsLiquid && !w.LiquidHost!.Wanted;
             // A new capture without a picture: nothing of the last one shows, however long it takes. Then its own picture does.
             void Waits(MadeUp old, string what)
             {
-                Pump(() => Newest() != old, 8000, $"{what}: no new capture");
-                Pump(() => old.Disposed && !glass.Holds, 8000, $"{what}: the old capture or its picture stays");
+                Pump(() => Newest() != old, LongMs, $"{what}: no new capture");
+                Pump(() => old.Disposed && !glass.Holds, LongMs, $"{what}: the old capture or its picture stays");
                 var until = Environment.TickCount64 + 150;
                 while (Environment.TickCount64 < until) { Pump(() => true, 1, ""); Require(Down() && !glass.Holds, $"{what}: the old picture is back"); Thread.Sleep(5); }
                 Volatile.Write(ref blank, false);
@@ -594,7 +596,7 @@ internal static partial class LiquidChecks
             blank = true;
             w.Cloak(true);
             Require(Down(), "cloaked, the notch keeps the glass until the next report");
-            Pump(() => last.Disposed && !glass.Holds, 8000, "cloaked, the capture or its picture stays");
+            Pump(() => last.Disposed && !glass.Holds, LongMs, "cloaked, the capture or its picture stays");
             w.Cloak(false); // never shown, so the glass is asked to run by hand
             glass.Run(true);
             Waits(last, "cloaked and back");
@@ -635,7 +637,7 @@ internal static partial class LiquidChecks
             while (Volatile.Read(ref glass.Drawn) == drawn) Thread.Sleep(5); // the report waits in the dispatcher, which does not run here
             Thread.Sleep(100);
             w.Cloak(true);
-            Pump(() => !glass.Holds, 8000, "cloaked, the picture stays");
+            Pump(() => !glass.Holds, LongMs, "cloaked, the picture stays");
             Require(Down(), "a late report puts the old picture back");
             w.Cloak(false);
 
@@ -644,7 +646,7 @@ internal static partial class LiquidChecks
             var before = sources.Count;
             blank = true;
             glass.Run(true);
-            Pump(() => LiquidStatus.Current.State == "failed", 8000, "a capture without a picture is waited for forever");
+            Pump(() => LiquidStatus.Current.State == "failed", LongMs, "a capture without a picture is waited for forever");
             Require(sources.Count - before == 3 && sources.All(s => s.Disposed) && w.Liquid is null && !CaptureExclusion.IsOn, $"{sources.Count - before} tries for a capture without a picture, or something stays");
             LiquidGlass.FirstMs = first;
 
@@ -661,7 +663,7 @@ internal static partial class LiquidChecks
                 w.LiquidWanted = false;
                 w.LiquidWanted = true;
                 w.Liquid!.Run(true);
-                Pump(() => Volatile.Read(ref asked), 8000, $"{what}: Windows is never asked");
+                Pump(() => Volatile.Read(ref asked), LongMs, $"{what}: Windows is never asked");
                 var clock = Stopwatch.StartNew();
                 if (what == "paused") w.Liquid.Run(false); else w.LiquidWanted = false;
                 Require(clock.ElapsedMilliseconds < 1000, $"{what}: the notch waits for Windows' permission");
@@ -703,55 +705,77 @@ internal static partial class LiquidChecks
             Picture Dot(int x, int y) { var b = made!.Now; var p = new Picture(b.Width, b.Height, [.. b.Bgra]); p.Bgra[(y * p.Width + x) * 4 + 1] ^= 0x7F; return p; }
             static Area[] At(int x, int y) => [new(x, y, x + 1, y + 1)];
             (int Drawn, int Compared, int Views, int Takes) Count() => (Volatile.Read(ref glass.Drawn), Volatile.Read(ref glass.Compared), Volatile.Read(ref made!.Views), Volatile.Read(ref made.Takes));
-            // What one thing that happens leads to. "Takes" goes up before the rest, so the glass gets a moment to do what it should not.
-            (int Drawn, int Compared, int Views, int Takes) After(Action what, bool taken = true, bool drawn = false)
+            (int Drawn, int Compared, int Views, int Takes) Since((int Drawn, int Compared, int Views, int Takes) was) { var n = Count(); return (n.Drawn - was.Drawn, n.Compared - was.Compared, n.Views - was.Views, n.Takes - was.Takes); }
+            // What one thing that happens leads to: exactly this, however long it takes, and then a moment for what it should not do.
+            void Leads(Action what, (int Drawn, int Compared, int Views, int Takes) to, string otherwise)
             {
                 var was = Count();
                 what();
-                Pump(() => (!taken || Count().Takes > was.Takes) && (!drawn || Count().Drawn > was.Drawn), 8000, "the glass does not take or draw a picture");
+                var until = Environment.TickCount64 + LongMs;
+                while (Since(was) != to && Environment.TickCount64 < until && Since(was) is var n && n.Drawn <= to.Drawn && n.Compared <= to.Compared && n.Views <= to.Views && n.Takes <= to.Takes) Thread.Sleep(2);
                 Thread.Sleep(80);
-                var now = Count();
-                return (now.Drawn - was.Drawn, now.Compared - was.Compared, now.Views - was.Views, now.Takes - was.Takes);
+                Require(Since(was) == to, $"{otherwise}: {Since(was)} instead of {to}");
+            }
+            // It draws, once or more.
+            int Draws(Action what)
+            {
+                var was = Count();
+                what();
+                Pump(() => Since(was).Drawn > 0, LongMs, "the glass does not draw a picture");
+                return Rest(80) - was.Drawn;
+            }
+            // Nothing is drawn for a while: how many pictures it was by then.
+            int Rest(int ms)
+            {
+                var (drawn, since, until) = (-1, 0L, Environment.TickCount64 + LongMs);
+                while (Count().Drawn != drawn || Environment.TickCount64 - since < ms)
+                {
+                    if (Count().Drawn != drawn) (drawn, since) = (Count().Drawn, Environment.TickCount64);
+                    Require(Environment.TickCount64 < until, "the glass never stops drawing");
+                    Thread.Sleep(2);
+                }
+                return drawn;
             }
 
             glass.Move(pill, screen);
             glass.Run(true);
-            Pump(() => Volatile.Read(ref up) == 1, 8000, "no picture comes up");
+            Pump(() => Volatile.Read(ref up) == 1, LongMs, "no picture comes up");
             Require(Count() is (1, 0, 1, 1) && tones.SequenceEqual([false]), $"the first picture: {Count()}, told {string.Join(", ", tones)}");
             const int x = LiquidStage.Left + 380;
             var region = pill.Region();
 
             // Elsewhere: taken, so that it is the newest, and not looked at. In the open panel's place, for what comes next.
-            Require(After(() => made!.Post(Dot(x, 300), At(x, 300))) is (0, 0, 0, 1), "a change that is told to be elsewhere is looked at");
+            Leads(() => made!.Post(Dot(x, 300), At(x, 300)), (0, 0, 0, 1), "a change that is told to be elsewhere is looked at");
             var newest = made!.Now;
-            Require(After(() => glass.Move(panel, screen), taken: false, drawn: true) is (1, 0, 1, 0) && made.Seen == newest, "the open panel is not drawn from the newest picture");
-            Require(After(() => { }, taken: false) is (0, 0, 0, 0), "a still display is looked at or drawn");
-            Require(After(() => made.Post(Dot(x, 300), At(x, 300)), drawn: true) is (1, 1, 1, 1), "a change behind the open panel is not drawn once");
+            Leads(() => glass.Move(panel, screen), (1, 0, 1, 0), "the open panel is not drawn from the newest picture");
+            Require(made.Seen == newest, "the open panel is not drawn from the newest picture");
+            Leads(() => { }, (0, 0, 0, 0), "a still display is looked at or drawn");
+            Leads(() => made.Post(Dot(x, 300), At(x, 300)), (1, 1, 1, 1), "a change behind the open panel is not drawn once");
 
             // A picture that waits while the shape changes is taken first.
             newest = Dot(x, 320);
-            Require(After(() => { made.Post(newest, At(x, 320)); glass.Move(Shape(700, 360), screen); }, drawn: true).Drawn is 1 or 2 && made.Seen == newest, "a new shape is drawn from an older picture");
-            After(() => glass.Move(pill, screen), taken: false, drawn: true);
+            Require(Draws(() => { made.Post(newest, At(x, 320)); glass.Move(Shape(700, 360), screen); }) is 1 or 2 && made.Seen == newest, "a new shape is drawn from an older picture");
+            Draws(() => glass.Move(pill, screen));
 
             // Behind the glass: one drawing for a change, none for a picture that only says so, as the glass's own drawing does.
-            Require(After(() => made.Post(Dot(x, 20), At(x, 20)), drawn: true) is (1, 1, 1, 1), "a change behind the glass is not drawn once");
-            Require(After(() => made.Post(made.Now, At(x, 20))) is (0, 1, 1, 1), "the same picture is drawn again: the glass would keep itself busy");
+            Leads(() => made.Post(Dot(x, 20), At(x, 20)), (1, 1, 1, 1), "a change behind the glass is not drawn once");
+            Leads(() => made.Post(made.Now, At(x, 20)), (0, 1, 1, 1), "the same picture is drawn again: the glass would keep itself busy");
             var blur = LiquidStage.Left + region.Right + 10;
-            Require(After(() => made.Post(Dot(blur, 20), At(blur, 20)), drawn: true) is (1, 1, 1, 1), "a change that only the blur reaches is not drawn");
+            Leads(() => made.Post(Dot(blur, 20), At(blur, 20)), (1, 1, 1, 1), "a change that only the blur reaches is not drawn");
             // Nobody says where: an older Windows, an empty list, an area that makes no sense.
             foreach (var report in new Area[]?[] { null, [], [new(-9, 300, 5, 310)] })
             {
-                Require(After(() => made.Post(Dot(x, 300), report)) is (0, 1, 1, 1), "without a usable report the picture is not compared, or drawn for nothing");
-                Require(After(() => made.Post(Dot(x, 20), report), drawn: true) is (1, 1, 1, 1), "without a usable report a change is not drawn");
+                Leads(() => made.Post(Dot(x, 300), report), (0, 1, 1, 1), "without a usable report the picture is not compared, or drawn for nothing");
+                Leads(() => made.Post(Dot(x, 20), report), (1, 1, 1, 1), "without a usable report a change is not drawn");
             }
             // Two at once: the first one's change still counts.
-            Require(After(() => { var a = Dot(x, 22); made.Post(a, At(x, 22)); made.Post(Dot(x, 300), At(x, 300)); }, drawn: true).Drawn == 1, "a change in a picture that was passed over is lost");
+            Require(Draws(() => { var a = Dot(x, 22); made.Post(a, At(x, 22)); made.Post(Dot(x, 300), At(x, 300)); }) == 1, "a change in a picture that was passed over is lost");
 
             // A report that is wrong: what was skipped is not forgotten, and shows once Windows' word is too old, with the next picture.
-            Require(After(() => made.Post(Dot(x, 24), At(x, 300))) is (0, 0, 0, 1), "the report is not used");
+            Leads(() => made.Post(Dot(x, 24), At(x, 300)), (0, 0, 0, 1), "the report is not used");
             LiquidGlass.SureMs = 100;
             Thread.Sleep(120);
-            Require(After(() => made.Post(Dot(x, 301), At(x, 301)), drawn: true) is (1, 1, 1, 1), "a change that was not reported never shows");
+            Leads(() => made.Post(Dot(x, 301), At(x, 301)), (1, 1, 1, 1), "a change that was not reported never shows");
             LiquidGlass.SureMs = int.MaxValue;
 
             // Quiet for a while: less often. A change or a move brings the full rate back, with the very picture or move.
@@ -764,14 +788,14 @@ internal static partial class LiquidChecks
                     made.Post(made.Now, At(x, behind ? 20 : 300));
                     while (Count().Takes == was) Thread.Sleep(1);
                 }
-                Pump(() => made.Slow, 2000, "a quiet display is still taken at the full rate");
+                Pump(() => made.Slow, LongMs, "a quiet display is still taken at the full rate");
             }
-            After(() => made.Post(Dot(x, 20), At(x, 20)), drawn: true); // counts from here
+            Draws(() => made.Post(Dot(x, 20), At(x, 20))); // counts from here
             Quiet(behind: false);
-            After(() => made.Post(Dot(x, 20), At(x, 20)), drawn: true);
+            Draws(() => made.Post(Dot(x, 20), At(x, 20)));
             Require(!made.Slow, "something moves behind the glass, and the pictures keep coming less often");
             Quiet(behind: true);
-            After(() => glass.Move(panel, screen), taken: false, drawn: true);
+            Draws(() => glass.Move(panel, screen));
             Require(!made.Slow, "the notch opens, and the pictures keep coming less often");
             Require(opened == 1, "the capture was started again");
 
@@ -784,12 +808,10 @@ internal static partial class LiquidChecks
             {
                 var (was, told) = (Count().Drawn, tones.Count);
                 made.Post(p);
-                Pump(() => tones.Count > told, 8000, $"the glass does not turn {(light ? "light" : "dark")}");
+                Pump(() => tones.Count > told, LongMs, $"the glass does not turn {(light ? "light" : "dark")}");
                 Thread.Sleep(LiquidGlass.TurnMs + 100);
+                var drawn = Rest(250); // or the glass goes on drawing after it has turned
                 Require(tones.Count == told + 1 && tones.Last() == light, $"turning {(light ? "light" : "dark")}, the notch is told {string.Join(", ", tones)}");
-                var drawn = Count().Drawn;
-                Thread.Sleep(150);
-                Require(Count().Drawn == drawn, "the glass goes on drawing after it has turned");
                 return drawn - was;
             }
             var steps = Turn(page, true);
@@ -799,7 +821,7 @@ internal static partial class LiquidChecks
             var before = tones.Count;
             for (var i = 0; i < 20; i++) { made.Post(i % 2 == 0 ? page : dark); Thread.Sleep(15); }
             made.Post(page);
-            Pump(() => tones.Last(), 8000, "the last picture does not decide");
+            Pump(() => tones.Last(), LongMs, "the last picture does not decide");
             Thread.Sleep(LiquidGlass.ToneMs + LiquidGlass.TurnMs + 100);
             Require(tones.Last() && tones.Count - before <= 3, $"a flickering display turns the glass {tones.Count - before} times");
             w.Close();
@@ -812,6 +834,9 @@ internal static partial class LiquidChecks
     static bool IsFrost(NotchWindow w, ThemeFile frost) =>
         !w.IsLiquid && w.Surface.Background is LinearGradientBrush b && b.GradientStops[0].Color == frost.Top && w.GlassSheen.Finish == frost.Glass && w.GlanceGlassSheen.Finish == frost.Glass
         && w.GlassLight.Finish == frost.Glass && w.TryFindResource(LiquidPalette.SolidCardKey) is null && w.FindResource("CardBrush") is SolidColorBrush c && c.Color == frost.Card;
+
+    /// <summary>For what has to come. Waiting ends with it, so only a failure takes this long; a build server draws in software and compiles the shaders anew with every start.</summary>
+    internal const int LongMs = 30_000;
 
     static void Pump(Func<bool> done, int ms, string what)
     {

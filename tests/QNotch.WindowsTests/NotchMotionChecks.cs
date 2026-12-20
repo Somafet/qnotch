@@ -155,8 +155,10 @@ internal static class NotchMotionChecks
             Until(() => w.Surface.ActualHeight == NotchWindow.PillH, $"{name}: the pill does not come back");
         }
         finally { CompositionTarget.Rendering -= Frame; root.LayoutUpdated -= Laid; }
+        // The height rounds to the pill's some frames before the tuck ends: a slow computer needs a while for those. It has to end by itself, and stay ended.
+        Until(() => root.Children.Count == children && !Hooked(w), $"{name}: something of the movement stays at rest");
         Settle(50);
-        Require(root.Children.Count == children && !Hooked(w), $"{name}: something of the movement stays at rest");
+        Require(root.Children.Count == children && !Hooked(w), $"{name}: something of the movement starts again at rest");
         Require(RenderOptions.ProcessRenderMode == RenderMode.Default && HwndSource.FromHwnd(w.Hwnd)!.CompositionTarget.RenderMode == RenderMode.Default, $"{name}: WPF may not use the graphics card");
         Require(w.Liquid is null && w.LiquidHost is null && !w.IsLiquid && !CaptureExclusion.IsOn && !CaptureExclusion.IsExcluded(w.Hwnd), $"{name}: something of Liquid glass runs");
     }
@@ -186,7 +188,7 @@ internal static class NotchMotionChecks
     }
 
     static void Settle(int ms) { var until = Environment.TickCount64 + ms; while (Environment.TickCount64 < until) Turn(); }
-    static void Until(Func<bool> done, string otherwise) { var until = Environment.TickCount64 + 8000; while (!done()) { Require(Environment.TickCount64 < until, otherwise); Turn(); } }
+    static void Until(Func<bool> done, string otherwise) { var until = Environment.TickCount64 + LiquidChecks.LongMs; while (!done()) { Require(Environment.TickCount64 < until, otherwise); Turn(); } }
     static void Turn() { Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); Thread.Sleep(2); }
     static void Require(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
 }

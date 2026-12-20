@@ -72,6 +72,9 @@ internal sealed class LiquidGlass : IDisposable
         _thread.Start();
     }
 
+    /// <summary>Draw with Windows' software renderer, as on a computer without a graphics card (checks only).</summary>
+    internal static bool Software;
+
     /// <summary>The notch's shape and place. Costs nothing when neither changed.</summary>
     /// <returns>True when it is on another display now: the picture that may be up is not of this one.</returns>
     public bool Move(LiquidFrame frame, LiquidDisplay display)
@@ -148,7 +151,7 @@ internal sealed class LiquidGlass : IDisposable
 
     void Session()
     {
-        using var d3d = new Direct3D();
+        using var d3d = new Direct3D(Software);
         using var renderer = new LiquidRenderer(d3d);
         using var sink = new LiquidSink(d3d, _hwnd);
         ILiquidSource? capture = null;
