@@ -6,7 +6,7 @@ import { CONTACT, CONTACT_LINK } from '../lib/contact';
 // Keep this page true to the apps and the site. It mirrors spec/analytics.md, spec/website-analytics.md,
 // docs/windows/README.md#privacy-and-data and docs/macos/README.md#data-permissions-and-diagnostics: change it in
 // the same pull request as any new network request, identifier or stored data, and move the date.
-const updated = { iso: '2026-12-20', text: '20 December 2026' };
+const updated = { iso: '2026-12-21', text: '21 December 2026' };
 
 const online = [
   { what: 'Update checks', who: 'GitHub', sends: 'A request for the latest QNotch release, with no token or identifier. The update itself downloads only when you choose to install it.', when: 'Automatically, unless you turn update checks off in Settings or the welcome tour.' },
@@ -84,6 +84,7 @@ const online = [
     <h2 id="purchases">Purchases</h2>
     <p>Theme packs bought on qnot.ch are sold through our reseller Paddle, the merchant of record for these orders. Paddle collects your payment details, email address, name and country at checkout and handles them under <a href="https://www.paddle.com/legal/privacy">its own privacy policy</a>. We never receive your full card number or bank details.</p>
     <p><b>What we receive from Paddle:</b> your email address, name and country, what you bought, the price and tax you paid, the payment method type and the order number. We use them only to send you what you bought, to answer you, to handle refunds and to keep the records tax and accounting law requires. We don’t use them for marketing, don’t add you to a mailing list and don’t link them to QNotch’s usage events.</p>
+    <p><b>Your download link:</b> we email it to you through <a href="https://resend.com/legal/privacy-policy">Resend</a>, from its servers in the EU. Our order record, kept with <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which runs the server that hands out the link, holds the order number, your email address, the link and when it was sent. Each time the link downloads the pack, we count it and note the time, but not your IP address or browser. The thank-you page after checkout asks our server for the link using the order number; the number is never sent to analytics.</p>
     <p>We keep order details as long as you might need support for your purchase, and longer only where the law requires it.</p>
   </section>
 

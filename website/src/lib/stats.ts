@@ -9,7 +9,7 @@ export type Placement = (typeof PLACEMENTS)[number];
 export const SCENARIOS = ['open', 'agent', 'notify', 'files', 'clipboard', 'search', 'game'] as const;
 export const INSTALL_CHANNELS = ['download', 'winget', 'scoop', 'chocolatey'] as const;
 export const OUTBOUND_TARGETS = ['github', 'releases', 'issues', 'sponsor', 'docs'] as const;
-export const PAGE_KINDS = ['home', 'windows', 'mac', 'guides', 'guide', 'developers', 'privacy', 'terms', 'refunds', 'pricing', 'not_found'] as const;
+export const PAGE_KINDS = ['home', 'windows', 'mac', 'guides', 'guide', 'developers', 'privacy', 'terms', 'refunds', 'pricing', 'thanks', 'not_found'] as const;
 
 export interface StatsEvents {
   download_clicked: { platform: 'windows' | 'mac'; channel: 'store' | 'zip' | 'dmg'; placement: Placement };

@@ -38,7 +38,7 @@ The project setting **Discard client IP data** stays on, so no event stores an I
 Each event, `$pageview` and `$pageleave` included, carries:
 
 - `site_os`: `win` or `mac`, the version the page is showing
-- `page_kind`: `home`, `windows`, `mac`, `guides`, `guide`, `developers`, `privacy`, `terms`, `refunds`, `pricing` or `not_found`
+- `page_kind`: `home`, `windows`, `mac`, `guides`, `guide`, `developers`, `privacy`, `terms`, `refunds`, `pricing`, `thanks` or `not_found`
 - `is_phone`: boolean
 
 posthog-js adds its standard properties: URL and path, referrer, `utm_*` campaign tags, browser, OS, device type, screen and viewport size, browser language and time zone, and scroll depth on `$pageleave`. No text a visitor types or copies is ever sent. Every value comes from the fixed lists below.

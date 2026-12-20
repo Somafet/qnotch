@@ -1,0 +1,25 @@
+# Delivers theme packs bought through Paddle. Deploy with `npx wrangler deploy` from this folder; set
+# CLOUDFLARE_ACCOUNT_ID in the environment rather than here. See README.md.
+name = "qnotch-store"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [
+  { pattern = "qnot.ch/store/*", zone_name = "qnot.ch" },
+]
+
+# Orders: one row per pack in a paid transaction (schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "qnotch-store"
+database_id = "240b3924-fbf8-486d-9e88-9fe5c0635f7e"
+
+# The pack files. Private: nothing in it is reachable except through this Worker.
+[[r2_buckets]]
+binding = "PACKS"
+bucket_name = "qnotch-packs"
+
+# Secrets, set with `npx wrangler secret put <NAME>`, never here:
+# PADDLE_WEBHOOK_SECRET  the notification destination's secret key
+# PADDLE_API_KEY         a live API key that can read customers
+# RESEND_API_KEY         a Resend key that can only send from qnot.ch

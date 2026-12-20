@@ -39,6 +39,7 @@ function pageKind(): (typeof PAGE_KINDS)[number] {
   if (p === '/terms/') return 'terms';
   if (p === '/refunds/') return 'refunds';
   if (p === '/pricing/') return 'pricing';
+  if (p === '/thanks/') return 'thanks';
   return 'not_found';
 }
 
