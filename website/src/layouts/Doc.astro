@@ -1,0 +1,166 @@
+---
+import Base from './Base.astro';
+import ThemeSwitch from '../components/ThemeSwitch.astro';
+import { GH } from '../lib/releases';
+import { CONTACT, CONTACT_LINK } from '../lib/contact';
+
+// The legal pages: privacy policy, terms and refund policy. A plain document with its own small header and footer,
+// so the policies read the same wherever they are linked from (the Microsoft Store listing, Paddle's checkout).
+interface Props {
+  title: string;
+  description: string;
+  eyebrow: string;
+  heading: string;
+  updated: { iso: string; text: string };
+}
+const { title, description, eyebrow, heading, updated } = Astro.props;
+---
+<Base title={title} description={description}>
+  <header class="top">
+    <div class="wrap top-in">
+      <a class="logo" href="/" aria-label="QNotch home"><span class="logo-mark"><i></i></span>QNotch</a>
+      <ThemeSwitch />
+    </div>
+  </header>
+
+  <main class="wrap doc">
+    <span class="eyebrow">{eyebrow}</span>
+    <h1>{heading}</h1>
+    <p class="meta">Last updated <time datetime={updated.iso}>{updated.text}</time></p>
+    <slot />
+  </main>
+
+  <footer class="wrap foot">
+    <a href="/">QNotch home</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+    <a href="/refunds">Refunds</a>
+    <a href={CONTACT_LINK}>{CONTACT}</a>
+    <a href={GH}>GitHub</a>
+    <a href={`${GH}/blob/main/LICENSE`}>MIT license</a>
+  </footer>
+</Base>
+
+<style>
+  .top {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .top-in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+  }
+
+  .doc {
+    max-width: 760px;
+    padding-block: clamp(48px, 7vw, 88px);
+  }
+
+  h1 {
+    font-size: clamp(36px, 5vw, 56px);
+    letter-spacing: -0.04em;
+  }
+
+  .meta {
+    margin: 12px 0 32px;
+    color: var(--ink-3);
+    font-size: 15px;
+  }
+
+  /* The page's own content arrives through the slot, so these rules reach into it. */
+
+  /* The global section padding is for the landing page's bands; here sections are just headings in a document. */
+  .doc :global(section) {
+    padding-block: 0;
+    margin-top: 40px;
+  }
+
+  .doc :global(h2) {
+    font-size: clamp(22px, 2.4vw, 26px);
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+
+  .doc :global(p),
+  .doc :global(li) {
+    color: var(--ink-2);
+    line-height: 1.65;
+  }
+
+  .doc :global(p + p) { margin-top: 14px; }
+
+  .doc :global(b) { color: var(--ink); }
+
+  .doc :global(ul) {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .doc :global(li + li) { margin-top: 8px; }
+
+  .doc :global(a) {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .doc :global(code) {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    overflow-wrap: anywhere;
+  }
+
+  .doc :global(.table) {
+    margin-top: 16px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+  }
+
+  .doc :global(table) {
+    width: 100%;
+    min-width: 620px;
+    border-collapse: collapse;
+    font-size: 14.5px;
+  }
+
+  .doc :global(th),
+  .doc :global(td) {
+    padding: 12px 14px;
+    text-align: left;
+    vertical-align: top;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+
+  .doc :global(thead th) {
+    color: var(--ink-3);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .doc :global(tbody th) { color: var(--ink); font-weight: 600; }
+
+  .doc :global(tbody tr th),
+  .doc :global(tbody tr td) { border-top: 1px solid var(--line); }
+
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    padding: 28px 0 40px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+  }
+
+  .foot a { color: var(--ink-2); font-weight: 500; }
+  @media (hover: hover) and (pointer: fine) {
+    .foot a:hover { color: var(--ink); }
+  }
+</style>

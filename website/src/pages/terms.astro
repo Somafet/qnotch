@@ -1,0 +1,69 @@
+---
+import Doc from '../layouts/Doc.astro';
+import { GH } from '../lib/releases';
+import { CONTACT, CONTACT_LINK } from '../lib/contact';
+
+// The terms Paddle's website review looks for: who sells, that Paddle is the merchant of record, what a buyer gets,
+// refunds and contact. Keep the wording about theme packs generic: the packs' names and contents stay off the public
+// site until they are for sale. Move the date with any change.
+const updated = { iso: '2026-12-20', text: '20 December 2026' };
+---
+<Doc
+  title="Terms of service · QNotch"
+  description="The terms for using qnot.ch and the QNotch apps, and for buying theme packs on qnot.ch through our reseller Paddle."
+  eyebrow="Terms"
+  heading="Terms of service"
+  updated={updated}
+>
+  <p>These terms cover this website, the QNotch apps for Windows and macOS, and theme packs bought on qnot.ch. QNotch is made by Soma Somorjai, a sole trader in Hungary (“we”, “us”). By using the site or buying from it, you agree to these terms.</p>
+
+  <section aria-labelledby="app">
+    <h2 id="app">The app</h2>
+    <p>QNotch is free, open source software under the <a href={`${GH}/blob/main/LICENSE`}>MIT license</a>. The license sets what you may do with the app and its source code, and, as it says, the app comes as is, without warranty.</p>
+    <p>The Microsoft Store copy is the same app. Buying it is a purchase from Microsoft under the Store’s terms, and refunds for it go through Microsoft.</p>
+  </section>
+
+  <section aria-labelledby="packs">
+    <h2 id="packs">Theme packs</h2>
+    <p>A theme pack is a file of themes that you import into QNotch for Windows. It changes how QNotch looks; it doesn’t unlock features, which stay free for everyone. Each pack’s page says what it contains and which version of QNotch it needs.</p>
+    <p><b>What you may do:</b> use the themes on every computer you use yourself, and keep copies of the file as a backup.</p>
+    <p><b>What you may not do:</b> share, sell or publish the pack file or the pictures in it, or reuse them in other themes or products. Theme packs are not part of QNotch’s open source code, and the MIT license doesn’t cover them.</p>
+    <p>If you lose the file, email us from the address you bought with and we’ll send it again.</p>
+  </section>
+
+  <section aria-labelledby="buying">
+    <h2 id="buying">Buying</h2>
+    <p>Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries about payment and handles returns. <a href="https://www.paddle.com/legal/checkout-buyer-terms">Paddle’s buyer terms</a> apply to your purchase alongside these.</p>
+    <p>The price is shown before you pay, with tax as it applies where you live. A theme pack is a one-time payment: nothing renews and there is no subscription.</p>
+  </section>
+
+  <section aria-labelledby="refunds">
+    <h2 id="refunds">Refunds</h2>
+    <p>You can get your money back within 14 days of buying a theme pack, for any reason. The <a href="/refunds">refund policy</a> says how.</p>
+  </section>
+
+  <section aria-labelledby="use">
+    <h2 id="use">Using the site</h2>
+    <p>Don’t use qnot.ch or the apps to break the law, and don’t try to disrupt the site or reach parts of it that aren’t meant for you.</p>
+  </section>
+
+  <section aria-labelledby="liability">
+    <h2 id="liability">Liability</h2>
+    <p>We make QNotch and its themes with care, but we can’t promise they will work on every computer or never fail. As far as the law allows, we aren’t liable for indirect or consequential losses, and our total liability for a purchase is limited to the amount you paid for it. Nothing in these terms limits rights you have as a consumer that the law doesn’t let a contract take away.</p>
+  </section>
+
+  <section aria-labelledby="law">
+    <h2 id="law">Governing law</h2>
+    <p>These terms are governed by Hungarian law. If you are a consumer, you also keep the protection of the mandatory laws of the country where you live, and you can bring a claim there.</p>
+  </section>
+
+  <section aria-labelledby="changes">
+    <h2 id="changes">Changes</h2>
+    <p>When these terms change, the date at the top moves. A purchase stays under the terms that applied when you made it. Every earlier version is in the <a href={`${GH}/commits/main/website/src/pages/terms.astro`}>page’s history on GitHub</a>.</p>
+  </section>
+
+  <section aria-labelledby="contact">
+    <h2 id="contact">Contact</h2>
+    <p>Email <a href={CONTACT_LINK}>{CONTACT}</a>. For a question about a payment, you can also reach Paddle through <a href="https://paddle.net">paddle.net</a>.</p>
+  </section>
+</Doc>

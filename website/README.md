@@ -19,7 +19,10 @@ npm run build    # static site in dist/
 | File | What it is |
 | --- | --- |
 | `src/pages/[...platform].astro` | The page, built at `/` (both platforms), `/windows/` and `/mac/`: hero, platform intro, numbers, hotkeys, privacy, FAQ |
-| `src/pages/privacy.astro` | The privacy policy at /privacy, also the Microsoft Store listing's policy URL. Update it, and its date, with any change to what the apps store or send |
+| `src/pages/privacy.astro` | The privacy policy at /privacy, also the Microsoft Store listing's policy URL. Update it, and its date, with any change to what the apps store or send, or to what a purchase shares |
+| `src/pages/terms.astro` + `src/pages/refunds.astro` | The terms of service at /terms and the refund policy at /refunds, which Paddle's checkout and website review link to. Theme packs sold on qnot.ch go through Paddle as merchant of record; keep the two pages' refund terms the same |
+| `src/layouts/Doc.astro` | The plain document layout of those three pages, with its own header and footer |
+| `src/lib/contact.ts` | The public contact address, hello@qnot.ch, which Cloudflare Email Routing forwards |
 | `src/lib/releases.ts` | Build-time checks for the Mac download and the winget, Scoop and Chocolatey listings |
 | `src/components/Demo.astro` + `src/scripts/demo.ts` | The notch itself (pill, panel, tabs, terminal, scenarios) |
 | `src/scripts/desktop.ts` + `src/styles/desktop.css` | The fake desktop around it: windows, taskbar, Start, calendar, tray menu, Explorer, Music, browser upload |
@@ -30,7 +33,7 @@ npm run build    # static site in dist/
 | `src/components/ExtendTeaser.astro` | The landing page's short extensions section, linking to `/developers/` |
 | `src/pages/developers.astro` + `src/components/OpenSource.astro` | `/developers/`: extensions, the five slots, the source layout, contributing, the script interface |
 | `src/lib/guides.ts` + `src/pages/guides/` + `src/layouts/Guide.astro` | The guides at `/guides/`. Add an entry to the list and a page with the same slug; the index, footer and `llms.txt` pick it up |
-| `src/components/SiteHeader.astro` + `SiteFooter.astro` | The header and footer every page except the privacy policy and 404 shares |
+| `src/components/SiteHeader.astro` + `SiteFooter.astro` | The header and footer every page except the legal pages and 404 shares |
 | `src/components/SendLink.astro` | The phone-only buttons that send or copy the page's link for a computer |
 | `src/lib/stats.ts` + `src/scripts/stats.ts` | Visit counting with PostHog: the fixed list of events and values, and the loader that sends them. [The website analytics spec](../spec/website-analytics.md) is the contract |
 | `src/components/ConsentBanner.astro` | The cookie question on every page, and the Cookie settings links that reopen it |

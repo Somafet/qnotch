@@ -1,0 +1,41 @@
+---
+import Doc from '../layouts/Doc.astro';
+import { CONTACT, CONTACT_LINK } from '../lib/contact';
+
+// The refund policy Paddle's checkout and website review link to. Keep it in line with the Refunds section of
+// /terms, and move the date with any change.
+const updated = { iso: '2026-12-20', text: '20 December 2026' };
+---
+<Doc
+  title="Refund policy · QNotch"
+  description="Theme packs bought on qnot.ch can be refunded within 14 days, for any reason. How to ask, and what happens next."
+  eyebrow="Refunds"
+  heading="Refund policy"
+  updated={updated}
+>
+  <p>If a theme pack isn’t what you hoped for, you can have your money back within 14 days of buying it, for any reason. You don’t have to explain.</p>
+
+  <section aria-labelledby="how">
+    <h2 id="how">How to ask</h2>
+    <ul>
+      <li>Email <a href={CONTACT_LINK}>{CONTACT}</a> from the address you bought with, and include the order number from your receipt if you have it.</li>
+      <li>Or ask Paddle, our reseller and the merchant of record for the order, at <a href="https://paddle.net">paddle.net</a>, where you can look up the order with your email address.</li>
+    </ul>
+    <p>Paddle sends the money back the way you paid. How long it takes to arrive depends on your bank or payment method. After a refund, please delete the pack.</p>
+  </section>
+
+  <section aria-labelledby="later">
+    <h2 id="later">After 14 days</h2>
+    <p>Write to us anyway if a pack doesn’t work. If it doesn’t work with your version of QNotch and we can’t fix it, you’ll get a refund.</p>
+  </section>
+
+  <section aria-labelledby="rights">
+    <h2 id="rights">Your rights</h2>
+    <p>This policy adds to your rights as a consumer and doesn’t limit them. In the EU and the UK, the legal right to withdraw from buying digital content can end once the download starts; the 14 days above apply anyway.</p>
+  </section>
+
+  <section aria-labelledby="store">
+    <h2 id="store">The Microsoft Store copy</h2>
+    <p>QNotch itself is free. The Microsoft Store copy is sold by Microsoft, so refunds for it follow Microsoft’s refund policy and are requested from Microsoft.</p>
+  </section>
+</Doc>

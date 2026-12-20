@@ -40,6 +40,9 @@ export const GET: APIRoute = async ({ site }) => {
 - [QNotch for Mac](${page('/mac/')}): what it does on a MacBook, requirements, signing and permissions
 - [Home](${page('/')}): both apps, with an interactive demo
 - [Privacy policy](${page('/privacy')}): what stays on the device, the usage events and identifiers sent, and every online feature
+- [Terms of service](${page('/terms')}): the app's MIT license, and theme packs sold on qnot.ch through Paddle as merchant of record
+- [Refund policy](${page('/refunds')}): theme packs can be refunded within 14 days, for any reason
+- Contact: hello@qnot.ch
 - [Developers](${page('/developers/')}): how an extension registers cards, tabs, status segments and search results, and how to contribute one
 
 ## Guides

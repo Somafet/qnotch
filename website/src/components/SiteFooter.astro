@@ -2,6 +2,7 @@
 import ThemeSwitch from './ThemeSwitch.astro';
 import { GH } from '../lib/releases';
 import { guides, guideUrl } from '../lib/guides';
+import { CONTACT_LINK } from '../lib/contact';
 
 const columns = [
   {
@@ -32,7 +33,10 @@ const columns = [
     title: 'About',
     links: [
       { t: 'FAQ', href: '/#faq' },
+      { t: 'Contact', href: CONTACT_LINK },
       { t: 'Privacy', href: '/privacy' },
+      { t: 'Terms', href: '/terms' },
+      { t: 'Refunds', href: '/refunds' },
       { t: 'Security', href: `${GH}/blob/main/SECURITY.md` },
       { t: 'MIT license', href: `${GH}/blob/main/LICENSE` },
     ],
