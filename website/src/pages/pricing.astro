@@ -1,0 +1,169 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+// The prices on qnot.ch, as Paddle's website review asks for. Unlisted for now: noindex, left out of the sitemap
+// (astro.config.mjs) and linked from nowhere until theme packs go on sale. The theme pack price must match the
+// Paddle catalog. Name no themes here until they are for sale.
+const title = 'Pricing · QNotch';
+const description = 'QNotch is free and open source. The Microsoft Store copy is paid, and theme packs that change how QNotch looks cost $6.99, once.';
+
+const plans = [
+  {
+    name: 'QNotch',
+    price: 'Free',
+    note: 'Windows and Mac',
+    points: ['Every feature', 'Open source, MIT license', 'No account, no ads'],
+    cta: { t: 'Get QNotch', href: '/' },
+  },
+  {
+    name: 'Microsoft Store copy',
+    price: 'Paid',
+    note: 'Price set by the Store, in your currency',
+    points: ['The same app as the free download', 'Installed and kept up to date by the Store', 'Buying it funds development'],
+  },
+  {
+    name: 'QNotch Theme Pack',
+    price: '$6.99',
+    note: 'One-time payment',
+    soon: true,
+    points: ['Themes with their own pictures and colours', 'For QNotch on Windows', 'Pay once, no subscription', 'Refund within 14 days, for any reason'],
+  },
+];
+---
+<Base {title} {description} noindex>
+  <SiteHeader />
+  <main class="wrap pricing" id="top">
+    <span class="eyebrow">Pricing</span>
+    <h1>QNotch is free.</h1>
+    <p class="lead">Every feature, on Windows and Mac, free and open source. You can pay for the Microsoft Store copy to support development, and soon for theme packs that change how QNotch looks. Themes never unlock features.</p>
+
+    <ul class="plans">
+      {plans.map(p => (
+        <li class="card plan">
+          <div class="plan-head">
+            <h2>{p.name}</h2>
+            {p.soon && <span class="soon">Coming soon</span>}
+          </div>
+          <p class="price">{p.price}</p>
+          <p class="note">{p.note}</p>
+          <ul class="points">
+            {p.points.map(t => <li><Icon name="check" />{t}</li>)}
+          </ul>
+          {p.cta && <a class="btn btn-ghost btn-sm" href={p.cta.href}>{p.cta.t}</a>}
+        </li>
+      ))}
+    </ul>
+
+    <p class="fine">Theme packs are sold through our reseller Paddle, the merchant of record, which handles the payment, VAT and sales tax. Prices are in US dollars: where VAT applies it is included, and in the US sales tax is added at checkout. See the <a href="/terms">terms</a> and the <a href="/refunds">refund policy</a>.</p>
+  </main>
+  <SiteFooter />
+</Base>
+
+<style>
+  .pricing {
+    max-width: 1040px;
+    padding-block: clamp(40px, 6vw, 72px) clamp(64px, 8vw, 96px);
+  }
+
+  h1 { font-size: clamp(40px, 6vw, 68px); }
+  .lead { margin-top: 18px; }
+
+  .plans {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin: 40px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plan {
+    display: flex;
+    flex-direction: column;
+    padding: 24px;
+  }
+
+  .plan-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  h2 {
+    font-family: var(--font);
+    font-size: 18px;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+
+  .soon {
+    flex: none;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .price {
+    margin-top: 18px;
+    font-family: var(--display);
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
+
+  .note {
+    margin-top: 8px;
+    color: var(--ink-3);
+    font-size: 14.5px;
+  }
+
+  .points {
+    display: grid;
+    gap: 10px;
+    margin: 22px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--ink-2);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .points li {
+    display: flex;
+    gap: 10px;
+  }
+
+  .points :global(.i) {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--accent);
+  }
+
+  .plan .btn {
+    align-self: flex-start;
+    margin-top: 24px;
+  }
+
+  .fine {
+    margin-top: 28px;
+    max-width: 720px;
+    color: var(--ink-3);
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+
+  .fine a {
+    color: var(--accent);
+    font-weight: 600;
+  }
+</style>

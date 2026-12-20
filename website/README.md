@@ -21,6 +21,7 @@ npm run build    # static site in dist/
 | `src/pages/[...platform].astro` | The page, built at `/` (both platforms), `/windows/` and `/mac/`: hero, platform intro, numbers, hotkeys, privacy, FAQ |
 | `src/pages/privacy.astro` | The privacy policy at /privacy, also the Microsoft Store listing's policy URL. Update it, and its date, with any change to what the apps store or send, or to what a purchase shares |
 | `src/pages/terms.astro` + `src/pages/refunds.astro` | The terms of service at /terms and the refund policy at /refunds, which Paddle's checkout and website review link to. Theme packs sold on qnot.ch go through Paddle as merchant of record; keep the two pages' refund terms the same |
+| `src/pages/pricing.astro` | /pricing: the app, the Store copy and the theme pack's price, which must match the Paddle catalog. Unlisted until theme packs go on sale: `noindex`, left out of the sitemap in `astro.config.mjs`, linked from nowhere |
 | `src/layouts/Doc.astro` | The plain document layout of those three pages, with its own header and footer |
 | `src/lib/contact.ts` | The public contact address, hello@qnot.ch, which Cloudflare Email Routing forwards |
 | `src/lib/releases.ts` | Build-time checks for the Mac download and the winget, Scoop and Chocolatey listings |

@@ -36,6 +36,9 @@ function pageKind(): (typeof PAGE_KINDS)[number] {
   if (p.startsWith('/guides/')) return 'guide';
   if (p === '/developers/') return 'developers';
   if (p === '/privacy/') return 'privacy';
+  if (p === '/terms/') return 'terms';
+  if (p === '/refunds/') return 'refunds';
+  if (p === '/pricing/') return 'pricing';
   return 'not_found';
 }
 
