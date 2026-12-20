@@ -1,7 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using QNotch.Core;
+using QNotch.Modules;
+using QNotch.Modules.Volume;
 using QNotch.Shell;
 using QNotch.Theme;
 
@@ -12,8 +16,31 @@ internal static partial class ThemeChecks
     static Dictionary<string, IReadOnlyList<MoveStep>> Sequences(params (string Key, string Picture, int Ms)[] moves) =>
         moves.ToDictionary(m => m.Key, m => (IReadOnlyList<MoveStep>)[new MoveStep(m.Picture, m.Ms)]);
 
+    /// <summary>Volume moves its slider for the wheel anywhere on its card, also away from the slider: that counts as the user moving it
+    /// (spec/picture-themes.md, Following). With read-only settings the module never opens the audio device.</summary>
+    static void VolumeWheel()
+    {
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var ctx = new ModuleContext
+        {
+            Bus = new EventBus(dispatcher), Dispatcher = dispatcher, Settings = new SettingsStore { ReadOnly = true }, Cards = new(), Tabs = new(),
+            SettingsSections = new(), Segments = new(), Search = new(), Shell = null!, Hotkeys = null!, Shortcuts = null!, Sounds = null!,
+        };
+        new VolumeModule().Initialize(ctx);
+        var card = ctx.Cards.Find("volume")!.Factory();
+        card.Measure(new Size(300, 120));
+        card.Arrange(new Rect(0, 0, 300, 120));
+        var slider = Descendants(card).OfType<Slider>().Single();
+        UIElement? moved = null;
+        card.AddHandler(Grip.MovedEvent, new RoutedEventHandler((_, e) => moved = e.OriginalSource as UIElement));
+        var before = slider.Value;
+        card.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120) { RoutedEvent = UIElement.MouseWheelEvent });
+        Require(slider.Value == before + 2 && moved is not null && moved == Grip.Of(slider), $"the wheel on the Volume card moves its slider from {before} to {slider.Value} and says so from {moved}");
+    }
+
     static void PictureReactions(PictureStage stage)
     {
+        VolumeWheel();
         var (w, shell, parts) = (stage.Window, stage.Shell, stage.Shell.Parts);
         var pictures = stage.Theme.Pictures!.Pictures;
         string Name(bool panel = true) => pictures.First(p => p.Value.Image == parts.Picture(0, panel)).Key;

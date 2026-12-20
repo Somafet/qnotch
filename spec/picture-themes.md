@@ -191,7 +191,7 @@ In the panel a part takes the pointer only when it has a use for it: `over` or `
 | `card` | Drag a card in edit mode | Jumps onto that card, its middle over the card's middle and `panel.y` from its top edge, and is moved, lifted and tilted with it |
 
 - While it follows, the part shows the picture of that key, unless a [sequence](#moves) plays. It may cover anything in the panel then, stays within the panel's width and never takes the pointer.
-- **Slider**: only while Home shows and the grip is in view, also when the part has no place of its own there (Home is scrolled, or no place fits). A change counts while the pointer is on the slider or the slider has the keyboard. Other changes, such as the song's position moving while it plays, are not followed.
+- **Slider**: only while Home shows and the grip is in view, also when the part has no place of its own there (Home is scrolled, or no place fits). A change counts while the pointer is on the slider or the slider has the keyboard, and when the wheel turns anywhere on a card that moves its slider for it, as Volume does. Other changes, such as the song's position moving while it plays, are not followed.
 - **Card**: in edit mode a part with `card` does not hide. If it showed, it stays on the card it stood on and is moved, lifted and tilted with it. When you drag another card it jumps onto that one; after the drop it stays there. When edit mode ends it goes back to its place in 250, or is gone without one. It hides while the top edge of its card is not in view.
 - With reduced motion nothing is followed (and there is no edit mode).
 

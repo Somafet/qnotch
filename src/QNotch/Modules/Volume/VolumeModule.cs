@@ -116,7 +116,16 @@ public sealed class VolumeModule : INotchModule, ICadenceAware
         var root = new Grid { Background = System.Windows.Media.Brushes.Transparent };
         root.Children.Add(live);
         root.Children.Add(none);
-        root.MouseWheel += (_, e) => { if (_st.IsAvailable) SetLevel(_st.Level + Math.Sign(e.Delta) * 2); e.Handled = true; };
+        root.MouseWheel += (_, e) =>
+        {
+            if (_st.IsAvailable)
+            {
+                SetLevel(_st.Level + Math.Sign(e.Delta) * 2);
+                // The slider moves for the wheel, also where the pointer is not on it: the user moved it (spec/picture-themes.md, Following).
+                if (QNotch.Shell.Grip.Of(slider) is { } grip) QNotch.Shell.Grip.Moved(grip);
+            }
+            e.Handled = true;
+        };
 
         void Refresh()
         {
