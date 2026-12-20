@@ -44,11 +44,27 @@
             "block-up",
             120
           ]
+        ],
+        "click": [
+          [
+            "block-up",
+            150
+          ],
+          [
+            "block",
+            150
+          ]
         ]
       },
       "panel": {
         "x": -180,
         "y": -34
+      },
+      "pointer": {
+        "over": "block-up"
+      },
+      "follow": {
+        "slider": "block-up"
       }
     }
   ],

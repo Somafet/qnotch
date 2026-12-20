@@ -35,8 +35,13 @@ Windows implements this page. macOS does not yet ([Platform differences](#platfo
         {
           "from": "end", "x": -60, "y": 6, "width": 44, "height": 44,
           "pictures": { "rest": "block", "timer-ended": "block-up" },
-          "moves": { "song": [["block-up", 120], ["block", 60], ["block-up", 120]] },
-          "panel": { "x": -180, "y": -34 }
+          "moves": {
+            "song": [["block-up", 120], ["block", 60], ["block-up", 120]],
+            "click": [["block-up", 150], ["block", 150]]
+          },
+          "panel": { "x": -180, "y": -34 },
+          "pointer": { "over": "block-up" },
+          "follow": { "slider": "block-up" }
         }
       ],
       "frames": {
@@ -129,6 +134,8 @@ A part is one picture on the `{surface}`. Which picture depends on the state. It
 | `pictures` | Yes | State to picture name, at least one. A state that is not listed shows `rest`; without `rest` it shows nothing |
 | `moves` | No | [Moves](#moves) |
 | `panel` | No | Its place in the open panel ([In the panel](#in-the-panel)) |
+| `pointer` | No | Pictures for where the pointer is in the open panel ([Pointer](#pointer)) |
+| `follow` | No | Pictures for following a slider or a card in the open panel ([Following](#following)). Only with `panel` |
 
 - **It never covers the pill's content.** From `start`, `x + width` is at most `start + 16`; from `end`, `x` is at least `-(end + 18)`. 16 and 18 are the pill's own margins.
 - **It hangs out at most 24**: past the end it belongs to and below the pill (`y + height` is at most 62). Nothing can be above, because the display ends there.
@@ -142,22 +149,80 @@ While the panel opens, a part with a `panel` moves from its place on the pill to
 
 In the panel a part stands on the top edge of a Home card. `x` counts from the panel's side (`from` says which) to the part's left side, and `y` from the card's top edge to the part's top: `y` is 0 or less, and the part reaches at most 24 below the edge. `x` stays within the panel.
 
-It shows only while Home is the tab, at its top and not in edit mode. `x` is a wish, because the tabs, the buttons and the cards are the user's. The part stands there if it fits, and otherwise at the nearest place to the left or right where it does (to the left when both are as near). It fits where all of this is true, and if no place does, it is hidden:
+It shows only while Home is the tab, at its top and not in edit mode (a part that follows a card also shows in edit mode, [Following](#following)). `x` is a wish, because the tabs, the buttons and the cards are the user's. The part stands there if it fits, and otherwise at the nearest place to the left or right where it does (to the left when both are as near). It fits where all of this is true, and if no place does, it is hidden:
 
 - it is within the panel's width;
 - a card of the first row is under the middle of the part;
-- it covers no tab, no button or text of the header and not the card's title. Only the visible pixels of its pictures count, so a thin piece may hang next to a title. All its pictures count together, so the part never steps aside for a state;
+- it covers no tab, no button or text of the header, not the card's title and none of the card's controls (buttons, sliders, the song's position, text boxes and drop-downs). Only the visible pixels of its pictures count, so a thin piece may hang next to a title. All its pictures count together, so the part never steps aside for a state;
 - it does not reach above the panel's top edge.
 
-In the panel a part never takes a click or a hover.
+In the panel a part takes the pointer only when it has a use for it: `over` or `pressed` in [`pointer`](#pointer), or a [pointer event](#events) in `moves`. Then it takes it on the visible pixels of its pictures (all of them together, as above), and a click there does nothing else. It never takes the pointer while it [follows](#following) or in edit mode. A part with no use for it lets the pointer through, as before.
+
+### Pointer
+
+`pointer` is an object with 1 or more of these keys, each a picture name. Its pictures show only while the panel is open and the part stands in it.
+
+| Key | Shows while the pointer is |
+| --- | --- |
+| `pressed` | On the part, with the left button held down since it was pressed there |
+| `over` | On the part |
+| `left`, `right`, `above`, `below`, `above-left`, `above-right`, `below-left`, `below-right` | On the panel but not on the part, in that direction from the part's middle |
+
+- Of the directions it lists, the part shows the one nearest to the pointer's direction by angle. On a tie it takes the one closer to horizontal, and then the one higher in this table. So with only `left` and `right` it shows the side the pointer is on, and with all eight each covers 45°.
+- "On the part" means on the visible pixels where it [takes the pointer](#in-the-panel). A part with only directions never takes the pointer, so for it the pointer is never on it.
+- When the pointer leaves the panel, the part shows its picture as if `pointer` were not there.
+
+### Following
+
+`follow` is an object with one or both of these keys, each a picture name. A part with `follow` needs `panel`.
+
+| Key | While you | The part |
+| --- | --- | --- |
+| `slider` | Move a slider or the song's position on Home, with the pointer, the keyboard or the wheel | Stands on it with its middle over the grip, `panel.y` from the middle of the track to its top. It goes there in 150, stays over the grip while it moves and goes back to its place in 250, 800 after the last change |
+| `card` | Drag a card in edit mode | Jumps onto that card, its middle over the card's middle and `panel.y` from its top edge, and is moved, lifted and tilted with it |
+
+- While it follows, the part shows the picture of that key, unless a [sequence](#moves) plays. It may cover anything in the panel then, stays within the panel's width and never takes the pointer.
+- **Slider**: only while the part shows on Home and the grip is in view. A change counts while the pointer is on the slider or the slider has the keyboard. Other changes, such as the song's position moving while it plays, are not followed.
+- **Card**: in edit mode a part with `card` does not hide. If it showed, it stays on the card it stood on and is moved, lifted and tilted with it. When you drag another card it jumps onto that one; after the drop it stays there. When edit mode ends it goes back to its place in 250. It hides while the top edge of its card is not in view.
+- With reduced motion nothing is followed (and there is no edit mode).
 
 ### Moves
 
-`moves` lists short picture sequences: an object with a state as key, played when that state begins, or `song`, played when another song starts while the state is `playing`. When the state `playing` begins with another song than before, `song` is played if it is listed, and otherwise `playing`.
+`moves` lists short picture sequences: an object whose keys are [states](#states), played when that state begins, and [events](#events), played when that happens. When the state `playing` begins with another song than before, `song` is played if it is listed, and otherwise `playing`.
 
-The value is a list of 1 to 8 steps, each `[picture, time]`, with a time of 30 to 300 and at most 300 together. After the last step the state's picture shows. A new state ends a sequence at once.
+The value is a list of 1 to 16 steps, each `[picture, time]`, with a time of 30 to 1000 and at most 3000 together. After the last step the part shows [what it would without the sequence](#which-picture). A new state, and a sequence that starts, end the one that plays at once. `pointer-move` starts only while none plays.
 
-That is all that ever moves. Nothing loops, and nothing moves while nothing happens. With reduced motion there are no moves; the picture just changes.
+That is all that ever moves, besides [following](#following). Nothing loops, and nothing moves while nothing happens. With reduced motion there are no sequences: a state's picture and the pointer's pictures still change, and events show nothing.
+
+### Events
+
+| Event | When | Comes from |
+| --- | --- | --- |
+| `song` | Another song starts while the state is `playing` | Media |
+| `panel-opened`, `panel-closed` | The panel begins to open, to close | |
+| `edit-started`, `edit-ended` | Edit mode of Home turns on, off | |
+| `pointer-in`, `pointer-out` | The pointer comes onto the part, leaves it | |
+| `pointer-move` | The pointer moves on the part | |
+| `click` | A click on the part: a press and a release on it | |
+| `click-2` to `click-5` | The 2nd to the 5th click in a row, each within 500 of the one before. Later clicks in the row are `click-5` too | |
+| `charger-in`, `charger-out` | The computer is plugged in, unplugged, when the [battery peeks](battery-peeks.md#when-peeks-fire) would show it (also while those peeks are off). Not without a battery | System |
+| `agent-done` | An agent finishes its turn, when Agents would show its "Done" peek (also while that peek is off) | Agents |
+| `muted`, `unmuted` | The default output device is muted, unmuted, by QNotch or anything else | Volume |
+| `headphones-in`, `headphones-out` | Headphones connect, disconnect, as [Headphones](headphones.md) sees them. Not those connected when QNotch starts | Headphones |
+
+- An event whose module is off never comes. Its segment being hidden does not matter.
+- The pointer events and the clicks come only where the part [takes the pointer](#in-the-panel). On the pill a hover and a click do what they do on the pill.
+- A click in a row without a sequence of its own plays the one of the most clicks below it that is listed, down to `click`.
+- Events come from what QNotch already notices. A theme never makes QNotch read anything more often.
+
+### Which picture
+
+A part shows the first of these that it has:
+
+1. the step of the sequence that plays;
+2. while it [follows](#following), the picture for that;
+3. while the panel is open, the [`pointer`](#pointer) picture for where the pointer is;
+4. the picture of the state now, or `rest`.
 
 ## Frames
 
@@ -200,8 +265,8 @@ The two distances are the least for text and icons. The one from a corner is cou
 ## Everywhere else
 
 - **Thin line, game bar or wings, drop screen**: no parts. The colors stay.
-- **[All displays](all-displays.md)**: each pill has the same parts in the same state.
-- **Reduced motion**: no moves. A part changes its place with the panel at once.
+- **[All displays](all-displays.md)**: each pill has the same parts in the same state and plays the same sequences. The pointer's pictures and following are only in the panel.
+- **Reduced motion**: no sequences and no following. A part changes its place with the panel at once.
 - **Increased contrast** (macOS: Increase contrast; Windows: a contrast theme on): no frames, opacity 100, the outline of the `{surface}` in the strong border. Parts stay.
 - **Reduced transparency**: as for every style.
 - **Settings tile**: the [preview](themes.md#tiles) in the file's colors, with the `rest` picture of the first part (or its first picture) standing on the card's top edge, at the trailing side, scaled to fit 30 × 16, its lower end 2 below that edge. Its name and everything else are as for any collection theme.
@@ -218,8 +283,9 @@ Only the pictures of the theme that shows are kept decoded.
 
 ## Cost
 
-- Idle stays within the [hard limits](../ARCHITECTURE.md#performance-rules-hard) and the advertised figures ([Measure](diagnostics.md#measure)): no polling and no drawing while nothing changes. A move has one timer that ends with it. Where there is no clock, one timer a day changes the date of `rest`.
-- A part is drawn again only when its picture or the shape of the `{surface}` changes, a frame only when its size or state does.
+- Idle stays within the [hard limits](../ARCHITECTURE.md#performance-rules-hard) and the advertised figures ([Measure](diagnostics.md#measure)): no polling and no drawing while nothing changes. A sequence has one timer that ends with it. Following has one movement and one timer that end with it. Where there is no clock, one timer a day changes the date of `rest`.
+- The pointer is read only from the panel's own pointer messages while the panel is open and the theme has `pointer` or pointer events. A part is drawn again only when its picture or the shape of the `{surface}` changes, a frame only when its size or state does.
+- Events use what the modules already watch. One difference: Volume listens for the device's own change messages, no polling, from when such a theme shows, rather than from the first time the panel opens.
 
 ## Making one
 
@@ -250,7 +316,9 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Readable | Text, status colors and accent on the fixture's surfaces; a frame with one bright pixel where text stands is refused, and with one at its edge it is not |
 | States | The order with several true at once, the limits for battery and processor, a module that is off and a hidden segment |
 | Line | Clock, icon and text per state, the cut text, what stays and what goes, and the segments back with another style |
-| Parts | The picture per state, the fallback to `rest`, the place on the pill, while opening and on the card, stepping aside for tabs, buttons and a title, each reason to hide, moves and their end, reduced motion, the thin line, the game bar, the drop screen and a satellite |
-| Pointer | A hover and a click on a hanging part open the panel; a part in the panel takes neither |
+| Parts | The picture per state, the fallback to `rest`, the place on the pill, while opening and on the card, stepping aside for tabs, buttons and a title, a card's body (with its controls) beginning below what a part reaches, each reason to hide, moves and their end, reduced motion, the thin line, the game bar, the drop screen and a satellite |
+| Pointer | A hover and a click on a hanging part open the panel. In the panel a part with a use for the pointer takes it on its visible pixels only, and one without lets it through; `over`, `pressed` and the directions with their ties; the pointer events; clicks in a row and the fallback to fewer clicks |
+| Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
+| Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
 | Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast |
-| Idle | No timer or frame hook is left after a move or after the panel opened and closed |
+| Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |
