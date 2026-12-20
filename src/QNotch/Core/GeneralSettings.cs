@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -30,6 +31,8 @@ public sealed partial class GeneralSettings : ObservableObject
     [ObservableProperty] ThemeChoice _theme = ThemeChoice.System;
     /// <summary>Appearance, Style (spec/themes.md): one of <see cref="SurfaceStyles.Ids"/>, and Default for anything else. A local preference: never in setup codes.</summary>
     [ObservableProperty] [property: JsonConverter(typeof(StyleValueConverter))] string _style = SurfaceStyles.Default;
+    /// <summary>Only read, never written: a switch on top of Frost that became the style <see cref="SurfaceStyles.LiquidId"/>. See <see cref="MoveLiquidGlass"/>.</summary>
+    [JsonPropertyName("LiquidGlass")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public JsonElement? OldLiquidGlass { get; set; }
     [ObservableProperty] bool _reduceMotion;
     [ObservableProperty] string _profileName = Environment.UserName;
     [ObservableProperty] string _profileImagePath = "";
@@ -85,4 +88,15 @@ public sealed partial class GeneralSettings : ObservableObject
 
     /// <summary>Home card size names by id. Unknown or unsupported sizes fall back to the descriptor default.</summary>
     public Dictionary<string, string> CardSizes { get; set; } = new();
+
+    /// <summary>At startup: who had Frost with the old switch on gets the style Liquid Glass. With any other style or value nothing is turned on, and the old
+    /// value is dropped either way, so this happens once (spec/themes.md, Liquid Glass).</summary>
+    /// <returns>There was an old value, so the settings have to be saved.</returns>
+    public bool MoveLiquidGlass()
+    {
+        if (OldLiquidGlass is not { } old) return false;
+        OldLiquidGlass = null;
+        if (old.ValueKind == JsonValueKind.True && Style == "frost") Style = SurfaceStyles.LiquidId;
+        return true;
+    }
 }

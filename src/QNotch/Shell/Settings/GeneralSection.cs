@@ -135,7 +135,15 @@ public static class GeneralSection
         // spec/screen-capture.md: the pill, the panel and what opens from them stay out of screen sharing, recordings and screenshots.
         var capture = BoundToggle(gs, nameof(GeneralSettings.HideFromCapture));
         System.Windows.Automation.AutomationProperties.SetAutomationId(capture, "hide-from-capture");
-        page.Children.Add(UiKit.Row(L.T("settings.general.hide-from-screen-sharing"), L.T("settings.general.hide-from-screen-sharing.hint"), capture));
+        var captureRow = UiKit.Row(L.T("settings.general.hide-from-screen-sharing"), L.T("settings.general.hide-from-screen-sharing.hint"), capture);
+        page.Children.Add(captureRow);
+        // Liquid glass leaves the notch out of captures whatever this says (spec/themes.md), so the switch keeps its value and says so.
+        UiKit.Watch(page, QNotch.Theme.Liquid.LiquidStatus.Current, () =>
+        {
+            var forced = QNotch.Theme.Liquid.LiquidStatus.Current.State is "on" or "starting";
+            capture.IsEnabled = !forced;
+            UiKit.SetRowHint(captureRow, forced ? L.T("settings.general.hide-from-screen-sharing.liquid-glass") : L.T("settings.general.hide-from-screen-sharing.hint"));
+        }, nameof(QNotch.Theme.Liquid.LiquidStatus.State));
         Share(page, store, share, restart);
         var usage = BoundToggle(gs, nameof(GeneralSettings.ShareUsageData));
         usage.IsEnabled = Analytics.EnvironmentAllows;

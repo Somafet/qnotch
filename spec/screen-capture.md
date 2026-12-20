@@ -17,6 +17,7 @@ On Windows the row is on the General page, after **Start with Windows**. On macO
 - The change applies at once, to windows already on screen and to windows that open later. No restart.
 - Storage: Windows saves `HideFromCapture` in `general.json`; macOS saves `hideFromCapture` in its general settings. It travels in setup codes with the other General settings, under the Windows name `HideFromCapture` on both platforms.
 - Analytics: `settings`/`change` with target `hide_from_capture`; `enabled` carries the new value.
+- Windows: while the [Liquid Glass](themes.md#liquid-glass-windows) style is on, the same windows are left out whatever this setting says. The switch is then disabled, keeps its value, and has the description listed in [Wording](#wording).
 
 ## What it covers
 
@@ -96,5 +97,6 @@ Every capture that ran left the window out, so macOS shows the row with the shar
 | --- | --- |
 | `settings.general.hide-from-screen-sharing` | Hide from screen sharing |
 | `settings.general.hide-from-screen-sharing.hint` | Leaves the `{surface}` and its panel out of screen sharing, recordings and screenshots. |
+| `settings.general.hide-from-screen-sharing.liquid-glass` (Windows) | Liquid Glass leaves the pill and its panel out of screen sharing, recordings and screenshots while it is on. |
 
 The label is shared text. The hint names the surface, so it is platform text: Windows says "pill", macOS says "notch". Each lives in its platform's catalog under the same id, in English and Italian. The macOS hint is added with the macOS code, so the catalogs never hold a string no code uses.

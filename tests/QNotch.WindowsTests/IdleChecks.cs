@@ -127,6 +127,61 @@ internal static class IdleChecks
         return brushes.Distinct().ToArray();
     }
 
+    /// <summary>The Agents tab behind another tab keeps its rows when the sessions change, as they do with every opening of the panel, and takes the new ones once
+    /// it shows. Outside a window it takes them at once. Needs the app's styles.</summary>
+    public static void HiddenAgents()
+    {
+        var module = new AgentsModule();
+        typeof(AgentsModule).GetField("_ctx", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(module, new QNotch.Modules.ModuleContext
+        {
+            Bus = new QNotch.Core.EventBus(Dispatcher.CurrentDispatcher), Dispatcher = Dispatcher.CurrentDispatcher, Settings = new QNotch.Core.SettingsStore { ReadOnly = true }, Cards = new(), Tabs = new(),
+            SettingsSections = new(), Segments = new(), Search = new(), Shell = null!, Hotkeys = null!, Shortcuts = null!, Sounds = null!,
+        });
+        var state = new AgentsState();
+        var tab = new AgentsTab(module, state);
+        var rows = (StackPanel)((ScrollViewer)tab.Children[0]).Content;
+        state.Sessions.Add(new("one") { Cwd = @"C:\demo\one" });
+        state.Raise();
+        Require(rows.Children.Count == 1, "the tab outside a window did not take a new session");
+        using var window = Window("QNotch agents tab check");
+        var slot = new Border { Child = tab, Visibility = Visibility.Hidden };
+        window.RootVisual = slot;
+        var row = rows.Children[0];
+        state.Sessions.Add(new("two") { Cwd = @"C:\demo\two" });
+        state.Raise();
+        Require(rows.Children.Count == 1 && rows.Children[0] == row, "the hidden tab made its rows again: every opening of the panel would wait for them");
+        slot.Visibility = Visibility.Visible;
+        Require(rows.Children.Count == 2, "the tab shows without the new session");
+        row = rows.Children[0];
+        slot.Visibility = Visibility.Hidden;
+        slot.Visibility = Visibility.Visible;
+        Require(rows.Children[0] == row, "the tab made its rows again without a change");
+        state.Raise();
+        Require(rows.Children[0] != row, "the visible tab did not follow a change");
+
+        // Stop asks first, for the process it was pressed for. Its number can belong to another one by the time the tab shows again.
+        state.Sessions.Clear();
+        ProcGroup Group(int root, string label) => new(root, "", "", label, [(root, 1)], 0, null, [], LeftRunning: true);
+        UIElementCollection Buttons() => ((StackPanel)((Grid)((Border)rows.Children[^1]).Child).Children[1]).Children;
+        state.SetGroups([Group(41, "dev server")]);
+        Require(Buttons().Count == 1, "Stop asks before it was pressed");
+        Buttons()[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Require(Buttons().Count == 3, "Stop does not ask first");
+        slot.Visibility = Visibility.Hidden;
+        row = rows.Children[^1];
+        state.SetGroups([Group(41, "dev server"), Group(42, "watcher")]);
+        state.SetGroups([Group(41, "dev server")]);
+        slot.Visibility = Visibility.Visible;
+        Require(Buttons().Count == 3 && rows.Children[^1] != row, "the question went away while its process was still there");
+        slot.Visibility = Visibility.Hidden;
+        row = rows.Children[^1];
+        state.SetGroups([]);
+        state.SetGroups([Group(41, "stranger")]);
+        Require(rows.Children[^1] == row, "the hidden tab made its process rows again");
+        slot.Visibility = Visibility.Visible;
+        Require(rows.Children[^1] != row && Buttons().Count == 1, "a new process with a used number is one click from being stopped");
+    }
+
     static HwndSource Window(string name) => new(new HwndSourceParameters(name, 80, 60)
     { PositionX = -20000, PositionY = 0, WindowStyle = unchecked((int)0x90000000), ExtendedWindowStyle = 0x08000080 }); // popup, visible; no activation, tool window
 

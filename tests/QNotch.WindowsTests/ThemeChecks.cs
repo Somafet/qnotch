@@ -25,6 +25,8 @@ using QNotch.Theme;
 internal static class ThemeChecks
 {
     static readonly string[] BuiltIns = ["midnight", "lagoon", "ember", "orchid", "graphite", "frost"];
+    /// <summary>The tile after Frost, where Windows can show it (LiquidStyleChecks).</summary>
+    static readonly string[] LiquidTile = QNotch.Theme.Liquid.ScreenCapture.OsSupported ? ["liquid-glass"] : [];
     static readonly string[] Packs = ["pack-1", "pack-2", "pack-3", "pack-4", "pack-5", "pack-6", "pack-7", "pack-8"];
     static readonly string[] Keys =
         ["SurfaceBrush", "SurfaceRaisedBrush", "CardBrush", "CardHoverBrush", "StrokeBrush", "StrokeStrongBrush", "AccentBrush", "AccentHoverBrush", "AccentSoftBrush", "OnAccentBrush", "ToggleKnobOnBrush",
@@ -63,7 +65,7 @@ internal static class ThemeChecks
         var present = new[] { "valid", "invalid" }.SelectMany(d => Directory.GetFiles(Fixture(d)).Select(f => d + "/" + Path.GetFileName(f)));
         Require(present.Order(StringComparer.Ordinal).SequenceEqual(listed.Order(StringComparer.Ordinal)), "a fixture file is not in cases.json, or is listed twice");
 
-        Require(SurfaceStyles.Ids.SequenceEqual(["default", .. BuiltIns, .. Packs, "custom"]), "the saved values or their order changed");
+        Require(SurfaceStyles.Ids.SequenceEqual(["default", .. BuiltIns, "liquid-glass", .. Packs, "custom"]), "the saved values or their order changed");
         Require(Directory.GetFiles(Repository("themes"), "*.json").Select(Path.GetFileNameWithoutExtension).Order().SequenceEqual(BuiltIns.Order()), "themes/ and the built-in styles differ");
         foreach (var id in BuiltIns)
         {
@@ -339,7 +341,7 @@ internal static class ThemeChecks
         Settle();
         Require(Rows() == "Style, Reduce motion, Display name", "the rows with a style: " + Rows());
         var outline = Outline.Of(page);
-        var at = new[] { "\"Style\"", "#style-export", "#style-import", "#style-default", "#style-midnight", "#style-lagoon", "#style-ember", "#style-orchid", "#style-graphite" }.Select(p => outline.IndexOf(p, StringComparison.Ordinal)).ToList();
+        var at = ((string[])["\"Style\"", "#style-export", "#style-import", "#style-default", "#style-midnight", "#style-lagoon", "#style-ember", "#style-orchid", "#style-graphite", "#style-frost", .. LiquidTile.Select(id => "#style-" + id)]).Select(p => outline.IndexOf(p, StringComparison.Ordinal)).ToList();
         Require(at[0] >= 0 && at.SequenceEqual(at.Order()), "the outline has another order:\n" + outline);
         Require(outline.Split('\n').Where(l => l.Contains("#style-")).Count(l => l.Contains("checked")) == 1 && outline.Split('\n').Single(l => l.Contains("#style-lagoon")).Contains("checked"), "the outline does not show the selected style");
         Require(Color((Brush)page.FindResource("AccentBrush")) == "#FF7CB0" && Color((Brush)page.FindResource("CardBrush")) == "#FFFFFF", "a style recolored the Settings window");
@@ -368,9 +370,9 @@ internal static class ThemeChecks
         static AutomationPeer Peer(FrameworkElement e) => UIElementAutomationPeer.CreatePeerForElement(e);
         static ISelectionItemProvider Item(RadioButton t) => (ISelectionItemProvider)Peer(t).GetPattern(PatternInterface.SelectionItem);
 
-        const string BuiltInTiles = "default midnight lagoon ember orchid graphite frost";
+        var BuiltInTiles = string.Join(' ', ["default", .. BuiltIns, .. LiquidTile]);
         Require(Ids() == "import " + BuiltInTiles, "with Default: " + Ids());
-        foreach (var id in BuiltInTiles.Split(' ').Reverse())
+        foreach (var id in BuiltIns.Prepend("default").Reverse()) // Liquid Glass: LiquidStyleChecks
         {
             Item(Tile(id)).Select(); // as assistive technology does; the keyboard below clicks
             Settle();
@@ -483,13 +485,13 @@ internal static class ThemeChecks
         open = Fixture("valid/brightest-opaque.qnotchtheme");
         Press("style-import");
         Require(Ids() == $"export import {BuiltInTiles} custom" && styles.Selected == "custom" && Item(Tile("custom")).IsSelected, "after an import: " + Ids());
-        Require(Peer(Tile("custom")).GetName() == "Brightest allowed style1, custom" && Equals(Tile("custom").ToolTip, "Brightest allowed style1") && Tiles().Count(t => t.ToolTip is not null) == 1, "the imported tile has another name or tooltip");
+        Require(Peer(Tile("custom")).GetName() == "Brightest allowed style1, custom" && Equals(Tile("custom").ToolTip, "Brightest allowed style1") && Tiles().Count(t => t.ToolTip is string) == 1, "the imported tile has another name or tooltip");
         At("import", "custom", "after an import");
         open = Fixture("valid/brightest-translucent.qnotchtheme");
         Press("style-import");
         Require(Peer(Tile("custom")).GetName() == "A, custom" && Tile("custom").ToolTip is null && Descendants(Tile("custom")).OfType<Border>().Any(b => b.Background is LinearGradientBrush { Opacity: 0.85 }), "a second import does not replace the tile");
 
-        // A collection: its tiles come between Frost and Custom, named after its themes, and the first is selected. Custom stays.
+        // A collection: its tiles come between the built-in ones and Custom, named after its themes, and the first is selected. Custom stays.
         Part("style-import")!.Focus();
         open = Fixture("packs/valid/eight.qnotchpack");
         Press("style-import");
@@ -503,8 +505,9 @@ internal static class ThemeChecks
         }
         Require(Equals(Tile("pack-8").ToolTip, "Arctic Night 24 Chars xx") && Tile("pack-1").ToolTip is null, "a long collection name has no tooltip, or a short one has");
         Tile("frost").Focus();
+        foreach (var id in LiquidTile) { Type(Key.Right); At(id, "pack-1", "Right from Frost"); }
         Type(Key.Right);
-        At("pack-1", "pack-1", "Right from Frost");
+        At("pack-1", "pack-1", "Right from the last built-in tile");
         Type(Key.Right, Key.Right, Key.Space);
         At("pack-3", "pack-3", "Space on a collection tile");
         Tile("pack-8").Focus();
@@ -521,7 +524,7 @@ internal static class ThemeChecks
         // A narrow page wraps the tiles and cuts none off.
         host = Show(new StackPanel { Children = { new StylePicker(styles) } }, 300);
         var places = Tiles().Select(t => t.TranslatePoint(new Point(), host)).ToList();
-        Require(places.Count == 9 && places.All(p => p.X >= 0 && p.X + 72 <= 300) && places[^1].Y > places[0].Y + 44, "the tiles do not wrap");
+        Require(places.Count == 9 + LiquidTile.Length && places.All(p => p.X >= 0 && p.X + 72 <= 300) && places[^1].Y > places[0].Y + 44, "the tiles do not wrap");
         host.Close();
     }
 

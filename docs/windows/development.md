@@ -24,6 +24,54 @@ The Windows suite also checks the [consumer CLI](cli.md), synthetic quota/transc
 ./tests/QNotch.WindowsTests/Test-ConsumerCli.ps1 -Executable ./src/QNotch/bin/Release/net10.0-windows10.0.22621.0/win-x64/QNotch.exe
 ```
 
+### Notch motion
+
+Every style moves the notch through the same code and is drawn by the graphics card where there is one ([Performance rules](../../ARCHITECTURE.md#performance-rules-hard)). `--notch-motion` checks that alone (it is part of the default suite): the frame clock at 30 to 240 Hz, and a real notch window far outside every display in each bundled style, an imported one and Frost's fallbacks, opening, turning around, closing and tucking, with nothing left running and no capture. To measure it, see [`--liquid-motion --style`](#measure-motion).
+
+### Liquid Glass
+
+The default Windows suite checks [Liquid Glass](../../spec/themes.md#liquid-glass-windows) without any capture. These run on their own. None captures the screen, opens anything on a display or takes the focus:
+
+```powershell
+dotnet build tests/QNotch.WindowsTests -c Release
+$tests = "tests/QNotch.WindowsTests/bin/Release/net10.0-windows10.0.22621.0/win-x64/QNotch.WindowsTests.exe"
+& $tests --liquid-checks                    # the Liquid Glass part of the default suite; --software uses the software renderer
+& $tests --liquid-evidence $env:TEMP/liquid # pictures and measurement.json: the shipped shader over made-up backgrounds, with Home, AI and Calculator; add --looks for only Home and the pill, in a few seconds
+& $tests --liquid-window                    # the running glass with a made-up display, far outside every display
+```
+
+The checks also keep the glass inside the notch: at every moment of opening and tucking, nothing but a soft shadow may be drawn outside the outline WPF gives the notch, and a wrapper around it has to fail. Look at the pictures after a change to the shader; `material-*.png` are the glass alone, without text.
+
+`--liquid-window` uses Windows' compositor, and so does `--liquid-motion` below. Both stop when `dwm.exe` restarts; do not repeat them then.
+
+#### Measure motion
+
+`--liquid-motion` measures how fluid opening and closing is, with Liquid Glass or in a normal style. It starts the whole app in its own process with every module and demo data, opens and closes the panel through the shell without keyboard, focus or pointer, and prints when each frame of WPF's content and of the glass reached Windows:
+
+```powershell
+& $tests --liquid-motion --times 10 --out $env:TEMP/motion.json  # a made-up display at 200%, one clear row of pixels on the real one
+& $tests --liquid-motion --times 10 --video                      # with a moving picture behind the glass
+& $tests --liquid-motion --times 10 --style default              # a style without it: default, midnight, lagoon, ember, orchid, graphite or frost
+& $tests --liquid-motion --times 10 --style frost --scale 1      # at 100%; --plain is short for --style frost
+& $tests --liquid-motion --times 10 --style default --software   # WPF's software renderer, as on a computer without a graphics card
+```
+
+With `--style` or `--plain` there is no glass, no capture and nothing left out of captures, and the run fails if any of it starts. Imported styles are refused: they are drawn by the same code, and a run reads no file of the user's. The first line and the JSON (`style`, `liquid`, `drawn_by`) say what was measured. Run one at a time.
+
+It takes the clock of the first display at 200%, else the main one; `--display <n>` and `--scale <x>` choose another, `--trace` lists every frame. The columns: WPF's frames per action, the time between them, display refreshes that repeated a frame (`held`), layout to display (`raster`, `late`), glass frames, shapes no layout had (`stale`), the first frame after the request, how far the glass's lower edge was from the content's at each refresh (`apart`), and when it settled.
+
+To see it on the real display, give it a data folder of its own and `--live`. It is a normal app then, with the real capture from the moment it starts, and seeds that folder with the Liquid Glass style when it has no `general.json`. Keep the pointer away from the notch:
+
+```powershell
+& $tests --liquid-motion --times 10 --debug-control --data-dir $env:TEMP/qnotch-motion --live   # the real capture, in memory only as always
+```
+
+`--debug-control` without `--live`, without a data folder or with `--plain`, `--style` or `--software` is refused before the app starts. Every run without `--live` has no capture to open at all.
+
+`--liquid-capture-setup` makes the real capture's objects for the main display, prints its size and HDR white, and throws them away without starting a capture, so no picture is ever taken. The real capture itself has no automatic check. To look at it, publish, start QNotch through Explorer, and choose Liquid Glass in Settings, Appearance.
+
+Never build this effect on the host backdrop (`CreateHostBackdropBrush`, `DWMWA_USE_HOSTBACKDROPBRUSH`) with a transform, and never patch the compositor: both crashed `dwm.exe` here.
+
 ## Snapshots
 
 `--snapshot` follows [the shared diagnostics contract](../../spec/diagnostics.md). It does not open the interactive app or take the single-instance lock, so it runs next to a normal instance:

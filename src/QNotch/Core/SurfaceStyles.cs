@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace QNotch.Core;
@@ -9,17 +10,22 @@ namespace QNotch.Core;
 /// </summary>
 public sealed class SurfaceStyles : ObservableObject
 {
-    public const string Default = "default", CustomId = "custom", PackPrefix = "pack-";
+    public const string Default = "default", LiquidId = "liquid-glass", CustomId = "custom", PackPrefix = "pack-";
     const string Resource = "QNotch.Themes.";
 
     /// <summary>The built-in styles, each a file in themes/.</summary>
     public static readonly IReadOnlyList<string> BuiltIns = ["midnight", "lagoon", "ember", "orchid", "graphite", "frost"];
 
+    /// <summary>The colors of Liquid Glass where no glass can be (spec/themes.md, Liquid Glass): neutral and dark. Not a theme file: it is never exported, and
+    /// its glass captures the display, which only the user can agree to, on this PC.</summary>
+    public static readonly ThemeFile Liquid = new("Liquid Glass", Color.FromRgb(0x29, 0x2A, 0x2C), Color.FromRgb(0x12, 0x13, 0x14), Color.FromRgb(0x1B, 0x1C, 0x1E), Color.FromRgb(0x5C, 0x5E, 0x60),
+        Color.FromRgb(0xF1, 0xF3, 0xF5), 96, new GlassFinish(Colors.White, Color.FromRgb(0x83, 0x86, 0x8B), 45));
+
     /// <summary>The collection's places: <c>pack-1</c> to <c>pack-8</c>, in file order.</summary>
     public static readonly IReadOnlyList<string> PackIds = [.. Enumerable.Range(1, ThemeCollection.MaxThemes).Select(n => PackPrefix + n)];
 
     /// <summary>Saved values, in the order Settings shows them.</summary>
-    public static readonly IReadOnlyList<string> Ids = [Default, .. BuiltIns, .. PackIds, CustomId];
+    public static readonly IReadOnlyList<string> Ids = [Default, .. BuiltIns, LiquidId, .. PackIds, CustomId];
 
     static readonly Dictionary<string, ThemeFile> Loaded = new();
 
@@ -59,13 +65,30 @@ public sealed class SurfaceStyles : ObservableObject
     /// shows Default and stays saved.</summary>
     public string Selected => Of(_settings.Style) is null ? Default : _settings.Style;
 
-    /// <summary>The colors of the selected style; null with Default.</summary>
-    public ThemeFile? Current => Of(Selected);
+    /// <summary>The colors the notch wears now; null with Default.</summary>
+    public ThemeFile? Current => _frostStandsIn && Selected == LiquidId ? BuiltIn("frost") : Of(Selected);
+
+    bool _frostStandsIn;
+    /// <summary>Liquid Glass cannot show here now: the notch wears Frost while it stays selected.</summary>
+    public bool FrostStandsIn
+    {
+        get => _frostStandsIn;
+        set
+        {
+            if (_frostStandsIn == value) return;
+            _frostStandsIn = value;
+            if (Selected == LiquidId) _apply(Current);
+        }
+    }
+
+    /// <summary>The selected style is a theme file's: not Default, and not Liquid Glass, which no file can hold.</summary>
+    public bool CanExport => Selected is not (Default or LiquidId);
 
     /// <summary>The colors of one style; null for Default, a missing imported style, an empty collection place and a value this version does not know.</summary>
     public ThemeFile? Of(string id)
     {
         if (id == CustomId) return Custom;
+        if (id == LiquidId) return Liquid;
         if (PackIndex(id) is var n and >= 0) return Collection is { } pack && n < pack.Count ? pack[n] : null;
         return BuiltIns.Contains(id) ? BuiltIn(id) : null;
     }
@@ -90,7 +113,7 @@ public sealed class SurfaceStyles : ObservableObject
         return Loaded[id] = ThemeFile.Read(bytes, out var error) ?? throw new InvalidDataException($"Built-in style '{id}': {error!.Code}");
     }
 
-    /// <summary>Saves and shows a style. The one that shows already does nothing.</summary>
+    /// <summary>Saves and shows a style. The one that shows already does nothing. <see cref="LiquidId"/> only when the user clicks its tile: it captures the screen.</summary>
     public void Select(string id)
     {
         if (id == Selected || (id != Default && Of(id) is null)) return;
@@ -123,7 +146,7 @@ public sealed class SurfaceStyles : ObservableObject
     /// <summary>Writes the selected style to a file the user chose, as an ordinary theme file: version 2 when it is glass.</summary>
     public ThemeError? Export(string path)
     {
-        if (Current is not { } theme || theme.TrySave(path)) return null;
+        if (Selected != LiquidId && (Current is not { } theme || theme.TrySave(path))) return null;
         Log.Warn("The theme could not be exported");
         return new(ThemeErrorCode.Export);
     }

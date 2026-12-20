@@ -8,11 +8,13 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using QNotch.Core;
 using QNotch.Theme;
+using QNotch.Theme.Liquid;
 
 namespace QNotch.Shell.Settings;
 
 /// <summary>Settings, Appearance, Style (spec/themes.md): one tile per style, drawn from the style's own values, and import and export.
-/// The installed collection's tiles and the imported style's tile follow their files: named after the theme, and hidden while there is none.</summary>
+/// The installed collection's tiles and the imported style's tile follow their files: named after the theme, and hidden while there is none.
+/// Liquid Glass is chosen like any other; its tooltip says what it captures. Selected, it has a line only when it cannot show.</summary>
 internal sealed class StylePicker : StackPanel
 {
     /// <summary>Every tile in order; an empty name is the theme's own (a collection place or the imported style).</summary>
@@ -20,7 +22,7 @@ internal sealed class StylePicker : StackPanel
     [
         (SurfaceStyles.Default, L.Id("settings.appearance.style.default")), ("midnight", L.Id("settings.appearance.style.midnight")), ("lagoon", L.Id("settings.appearance.style.lagoon")),
         ("ember", L.Id("settings.appearance.style.ember")), ("orchid", L.Id("settings.appearance.style.orchid")), ("graphite", L.Id("settings.appearance.style.graphite")),
-        ("frost", L.Id("settings.appearance.style.frost")), .. SurfaceStyles.PackIds.Select(id => (id, "")), (SurfaceStyles.CustomId, ""),
+        ("frost", L.Id("settings.appearance.style.frost")), (SurfaceStyles.LiquidId, L.Id("settings.appearance.style.liquid-glass")), .. SurfaceStyles.PackIds.Select(id => (id, "")), (SurfaceStyles.CustomId, ""),
     ];
 
     readonly SurfaceStyles _styles;
@@ -28,6 +30,7 @@ internal sealed class StylePicker : StackPanel
     readonly Button _export = new() { Content = L.T("settings.appearance.style.export"), Margin = new Thickness(0, 0, 8, 0) };
     readonly DockPanel _error = new() { Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
     readonly TextBlock _errorText = UiKit.Text("");
+    readonly TextBlock _liquidReason = UiKit.Text("");
     bool _updating;
 
     /// <param name="open">Asks for the file to import (null: cancel). Tests replace the dialog.</param>
@@ -58,6 +61,7 @@ internal sealed class StylePicker : StackPanel
         AutomationProperties.SetName(_tiles, label);
         foreach (var (id, name) in Names) _tiles.Children.Add(Tile(id, name));
         Children.Add(_tiles);
+        BuildLiquid();
 
         var glyph = UiKit.Glyph(Glyphs.Warning, 13, "DangerBrush");
         glyph.Margin = new Thickness(0, 1, 6, 0);
@@ -71,7 +75,40 @@ internal sealed class StylePicker : StackPanel
         IsVisibleChanged += (_, e) => { if (!(bool)e.NewValue) ShowError(null); }; // the page was left
 
         UiKit.Watch(this, styles, Update, nameof(SurfaceStyles.Selected), nameof(SurfaceStyles.Custom), nameof(SurfaceStyles.Collection));
+        UiKit.Watch(this, LiquidStatus.Current, UpdateLiquid, nameof(LiquidStatus.State));
     }
+
+    // ---------- Liquid Glass (spec/themes.md, Choosing it) ----------
+
+    void BuildLiquid()
+    {
+        AutomationProperties.SetAutomationId(_liquidReason, "liquid-glass-reason");
+        AutomationProperties.SetLiveSetting(_liquidReason, AutomationLiveSetting.Polite);
+        _liquidReason.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+        _liquidReason.FontSize = 12;
+        _liquidReason.Margin = new Thickness(0, 8, 0, 0);
+        _liquidReason.Visibility = Visibility.Collapsed;
+        Children.Add(_liquidReason);
+    }
+
+    void UpdateLiquid()
+    {
+        var reason = _styles.Selected == SurfaceStyles.LiquidId ? Reason(LiquidStatus.Current.State) : null;
+        var news = reason is not null && reason != _liquidReason.Text;
+        _liquidReason.Text = reason ?? "";
+        _liquidReason.Visibility = reason is null ? Visibility.Collapsed : Visibility.Visible;
+        if (news) UIElementAutomationPeer.CreatePeerForElement(_liquidReason)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    /// <summary>Why Frost shows although Liquid Glass is selected; null while nothing is in its way.</summary>
+    internal static string? Reason(string state) => state switch
+    {
+        "transparency" => L.T("settings.appearance.style.liquid-glass.transparency"),
+        "contrast" => L.T("settings.appearance.style.liquid-glass.contrast"),
+        "border" => L.T("settings.appearance.style.liquid-glass.border"),
+        "failed" or "exclusion" or "os" => L.T("settings.appearance.style.liquid-glass.failed"),
+        _ => null,
+    };
 
     /// <summary>Follows the selection, the collection and the imported style in place, so the focus stays where it is.</summary>
     void Update()
@@ -93,12 +130,14 @@ internal sealed class StylePicker : StackPanel
                 }
             }
             var selected = id == _styles.Selected;
+            if (id == SurfaceStyles.LiquidId) tile.Visibility = selected || ScreenCapture.OsSupported ? Visibility.Visible : Visibility.Collapsed;
             tile.IsChecked = selected;
-            tile.ToolTip = tile.Tag is string shown && Trimmed(shown, selected) ? shown : null;
+            if (id != SurfaceStyles.LiquidId) tile.ToolTip = tile.Tag is string shown && Trimmed(shown, selected, tile.Padding) ? shown : null;
         }
         _tiles.Rove();
-        _export.Visibility = _styles.Current is null ? Visibility.Collapsed : Visibility.Visible;
+        _export.Visibility = _styles.CanExport ? Visibility.Visible : Visibility.Collapsed;
         _updating = false;
+        UpdateLiquid();
     }
 
     RadioButton Tile(string id, string name)
@@ -111,6 +150,13 @@ internal sealed class StylePicker : StackPanel
             tile.Tag = L.T(name);
             AutomationProperties.SetName(tile, (string)tile.Tag);
         }
+        if (id == SurfaceStyles.LiquidId)
+        {
+            tile.Padding = new Thickness(-6, 8, -6, 2); // the whole name, in every language: it may use the space between the tiles
+            var captures = L.T("settings.appearance.style.liquid-glass.note");
+            tile.ToolTip = new TextBlock { Text = captures, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 };
+            AutomationProperties.SetHelpText(tile, captures);
+        }
         // Click and Space or Return, then assistive technology, which selects without a click.
         tile.Click += (_, _) => ShowError(null);
         tile.Checked += (_, _) =>
@@ -122,12 +168,12 @@ internal sealed class StylePicker : StackPanel
         return tile;
     }
 
-    /// <summary>The name does not fit under the preview (the StyleTile template: 72 wide, 12 high, 2 free on each side) and ends in an ellipsis.</summary>
-    static bool Trimmed(string name, bool selected)
+    /// <summary>The name does not fit under the preview (the StyleTile template: 72 wide, 12 high, the padding free on each side) and ends in an ellipsis.</summary>
+    static bool Trimmed(string name, bool selected, Thickness padding)
     {
         var whole = new TextBlock { Text = name, FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 12, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
         whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return whole.DesiredSize.Width > 68;
+        return whole.DesiredSize.Width > 72 - padding.Left - padding.Right;
     }
 
     void ShowError(ThemeError? error)
@@ -169,7 +215,8 @@ internal sealed class StylePicker : StackPanel
     }
 
     /// <summary>A style in small, 72 x 44, from its own values. Default is drawn with the app's live brushes: it shows the current Theme and Accent color.
-    /// Glass draws its outline as the rim with its catchlights, its reflection and lower bevel, and its card as set into it, with no glow or pointer light.</summary>
+    /// Glass draws its outline as the rim with its catchlights, its reflection and lower bevel, and its card as set into it, with no glow or pointer light.
+    /// Liquid Glass is drawn bent over a made-up background (<see cref="LiquidPreview"/>), with its clear card and its accent.</summary>
     sealed class Preview : Grid
     {
         /// <summary>The style drawn; null for Default.</summary>
@@ -178,6 +225,7 @@ internal sealed class StylePicker : StackPanel
         public Preview(ThemeFile? theme, RadioButton tile)
         {
             Theme = theme;
+            var liquid = ReferenceEquals(theme, SurfaceStyles.Liquid) ? LiquidPalette.OnLight : null;
             Width = 72;
             Height = 44;
             IsHitTestVisible = false; // the tile takes the pointer
@@ -190,18 +238,19 @@ internal sealed class StylePicker : StackPanel
             Brush? Own(Func<ThemeFile, Color> part) => theme is null ? null : Solid(part(theme));
 
             var surface = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-            Fill(surface, Border.BackgroundProperty, theme is null ? null : ThemeManager.Background(theme), "SurfaceBrush");
+            Fill(surface, Border.BackgroundProperty, liquid is not null ? LiquidPreview.Brush : theme is null ? null : ThemeManager.Background(theme), "SurfaceBrush");
             Fill(surface, Border.BorderBrushProperty, theme is { IsGlass: true } ? ThemeManager.Rim(theme) : Own(t => t.Border), "StrokeBrush");
             // Glass: the panel's reflection, catchlights and lower bevel, at the preview's size.
-            if (theme?.Glass is { } glass) surface.Child = new GlassSheen { Finish = glass, Closed = true, TopRadius = 8, BottomRadius = 8, Collapsed = 0 };
-            var title = Bar(26, new Thickness(8, 8, 0, 0));
-            title.Opacity = 0.7;
-            Fill(title, Border.BackgroundProperty, Own(_ => Text), "TextPrimaryBrush");
-            var card = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(8, 18, 8, 8) };
-            Fill(card, Border.BackgroundProperty, Own(t => t.Card), "CardBrush");
-            Fill(card, Border.BorderBrushProperty, theme is { IsGlass: true } ? ThemeManager.Inset(theme) : Own(t => t.Border), "StrokeBrush");
-            var accent = Bar(22, new Thickness(14, 25, 0, 0));
-            Fill(accent, Border.BackgroundProperty, Own(t => t.IsGlass ? ThemeManager.GlassAccent(t.Accent) : t.Accent), "AccentBrush");
+            if (liquid is null && theme?.Glass is { } glass) surface.Child = new GlassSheen { Finish = glass, Closed = true, TopRadius = 8, BottomRadius = 8, Collapsed = 0 };
+            var inset = liquid is null ? 0 : 3; // its pane is a little smaller than the tile, so the bend shows
+            var title = Bar(26, new Thickness(8 + inset, 8, 0, 0));
+            title.Opacity = liquid is null ? 0.7 : 0.9;
+            Fill(title, Border.BackgroundProperty, liquid is null ? Own(_ => Text) : (Brush)liquid["TextPrimaryBrush"], "TextPrimaryBrush");
+            var card = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(8 + inset, 18, 8 + inset, 8 + inset) };
+            Fill(card, Border.BackgroundProperty, liquid is null ? Own(t => t.Card) : (Brush)liquid["CardBrush"], "CardBrush");
+            Fill(card, Border.BorderBrushProperty, liquid is not null ? (Brush)liquid["StrokeBrush"] : theme is { IsGlass: true } ? ThemeManager.Inset(theme) : Own(t => t.Border), "StrokeBrush");
+            var accent = Bar(22, new Thickness(14 + inset, 25 - inset / 2, 0, 0));
+            Fill(accent, Border.BackgroundProperty, liquid is not null ? (Brush)liquid["AccentBrush"] : Own(t => t.IsGlass ? ThemeManager.GlassAccent(t.Accent) : t.Accent), "AccentBrush");
 
             // Light on a dark preview, dark on a light one.
             var disc = new Border { CornerRadius = new CornerRadius(7) };

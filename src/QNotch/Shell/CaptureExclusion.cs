@@ -15,6 +15,7 @@ namespace QNotch.Shell;
 /// satellites, the colour picker's magnifier) and every pop-up opened from them (menus, tooltips, drop-downs). The Settings window, the tour and dialogs are never marked, so they stay capturable.
 /// While the setting is on, an EVENT_OBJECT_SHOW hook limited to this process sets the flag on covered windows as they appear; it is
 /// removed while the setting is off, so the setting costs nothing then.
+/// <para>Liquid glass (spec/themes.md) needs the same for as long as it captures the display, whatever the setting says: <see cref="Require"/>.</para>
 /// </summary>
 internal static unsafe partial class CaptureExclusion
 {
@@ -23,21 +24,39 @@ internal static unsafe partial class CaptureExclusion
     static readonly DependencyProperty CoveredProperty =
         DependencyProperty.RegisterAttached("Covered", typeof(bool), typeof(CaptureExclusion), new PropertyMetadata(false));
 
-    static bool _on;
+    static bool _on, _setting, _required;
     static nint _hook;
+    /// <summary>Native windows of the notch that WPF does not know: the liquid glass's own.</summary>
+    static readonly HashSet<nint> Natives = [];
+    /// <summary>The covered windows, until they close. One that has a handle but was never shown has no root yet, so <see cref="Covers"/> cannot tell.</summary>
+    static readonly HashSet<Window> Windows = [];
 
     /// <summary>Marks a window as part of the notch. Call before it is shown: the flag is set as soon as its handle exists, so its first frame
     /// is already left out (the show hook alone would act a frame later).</summary>
     public static void Cover(Window w)
     {
         w.SetValue(CoveredProperty, true);
+        if (Windows.Add(w)) w.Closed += (_, _) => Windows.Remove(w);
         if (new WindowInteropHelper(w).Handle is var h and not 0) { if (_on) Apply(h, true); }
         else w.SourceInitialized += (_, _) => { if (_on) Apply(new WindowInteropHelper(w).Handle, true); };
     }
 
+    /// <summary>A native window that is part of the notch, until <see cref="Unfollow"/>. Call before it is shown.</summary>
+    internal static void Follow(nint hwnd) { if (Natives.Add(hwnd) && _on) Apply(hwnd, true); }
+    internal static void Unfollow(nint hwnd) => Natives.Remove(hwnd);
+
+    /// <summary>The notch's windows are left out of screen capture now, by the setting or for liquid glass.</summary>
+    internal static bool IsOn => _on;
+
     /// <summary>Turns the setting on or off for every covered window now and for the ones that open later.</summary>
-    public static void Set(bool on)
+    public static void Set(bool on) { _setting = on; Update(); }
+
+    /// <summary>Liquid glass captures the display, so the notch has to stay out of the picture; afterwards the setting decides again.</summary>
+    internal static void Require(bool on) { _required = on; Update(); }
+
+    static void Update()
     {
+        var on = _setting || _required;
         if (on == _on) return;
         _on = on;
         if (on && _hook == 0)
@@ -46,8 +65,11 @@ internal static unsafe partial class CaptureExclusion
             if (_hook == 0) Log.Warn("Hide from screen sharing: the show hook failed, so menus and tooltips opened from now on stay capturable");
         }
         else if (!on && _hook != 0) { Native.UnhookWinEvent(_hook); _hook = 0; }
+        foreach (var w in Windows)
+            if (new WindowInteropHelper(w).Handle is var h and not 0) Apply(h, on);
         foreach (var source in PresentationSource.CurrentSources.OfType<HwndSource>().ToList())
-            if (source.Handle != 0 && Covers(source.Handle)) Apply(source.Handle, on);
+            if (source.Handle != 0 && source.RootVisual is not Window && Covers(source.Handle)) Apply(source.Handle, on);
+        foreach (var hwnd in Natives) Apply(hwnd, on);
         Log.Info($"Hide from screen sharing {(on ? "on" : "off")}");
     }
 

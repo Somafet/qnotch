@@ -31,6 +31,23 @@ public static unsafe class Monitors
 
     public static MonitorInfo? Find(string device) => List().Find(m => m.Device == device);
 
+    /// <summary>Time between two refreshes of the display a window is on: 1/60 s when Windows does not say.</summary>
+    public static TimeSpan RefreshOf(nint hwnd)
+    {
+        var mi = new MONITORINFOEX { Info = { cbSize = (uint)sizeof(MONITORINFOEX) } };
+        var mode = stackalloc byte[DevMode];
+        new Span<byte>(mode, DevMode).Clear();
+        *(ushort*)(mode + DevModeSize) = DevMode;
+        var known = Native.GetMonitorInfoEx(Native.MonitorFromWindow(hwnd, 2 /* nearest */), ref mi) && Native.EnumDisplaySettings(mi.szDevice, -1 /* current */, mode);
+        return RefreshAt(known ? *(uint*)(mode + DevModeFrequency) : 0);
+    }
+
+    /// <summary>0 and 1 are Windows' words for "the display's default".</summary>
+    internal static TimeSpan RefreshAt(uint hz) => TimeSpan.FromSeconds(1.0 / (hz is >= 20 and <= 1000 ? hz : 60));
+
+    // DEVMODEW: its size, and where it has that size and dmDisplayFrequency.
+    const int DevMode = 220, DevModeSize = 68, DevModeFrequency = 184;
+
     [UnmanagedCallersOnly]
     static int Enum(nint hMonitor, nint hdc, nint rect, nint data)
     {

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -31,11 +30,9 @@ public partial class NotchWindow : Window
     MonitorInfo _mon = new(0, default, true, 1);
 
     // Animation state. Frames come from CompositionTarget.Rendering (vsync paced), de-duplicated by RenderingTime because the
-    // event fires several times per frame for layered windows. The hook exists only while an animation runs. Measured on a
-    // 144 Hz display: about 95 fps average; each frame re-renders the whole layered surface (roughly 5 ms of CPU).
+    // event fires several times per frame for layered windows. The hook exists only while an animation runs. The pacing is in NotchWindow.Motion.cs.
     bool _animating;
     double _open, _from, _to, _durMs, _pillW = 420;
-    long _t0;
     TimeSpan _lastFrame;
 
     public NotchWindow()
@@ -152,6 +149,7 @@ public partial class NotchWindow : Window
         _src.AddHook(WndProc);
         // WS_EX_LAYERED comes from AllowsTransparency; topmost is applied through SetWindowPos (Topmost="True").
         SetExStyle(Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE, 0);
+        InitLiquid();
     }
 
     void SetExStyle(long add, long remove)
@@ -166,10 +164,12 @@ public partial class NotchWindow : Window
         {
             case Native.WM_DPICHANGED:
             case Native.WM_DISPLAYCHANGE:
+                _refresh = default;
                 // WPF applies its own suggested rect first; re-anchor afterwards.
                 Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
                 {
                     if (msg == Native.WM_DISPLAYCHANGE) DisplaysChanged?.Invoke();
+                    if (msg == Native.WM_DISPLAYCHANGE) LiquidDisplaysChanged();
                     Reposition();
                     ReassertTopmost();
                 });
@@ -192,6 +192,7 @@ public partial class NotchWindow : Window
         Place();
         if (_reported is not { } was || was.Handle != _mon.Handle || !was.Bounds.Equals(_mon.Bounds) || was.Scale != _mon.Scale)
         {
+            _refresh = default; // another display can have another rate
             _reported = _mon;
             MonitorChanged?.Invoke();
         }
@@ -227,6 +228,7 @@ public partial class NotchWindow : Window
     {
         SurfaceShift.X = Fit(_shift, Surface.ActualWidth * SurfaceSquash.ScaleX);
         GlanceShift.X = _gameBar ? 0 : Fit(_shift, Glance.ActualWidth);
+        SyncLiquid();
     }
 
     static double Fit(double shift, double width) { var room = Math.Max(0, (WinW - width) / 2); return Math.Clamp(shift, -room, room); }
@@ -247,7 +249,7 @@ public partial class NotchWindow : Window
     internal double PillWidth => _pillW;
     internal bool IsCloaked { get; private set; }
     /// <summary>Out of sight and without input, but still drawn.</summary>
-    internal void Cloak(bool on) { IsCloaked = on; Native.Cloak(_hwnd, on); }
+    internal void Cloak(bool on) { IsCloaked = on; Native.Cloak(_hwnd, on); _liquidHost?.Cloak(on); RunLiquid(); }
 
     /// <summary>Moves the window to the active display as the collapsed pill, without motion. <paramref name="keepPanel"/> leaves the panel
     /// in place but transparent, so it keeps its focus and state for the open that follows.</summary>
@@ -449,7 +451,8 @@ public partial class NotchWindow : Window
             return;
         }
         _durMs = (open ? OpenMs : CloseMs) * Math.Max(0.35, Math.Abs(_to - _from));
-        _t0 = Stopwatch.GetTimestamp();
+        _clock.Restart(Refresh);
+        SyncLiquid(); // it follows from the first frame on
         if (!_animating) { _animating = true; CompositionTarget.Rendering += OnRendering; }
     }
 
@@ -458,15 +461,17 @@ public partial class NotchWindow : Window
         if (!_animating) return;
         _animating = false;
         CompositionTarget.Rendering -= OnRendering;
+        StopBeat();
     }
 
     void OnRendering(object? s, EventArgs e)
     {
         var rt = ((RenderingEventArgs)e).RenderingTime;
+        Beat();
         if (rt == _lastFrame) return; // same frame: nothing new to draw
         _lastFrame = rt;
-        var t = (Stopwatch.GetTimestamp() - _t0) * 1000.0 / Stopwatch.Frequency;
-        var p = Math.Clamp(t / _durMs, 0, 1);
+        FollowLiquid(rt);
+        var p = Clamp01(_clock.At(rt) / _durMs);
         var eased = _to > _from ? EaseOutBack(p) : EaseOutCubic(p);
         Apply(_from + (_to - _from) * eased);
         if (p >= 1) { StopAnimation(); Apply(_to); Finish(); }
@@ -517,7 +522,6 @@ public partial class NotchWindow : Window
 
     // 0 = the pill, 1 = the tucked line. Tweened by its own Rendering hook, which exists only while the height changes.
     double _tuck, _tuckFrom, _tuckTo;
-    long _tuckT0;
     bool _tuckWanted, _tuckAnimating;
     TimeSpan _tuckFrame;
 
@@ -552,7 +556,7 @@ public partial class NotchWindow : Window
         }
         _tuckFrom = _tuck;
         _tuckTo = to;
-        _tuckT0 = Stopwatch.GetTimestamp();
+        _tuckClock.Restart(Refresh);
         if (!_tuckAnimating) { _tuckAnimating = true; CompositionTarget.Rendering += OnTuckFrame; }
     }
 
@@ -561,7 +565,8 @@ public partial class NotchWindow : Window
         var rt = ((RenderingEventArgs)e).RenderingTime;
         if (rt == _tuckFrame) return;
         _tuckFrame = rt;
-        var p = Clamp01((Stopwatch.GetTimestamp() - _tuckT0) * 1000.0 / Stopwatch.Frequency / TuckMs);
+        FollowLiquid(rt);
+        var p = Clamp01(_tuckClock.At(rt) / TuckMs);
         _tuck = _tuckFrom + (_tuckTo - _tuckFrom) * EaseOutCubic(p);
         if (p >= 1) { _tuck = _tuckTo; StopTuck(); }
         ApplyTuck();
@@ -579,13 +584,14 @@ public partial class NotchWindow : Window
         // The glance strip hides with the pill's content: transparent pixels let clicks through to the tabs.
         Glance.Opacity = 1 - _tuck;
         Glance.IsHitTestVisible = _tuck < 0.01;
-        if (_open > 0 || _animating || _gameBar) return;
+        if (_open > 0 || _animating || _gameBar) { SyncLiquid(); return; }
         Surface.Height = CollapsedH;
         var r = CollapsedR;
         Surface.CornerRadius = new CornerRadius(0, 0, r, r);
         Sheen.BottomRadius = r;
         UpdateSheen();
         PillLayer.Opacity = 1 - _tuck;
+        SyncLiquid();
     }
 
     bool _covered;
@@ -610,6 +616,7 @@ public partial class NotchWindow : Window
         Light.Point(null);
         PillLayer.Visibility = Visibility.Collapsed;
         GameBarHost.Visibility = Visibility.Visible;
+        UpdateLiquid(); // a game is on: no capture, and the game bar stays opaque
         ApplyGameLayout();
     }
 
@@ -627,6 +634,7 @@ public partial class NotchWindow : Window
         _pillW = MeasurePill();
         Surface.Width = _pillW;
         Fade(1);
+        UpdateLiquid();
         Reposition();
     }
 
