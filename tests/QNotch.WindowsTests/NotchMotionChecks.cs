@@ -52,12 +52,14 @@ internal static class NotchMotionChecks
     /// <summary>A real notch window far outside every display, in every kind of style, with the setting for Liquid glass off as it is by default. Needs the app's styles.</summary>
     public static void Styles()
     {
-        var (open, capture) = (LiquidGlass.Open, CaptureExclusion.IsOn);
+        var (open, capture, windows) = (LiquidGlass.Open, CaptureExclusion.IsOn, Motion.WindowsOverride);
         var opened = 0;
         LiquidGlass.Open = (_, _, _, _, _) => { opened++; throw new InvalidOperationException("check: no capture here"); };
         CaptureExclusion.Set(false);
         ThemeManager.Apply(new GeneralSettings { Theme = ThemeChoice.Dark });
         (ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride) = (false, false);
+        Motion.WindowsOverride = true; // a build server has Windows' animations off, and then nothing would move
+        Motion.Refresh(userReduce: false);
         // An imported theme, as Custom and a collection have them, is one ThemeFile more: here Midnight's, see-through.
         var imported = SurfaceStyles.BuiltIn("midnight") with { Opacity = 70 };
         var w = new NotchWindow { Offscreen = true };
@@ -103,6 +105,8 @@ internal static class NotchMotionChecks
             CaptureExclusion.Set(capture);
             (ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride) = (null, null);
             ThemeManager.SetStyle(null);
+            Motion.WindowsOverride = windows;
+            Motion.Refresh(userReduce: false);
         }
     }
 
@@ -126,7 +130,7 @@ internal static class NotchMotionChecks
             heights.Add(w.Surface.ActualHeight);
             if (slow > 0) { Thread.Sleep(slow); slow = 0; }
         }
-        Require(Motion.Enabled, "motion is off in Windows: nothing would move");
+        Require(Motion.Enabled, $"{name}: motion is off, so nothing would move");
         root.LayoutUpdated += Laid;
         try
         {
@@ -157,18 +161,18 @@ internal static class NotchMotionChecks
         Require(w.Liquid is null && w.LiquidHost is null && !w.IsLiquid && !CaptureExclusion.IsOn && !CaptureExclusion.IsExcluded(w.Hwnd), $"{name}: something of Liquid glass runs");
     }
 
-    /// <summary>With reduced motion the shape changes at once, in no frames of its own.</summary>
+    /// <summary>With reduced motion, QNotch's own or Windows', the shape changes at once, in no frames of its own.</summary>
     static void Reduced(NotchWindow w)
     {
-        Motion.Refresh(userReduce: true);
-        try
+        foreach (var (reduce, windows, who) in new[] { (true, true, "reduced motion"), (false, false, "Windows' animations off") })
         {
+            Motion.WindowsOverride = windows;
+            Motion.Refresh(reduce);
             w.SetOpen(true);
-            Require(!w.IsAnimating && !Hooked(w) && w.Surface.Height == NotchWindow.PanelH, "with reduced motion the panel still moves");
+            Require(!w.IsAnimating && !Hooked(w) && w.Surface.Height == NotchWindow.PanelH, $"with {who} the panel still moves");
             w.SetOpen(false);
-            Require(!w.IsAnimating && !Hooked(w) && w.Surface.Height == NotchWindow.PillH, "with reduced motion the pill still moves");
+            Require(!w.IsAnimating && !Hooked(w) && w.Surface.Height == NotchWindow.PillH, $"with {who} the pill still moves");
         }
-        finally { Motion.Refresh(userReduce: false); }
         Settle(200);
     }
 
