@@ -20,7 +20,7 @@ internal sealed class PartFollower
     readonly NotchWindow _w;
     readonly ThemeParts _parts;
     readonly DispatcherTimer _back = new(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(StayMs) };
-    readonly HashSet<int> _onSlider = [];
+    readonly HashSet<int> _onSlider = [], _placeless = [];
     readonly Dictionary<int, (CardHost Card, Vector Offset)> _rides = [];
     FrameworkElement? _grip;
     HomeView? _watched;
@@ -71,12 +71,14 @@ internal sealed class PartFollower
         var any = false;
         for (var i = 0; i < _parts.Parts.Count; i++)
         {
-            if (!Has(i, "slider") || !_onSlider.Contains(i) && !_w.HasSpot(i)) continue;
+            if (!Has(i, "slider")) continue;
             var part = _parts.Parts[i];
             var left = Math.Clamp(r.X + r.Width / 2 - part.Width / 2.0, 0, NotchWindow.PanelW - part.Width);
             var top = r.Y + r.Height / 2 + part.Panel!.Value.Y;
             var first = _onSlider.Add(i);
-            layer.StandAt(i, new Stand(NotchWindow.SpotOf(part, new Point(left, top))), first ? GlideMs : 0);
+            // Without a place of its own (Home scrolled, or no place fits) it appears on the grip and is gone again after.
+            if (first && !_w.HasSpot(i)) _placeless.Add(i);
+            layer.StandAt(i, new Stand(NotchWindow.SpotOf(part, new Point(left, top))), first && !_placeless.Contains(i) ? GlideMs : 0);
             _parts.SetFollow(i, "slider");
             any = true;
         }
@@ -91,10 +93,11 @@ internal sealed class PartFollower
         _back.Stop();
         foreach (var i in _onSlider)
         {
-            _w.PartsView?.StandAt(i, null, ms);
+            _w.PartsView?.StandAt(i, null, _placeless.Contains(i) ? 0 : ms);
             _parts.SetFollow(i, null);
         }
         _onSlider.Clear();
+        _placeless.Clear();
     }
 
     static HomeView? Home(DependencyObject e)
@@ -185,7 +188,7 @@ internal sealed class PartFollower
         _w.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
         {
             _ending--;
-            foreach (var i in ended) if (!_rides.ContainsKey(i) && i < _parts.Parts.Count) _w.PartsView?.StandAt(i, null, ms);
+            foreach (var i in ended) if (!_rides.ContainsKey(i) && i < _parts.Parts.Count) _w.PartsView?.StandAt(i, null, _w.HasSpot(i) ? ms : 0);
         });
     }
 
@@ -194,6 +197,7 @@ internal sealed class PartFollower
     {
         _back.Stop();
         _onSlider.Clear();
+        _placeless.Clear();
         if (_watched is not null) _watched.LayoutUpdated -= Restand;
         _watched = null;
         _rides.Clear();

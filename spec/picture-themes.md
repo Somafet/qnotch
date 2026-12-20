@@ -178,12 +178,12 @@ In the panel a part takes the pointer only when it has a use for it: `over` or `
 
 | Key | While you | The part |
 | --- | --- | --- |
-| `slider` | Move a slider or the song's position on Home, with the pointer, the keyboard or the wheel | Stands on it with its middle over the grip, `panel.y` from the middle of the track to its top. It goes there in 150, stays over the grip while it moves and goes back to its place in 250, 800 after the last change |
+| `slider` | Move a slider or the song's position on Home, with the pointer, the keyboard or the wheel | Stands on it with its middle over the grip, `panel.y` from the middle of the track to its top. It goes there in 150, stays over the grip while it moves and goes back to its place in 250, 800 after the last change. Without a place of its own it appears there and is gone again 800 after the last change |
 | `card` | Drag a card in edit mode | Jumps onto that card, its middle over the card's middle and `panel.y` from its top edge, and is moved, lifted and tilted with it |
 
 - While it follows, the part shows the picture of that key, unless a [sequence](#moves) plays. It may cover anything in the panel then, stays within the panel's width and never takes the pointer.
-- **Slider**: only while the part shows on Home and the grip is in view. A change counts while the pointer is on the slider or the slider has the keyboard. Other changes, such as the song's position moving while it plays, are not followed.
-- **Card**: in edit mode a part with `card` does not hide. If it showed, it stays on the card it stood on and is moved, lifted and tilted with it. When you drag another card it jumps onto that one; after the drop it stays there. When edit mode ends it goes back to its place in 250. It hides while the top edge of its card is not in view.
+- **Slider**: only while Home shows and the grip is in view, also when the part has no place of its own there (Home is scrolled, or no place fits). A change counts while the pointer is on the slider or the slider has the keyboard. Other changes, such as the song's position moving while it plays, are not followed.
+- **Card**: in edit mode a part with `card` does not hide. If it showed, it stays on the card it stood on and is moved, lifted and tilted with it. When you drag another card it jumps onto that one; after the drop it stays there. When edit mode ends it goes back to its place in 250, or is gone without one. It hides while the top edge of its card is not in view.
 - With reduced motion nothing is followed (and there is no edit mode).
 
 ### Moves
@@ -319,6 +319,6 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Parts | The picture per state, the fallback to `rest`, the place on the pill, while opening and on the card, stepping aside for tabs, buttons and a title, a card's body (with its controls) beginning below what a part reaches, each reason to hide, moves and their end, reduced motion, the thin line, the game bar, the drop screen and a satellite |
 | Pointer | A hover and a click on a hanging part open the panel. In the panel a part with a use for the pointer takes it on its visible pixels only, and one without lets it through; `over`, `pressed` and the directions with their ties; the pointer events; clicks in a row and the fallback to fewer clicks |
 | Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
-| Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
+| Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
 | Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast |
 | Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |

@@ -162,6 +162,23 @@ internal static partial class ThemeChecks
         OnGrip("with the grip");
         Wait(() => !shell.Follower.Following && !stage.Parts.Gliding, "the part does not go back from the slider");
         Require(Environment.TickCount64 - moved >= 750 && stage.Parts.At(0).Place == spot && Name() == "block", $"back from the slider after {Environment.TickCount64 - moved} ms, the part is at {stage.Parts.At(0).Place}, not {spot}");
+        // Without a place of its own (here Home is scrolled) it appears on the grip at once and is gone again after.
+        var scrolled = Descendants(w.TabHost).OfType<HomeView>().Single();
+        scrolled.ScrollToVerticalOffset(40);
+        Settle();
+        Settle();
+        Require(stage.Parts.At(0).Opacity == 0, "the part shows while Home is scrolled");
+        Grip.Moved(thumb);
+        Settle();
+        Require(!stage.Parts.Gliding && stage.Parts.At(0).Opacity == 1, "a part without a place does not appear on the slider at once");
+        OnGrip("without a place");
+        Wait(() => !shell.Follower.Following, "a part without a place does not leave the slider");
+        Settle();
+        Require(stage.Parts.At(0).Opacity == 0 && !stage.Parts.Gliding, "a part without a place stays after the slider, or goes somewhere");
+        scrolled.ScrollToVerticalOffset(0);
+        Settle();
+        Settle();
+        Require(stage.Parts.At(0).Place == spot && stage.Parts.At(0).Opacity == 1, "the part does not come back to its place after the slider");
         Motion.Refresh(userReduce: true);
         Grip.Moved(thumb);
         Settle();
