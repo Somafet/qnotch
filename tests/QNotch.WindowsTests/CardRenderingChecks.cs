@@ -60,9 +60,16 @@ internal static class CardRenderingChecks
                 }
                 MotionChecks.Run(app);
                 SegmentViewChecks.Run();
+                IdleChecks.HiddenAgents();
                 SatelliteChecks.Run();
                 SettingsSliderChecks.Run();
                 ThemeChecks.Run();
+                NotchMotionChecks.Styles();
+                LiquidChecks.Window();
+                LiquidStyleChecks.Run();
+                LiquidChecks.Turns();
+                LiquidChecks.News();
+                LiquidChecks.Pixels();
                 app.Shutdown();
             }
             catch (Exception ex) { failure = ex; }

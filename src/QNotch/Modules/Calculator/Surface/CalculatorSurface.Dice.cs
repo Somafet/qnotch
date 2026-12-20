@@ -48,7 +48,7 @@ public partial class CalculatorSurface
         rollingLine = line; HoldRollingResult();
         // Filled in the result colour, printed in the sheet colour, so dice follow the palette and high contrast.
         DiceLayer.Play(DiceSyntax.Faces(formula, held.Faces), origin, Math.Round(Editor.FontSize * 3.4),
-            ColorOf("AccentBrush", Colors.Teal), ColorOf("CardBrush", Colors.White), Editor.FontFamily,
+            ColorOf("AccentBrush", Colors.Teal), (QNotch.Theme.Liquid.LiquidPalette.SolidCard(this) as SolidColorBrush)?.Color ?? Colors.White, Editor.FontFamily,
             () => { rollingLine = -1; RevealResult(line); });
     }
     private Color ColorOf(string key, Color fallback) => TryFindResource(key) is SolidColorBrush brush ? brush.Color : fallback;

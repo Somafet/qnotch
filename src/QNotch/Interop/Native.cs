@@ -130,6 +130,8 @@ public static unsafe partial class Native
     public static partial bool GetMonitorInfoEx(nint monitor, ref MONITORINFOEX info);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool EnumDisplayMonitors(nint hdc, nint clip, delegate* unmanaged<nint, nint, nint, nint, int> proc, nint data);
+    [LibraryImport("user32.dll", EntryPoint = "EnumDisplaySettingsW")] [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplaySettings(char* device, int mode, byte* devMode);
     [LibraryImport("shcore.dll")] public static partial int GetDpiForMonitor(nint monitor, int type, out uint dpiX, out uint dpiY);
 
     // Tray + icons

@@ -14,7 +14,7 @@ public sealed class CardHost : ContentControl
     public static readonly DependencyProperty OrderNumberProperty = DependencyProperty.Register(nameof(OrderNumber), typeof(int), typeof(CardHost), new(0));
     public static readonly DependencyProperty IsEditModeProperty = DependencyProperty.Register(nameof(IsEditMode), typeof(bool), typeof(CardHost), new(false));
 
-    /// <summary>Set by Edit mode while the card is dragged: accent border instead of a shadow (effects are software rendered here).</summary>
+    /// <summary>Set by Edit mode while the card is dragged: accent border instead of a shadow (an effect is drawn again with every frame).</summary>
     public static readonly DependencyProperty IsLiftedProperty = DependencyProperty.Register(nameof(IsLifted), typeof(bool), typeof(CardHost), new(false));
 
     static CardHost() => DefaultStyleKeyProperty.OverrideMetadata(typeof(CardHost), new FrameworkPropertyMetadata(typeof(CardHost)));

@@ -174,6 +174,8 @@ internal sealed class AgentsTab : Grid
     string _shape = "";
     /// <summary>The group whose Stop is asking for confirmation.</summary>
     int _confirm;
+    /// <summary>The rows are older than the sessions: see <see cref="Update"/>.</summary>
+    bool _behind;
 
     public AgentsTab(AgentsModule module, AgentsState st)
     {
@@ -195,14 +197,19 @@ internal sealed class AgentsTab : Grid
             (texts[0].Text, texts[1].Text) = AgentsStatus.Empty(module.ConnectedKinds());
         }
         module.HooksChanged += Empty;
-        IsVisibleChanged += (_, e) => { if (e.NewValue is true) Empty(); };
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is not true) return;
+            Empty();
+            if (_behind) Render();
+        };
         Empty();
         Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows });
         Children.Add(_empty);
-        st.Changed += Render;
+        st.Changed += Update;
         st.GroupsChanged += () =>
         {
-            if (Shape() != _shape) { Render(); return; }
+            if (Shape() != _shape) { Update(); return; }
             foreach (var g in _st.Groups) if (_metas.TryGetValue(g.Root, out var t)) t.Text = Meta(g);
             foreach (var (id, t) in _summaries) t.Text = Summary(Groups(id));
         };
@@ -213,10 +220,19 @@ internal sealed class AgentsTab : Grid
 
     IEnumerable<ProcGroup> Groups(string session) => _st.Groups.Where(g => g.Session == session && !g.LeftRunning);
 
+    /// <summary>Every opening of the panel refreshes the sessions. New rows for a tab behind another one would hold up the panel's first frame, so those wait
+    /// until the tab shows. Outside a window, as in snapshots, there is nothing to wait for.</summary>
+    void Update()
+    {
+        if (!_st.Groups.Exists(g => g.Root == _confirm)) _confirm = 0; // gone: never arm a stranger that gets its pid, also while the rows wait
+        _behind = !IsVisible && PresentationSource.FromVisual(this) is not null;
+        if (!_behind) Render();
+    }
+
     void Render()
     {
+        _behind = false;
         _shape = Shape();
-        if (!_st.Groups.Exists(g => g.Root == _confirm)) _confirm = 0; // gone: never arm a stranger that gets its pid
         _metas.Clear();
         _summaries.Clear();
         var left = _st.Groups.Where(g => g.LeftRunning).ToList();

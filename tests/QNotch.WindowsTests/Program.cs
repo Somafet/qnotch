@@ -11,6 +11,20 @@ if (args.Contains("--analytics-idle-measure")) { AnalyticsChecks.Measure(); retu
 
 // The checks compare English text: load the English catalog, as a diagnostics run does.
 QNotch.Core.L.Init(null, "en");
+// Liquid glass on its own (spec/themes.md, Liquid glass (Windows), Checks). None of these captures the screen.
+if (args is ["--liquid-checks", ..]) return LiquidChecks.Alone(software: args.Contains("--software"));
+if (args is ["--notch-motion"])
+{
+    NotchMotionChecks.Clock();
+    LiquidEvidence.OnThread(NotchMotionChecks.Styles);
+    Console.WriteLine("PASS every style moves by the same frame clock, drawn by the graphics card where there is one, with nothing left at rest and no capture");
+    return 0;
+}
+if (args is ["--liquid-motion", ..]) return LiquidMotion.Run(args);
+if (args is ["--liquid-window"]) return LiquidWindowRun.Run();
+if (args is ["--liquid-capture-setup"]) return LiquidWindowRun.CaptureSetup();
+if (args is ["--liquid-evidence", var looks, "--looks"]) return LiquidEvidence.Looks(System.IO.Path.GetFullPath(looks));
+if (args is ["--liquid-evidence", var folder]) return LiquidEvidence.Run(System.IO.Path.GetFullPath(folder));
 if (args.Contains("--devices-idle")) { DeviceSyncChecks.MeasureIdle(); return 0; }
 
 var tests = new List<(string Name, Action Run)>
@@ -33,6 +47,8 @@ var tests = new List<(string Name, Action Run)>
     ("Themes: every shared fixture, the built-in files, canonical text and round trips", ThemeChecks.Files),
     ("Themes: import, export and choosing apply, save and record once; a failure changes nothing; the next start", ThemeChecks.Selection),
     ("Themes: a collection installs and selects its first theme, leaves Custom, refuses as a whole, exports one theme, and the next start", ThemeChecks.Collections),
+    ("Motion: the notch's frame clock at 30 to 240 Hz, after a slow first layout and turned around", NotchMotionChecks.Clock),
+    ("Liquid glass: the lens, the glass's shapes, readable colors, never on by default, by an import or a setup code, the old switch, what Settings says, and no way to keep a picture of the screen", LiquidChecks.Rules),
     ("Themes: general.json without or with a wrong style, and setup codes leave the style alone", ThemeChecks.Storage),
     ("Render-and-exit runs: the imported style and collection stay private without --style custom or pack-N, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
     ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors and the glass light", CardRenderingChecks.Run),

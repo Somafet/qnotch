@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Theme;
+using QNotch.Theme.Liquid;
 
 namespace QNotch.Modules.Terminal;
 
@@ -111,10 +112,11 @@ internal sealed class TerminalSurface : FrameworkElement, IExclusiveKeyboardInpu
     protected override void OnRender(DrawingContext drawing)
     {
         base.OnRender(drawing);
-        drawing.DrawRectangle((Brush)FindResource("CardBrush"), null, new Rect(RenderSize));
+        // Programs pick their own text colors, so the Terminal keeps an opaque card on liquid glass too (spec/themes.md).
+        var background = LiquidPalette.SolidCard(this);
+        drawing.DrawRectangle(background, null, new Rect(RenderSize));
         var frame = _buffer.Capture(_scroll);
         var foreground = (Brush)FindResource("TextPrimaryBrush");
-        var background = (Brush)FindResource("CardBrush");
         Brush Color(uint rgb, Brush fallback)
         {
             if (rgb == TerminalBuffer.DefaultColor) return fallback;

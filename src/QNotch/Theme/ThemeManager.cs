@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Win32;
 using QNotch.Core;
+using QNotch.Theme.Liquid;
 
 namespace QNotch.Theme;
 
@@ -19,7 +20,7 @@ public static class ThemeManager
     static bool? _dark;
     /// <summary>The app's own appearance: Settings, the tour and what QNotch exports.</summary>
     public static bool IsDark => _dark ?? true;
-    /// <summary>The notch's appearance: a style is always dark.</summary>
+    /// <summary>The notch's appearance: a style is always dark, but for light liquid glass.</summary>
     public static bool IsNotchDark => _style is not null || IsDark;
 
     public static void Apply(GeneralSettings gs)
@@ -51,7 +52,7 @@ public static class ThemeManager
     // ---------- the notch's style ----------
 
     /// <summary>In a style's dictionary: its theme, so an element can tell that it sits in a covered window or pop-up.</summary>
-    const string StyleKey = "NotchStyle";
+    internal const string StyleKey = "NotchStyle";
 
     /// <summary>In a glass style's dictionary: its <see cref="GlassFinish"/>, while the glass lights its edges (not with increased contrast).
     /// <see cref="GlassLight"/> follows it.</summary>
@@ -59,6 +60,9 @@ public static class ThemeManager
 
     /// <summary>The style dictionary an element has merged now.</summary>
     static readonly DependencyProperty WornProperty = DependencyProperty.RegisterAttached("Worn", typeof(ResourceDictionary), typeof(ThemeManager));
+
+    /// <summary>The window's body is liquid glass now: the clear look it wears in place of the style's own colors (<see cref="WearClear"/>).</summary>
+    static readonly DependencyProperty ClearProperty = DependencyProperty.RegisterAttached("Clear", typeof(ResourceDictionary), typeof(ThemeManager));
 
     static readonly List<WeakReference<Window>> Covered = [];
     static ResourceDictionary? _style, _darkPalette;
@@ -69,6 +73,14 @@ public static class ThemeManager
     internal static bool? ContrastOverride, TransparencyOffOverride;
 
     static bool Contrast => ContrastOverride ?? SystemParameters.HighContrast;
+
+    /// <summary>The notch's style now (null: the app's own look).</summary>
+    internal static ThemeFile? Style => _theme;
+    /// <summary>Windows' Transparency effects is off, and a contrast theme is on: liquid glass gives way to both (spec/themes.md).</summary>
+    internal static bool TransparencyIsOff => TransparencyOff();
+    internal static bool ContrastIsOn => Contrast;
+    /// <summary>After every <see cref="SetStyle"/> and every <see cref="RefreshTransparency"/>.</summary>
+    internal static event Action? StyleChanged;
 
     /// <summary>Marks a window as part of the notch: it wears the style, now and after every change.</summary>
     public static void Cover(Window w)
@@ -82,7 +94,16 @@ public static class ThemeManager
         }
         Covered.RemoveAll(r => !r.TryGetTarget(out _));
         Covered.Add(new(w));
-        Dress(w, _style);
+        Dress(w, Of(w));
+    }
+
+    static ResourceDictionary? Of(Window w) => (ResourceDictionary?)w.GetValue(ClearProperty) ?? _style;
+
+    /// <summary>Liquid glass is drawn under the window, or no longer (null): it swaps its whole look for that clear one, or back for the style's.</summary>
+    internal static void WearClear(Window w, ResourceDictionary? look)
+    {
+        w.SetValue(ClearProperty, look);
+        Dress(w, Of(w));
     }
 
     /// <summary>Recolors the notch with <paramref name="theme"/>, or gives it the app's own look back (null).</summary>
@@ -102,7 +123,8 @@ public static class ThemeManager
         _contrast = theme is { IsGlass: true } && Contrast;
         _style = theme is null ? null : StyleBrushes(theme, _opaque, _contrast);
         foreach (var r in Covered)
-            if (r.TryGetTarget(out var w)) Dress(w, _style);
+            if (r.TryGetTarget(out var w)) Dress(w, Of(w));
+        StyleChanged?.Invoke();
     }
 
     /// <summary>Windows colors changed: a see-through style is drawn opaque while Transparency effects is off, and glass is plain in a contrast theme.</summary>
@@ -110,10 +132,15 @@ public static class ThemeManager
     {
         if (_theme is null) return;
         if ((_theme.Opacity < 100 && TransparencyOff() != _opaque) || (_theme.IsGlass && Contrast != _contrast)) SetStyle(_theme);
+        else StyleChanged?.Invoke();
     }
 
-    static void DressPopup(FrameworkElement popup, UIElement? from) =>
-        Dress(popup, _style is not null && (from as FrameworkElement)?.TryFindResource(StyleKey) is not null ? _style : null);
+    /// <summary>The notch's menus and tooltips wear its style. On light glass they take its look, whose raised parts are opaque.</summary>
+    static void DressPopup(FrameworkElement popup, UIElement? from)
+    {
+        var e = _style is null ? null : from as FrameworkElement;
+        Dress(popup, e?.TryFindResource(StyleKey) is null ? null : e.TryFindResource(LiquidPalette.LightKey) is null ? _style : LiquidPalette.OnLight);
+    }
 
     static void Dress(FrameworkElement e, ResourceDictionary? style)
     {
@@ -161,7 +188,17 @@ public static class ThemeManager
             dict["TextTertiaryBrush"] = Frozen(GlassTertiary);
             dict[GlassKey] = t.Glass;
         }
-        return dict;
+        return ReferenceEquals(t, SurfaceStyles.Liquid) ? Alone(dict) : dict;
+    }
+
+    /// <summary>The same look as one dictionary with nothing merged: Liquid Glass has every color itself, opaque as well as clear.</summary>
+    static ResourceDictionary Alone(ResourceDictionary look)
+    {
+        var all = new ResourceDictionary();
+        foreach (var under in look.MergedDictionaries)
+            foreach (var key in under.Keys) all[key] = under[key];
+        foreach (var key in look.Keys) all[key] = look[key];
+        return all;
     }
 
     /// <summary>A glass style's rim: <c>rimStart</c> at the top of whatever it outlines to <c>rimEnd</c> at its bottom, at <c>0.35 + 0.65 × sheen / 100</c>.</summary>

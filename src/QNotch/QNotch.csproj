@@ -46,6 +46,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Core/Updates/ApplyUpdate.ps1" />
     <EmbeddedResource Include="analytics-config.json" />
+    <EmbeddedResource Include="Theme/Liquid/LiquidGlass.hlsl" LogicalName="QNotch.LiquidGlass.hlsl" />
     <EmbeddedResource Include="../../locales/shared/*.json" LogicalName="QNotch.Locales.shared.%(Filename).json" Link="Locales/shared/%(Filename).json" />
     <EmbeddedResource Include="../../locales/windows/*.json" LogicalName="QNotch.Locales.windows.%(Filename).json" Link="Locales/windows/%(Filename).json" />
     <!-- The built-in styles (spec/themes.md), read with the same code as an imported theme. -->

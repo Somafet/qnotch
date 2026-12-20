@@ -61,9 +61,8 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Log.InstallHandlers(this);
-        // Layered (per-pixel alpha) windows read the whole surface back from the GPU every frame; software rendering is as fast
-        // for this UI (same frame rate measured) and saves about 20 MB of commit (no D3D device).
-        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        // No ProcessRenderMode here or anywhere: WPF draws with the graphics card and falls back to its software renderer by itself where there is none.
+        // What a software frame of the open panel costs at 200%: ARCHITECTURE.md, Performance rules.
         // Dev tool: QNotch.exe --snapshot <dir> [--appearance light|dark] renders every view to PNG and exits (see Shell/Snapshot.cs).
         var diag = DiagnosticOptions.Parse(e.Args);
         // --smoke-test and --measure boot the same way (read-only, no mutex, demo data) and hand over to Shell/Diagnostics/DiagnosticRun.cs.
@@ -97,6 +96,7 @@ public partial class App : Application
         _store = new SettingsStore { ReadOnly = snapDir is not null };
         var fresh = !_store.Exists("general");
         var gs = _store.Get<GeneralSettings>("general");
+        if (gs.MoveLiquidGlass() && snapDir is null) _store.Save("general", gs);
         Analytics.Start(gs, snapDir is not null || _debugControl);
         gs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(GeneralSettings.ShareUsageData) && !gs.ShareUsageData) Analytics.Current?.Clear(); };
         // --measure loads like a normal start (early modules first, the rest and Game mode at idle); snapshot and smoke load everything at once.
@@ -129,11 +129,12 @@ public partial class App : Application
         var quickActions = new Registry<QuickActionDescriptor>();
         var drops = new Registry<DropSourceDescriptor>();
 
-        var window = new NotchWindow { Offscreen = snapDir is not null };
+        var window = new NotchWindow { Offscreen = snapDir is not null, LiquidForbidden = snapDir is not null }; // a diagnostics run never captures the screen
         window.InitHandle();
         CaptureExclusion.Cover(window);
         CaptureExclusion.Set(gs.HideFromCapture);
         gs.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(GeneralSettings.HideFromCapture)) CaptureExclusion.Set(gs.HideFromCapture); };
+        window.FollowLiquidStyle(gs, styles);
         _hotkeys = new HotkeyService(window.Source);
         _foreground = new ForegroundWatcher();
         _foreground.Start();

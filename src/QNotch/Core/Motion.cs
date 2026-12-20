@@ -14,9 +14,12 @@ public static class Motion
     /// <summary>The fade length: <paramref name="ms"/> with motion, 120 ms with reduced motion.</summary>
     public static TimeSpan Fade(int ms) => TimeSpan.FromMilliseconds(Enabled ? ms : 120);
 
+    /// <summary>Checks put Windows' own animation setting here. It is off on some computers, such as build servers.</summary>
+    internal static bool? WindowsOverride;
+
     public static void Refresh(bool userReduce)
     {
-        var e = !userReduce && Interop.Native.ClientAreaAnimation;
+        var e = !userReduce && (WindowsOverride ?? Interop.Native.ClientAreaAnimation);
         if (e == Enabled) return;
         Enabled = e;
         // Styles.xaml: pressed buttons shrink to 0.97 only while movement is allowed.

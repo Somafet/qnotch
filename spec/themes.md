@@ -1,6 +1,6 @@
 # Themes
 
-A style recolors the `{surface}`, its panel and the Home cards as one picture: a background gradient, a card color, a border and an accent. A glass style adds light: a still reflection across the tint and light on its edges ([Glass](#glass)). QNotch has six built-in styles, up to eight from an installed [theme collection](#theme-collection), and one slot for a style the user imports from a file. Default is no style: QNotch looks exactly as it did before this setting existed.
+A style recolors the `{surface}`, its panel and the Home cards as one picture: a background gradient, a card color, a border and an accent. A glass style adds light: a still reflection across the tint and light on its edges ([Glass](#glass)). QNotch has six built-in styles, one more on Windows 11 ([Liquid Glass](#liquid-glass-windows)), up to eight from an installed [theme collection](#theme-collection), and one slot for a style the user imports from a file. Default is no style: QNotch looks exactly as it did before this setting existed.
 
 Both apps read the same built-in files ([`themes/`](../themes/midnight.json)), follow the same file rules and pass the same [fixtures](../tests/fixtures/themes/cases.json).
 
@@ -11,10 +11,11 @@ Style is the first row of the Appearance page on both platforms. Its tiles sit u
 | Part | Content | Shown | Identifier |
 | --- | --- | --- | --- |
 | Label | "Style" | Always | |
-| Export | Button "Export…", at the trailing end of the label's line, before Import | Any style except Default is selected | `style-export` |
+| Export | Button "Export…", at the trailing end of the label's line, before Import | Any style except Default and Liquid Glass is selected | `style-export` |
 | Import | Button "Import…", last on the label's line | Always | `style-import` |
 | Tiles | One tile per style, in the order below | Always; collection tiles while a collection is installed, Custom only after an import | `style-default` and the others below |
 | Error | One line under the tiles ([Errors](#errors)) | After a failed import or export | `style-error` |
+| Liquid Glass | One line saying why it cannot show ([When it cannot show](#when-it-cannot-show)) | Windows: while it is selected and cannot show. Otherwise nothing, and no space | `liquid-glass-reason` |
 
 Export sits before Import, so Import stays where it is when Export appears. Both are the platform's ordinary Settings buttons, like the ones in the profile picture row. The row has no other buttons, labels, hints, badges or links.
 
@@ -29,6 +30,7 @@ Export sits before Import, so Import stays where it is when Export appears. Both
 | 5 | `orchid` | `style-orchid` | "Orchid" | Plum with pink |
 | 6 | `graphite` | `style-graphite` | "Graphite" | Neutral graphite with silver and a fine border |
 | 7 | `frost` | `style-frost` | "Frost" | Glass: cool silver ice with an icy rim, brighter than the other styles |
+| After Frost | `liquid-glass` | `style-liquid-glass` | "Liquid Glass" | Windows 11 only: clear, neutral glass that bends what is behind it ([Liquid Glass](#liquid-glass-windows)) |
 | 8 to 15 | `pack-1` to `pack-8` | `style-pack-1` to `style-pack-8` | The collection theme's `name` | The installed collection's themes, in file order |
 | Last | `custom` | `style-custom` | The imported file's `name` | Whatever the file says |
 
@@ -102,7 +104,7 @@ Everything else comes from the app's dark palette, unchanged: primary text `#F4F
 
 Where one flat color is needed (a mask or a cut-out ring), use the gradient's color at that position.
 
-A style changes colors only. Sizes, corner radii, spacing, shadows, fonts, sounds and [motion](ui-conventions.md#motion) stay as they are.
+A style changes colors only. Sizes, corner radii, spacing, shadows, fonts, sounds and [motion](ui-conventions.md#motion) stay as they are. Windows draws and moves every style through the same code.
 
 When the system asks for less transparency (Windows: Transparency effects off; macOS: Reduce transparency), the background is drawn at 100. There is no blur behind it.
 
@@ -166,9 +168,128 @@ Nothing else: no shadow, blur, noise, grain, texture, extra outline or change of
 - **Reduced motion** (system or QNotch's Reduce motion): no pointer light. The reflection is still, so it stays, with everything else.
 - **Reduced transparency**: no backdrop, and the tint at 100, as for every style. Reflection, rim, catchlights, bevel, glow and inset cards stay.
 - **Increased contrast** (macOS: Increase contrast; Windows: a contrast theme on): glass draws as its version 1 values at opacity 100, with the outline in the strong border, secondary text `#A1A1AD`, tertiary text `#6F6F7B` and `accent` as it is. No backdrop, reflection, rim gradient, catchlight, bevel, glow or pointer light.
-- **No screen capture.** The backdrop is only the platform's own compositor material. QNotch never captures, copies or reads the pixels behind its windows to fake glass. [Hide from screen sharing](screen-capture.md) works as with any style.
+- **No screen capture.** With the one exception of the style [Liquid Glass (Windows)](#liquid-glass-windows), which says so in its tile's tooltip, the backdrop is only the platform's own compositor material. QNotch never captures, copies or reads the pixels behind its windows to fake glass. [Hide from screen sharing](screen-capture.md) works as with any style.
 - **Camera housing** (macOS): the strip level with the housing stays opaque black with no backdrop, reflection, rim, catchlight, bevel, glow or pointer light, collapsed and open. Below it, the open panel's tint blends from that black as in [Platform differences](#platform-differences), and the rim, the reflection and the top-left catchlight start at the strip's lower edge. The game wings beside the housing stay black.
 - **Elsewhere.** The drop screen gets the tint, with the rim where it has an outline, and no backdrop, reflection, glow or pointer light. The game bar or wings get the tint and the rim, with no reflection.
+
+### Liquid Glass (Windows)
+
+A style of its own, `liquid-glass`: the `{surface}` and the open panel **are** one thick piece of clear glass. It ends exactly where the notch ends, and what is really behind it shows bent and softly blurred through its whole body. Cards are faint fills on it, not glass of their own. The glass is light with dark text over a bright background, and dark with white text over a dark one. It is not a frame, an edge or an overlay on another theme: no theme's background, card or outline is painted under, over or beside it. The only color in it is the color behind it. It is Windows only. Default stays the default, and there is no switch, editor or colored variant. Frost and every other style are exactly what they are without it.
+
+Windows' own backdrop materials cannot be bent: the compositor refuses a transform on a backdrop brush, and the ways around that are not safe. So this one style captures the display. That is the only exception to [No screen capture](#fallbacks-and-limits), and it holds only under the [capture rules](#capture-rules) below.
+
+#### Choosing it
+
+The tile comes right after Frost, on Windows 11 (build 22000 or later). Its name, "Liquid Glass", is always shown whole: where it is wider than the preview, it uses the free space on both sides. The preview is light glass over a drawn blue and violet background with a coral disc, bent with the formula in [Lens](#lens) and lit like the [real edge](#edge). It shows nothing of the screen: no capture runs for a preview.
+
+One click applies it, like every other tile. There is no question, text or button under the tiles.
+
+What it does with the screen is the tile's tooltip and its help text for a screen reader:
+
+> Captures the notch's display to draw the glass. Nothing is saved or sent. The notch stays out of screenshots, recordings and screen sharing.
+
+The tooltip states only what is captured, where it goes and what others see. It does not describe or praise the style. QNotch never selects the style by itself: not at startup, not in the tour, not from a file or a setup code.
+
+#### When it cannot show
+
+Frost shows instead, everywhere, and the style stays selected. The reason is in Settings only, as one line right under the tiles (`liquid-glass-reason`), by itself. It is announced when it appears, and goes with its space when it no longer applies:
+
+| State | Line |
+| --- | --- |
+| `transparency` | "Windows transparency effects are off, so Frost shows instead." |
+| `contrast` | "A Windows contrast theme is on, so Frost shows instead." |
+| `border` | "Windows does not allow capture without a border, so Frost shows instead." |
+| `failed`, `exclusion`, `os` | "Liquid Glass could not start, so Frost shows instead." |
+
+It comes back by itself when the transparency or contrast setting changes back. After the other reasons it is tried again when the style is chosen again or at the next start, and after `failed` also when the displays change.
+
+#### Colors
+
+The style has three looks, each a complete set of every theme color on its own. The notch window wears exactly one of them at a time, in place of whatever it wore before. None is laid over another theme, the app's appearance or another look.
+
+| Look | Where | What |
+| --- | --- | --- |
+| On dark glass | The `{surface}`, glance strip, panel, its cards and controls, while dark glass shows | White text, with the colors in [Readable](#readable). The background and the outline paint nothing |
+| On light glass | The same while light glass shows, and the menus and tooltips opened from it | Near-black text, with the colors in [Readable](#readable). The background and the outline paint nothing. Menus and tooltips are an opaque `#F1F2F4` |
+| Opaque | The notch while there is no picture yet, menus and tooltips opened from dark glass, and always the satellites, the game bar and the drop screen | A neutral, dark glass drawn like any [glass style](#glass): top `#292A2C`, bottom `#121314`, card `#1B1C1E`, border `#5C5E60`, opacity 96, rim `#FFFFFF` to `#83868B`, sheen 45 |
+
+The accent is `#F1F3F5`, close to white, with `#0B0B0D` on it. On light glass it is `#1B1C1F` with white on it. The style looks the same whichever style, Theme or Accent color was there before.
+
+#### Light or dark
+
+- **What decides** is the average brightness behind the place where the notch is or is going to rest: the pill while it is closed, the whole panel from the moment it starts to open. Brightness is the luminance to the power of 1 / 2.2, 0 to 1. From 0.48 on, the glass is light. Within 0.05 of that it stays as it is, so a background near the limit does not make it flip.
+- **How it is measured.** The graphics card averages 48 × 20 points of the copy it already has and answers only yes or no. No color, brightness or picture comes back to the processor.
+- **When.** With the first picture, at once when the notch opens or closes, and otherwise only after something behind the glass changed, at most every 400 ms. Nothing is asked at rest.
+- **The turn** takes 180 ms. The glass goes from one tone to the other and the text changes color at the middle. The first picture has nothing to turn from. The app's Theme, Windows' dark mode and the notch's own content do not matter.
+
+#### Storage and sharing
+
+- Windows saves `"Style": "liquid-glass"` in `general.json`, and no other value about it. A version or platform that does not know the value shows Default.
+- It is not a theme file. There is no file for it in `themes/`, Export is hidden while it is selected, no theme or collection file can be or select it, and a setup code never carries it: consent to a screen capture is given on the PC it happens on.
+- A build before this contract had a switch on top of Frost, saved as `LiquidGlass`. At startup, `"Style": "frost"` with `"LiquidGlass": true` becomes `liquid-glass`, once. With any other style or value nothing is turned on. Either way `LiquidGlass` is not written again.
+- While the glass is on or starting, [Hide from screen sharing](screen-capture.md) has no effect of its own: its switch is disabled, keeps its value, and its description is "Liquid Glass leaves the pill and its panel out of screen sharing, recordings and screenshots while it is on."
+
+#### Capture rules
+
+- **When.** Only while the style is selected, no fallback applies and the notch window is visible. Hidden, cloaked, in the game bar or with another style, the capture ends at once, not only its drawing. One that still waits for Windows' permission is given up, and never starts later.
+- **What.** The one display the notch is on, through Windows.Graphics.Capture, without the pointer. Without Windows' permission to leave out the yellow capture border, it does not start (`border`).
+- **Where the picture goes.** It stays in graphics memory: one copy of the display's latest picture, replaced by the next. It is never read back by the processor, saved, logged, sent, put on the clipboard or given to another part of QNotch. All the processor learns is two answers of yes or no: whether anything behind the glass changed, and whether it is [bright there](#light-or-dark). Logs hold codes only.
+- **Without QNotch in it.** The notch window, the glass's own window, satellites and their pop-ups are left out of capture (`WDA_EXCLUDEFROMCAPTURE`) before it starts. If Windows does not confirm that for the first two, it does not start (`exclusion`). Otherwise the glass would show itself.
+- **Never in checks.** `--snapshot`, `--smoke-test` and `--measure` cannot start it, whatever is saved. With `--style liquid-glass` they show its neutral, opaque colors. No automatic check captures the screen.
+
+#### Window
+
+The picture is shown in a native window of its own, straight under the notch window and exactly on its rectangle. It owns the notch window, so Windows keeps that order. Clicks pass through it, it is never activated, and it is in no taskbar or task switcher. It shows only once it has a picture of the running capture. When the notch hides or is cloaked, moves to another display, or the capture ends, the picture is taken away at once and never comes back: the notch shows the style's own dark glass until the next capture's first picture is drawn. Frost shows only [when it cannot run](#when-it-cannot-show). A failed start leaves the notch in captures or out of them as [Hide from screen sharing](screen-capture.md) says. Settings and the tour keep their usual look.
+
+#### Lens
+
+All lengths are in device-independent units and are scaled to the display, so the glass bends the same at 100% and 200%.
+
+- **The outline is the notch's own.** The glass has the rectangle and the corner radius of the `{surface}`, collapsed, open, tucked to the thin line and at each moment between, and the same for the glance strip. Nothing of it reaches past them. The pill and the strip are two pieces with the usual gap between them. A square top at the display's edge is not an edge of the glass.
+- Outside the outline there is only a soft shadow: at most 0.18 black, 0.24 around light glass, where it is the outline on a white page. It is gone within 10.
+- **The bend is inside.** From the outline to 34 inside, with `x` from 1 at the outline to 0, what is behind is displaced inward by `70.7 × tan(asin(x²) - asin(x² / 1.35))`. Shapes too low for that get a smaller depth, at most 62% of their visible height, and a weaker bend. Past it the body shows what is straight behind it.
+- Red, green and blue are bent a little differently at the edge (0.06), which gives it a thin line of color.
+- Sharpness passes from the outline to the body without a step: the outline is sharp, and over 18 (the panel) or at most 5 (the pill) it becomes the body's light blur. The tone is the same from the outline to the middle, so there is no border between a clear frame and a darker middle.
+- The blur has a deviation of 2.4, the same under cards and beside them, so shapes and colors behind stay recognizable everywhere.
+- The tone below is applied before the blur. Where two colors meet, the one then passes into the other with no darker line between them.
+
+#### Edge
+
+- A crisp line of light on the outline, about 1.5 wide: strongest toward the lower right and the upper left, and fainter in between. On dark glass a faint glow follows it and is gone within 3.5. On light glass a thin shade inside the line (at most 0.10) gives it something to stand out from.
+- There is no wide glow, no second line and no frame. The reflection, rim, catchlights, bevel, glow and pointer light of a [glass style](#glass) are off.
+- There is one piece of glass, so nothing inside the panel has such an edge. Cards, the tab capsule, fields and chips are faint fills with a hairline at most as faint. They bend, blur and shade nothing.
+
+#### Readable
+
+Text can stand anywhere, so the glass bounds the brightness of everything that comes through it. Only what is past the bound changes much. With brightness `v` (as in [Light or dark](#light-or-dark)), a point ends at `v / (1 + v⁴ × (1 / m⁴ - 1))^¼`, which is close to `v` where `v` is small and `m` where `v` is 1.
+
+| | Dark glass | Light glass |
+| --- | --- | --- |
+| Bound | `m` is 0.365: white becomes `#5D5D5D` | The same for `1 - v`, with `m` at 0.39: black becomes `#9C9C9C` |
+| Color | Keeps its hue | First made brighter in its own hue, as far as that goes, then with white light. A deep blue becomes a clear light blue, not gray. White stays white |
+| Light from above | Brightness × 1 at the top to 0.88 at the bottom | × 0.99 to 0.955 |
+| Own light | 0.10 at the top to 0.05 at the bottom where little comes through, so the shape is there over black. It never lifts anything over the bound | None |
+| Text | `#FFFFFF`, `#F1F2F4`, `#EBECEE` | `#0A0A0C`, `#1E1F23`, `#292B30` |
+| Card, and under the pointer | White 0.05, 0.07 | White 0.30, 0.42 |
+| Control, under the pointer, pressed | White 0.05, 0.08, 0.11 | Black 0.05, 0.08, 0.12 |
+| Hairline | White 0.06 | Black 0.05 |
+| State colors | Lifted toward white | Darkened toward black |
+
+- All text reaches 4.5:1 over anything behind, on the body, cards and controls, with either glass. That is also why a white area turns gray in dark glass, and a black one gray in light glass.
+- What has to be opaque stays so: the Terminal, whose programs choose their own text colors, keeps an opaque card, dark on dark glass and light on light glass, and so do drop-downs and notices.
+
+#### Idle and changes
+
+- No timer and no render loop. The glass's thread sleeps until Windows has a new picture of the display or the notch changes its shape or place. A new picture is first compared, on the graphics card, with what the glass was last drawn from. When nothing there changed, nothing is drawn.
+- Windows 11 24H2 also says which areas of the display changed. A picture whose areas all lie outside what the glass can show, the blur's reach included, is kept as the newest one but not compared. A missing, empty or impossible report counts as a change everywhere. Windows does not document how it reports pictures it left out, so a picture that comes more than a second after the last comparison is always compared.
+- On 24H2, after 60 pictures in a row without a change behind the glass, Windows is asked for at most 20 a second. The first change after that can show up to 50 ms late. That change, or any move or change of the notch's shape, brings the full rate back.
+- At most about 60 pictures a second behind a busy display. Opening and closing are followed in their own frames: the glass takes each shape only once the notch's own content with that shape is on the display, and never one from between two layouts. While shapes keep coming, pictures are not compared.
+- At rest nothing is called per frame, with the panel open or closed. Scrolling, tabs and edit mode change only what WPF draws on the glass, not the glass.
+- A video or a game behind the glass costs graphics time for as long as it moves. That is the price of the feature, and a reason it is never on by itself.
+- A display change, a new scale or a lost graphics device starts it over by itself. A capture that gives no first picture within 5 seconds counts as a failure. After three failures in a row it gives up (`failed`) until it is chosen again or the displays change.
+- On an HDR display the picture is taken in floating point and divided by Windows' SDR white, so it has the brightness the rest of the desktop has.
+
+The falloff of the lens and the glints are adapted from [LiquidGlassWinUI](https://github.com/luckyelysia/LiquidGlassWinUI) and [liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio), both MIT. Their notices are in the source and in the notices the app carries. No package, hook or runtime of either is used.
 
 ## Theme file
 
@@ -344,7 +465,7 @@ A collection can show only `read`, `too-large`, `collection` and `save`. The tex
 
 ## Texts
 
-Every text is in `locales/shared/`, in English, Spanish and Italian. Both apps use these identifiers and add none of their own for this feature.
+Every text is in `locales/shared/`, in English, Spanish and Italian. Both apps use these identifiers and add none of their own for this feature, except the Windows texts of [Liquid Glass](#liquid-glass-windows): `settings.appearance.style.liquid-glass` and the identifiers below it, in `locales/windows/`.
 
 | Identifier | English |
 | --- | --- |
@@ -404,6 +525,7 @@ Only the built-in styles, Frost included, ship with QNotch and live in this repo
 | Display with a camera housing | None | The strip level with the housing stays the housing's black, collapsed and open, and is opaque. Below it, the open panel goes from that black to `top` within 24 points, then follows the gradient to `bottom`. The game wings beside the housing stay black. Cards, borders and accents are the style's | Look |
 | Outline of the `{surface}` and panel | Drawn in `border`, or the rim for glass | Drawn in `border`, or the rim for glass, only where the app draws an outline today | Look |
 | Glass backdrop | A system backdrop only if it clips to the morphing pill within the limits; otherwise none | A visual effect material, clipped to the notch shape, only if it stays within the limits; otherwise none | Capability |
+| [Liquid Glass](#liquid-glass-windows) | A style of its own on Windows 11 that captures the display to bend what is behind the notch | None. macOS 26 has a glass material of its own, which needs no capture; using it would be a separate contract | Capability |
 | Alpha of the soft accent | 22% | 24% | Look |
 | Settings window | Follows Theme and Accent color | Follows the macOS appearance and accent | Look |
 
@@ -432,5 +554,14 @@ Each app's own tests cover:
 | Diagnostics | With a Custom file and a collection in the data directory, a diagnostics run has no Custom or collection tile and none of their names; on Windows `--style custom` shows Custom, `--style pack-N` shows the collection |
 | Surfaces | With a style on, the `{surface}`, an open panel, a Home card and an All displays satellite use its colors; with Frost, the reflection, rim, catchlights, lower bevel, inset cards, glass secondary text and raised menus too, and the glass fallbacks with reduced motion, reduced transparency and increased contrast |
 | Readable light | `E` of the built-in and fixture rim colors stays within 68, 68, 106; the glass accent of every valid fixture reaches 4.5:1 on `#44446A`, with `t` at most 0.25; the composed tint at sheen 100, opacity 85 and white behind stays within 68, 68, 106 at sampled points |
+
+Windows only, for [Liquid Glass](#liquid-glass-windows). None of these captures the screen:
+
+| Check | What it proves |
+| --- | --- |
+| In the default run | Which pictures are compared, drawn or only kept, with true, wrong and missing reports of what changed, and when they come less often. The lens formula, the same bend at every scale, the glass's shapes, 4.5:1 for every text color over a color grid, never on by default, in an import, an export or a setup code, the old switch's one-way move, the tile with its one click, tooltip, keyboard and names, switching to and from it, the wording per state, and that the code has no way to read back or save a picture. Each fallback, and a start that fails at any step, gives Frost back whole, leaves no window behind and leaves captures to the user's setting. With a made-up picture in place of the capture: no old picture after a pause, a display change or an ended capture, no late report or late start, and an end to waiting for a first picture. From a bright Default, Frost and Midnight through the real selection to glass, and back: the notch wears one look that merges nothing and has every theme color, satellites and menus the opaque one. The shader's pixels: the bend inside the panel and the pill against the formula, a blur-only control that bends nothing, and both glasses' bounds. Which glass a background gives, with the limit, the steady range and an HDR source, when it is asked, and the turn with its text color and menus. At every moment of opening and tucking, and with the glance strip, nothing but the shadow lies outside the outline the window itself has, and a wrapper 8 or 12 wide around it fails the same check. |
+| `--liquid-evidence <folder>` | Pictures and measurements of the shipped shader with a real Home, AI and Calculator tab and pill over made-up backgrounds, at 100, 150 and 200%: near black, white, colors, a page and code, the contrast of every text color on both glasses, the colors of the glass itself at fixed places, and what a picture costs the graphics card. With `--looks` only Home and the pill, on both glasses, and which one the app shows over each background |
+| `--liquid-window` | The running glass with its thread, swap chain and window, outside every display, with a made-up picture in place of the capture: nothing is drawn while idle, it follows the notch, ends when the notch hides, comes back only with a new picture, and starts over after a lost device. While it opens, turns around and closes: no shape the panel was not laid out in, none ahead of WPF's frame, and no jump after a slow first layout. Nothing is drawn or called per frame once it rests |
+| `--liquid-motion` | Timings of opening, closing and turning around in the whole app with a loaded Home, outside every display, over a generated picture, or with `--style <id>` in a bundled style without it. A measurement, not a check: no limits. Only `--live`, on a real display with a data folder of its own, captures; a run on a real display without it is refused before the app starts, which the default run checks ([development](../docs/windows/development.md#liquid-glass)) |
 
 `--snapshot`, `--smoke-test` and `--measure` start with Default whatever is saved, so their pictures and numbers stay comparable. They do not read the Custom file or the collection, so an imported name never gets into a picture that is shared. On Windows [`--style <id>`](diagnostics.md#modes) picks another style for the run: only `--style custom` reads the Custom file, and only `--style pack-1` to `pack-8` read the collection. The gradient, the reflection and the glass edges are built once per change and not per frame; compare idle runs with the advertised figures as for any background change, with Frost as well as a flat style ([Measure](diagnostics.md#measure)).
