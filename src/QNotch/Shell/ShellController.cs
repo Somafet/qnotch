@@ -42,7 +42,7 @@ public sealed class ShellController : IShell
 
     public ShellController(NotchWindow window, GeneralSettings settings, SettingsStore store, Shortcuts shortcuts, ForegroundWatcher foreground,
         CardLayout layout, Registry<TabDescriptor> tabs, Registry<SettingsSectionDescriptor> sections, Registry<SegmentDescriptor> segments,
-        Registry<QuickActionDescriptor>? quickActions = null, Registry<DropSourceDescriptor>? drops = null, Registry<PillState>? states = null)
+        Registry<QuickActionDescriptor>? quickActions = null, Registry<DropSourceDescriptor>? drops = null, Registry<PillState>? states = null, Moments? moments = null)
     {
         _w = window; _general = settings; _store = store; _shortcuts = shortcuts; _foreground = foreground;
         _layout = layout; _tabs = tabs; _sections = sections; _segments = segments;
@@ -51,11 +51,12 @@ public sealed class ShellController : IShell
         Presentation = store.Get<WindowsPresentationSettings>("windows-presentation");
         Presentation.Changed += ApplyPresentation;
         States = new PillStates(states ?? new(), Presentation, window.Dispatcher);
-        Parts = new ThemeParts(States);
+        Parts = new ThemeParts(States, moments);
         _vm = new ShellViewModel(settings, () => OpenSettings());
         _w.DataContext = _vm;
         GameMode = new GameModeController(this, store, foreground, segments);
         _editMode = new EditModeController(this, layout);
+        Follower = new PartFollower(this, window, Parts, _editMode);
         _tabReorder = new TabReorderController(this, window);
         Swipe = new TabSwipe(window, this);
         TabsTakeKeyboard = !store.ReadOnly;
@@ -78,6 +79,10 @@ public sealed class ShellController : IShell
     internal PillStates States { get; }
     /// <summary>What a picture theme puts on the notch.</summary>
     internal ThemeParts Parts { get; }
+    /// <summary>Moves the parts onto a slider or with a card (spec/picture-themes.md, Following).</summary>
+    internal PartFollower Follower { get; }
+    /// <summary>Home, once the panel was built.</summary>
+    internal HomeView? HomeView => _tabViews.TryGetValue("home", out var home) && home.Child is HomeView view ? view : null;
     internal Registry<QuickActionDescriptor> QuickActions { get; }
     internal Registry<DropSourceDescriptor> Drops { get; }
     DropScreen? _drop;
@@ -182,8 +187,9 @@ public sealed class ShellController : IShell
             };
             part.MouseLeave += (_, _) => _glancePressed = false;
         }
-        _w.PartsView!.MouseEnter += (_, _) => OnHoverEnter();
-        _w.PartsView.MouseLeave += (_, _) => OnHoverLeave();
+        // In the open panel a part is in it: the pointer on the part is on the panel.
+        _w.PartsView!.MouseEnter += (_, _) => { if (!_w.PartsView.Opened) OnHoverEnter(); };
+        _w.PartsView.MouseLeave += (_, _) => { if (!_w.PartsView.Opened) OnHoverLeave(); };
         _w.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
             _shortcuts.InputCaptured = _w.HasKeyboard && e.NewFocus is IExclusiveKeyboardInput));
         _w.FileDragOver += OnFileDragOver;
@@ -201,6 +207,7 @@ public sealed class ShellController : IShell
         {
             if (e.PropertyName != nameof(ShellViewModel.IsEditMode)) return;
             EditModeChanged?.Invoke();
+            Parts.Play(_vm.IsEditMode ? "edit-started" : "edit-ended");
             PanelContentMoved();
             if (!_vm.IsEditMode && !_hovering) StartLeave();
         };
@@ -242,8 +249,10 @@ public sealed class ShellController : IShell
     void SetMode(ShellMode m)
     {
         if (_mode == m) return;
-        var game = _mode == ShellMode.GameBar;
+        var (game, was) = (_mode == ShellMode.GameBar, _mode);
         _mode = m;
+        if (m == ShellMode.Expanded) Parts.Play("panel-opened");
+        else if (was == ShellMode.Expanded) Parts.Play("panel-closed");
         if (m != ShellMode.Expanded) _shortcuts.InputCaptured = false;
         _peek?.Dispose(); // the panel or the game bar takes over the pill: a peek never comes back afterwards
         UpdateGlance();

@@ -28,32 +28,51 @@ public sealed class VolumeModule : INotchModule, ICadenceAware
     readonly VolumeState _st = new();
     readonly VolumeCom _com = new();
     ModuleContext _ctx = null!;
+    /// <summary>The device was opened once: it reports its changes from then on.</summary>
+    bool _open;
 
     public void Initialize(ModuleContext ctx)
     {
         _ctx = ctx;
         ctx.Cards.Register(new CardDescriptor("volume", L.T("volume.name"), 25, Card));
         if (ctx.Settings.ReadOnly) { _st.Level = 62; return; } // snapshot run: demo level, never touch the audio device
-        _com.Changed += (level, muted) => ctx.Bus.Run(() => Apply(level, muted));
+        _com.Changed += (level, muted) => ctx.Bus.Run(() => Apply(level, muted, told: true));
+        // A picture theme that plays something for muting listens from the start, not from the first time the panel opens.
+        ctx.Moments.WantedChanged += Listen;
+        Listen();
+    }
+
+    void Listen()
+    {
+        if (!_open && (_ctx.Moments.Wants("muted") || _ctx.Moments.Wants("unmuted"))) Open();
     }
 
     public void SetCadence(Cadence cadence)
     {
         if (cadence != Cadence.Fast || _ctx.Settings.ReadOnly) return;
+        Open();
+    }
+
+    /// <summary>Reads the default device, which may have changed, and listens to it. What it reads is a starting point, not a change.</summary>
+    void Open()
+    {
+        _open = true;
         Task.Run(() =>
         {
             var v = _com.Open();
             _ctx.Bus.Run(() =>
             {
                 _st.IsAvailable = v is not null;
-                if (v is { } x) Apply(x.Level, x.Muted);
+                if (v is { } x) Apply(x.Level, x.Muted, told: false);
             });
         });
     }
 
-    void Apply(float level, bool muted)
+    /// <param name="told">The device told about a change made elsewhere: muting or unmuting is a moment (spec/picture-themes.md, Events).</param>
+    void Apply(float level, bool muted, bool told)
     {
         _st.Level = Math.Round(level * 100);
+        if (told && muted != _st.Muted) _ctx.Moments.Raise(muted ? "muted" : "unmuted");
         _st.Muted = muted;
     }
 
@@ -69,6 +88,7 @@ public sealed class VolumeModule : INotchModule, ICadenceAware
 
     void SetMute(bool mute)
     {
+        if (mute != _st.Muted) _ctx.Moments.Raise(mute ? "muted" : "unmuted");
         _st.Muted = mute;
         _com.SetMute(mute);
     }

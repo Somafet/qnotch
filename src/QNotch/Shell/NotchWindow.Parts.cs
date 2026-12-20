@@ -35,9 +35,19 @@ public partial class NotchWindow
     internal void ShowParts(ThemeParts parts)
     {
         _parts = parts;
-        _partsLayer = new PartsLayer(parts, () => { _spotsStale = true; SyncParts(); });
+        _partsLayer = new PartsLayer(parts, () => { _spotsStale = true; SyncParts(); }, SyncParts, panel: true);
+        _partsLayer.WatchPointer(this);
         Root.Children.Insert(Root.Children.IndexOf(Surface) + 1, _partsLayer);
     }
+
+    /// <summary>The part has a place in the open panel now.</summary>
+    internal bool HasSpot(int part) => part < _spots.Length && _spots[part] is not null;
+
+    /// <summary>The part's place in the open panel, from the panel's left and top, or null.</summary>
+    internal Point? SpotInPanel(int part) => HasSpot(part) && _spots[part] is { } spot ? new Point(spot.X + (_parts!.Parts[part].FromEnd ? PanelW : 0), spot.Y) : null;
+
+    /// <summary>A point in the panel (from its left and top) as a part's place counts it: x from the side the part counts from.</summary>
+    internal static Point SpotOf(ThemePart part, Point inPanel) => new(inPanel.X - (part.FromEnd ? PanelW : 0), inPanel.Y);
 
     /// <summary>Something in the panel moved, came or went: looks again where the parts can stand, after the next layout.</summary>
     internal void MovePartSpots()
@@ -84,6 +94,7 @@ public partial class NotchWindow
                 if (left < 0 || left + part.Width > PanelW) return null;
                 var middle = left + part.Width / 2.0;
                 foreach (var card in cards)
+                    // A card's controls are in its body, which starts further below its edge than a part reaches (checked).
                     if (middle >= card.Left && middle < card.Right)
                         return card.Top + place.Y is var top and >= 0 && !Covers(shape, new(left, top), card.Title) && !header.Exists(r => Covers(shape, new(left, top), r)) ? top : null;
                 return null;

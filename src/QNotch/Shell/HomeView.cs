@@ -34,6 +34,9 @@ public sealed class HomeView : ScrollViewer
         Rebuild();
     }
 
+    /// <summary>The cards that show, in their order.</summary>
+    internal IEnumerable<CardHost> Hosts => _panel.Children.OfType<CardHost>();
+
     /// <summary>The cards of the first row inside <paramref name="panel"/>; none while the grid is scrolled or not laid out.</summary>
     internal IReadOnlyList<CardEdge> FirstRow(System.Windows.Media.Visual panel)
     {

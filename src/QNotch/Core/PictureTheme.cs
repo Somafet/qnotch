@@ -20,11 +20,20 @@ public sealed record MoveStep(string Picture, int Ms);
 /// <summary>A picture that sits on the notch (spec/picture-themes.md, Parts).</summary>
 /// <param name="FromEnd"><paramref name="X"/> counts from the right end of the pill, not the left one.</param>
 /// <param name="Panel">Its place in the open panel: from the panel's side and from the top edge of a Home card. Null: not in the panel.</param>
+/// <param name="Pointer">Pictures for where the pointer is in the open panel (<see cref="PictureTheme.PointerKeys"/>).</param>
+/// <param name="Follow">Pictures for following a slider or a dragged card (<see cref="PictureTheme.FollowKeys"/>).</param>
 public sealed record ThemePart(bool FromEnd, int X, int Y, int Width, int Height, IReadOnlyDictionary<string, string> Pictures,
-    IReadOnlyDictionary<string, IReadOnlyList<MoveStep>> Moves, (int X, int Y)? Panel)
+    IReadOnlyDictionary<string, IReadOnlyList<MoveStep>> Moves, (int X, int Y)? Panel, IReadOnlyDictionary<string, string> Pointer,
+    IReadOnlyDictionary<string, string> Follow)
 {
     /// <summary>The picture of a state: its own, else the one of <c>rest</c>, else none.</summary>
     public string? PictureOf(string state) => Pictures.TryGetValue(state, out var own) ? own : Pictures.GetValueOrDefault("rest");
+
+    /// <summary>In the panel it takes the pointer on its visible pixels: it has a picture or a sequence for the pointer being on it.</summary>
+    public bool TakesPointer => Pointer.ContainsKey("over") || Pointer.ContainsKey("pressed") || Moves.Keys.Any(PictureTheme.IsPointerEvent);
+
+    /// <summary>Every picture it can show, for the shape that steps aside and takes the pointer.</summary>
+    public IEnumerable<string> AllPictures => Pictures.Values.Concat(Moves.Values.SelectMany(m => m.Select(s => s.Picture))).Concat(Pointer.Values).Concat(Follow.Values).Distinct();
 }
 
 /// <summary>A picture in place of something the app draws (spec/picture-themes.md, Frames). The slices are in DIPs.</summary>
@@ -114,7 +123,7 @@ public sealed class ThemePicture(ReadOnlyMemory<byte> png, int width, int height
 /// </summary>
 public sealed class PictureTheme
 {
-    public const int MaxPictures = 32, MaxSide = 2048, MaxPixels = 4_194_304, MaxParts = 4, MaxRoom = 120, MaxPart = 160, MaxHang = 24, MaxMoveMs = 300, MaxSlice = 64, MaxThumb = 24;
+    public const int MaxPictures = 32, MaxSide = 2048, MaxPixels = 4_194_304, MaxParts = 4, MaxRoom = 120, MaxPart = 160, MaxHang = 24, MaxSteps = 16, MaxStepMs = 1000, MaxMoveMs = 3000, MaxSlice = 64, MaxThumb = 24;
     /// <summary>The pill's own margins left and right of its content, and its height (NotchWindow.xaml).</summary>
     internal const int MarginStart = 16, MarginEnd = 18, PillHeight = 38;
     const int PanelWidth = 720;
@@ -123,6 +132,14 @@ public sealed class PictureTheme
     public static readonly IReadOnlyList<string> States = ["agent-waiting", "timer-ended", "battery-low", "timer", "cpu-high", "agent-working", "playing", "paused", "rest"];
     /// <summary>The move for another song while one plays.</summary>
     public const string Song = "song";
+    /// <summary>What else can play a move (spec/picture-themes.md, Events).</summary>
+    public static readonly IReadOnlyList<string> Events = [Song, "panel-opened", "panel-closed", "edit-started", "edit-ended", "pointer-in", "pointer-out", "pointer-move",
+        "click", "click-2", "click-3", "click-4", "click-5", "charger-in", "charger-out", "agent-done", "muted", "unmuted", "headphones-in", "headphones-out"];
+    /// <summary>The pointer's pictures, in the order that settles a tie (spec/picture-themes.md, Pointer).</summary>
+    public static readonly IReadOnlyList<string> PointerKeys = ["pressed", "over", "left", "right", "above", "below", "above-left", "above-right", "below-left", "below-right"];
+    public static readonly IReadOnlyList<string> FollowKeys = ["slider", "card"];
+    /// <summary>An event that only the pointer on the part brings.</summary>
+    public static bool IsPointerEvent(string key) => key.StartsWith("pointer-", StringComparison.Ordinal) || key.StartsWith("click", StringComparison.Ordinal);
 
     /// <summary>The frames, and how far text stands at least from each edge and from a corner (both ways added up); null: no text.</summary>
     public static readonly IReadOnlyDictionary<string, (int Edge, int Corner)?> Slots = new Dictionary<string, (int, int)?>
@@ -198,7 +215,7 @@ public sealed class PictureTheme
         if (theme.Has("parts"))
             foreach (var node in theme["parts"].Items(1, MaxParts))
             {
-                var p = node.Object(["from", "x", "y", "width", "height", "pictures", "moves", "panel"], needed: ["from", "x", "y", "width", "height", "pictures"]);
+                var p = node.Object(["from", "x", "y", "width", "height", "pictures", "moves", "panel", "pointer", "follow"], needed: ["from", "x", "y", "width", "height", "pictures"]);
                 var end = p["from"].Choice("start", "end") == 1;
                 int width = p["width"].Number(1, MaxPart), height = p["height"].Number(1, MaxPart);
                 // Only in the room the pill keeps free, and at most a little out of it.
@@ -209,14 +226,14 @@ public sealed class PictureTheme
                     states[States.Contains(key) ? key : throw picture.Broken()] = Picture(picture);
                 var moves = new Dictionary<string, IReadOnlyList<MoveStep>>();
                 if (p.Has("moves"))
-                    foreach (var (key, move) in p["moves"].Entries(1, States.Count + 1))
+                    foreach (var (key, move) in p["moves"].Entries(1, States.Count + Events.Count))
                     {
-                        if (key != Song && !States.Contains(key)) throw move.Broken();
+                        if (!Events.Contains(key) && !States.Contains(key)) throw move.Broken();
                         var steps = new List<MoveStep>();
-                        foreach (var step in move.Items(1, 8))
+                        foreach (var step in move.Items(1, MaxSteps))
                         {
                             var pair = step.Items(2, 2);
-                            steps.Add(new(Picture(pair[0]), pair[1].Number(30, MaxMoveMs)));
+                            steps.Add(new(Picture(pair[0]), pair[1].Number(30, MaxStepMs)));
                         }
                         if (steps.Sum(s => s.Ms) > MaxMoveMs) throw move.Broken();
                         moves[key] = steps;
@@ -227,7 +244,18 @@ public sealed class PictureTheme
                     var place = p["panel"].Object(["x", "y"], needed: ["x", "y"]);
                     panel = (end ? place["x"].Number(-PanelWidth, -width) : place["x"].Number(0, PanelWidth - width), place["y"].Number(-PanelWidth, Math.Min(0, MaxHang - height)));
                 }
-                parts.Add(new(end, x, y, width, height, states, moves, panel));
+                Dictionary<string, string> Named(string key, IReadOnlyList<string> keys)
+                {
+                    var named = new Dictionary<string, string>();
+                    if (p.Has(key))
+                        foreach (var (k, picture) in p[key].Entries(1, keys.Count))
+                            named[keys.Contains(k) ? k : throw picture.Broken()] = Picture(picture);
+                    return named;
+                }
+                var pointer = Named("pointer", PointerKeys);
+                var follow = Named("follow", FollowKeys);
+                if (follow.Count > 0 && panel is null) throw p["follow"].Broken();
+                parts.Add(new(end, x, y, width, height, states, moves, panel, pointer, follow));
             }
 
         var frames = new Dictionary<string, ThemeFrame>();

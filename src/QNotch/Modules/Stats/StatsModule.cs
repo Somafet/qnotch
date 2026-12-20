@@ -150,7 +150,10 @@ public sealed partial class StatsModule : INotchModule, ICadenceAware
             : s.BatteryPercent is { } p ? (p >= 95 ? Glyphs.Battery : ((char)(0xE850 + p / 10)).ToString()) : Glyphs.Battery;
         SetStates(s);
         if (_fast) _card.CopyFrom(st);
-        if (!_ctx.Settings.ReadOnly) FeedBattery(new BatteryReading(s.HasBattery, s.BatteryPercent, s.External, s.Charging));
+        if (_ctx.Settings.ReadOnly) return;
+        var reading = new BatteryReading(s.HasBattery, s.BatteryPercent, s.External, s.Charging);
+        FeedBattery(reading);
+        FeedCharger(reading);
     }
 
     static string Rate(double? bps) => bps switch

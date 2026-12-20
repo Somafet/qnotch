@@ -45,6 +45,11 @@ internal sealed class EditModeController
     DispatcherTimer? _scrollTimer;
     double _scrollSpeed;
 
+    /// <summary>A card is lifted to be dragged.</summary>
+    internal event Action<CardHost>? Lifted;
+    /// <summary>The dragged card was let go.</summary>
+    internal event Action? Dropped;
+
     internal EditModeController(ShellController shell, CardLayout layout)
     {
         _shell = shell;
@@ -218,6 +223,7 @@ internal sealed class EditModeController
         Tween(f.Rot, RotateTransform.AngleProperty, f.Rot.Angle, 0, 120);
         Tween(f.Scale, ScaleTransform.ScaleXProperty, f.Scale.ScaleX, Lift, 140);
         Tween(f.Scale, ScaleTransform.ScaleYProperty, f.Scale.ScaleY, Lift, 140);
+        Lifted?.Invoke(h);
     }
 
     /// <summary>Keeps the dragged card under the pointer and reorders when its center enters another card's slot.</summary>
@@ -271,6 +277,7 @@ internal sealed class EditModeController
         var was = _dragging;
         _press = null;
         _dragging = false;
+        if (was) Dropped?.Invoke();
         if (!settle || !was || h == null || !_fx.TryGetValue(h, out var f)) return;
 
         var gen = ++f.Gen;

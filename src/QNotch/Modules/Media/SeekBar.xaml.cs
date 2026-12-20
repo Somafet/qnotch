@@ -36,6 +36,7 @@ public partial class SeekBar : UserControl
         _dragFraction = Fraction(e);
         CaptureMouse();
         Update();
+        QNotch.Shell.Grip.Moved(Thumb);
         e.Handled = true;
     }
 
@@ -44,6 +45,7 @@ public partial class SeekBar : UserControl
         if (!_dragging) return;
         _dragFraction = Fraction(e);
         Update();
+        QNotch.Shell.Grip.Moved(Thumb);
     }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)

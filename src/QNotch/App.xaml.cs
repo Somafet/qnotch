@@ -142,7 +142,8 @@ public partial class App : Application
         var layout = new CardLayout(cards, gs);
         var shortcuts = new Shortcuts(_hotkeys, _store);
         var sounds = new Sounds(_store);
-        _shell = new ShellController(window, gs, _store, shortcuts, _foreground, layout, tabs, sections, segments, quickActions, drops, states);
+        var moments = new Moments();
+        _shell = new ShellController(window, gs, _store, shortcuts, _foreground, layout, tabs, sections, segments, quickActions, drops, states, moments);
         if (snapDir is not null) _shell.Room.Frozen = true; // the window that happens to be in front must not tuck or move the pill in the images
         var shell = _shell;
         shell.AddShortcuts();
@@ -178,7 +179,7 @@ public partial class App : Application
         {
             Bus = bus, Settings = _store, Hotkeys = _hotkeys, Shell = shell, Dispatcher = Dispatcher,
             Cards = cards, Tabs = tabs, SettingsSections = sections, Segments = segments, States = states, Search = new(), Shortcuts = shortcuts, Sounds = sounds, Demos = demos, DebugCommands = debugCommands, QuickActions = quickActions, Drops = drops,
-            Consumers = consumers, Diagnostic = snapDir is not null || _debugControl,
+            Consumers = consumers, Diagnostic = snapDir is not null || _debugControl, Moments = moments,
         };
         var built = new List<(string Id, INotchModule Module)>();
         List<INotchModule> Init(IEnumerable<ModuleInfo> list)

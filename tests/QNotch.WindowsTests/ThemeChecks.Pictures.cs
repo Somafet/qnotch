@@ -181,6 +181,7 @@ internal static partial class ThemeChecks
                 PictureLine(stage);
                 PictureParts(stage);
                 PicturePanel(stage);
+                PictureReactions(stage);
                 PictureFrames(stage);
             }
             PictureTile(dir);
@@ -222,7 +223,7 @@ internal static partial class ThemeChecks
             store.Save("hotkeys", new ShortcutSettings());
             var general = new GeneralSettings { LeaveDelayMs = 600_000, HoverDwellMs = 0, MakeRoomForTabs = false }; // the last one looks at what is under the notch on this desktop
             var cards = new Registry<CardDescriptor>();
-            cards.Register(new("one", "One", 1, () => new Border()));
+            cards.Register(new("one", "One", 1, () => new Slider { Maximum = 100, Value = 50, VerticalAlignment = VerticalAlignment.Bottom })); // for following
             cards.Register(new("two", "Two", 2, () => new Button { Content = "Press", Style = (Style)Application.Current.FindResource("IconButton") }, DefaultSize: CardSize.Medium));
             for (var i = 3; i < 9; i++) cards.Register(new("row" + i, "Row", i, () => new Border(), DefaultSize: CardSize.Medium)); // so that Home scrolls
             Cards = new CardLayout(cards, general);
@@ -411,7 +412,14 @@ internal static partial class ThemeChecks
         Open();
         var (panel, at) = (stage.Surface, stage.Parts.At(0));
         Require(at.Opacity == 1 && Math.Abs(at.Place.X - (panel.Right - 180)) < 0.6 && Math.Abs(at.Place.Y - (Card() - 34)) < 0.6, $"in the panel the part is at {at.Place}, the card's edge at {Card()}");
-        Require(w.RootElement.InputHitTest(new Point(at.Place.X + 22, at.Place.Y + 22)) != stage.Parts, "a part in the panel takes the pointer");
+        Require(w.RootElement.InputHitTest(new Point(at.Place.X + 22, at.Place.Y + 22)) == stage.Parts, "a part with a picture for the pointer on it does not take the pointer in the panel");
+        // No part covers a card's controls: they are in its body, which shows nothing above its top, and that is further down than a part reaches.
+        foreach (var card in Descendants(w.TabHost).OfType<CardHost>().Where(c => c.IsVisible))
+        {
+            var body = VisualTreeHelper.GetParent(VisualTreeHelper.GetParent((Visual)card.Content)) as Border;
+            var below = body is null ? 0 : NotchWindow.LayoutPoint(body, w.PanelLayer).Y - NotchWindow.LayoutPoint(card, w.PanelLayer).Y;
+            Require(body is { ClipToBounds: true } && below >= PictureTheme.MaxHang, $"a card's body begins {below} below its edge, where a part that hangs {PictureTheme.MaxHang} may cover its controls");
+        }
         shell.SelectTab("other");
         Settle();
         Require(!Shows(), "the part stays on another tab");

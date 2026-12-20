@@ -101,10 +101,15 @@ public sealed partial class HeadphonesModule : INotchModule, ICadenceAware, ISmo
             h.ConnectedAt = now;
             h.LowShown = 100;
             // A headset that was already connected when QNotch started is not a connect.
-            if ((!isNew || simulated) && _set.ShowConnected) ShowPeek(h, PeekKind.Connected);
+            if (!isNew || simulated)
+            {
+                _ctx.Moments.Raise("headphones-in");
+                if (_set.ShowConnected) ShowPeek(h, PeekKind.Connected);
+            }
         }
         else if (!i.Connected && h.Connected)
         {
+            _ctx.Moments.Raise("headphones-out");
             h.Connected = false;
             h.OsBattery = null; // disconnecting shows nothing, and the level Windows keeps is stale
         }
