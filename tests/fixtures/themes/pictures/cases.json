@@ -4,7 +4,7 @@
     { "file": "valid/blocks.qnotchpack", "note": "the example of the contract, made from blocks/ with scripts/theme-pack.mjs", "themes": [{ "version": 3, "name": "Blocks", "pictures": 3, "parts": 1, "frames": 1 }] },
     { "file": "valid/colors-only.qnotchpack", "note": "a picture theme without pictures next to a glass theme", "themes": [{ "version": 3, "name": "A", "pictures": 0, "parts": 0, "frames": 0 }, { "version": 2, "name": "Ice", "pictures": 0, "parts": 0, "frames": 0 }] },
     { "file": "valid/order-and-mark.qnotchpack", "note": "a byte order mark, another key order, lowercase hex and whole numbers written as 3.0 and 1e2", "themes": [{ "version": 3, "name": "A", "pictures": 0, "parts": 0, "frames": 0 }] },
-    { "file": "valid/limits.qnotchpack", "note": "every number at a limit, all states, all frames, all events, every pointer key, both ways to follow, 16 steps and 3000 ms", "themes": [{ "version": 3, "name": "A", "pictures": 4, "parts": 4, "frames": 8 }] },
+    { "file": "valid/limits.qnotchpack", "note": "every number at a limit, all states, all frames, all events, every pointer key, both ways to follow, inside a card at 48, 16 steps and 3000 ms", "themes": [{ "version": 3, "name": "A", "pictures": 4, "parts": 4, "frames": 8 }] },
     { "file": "valid/bright-edge.qnotchpack", "note": "a bright pixel in a frame where no text can stand: in a slice and closer to its edge than the inset", "themes": [{ "version": 3, "name": "A", "pictures": 1, "parts": 1, "frames": 1 }] },
     { "file": "valid/hover.qnotchpack", "note": "a card and a button that are just readable under the pointer, and an accent that is while pressed", "themes": [{ "version": 3, "name": "A", "pictures": 3, "parts": 1, "frames": 5 }] },
     { "file": "valid/round.qnotchpack", "note": "a round picture for the accent, and a bright pixel in a corner piece 17 from its corner", "themes": [{ "version": 3, "name": "A", "pictures": 2, "parts": 1, "frames": 2 }] }
@@ -64,6 +64,7 @@
     { "file": "invalid/pointer-key.qnotchpack", "note": "a direction QNotch does not have: up, where it says above", "error": "collection", "at": "themes[0].parts[0].pointer.up" },
     { "file": "invalid/follow-no-panel.qnotchpack", "note": "following without a place in the panel", "error": "collection", "at": "themes[0].parts[0].follow" },
     { "file": "invalid/follow-key.qnotchpack", "note": "something QNotch does not follow", "error": "collection", "at": "themes[0].parts[0].follow.scrollbar" },
+    { "file": "invalid/panel-inside.qnotchpack", "note": "inside a card deeper than 48", "error": "collection", "at": "themes[0].parts[0].panel.inside" },
     { "file": "invalid/follow-picture.qnotchpack", "note": "a picture for following that is not there", "error": "collection", "at": "themes[0].parts[0].follow.card" },
     { "file": "invalid/panel-side.qnotchpack", "note": "a place past the side of the panel", "error": "collection", "at": "themes[0].parts[0].panel.x" },
     { "file": "invalid/panel-low.qnotchpack", "note": "a part that reaches 25 into the card", "error": "collection", "at": "themes[0].parts[0].panel.y" },

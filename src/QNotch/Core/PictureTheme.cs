@@ -22,9 +22,10 @@ public sealed record MoveStep(string Picture, int Ms);
 /// <param name="Panel">Its place in the open panel: from the panel's side and from the top edge of a Home card. Null: not in the panel.</param>
 /// <param name="Pointer">Pictures for where the pointer is in the open panel (<see cref="PictureTheme.PointerKeys"/>).</param>
 /// <param name="Follow">Pictures for following a slider or a dragged card (<see cref="PictureTheme.FollowKeys"/>).</param>
+/// <param name="Inside">Where the edge has no room, it stands inside a card: its top this far below the card's top edge. Null: never inside.</param>
 public sealed record ThemePart(bool FromEnd, int X, int Y, int Width, int Height, IReadOnlyDictionary<string, string> Pictures,
     IReadOnlyDictionary<string, IReadOnlyList<MoveStep>> Moves, (int X, int Y)? Panel, IReadOnlyDictionary<string, string> Pointer,
-    IReadOnlyDictionary<string, string> Follow)
+    IReadOnlyDictionary<string, string> Follow, int? Inside = null)
 {
     /// <summary>The picture of a state: its own, else the one of <c>rest</c>, else none.</summary>
     public string? PictureOf(string state) => Pictures.TryGetValue(state, out var own) ? own : Pictures.GetValueOrDefault("rest");
@@ -123,7 +124,7 @@ public sealed class ThemePicture(ReadOnlyMemory<byte> png, int width, int height
 /// </summary>
 public sealed class PictureTheme
 {
-    public const int MaxPictures = 32, MaxSide = 2048, MaxPixels = 4_194_304, MaxParts = 4, MaxRoom = 120, MaxPart = 160, MaxHang = 24, MaxSteps = 16, MaxStepMs = 1000, MaxMoveMs = 3000, MaxSlice = 64, MaxThumb = 24;
+    public const int MaxPictures = 32, MaxSide = 2048, MaxPixels = 4_194_304, MaxParts = 4, MaxRoom = 120, MaxPart = 160, MaxHang = 24, MaxSteps = 16, MaxStepMs = 1000, MaxMoveMs = 3000, MaxInside = 48, MaxSlice = 64, MaxThumb = 24;
     /// <summary>The pill's own margins left and right of its content, and its height (NotchWindow.xaml).</summary>
     internal const int MarginStart = 16, MarginEnd = 18, PillHeight = 38;
     const int PanelWidth = 720;
@@ -239,10 +240,12 @@ public sealed class PictureTheme
                         moves[key] = steps;
                     }
                 (int, int)? panel = null;
+                int? inside = null;
                 if (p.Has("panel"))
                 {
-                    var place = p["panel"].Object(["x", "y"], needed: ["x", "y"]);
+                    var place = p["panel"].Object(["x", "y", "inside"], needed: ["x", "y"]);
                     panel = (end ? place["x"].Number(-PanelWidth, -width) : place["x"].Number(0, PanelWidth - width), place["y"].Number(-PanelWidth, Math.Min(0, MaxHang - height)));
+                    if (place.Has("inside")) inside = place["inside"].Number(0, MaxInside);
                 }
                 Dictionary<string, string> Named(string key, IReadOnlyList<string> keys)
                 {
@@ -255,7 +258,7 @@ public sealed class PictureTheme
                 var pointer = Named("pointer", PointerKeys);
                 var follow = Named("follow", FollowKeys);
                 if (follow.Count > 0 && panel is null) throw p["follow"].Broken();
-                parts.Add(new(end, x, y, width, height, states, moves, panel, pointer, follow));
+                parts.Add(new(end, x, y, width, height, states, moves, panel, pointer, follow, inside));
             }
 
         var frames = new Dictionary<string, ThemeFrame>();

@@ -147,7 +147,7 @@ A part is one picture on the `{surface}`. Which picture depends on the state. It
 
 While the panel opens, a part with a `panel` moves from its place on the pill to its place in the panel with the panel's own movement, and back when it closes. A part without one fades with the pill's content.
 
-In the panel a part stands on the top edge of a Home card. `x` counts from the panel's side (`from` says which) to the part's left side, and `y` from the card's top edge to the part's top: `y` is 0 or less, and the part reaches at most 24 below the edge. `x` stays within the panel.
+In the panel a part stands on the top edge of a Home card. `x` counts from the panel's side (`from` says which) to the part's left side, and `y` from the card's top edge to the part's top: `y` is 0 or less, and the part reaches at most 24 below the edge. `x` stays within the panel. `inside`, 0 to 48 and optional, lets it stand [inside a card](#inside-a-card) when the edge has no room.
 
 It shows only while Home is the tab, at its top and not in edit mode (a part that follows a card also shows in edit mode, [Following](#following)). `x` is a wish, because the tabs, the buttons and the cards are the user's. The part stands there if it fits, and otherwise at the nearest place to the left or right where it does (to the left when both are as near). It fits where all of this is true, and if no place does, it is hidden:
 
@@ -155,6 +155,15 @@ It shows only while Home is the tab, at its top and not in edit mode (a part tha
 - a card of the first row is under the middle of the part;
 - it covers no tab, no button or text of the header, not the card's title and none of the card's controls (buttons, sliders, the song's position, text boxes and drop-downs). Only the visible pixels of its pictures count, so a thin piece may hang next to a title. All its pictures count together, so the part never steps aside for a state;
 - it does not reach above the panel's top edge.
+
+#### Inside a card
+
+A part with `inside` that finds no place on the edge stands inside a card of the first row instead, its top `inside` below the card's top edge. It looks for that place the same way, from `x` to the nearest place to the left or right, and it fits inside where all of this is true:
+
+- all that shows of it is within one card, at least 8 from the card's sides and bottom;
+- it covers nothing the card shows: its title, text, pictures, controls and whatever else is drawn in it, but not the card's own background and frame. Only the visible pixels of its pictures count, all of them together.
+
+Once it stands inside a card it keeps that place while it fits, also the next times the panel opens. It moves at once when something the card shows would be covered, and goes back to the edge when a place there fits when the panel opens. With no place inside either, it is hidden.
 
 In the panel a part takes the pointer only when it has a use for it: `over` or `pressed` in [`pointer`](#pointer), or a [pointer event](#events) in `moves`. Then it takes it on the visible pixels of its pictures (all of them together, as above), and a click there does nothing else. It never takes the pointer while it [follows](#following) or in edit mode. A part with no use for it lets the pointer through, as before.
 
@@ -285,6 +294,7 @@ Only the pictures of the theme that shows are kept decoded.
 
 - Idle stays within the [hard limits](../ARCHITECTURE.md#performance-rules-hard) and the advertised figures ([Measure](diagnostics.md#measure)): no polling and no drawing while nothing changes. A sequence has one timer that ends with it. Following has one movement and one timer that end with it. Where there is no clock, one timer a day changes the date of `rest`.
 - The pointer is read only from the panel's own pointer messages while the panel is open and the theme has `pointer` or pointer events. A part is drawn again only when its picture or the shape of the `{surface}` changes, a frame only when its size or state does.
+- A part that stands inside a card looks at what that card shows after each layout of the panel, only while the panel is open.
 - Events use what the modules already watch. One difference: Volume listens for the device's own change messages, no polling, from when such a theme shows, rather than from the first time the panel opens.
 
 ## Making one
@@ -316,7 +326,7 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Readable | Text, status colors and accent on the fixture's surfaces; a frame with one bright pixel where text stands is refused, and with one at its edge it is not |
 | States | The order with several true at once, the limits for battery and processor, a module that is off and a hidden segment |
 | Line | Clock, icon and text per state, the cut text, what stays and what goes, and the segments back with another style |
-| Parts | The picture per state, the fallback to `rest`, the place on the pill, while opening and on the card, stepping aside for tabs, buttons and a title, a card's body (with its controls) beginning below what a part reaches, each reason to hide, moves and their end, reduced motion, the thin line, the game bar, the drop screen and a satellite |
+| Parts | The picture per state, the fallback to `rest`, the place on the pill, while opening and on the card, stepping aside for tabs, buttons and a title, a card's body (with its controls) beginning below what a part reaches, standing inside a card when the edge has no room, keeping that place and moving when something there would be covered, each reason to hide, moves and their end, reduced motion, the thin line, the game bar, the drop screen and a satellite |
 | Pointer | A hover and a click on a hanging part open the panel. In the panel a part with a use for the pointer takes it on its visible pixels only, and one without lets it through; `over`, `pressed` and the directions with their ties; the pointer events; clicks in a row and the fallback to fewer clicks |
 | Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
 | Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |

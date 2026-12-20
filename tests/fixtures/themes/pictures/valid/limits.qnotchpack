@@ -433,7 +433,8 @@
           },
           "panel": {
             "x": -160,
-            "y": -38
+            "y": -38,
+            "inside": 48
           },
           "pointer": {
             "pressed": "a",
