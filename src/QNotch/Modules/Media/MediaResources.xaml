@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:QNotch.Modules.Media"
-                    xmlns:core="clr-namespace:QNotch.Core">
+                    xmlns:core="clr-namespace:QNotch.Core"
+                    xmlns:theme="clr-namespace:QNotch.Theme">
     <!-- Media-only styles. Theme brushes are DynamicResource so theme and accent switch live. -->
 
     <!-- WPF focus adorners appear for keyboard navigation without competing with pointer hover. -->
@@ -39,17 +40,18 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="Transparent" CornerRadius="10">
+                    <theme:FramedBorder x:Name="Bd" Slot="control" Background="Transparent" CornerRadius="10">
                         <TextBlock Text="{TemplateBinding Content}" FontFamily="{DynamicResource IconFont}" FontSize="{TemplateBinding FontSize}"
                                    Foreground="{TemplateBinding Foreground}" TextOptions.TextRenderingMode="Grayscale"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </theme:FramedBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
+                            <Setter TargetName="Bd" Property="Face" Value="Hover"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                         </Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlPressedBrush}"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlPressedBrush}"/><Setter TargetName="Bd" Property="Face" Value="Pressed"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.3"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -73,13 +75,16 @@
                 <ControlTemplate TargetType="Button">
                     <Grid>
                         <Ellipse x:Name="Bg" Fill="{DynamicResource AccentBrush}"/>
+                        <theme:FramedBorder x:Name="Frame" Slot="accent"/>
                         <TextBlock Text="{TemplateBinding Content}" FontFamily="{DynamicResource IconFont}" FontSize="{TemplateBinding FontSize}"
                                    Foreground="{DynamicResource OnAccentBrush}" TextOptions.TextRenderingMode="Grayscale"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Fill" Value="{DynamicResource AccentHoverBrush}"/></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bg" Property="Opacity" Value="0.85"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Fill" Value="{DynamicResource AccentHoverBrush}"/><Setter TargetName="Frame" Property="Face" Value="Hover"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bg" Property="Opacity" Value="0.85"/><Setter TargetName="Frame" Property="Face" Value="Pressed"/></Trigger>
+                        <!-- The round fill still takes the click, but only the picture shows. -->
+                        <Trigger SourceName="Frame" Property="IsFramed" Value="True"><Setter TargetName="Bg" Property="Fill" Value="Transparent"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

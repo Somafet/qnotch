@@ -58,6 +58,7 @@ internal sealed class TabReorderController
             g.Children.Add(f.Move);
             rb.RenderTransformOrigin = new Point(0.5, 0.5);
             rb.RenderTransform = g;
+            rb.SetResourceReference(UIElement.CacheModeProperty, Theme.ThemeManager.TiltedKey);
             _fx[rb] = f;
             Jiggle(f.Rot, Id(rb), Angle);
         }
@@ -86,6 +87,7 @@ internal sealed class TabReorderController
             Snap(f.Move, TranslateTransform.XProperty);
             rb.ClearValue(UIElement.RenderTransformProperty);
             rb.ClearValue(UIElement.RenderTransformOriginProperty);
+            rb.ClearValue(UIElement.CacheModeProperty);
             rb.ClearValue(Panel.ZIndexProperty);
         }
         _fx.Clear();

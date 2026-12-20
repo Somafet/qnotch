@@ -181,6 +181,12 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
             .Where(s => s.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || s.Cwd.Contains(q, StringComparison.OrdinalIgnoreCase))
             .Select(s => new SearchHit(s.Title.Length > 0 ? s.Title : s.Name, AgentsViews.Meta(s), () => ctx.Shell.SelectTab(TabId)))));
 
+        PillState waiting = new("agent-waiting", "agents.pill", Icon), working = new("agent-working", "agents.pill", Icon);
+        ctx.States.Register(waiting);
+        ctx.States.Register(working);
+        void SetStates() { waiting.Set(_st.NeedsYou, _st.PillText); working.Set(_st.PillVisible && !_st.NeedsYou, _st.PillText); }
+        _st.Changed += SetStates;
+
         if (ctx.Settings.ReadOnly)
         {
             Seed();

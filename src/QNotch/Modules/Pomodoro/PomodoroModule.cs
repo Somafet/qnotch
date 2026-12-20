@@ -55,11 +55,23 @@ public sealed partial class PomodoroModule : INotchModule, ICadenceAware
         ctx.Segments.Register(new SegmentDescriptor("timer.pill", SegmentSlot.PillRight, 7, () => Segment(gap: true)));
         ctx.Segments.Register(new SegmentDescriptor("timer.game", SegmentSlot.GameBar, 65, () => Segment(gap: false), L.T("timer.name"), L.T("timer.time-left-only-while-a-timer")));
 
+        ctx.States.Register(_ended);
+        ctx.States.Register(_running);
+        _st.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(TimerState.ShortText) or nameof(TimerState.IsActive)) SetStates(); };
+
         SetMinutes(Math.Clamp(_s.Minutes, 1, 180), save: false);
         if (!ctx.Settings.ReadOnly) return;
         _left = new TimeSpan(0, 18, 42); _st.IsActive = true; _st.Status = L.T("timer.paused"); Refresh(); // snapshot run: frozen demo
         ctx.Demos.Register(new DemoState("timer.idle", "idle", 10, () => Demo(running: false)));
         ctx.Demos.Register(new DemoState("timer.running", "running", 10, () => Demo(running: true)));
+    }
+
+    readonly PillState _ended = new("timer-ended", "timer.pill", Clock), _running = new("timer", "timer.pill", Clock);
+
+    void SetStates()
+    {
+        _ended.Set(_st.IsActive && _done, _st.ShortText);
+        _running.Set(_st.IsActive && !_done, _st.ShortText);
     }
 
     /// <summary>Snapshot: the demo timer running from where it is paused, or no timer at all. Returns the undo.</summary>

@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Interop;
 using QNotch.Modules;
+using QNotch.Theme;
 
 namespace QNotch.Shell;
 
@@ -131,13 +132,17 @@ internal sealed class AllDisplays
         else _w.Reposition();
     }
 
+    /// <summary>Every pill shows what the notch window's does.</summary>
+    internal void ApplyStyle(PillPlan plan) { foreach (var s in _satellites.Values) s.ApplyStyle(plan, _shell.States); }
+
     bool ActiveMissing => On && _missing.ContainsKey(_active!);
     /// <summary>The satellite under the notch window, on a display that is gone, or under a game.</summary>
     bool Hidden(Satellite s) => s.Display.Device is var d && (d == _active && _to != s || d == _game || _missing.ContainsKey(d));
 
     Satellite New(MonitorInfo m)
     {
-        var s = new Satellite(_w, m, _segments, _shell.Presentation) { X = Spot };
+        var s = new Satellite(_w, m, _segments, _shell.Presentation, _shell.Parts) { X = Spot };
+        s.ApplyStyle(ThemeManager.Style?.Pictures?.Pill ?? PillPlan.Usual, _shell.States);
         s.SetTucked(_gs.ThinLine);
         s.Hovered += _shell.SatelliteHover;
         s.Clicked += _shell.SatelliteClick;

@@ -13,6 +13,16 @@ if (args.Contains("--analytics-idle-measure")) { AnalyticsChecks.Measure(); retu
 QNotch.Core.L.Init(null, "en");
 // Liquid glass on its own (spec/themes.md, Liquid glass (Windows), Checks). None of these captures the screen.
 if (args is ["--liquid-checks", ..]) return LiquidChecks.Alone(software: args.Contains("--software"));
+if (args is ["--check-theme", var theme]) return ThemeChecks.CheckTheme(System.IO.Path.GetFullPath(theme));
+if (args is ["--picture-themes"])
+{
+    ThemeChecks.PictureFiles();
+    ThemeChecks.PictureImport();
+    ThemeChecks.PictureStates();
+    LiquidEvidence.OnThread(ThemeChecks.PicturesAlone);
+    Console.WriteLine("PASS picture themes: the shared files, importing, the states, the line, the parts, the panel and the frames");
+    return 0;
+}
 if (args is ["--notch-motion"])
 {
     NotchMotionChecks.Clock();
@@ -47,11 +57,14 @@ var tests = new List<(string Name, Action Run)>
     ("Themes: every shared fixture, the built-in files, canonical text and round trips", ThemeChecks.Files),
     ("Themes: import, export and choosing apply, save and record once; a failure changes nothing; the next start", ThemeChecks.Selection),
     ("Themes: a collection installs and selects its first theme, leaves Custom, refuses as a whole, exports one theme, and the next start", ThemeChecks.Collections),
+    ("Picture themes: every shared fixture with its error and its place, and the size limits", ThemeChecks.PictureFiles),
+    ("Picture themes: an import installs the picked bytes or changes nothing, what a start reads, and a damaged picture", ThemeChecks.PictureImport),
+    ("Picture themes: when the battery is low and the processor busy", ThemeChecks.PictureStates),
     ("Motion: the notch's frame clock at 30 to 240 Hz, after a slow first layout and turned around", NotchMotionChecks.Clock),
     ("Liquid glass: the lens, the glass's shapes, readable colors, never on by default, by an import or a setup code, the old switch, what Settings says, and no way to keep a picture of the screen", LiquidChecks.Rules),
     ("Themes: general.json without or with a wrong style, and setup codes leave the style alone", ThemeChecks.Storage),
     ("Render-and-exit runs: the imported style and collection stay private without --style custom or pack-N, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors and the glass light", CardRenderingChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors, picture themes and the glass light", CardRenderingChecks.Run),
     ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
     {
         // spec/battery-peeks.md, When peeks fire.

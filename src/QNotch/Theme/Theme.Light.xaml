@@ -13,6 +13,8 @@
     <SolidColorBrush x:Key="ControlHoverBrush" Color="#17000000"/>
     <SolidColorBrush x:Key="ControlPressedBrush" Color="#22000000"/>
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#131316"/>
+    <!-- Text on the chosen item of a row of choices. A picture theme can put its accent picture behind it. -->
+    <SolidColorBrush x:Key="SelectedTextBrush" Color="#131316"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5B5B67"/>
     <SolidColorBrush x:Key="TextTertiaryBrush" Color="#8D8D99"/>
     <SolidColorBrush x:Key="DangerBrush" Color="#D93B3B"/>

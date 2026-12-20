@@ -37,6 +37,7 @@ public sealed class SurfaceStyles : ObservableObject
     /// <param name="apply">Recolors the notch (null: Default). Called for the saved style now, then once per change.</param>
     /// <param name="readOnly">A diagnostics run: the user's imported style and collection are private, so their files are read only when the run asks for
     /// <see cref="CustomId"/> or a collection place, and a style or collection imported during the run is kept in memory only.</param>
+    /// <remarks>The collection can be large: it is read now only when one of its themes is selected, otherwise when something asks for it.</remarks>
     public SurfaceStyles(GeneralSettings settings, Action<ThemeFile?> apply, string dataDir, bool readOnly = false)
     {
         (_settings, _apply, _readOnly) = (settings, apply, readOnly);
@@ -47,23 +48,37 @@ public sealed class SurfaceStyles : ObservableObject
             Custom = ThemeFile.Load(_path, out var error);
             if (error is not null) Log.Warn($"The imported theme was not loaded ({error.Code})");
         }
-        if ((!readOnly || IsPack(settings.Style)) && File.Exists(_packPath))
-        {
-            Collection = ThemeCollection.Load(_packPath, out var error);
-            if (error is not null) Log.Warn($"The theme collection was not loaded ({error.Code})");
-        }
+        _packRead = readOnly && !IsPack(settings.Style);
         _apply(Current);
+        _shown = Current?.Pictures;
     }
 
     /// <summary>The imported style, if there is a valid one.</summary>
     public ThemeFile? Custom { get; private set; }
 
-    /// <summary>The installed collection's styles, if there is a valid one.</summary>
-    public IReadOnlyList<ThemeFile>? Collection { get; private set; }
+    IReadOnlyList<ThemeFile>? _collection;
+    bool _packRead;
 
-    /// <summary>What shows now. A saved value this version does not know, an imported style that is gone, or a collection place without a theme,
-    /// shows Default and stays saved.</summary>
-    public string Selected => Of(_settings.Style) is null ? Default : _settings.Style;
+    /// <summary>The installed collection's styles, if there is a valid one. Read from its file the first time.</summary>
+    public IReadOnlyList<ThemeFile>? Collection
+    {
+        get
+        {
+            if (_packRead) return _collection;
+            _packRead = true;
+            if (!File.Exists(_packPath)) return null;
+            _collection = ThemeCollection.Load(_packPath, out var error)?.Themes;
+            if (error is not null) Log.Warn($"The theme collection was not loaded ({error.Code})");
+            return _collection;
+        }
+    }
+
+    /// <summary>The collection's file was not needed yet (for checks).</summary>
+    internal bool CollectionIsUnread => !_packRead;
+
+    /// <summary>What shows now. A saved value this version does not know, an imported style that is gone, a collection place without a theme, or a
+    /// theme with a damaged picture, shows Default and stays saved.</summary>
+    public string Selected => Of(_settings.Style) is { } theme && theme.Pictures?.Prepare() != false ? _settings.Style : Default;
 
     /// <summary>The colors the notch wears now; null with Default.</summary>
     public ThemeFile? Current => _frostStandsIn && Selected == LiquidId ? BuiltIn("frost") : Of(Selected);
@@ -81,8 +96,8 @@ public sealed class SurfaceStyles : ObservableObject
         }
     }
 
-    /// <summary>The selected style is a theme file's: not Default, and not Liquid Glass, which no file can hold.</summary>
-    public bool CanExport => Selected is not (Default or LiquidId);
+    /// <summary>A theme file can hold the selected style: not Default, not Liquid Glass and no pictures.</summary>
+    public bool CanExport => Selected is not (Default or LiquidId) && Current?.Pictures is null;
 
     /// <summary>The colors of one style; null for Default, a missing imported style, an empty collection place and a value this version does not know.</summary>
     public ThemeFile? Of(string id)
@@ -102,6 +117,9 @@ public sealed class SurfaceStyles : ObservableObject
     }
 
     static bool IsPack(string id) => PackIndex(id) >= 0;
+
+    /// <summary>The pictures the notch wears now.</summary>
+    PictureTheme? _shown;
 
     /// <summary>A built-in style, from the file both apps bundle.</summary>
     public static ThemeFile BuiltIn(string id)
@@ -135,9 +153,9 @@ public sealed class SurfaceStyles : ObservableObject
 
     ThemeError? ImportCollection(string path)
     {
-        if (ThemeCollection.Load(path, out var error) is not { } themes) { Log.Info($"Theme collection import refused ({error!.Code})"); return error; }
-        if (!_readOnly && !ThemeCollection.TrySave(themes, _packPath)) { Log.Warn("The theme collection could not be saved"); return new(ThemeErrorCode.Save); }
-        Collection = themes;
+        if (ThemeCollection.Load(path, out var error) is not { } pack || !pack.Prepare(out error)) { Log.Info($"Theme collection import refused ({error!.Code})"); return error; }
+        if (!_readOnly && !pack.TrySave(_packPath)) { Log.Warn("The theme collection could not be saved"); return new(ThemeErrorCode.Save); }
+        (_collection, _packRead) = (pack.Themes, true);
         OnPropertyChanged(nameof(Collection));
         Use(PackIds[0]);
         return null;
@@ -146,7 +164,7 @@ public sealed class SurfaceStyles : ObservableObject
     /// <summary>Writes the selected style to a file the user chose, as an ordinary theme file: version 2 when it is glass.</summary>
     public ThemeError? Export(string path)
     {
-        if (Selected != LiquidId && (Current is not { } theme || theme.TrySave(path))) return null;
+        if (Selected != LiquidId && (Current is not { } theme || (theme.Pictures is null && theme.TrySave(path)))) return null;
         Log.Warn("The theme could not be exported");
         return new(ThemeErrorCode.Export);
     }
@@ -154,7 +172,10 @@ public sealed class SurfaceStyles : ObservableObject
     void Use(string id)
     {
         _settings.Style = id; // the shell saves general.json on the change
-        _apply(Current);
+        var shown = Current;
+        _apply(shown);
+        if (_shown != shown?.Pictures) _shown?.Release(); // only the pictures that show stay decoded
+        _shown = shown?.Pictures;
         OnPropertyChanged(nameof(Selected));
         Analytics.Track("settings", "change", target: "theme");
     }

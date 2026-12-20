@@ -124,6 +124,7 @@ public partial class App : Application
         var tabs = new Registry<TabDescriptor>();
         var sections = new Registry<SettingsSectionDescriptor>();
         var segments = new Registry<SegmentDescriptor>();
+        var states = new Registry<PillState>();
         var demos = new Registry<DemoState>();
         var debugCommands = new Registry<DebugCommand>();
         var quickActions = new Registry<QuickActionDescriptor>();
@@ -141,7 +142,7 @@ public partial class App : Application
         var layout = new CardLayout(cards, gs);
         var shortcuts = new Shortcuts(_hotkeys, _store);
         var sounds = new Sounds(_store);
-        _shell = new ShellController(window, gs, _store, shortcuts, _foreground, layout, tabs, sections, segments, quickActions, drops);
+        _shell = new ShellController(window, gs, _store, shortcuts, _foreground, layout, tabs, sections, segments, quickActions, drops, states);
         if (snapDir is not null) _shell.Room.Frozen = true; // the window that happens to be in front must not tuck or move the pill in the images
         var shell = _shell;
         shell.AddShortcuts();
@@ -176,7 +177,7 @@ public partial class App : Application
         var ctx = new ModuleContext
         {
             Bus = bus, Settings = _store, Hotkeys = _hotkeys, Shell = shell, Dispatcher = Dispatcher,
-            Cards = cards, Tabs = tabs, SettingsSections = sections, Segments = segments, Search = new(), Shortcuts = shortcuts, Sounds = sounds, Demos = demos, DebugCommands = debugCommands, QuickActions = quickActions, Drops = drops,
+            Cards = cards, Tabs = tabs, SettingsSections = sections, Segments = segments, States = states, Search = new(), Shortcuts = shortcuts, Sounds = sounds, Demos = demos, DebugCommands = debugCommands, QuickActions = quickActions, Drops = drops,
             Consumers = consumers, Diagnostic = snapDir is not null || _debugControl,
         };
         var built = new List<(string Id, INotchModule Module)>();

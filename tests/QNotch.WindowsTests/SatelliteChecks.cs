@@ -89,7 +89,7 @@ internal static class SatelliteChecks
 
     static Satellite Open(NotchWindow main, Registry<SegmentDescriptor> segments)
     {
-        var s = new Satellite(main, Monitors.Get(0), segments, new()) { Number = 2 };
+        var s = new Satellite(main, Monitors.Get(0), segments, new(), new ThemeParts(new PillStates(new(), new(), main.Dispatcher))) { Number = 2 };
         s.Show();
         Settle();
         return s;

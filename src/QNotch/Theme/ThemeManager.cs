@@ -47,6 +47,7 @@ public static class ThemeManager
         var onAccent = lum > 0.55 ? Color.FromRgb(0x0B, 0x0B, 0x0D) : Colors.White;
         res["OnAccentBrush"] = Frozen(onAccent);
         res["ToggleKnobOnBrush"] = Frozen(dark ? onAccent : Colors.White); // Windows 11: dark knob in dark mode, white in light
+        res["SelectedGlyphBrush"] = res["AccentBrush"];
     }
 
     // ---------- the notch's style ----------
@@ -58,12 +59,19 @@ public static class ThemeManager
     /// <see cref="GlassLight"/> follows it.</summary>
     public const string GlassKey = "NotchGlass";
 
+    /// <summary>In a picture theme's dictionary: its <see cref="ThemeFrames"/>, while they show (not with increased contrast).</summary>
+    public const string FramesKey = "NotchFrames";
+
+    /// <summary>Next to the frames: the <see cref="CacheMode"/> of what tilts in edit mode, so no gap shows between the pieces of a frame.</summary>
+    public const string TiltedKey = "NotchTilted";
+
     /// <summary>The style dictionary an element has merged now.</summary>
     static readonly DependencyProperty WornProperty = DependencyProperty.RegisterAttached("Worn", typeof(ResourceDictionary), typeof(ThemeManager));
 
     /// <summary>The window's body is liquid glass now: the clear look it wears in place of the style's own colors (<see cref="WearClear"/>).</summary>
     static readonly DependencyProperty ClearProperty = DependencyProperty.RegisterAttached("Clear", typeof(ResourceDictionary), typeof(ThemeManager));
 
+    static readonly BitmapCache Tilted = FrozenCache();
     static readonly List<WeakReference<Window>> Covered = [];
     static ResourceDictionary? _style, _darkPalette;
     static ThemeFile? _theme;
@@ -106,6 +114,9 @@ public static class ThemeManager
         Dress(w, Of(w));
     }
 
+    /// <summary>Glass and frames give way to a contrast theme.</summary>
+    static bool Yields(ThemeFile? theme) => theme is { IsGlass: true } or { Pictures: not null };
+
     /// <summary>Recolors the notch with <paramref name="theme"/>, or gives it the app's own look back (null).</summary>
     public static void SetStyle(ThemeFile? theme)
     {
@@ -120,7 +131,7 @@ public static class ThemeManager
         }
         _theme = theme;
         _opaque = theme is { Opacity: < 100 } && TransparencyOff();
-        _contrast = theme is { IsGlass: true } && Contrast;
+        _contrast = Yields(theme) && Contrast;
         _style = theme is null ? null : StyleBrushes(theme, _opaque, _contrast);
         foreach (var r in Covered)
             if (r.TryGetTarget(out var w)) Dress(w, Of(w));
@@ -131,7 +142,7 @@ public static class ThemeManager
     public static void RefreshTransparency()
     {
         if (_theme is null) return;
-        if ((_theme.Opacity < 100 && TransparencyOff() != _opaque) || (_theme.IsGlass && Contrast != _contrast)) SetStyle(_theme);
+        if ((_theme.Opacity < 100 && TransparencyOff() != _opaque) || (Yields(_theme) && Contrast != _contrast)) SetStyle(_theme);
         else StyleChanged?.Invoke();
     }
 
@@ -155,7 +166,7 @@ public static class ThemeManager
     }
 
     /// <summary>The dark palette with the style's colors over it (spec/themes.md, How the values are used, and Glass). Frozen: built once per change.</summary>
-    /// <param name="contrast">A contrast theme is on and the style is glass: its version 1 values at opacity 100, outlined in the strong border.</param>
+    /// <param name="contrast">A contrast theme is on and the style is glass or has pictures: its version 1 values at opacity 100, outlined in the strong border.</param>
     static ResourceDictionary StyleBrushes(ThemeFile t, bool opaque, bool contrast)
     {
         _darkPalette ??= new ResourceDictionary { Source = new Uri(Palette + "Dark.xaml") };
@@ -180,7 +191,24 @@ public static class ThemeManager
             ["AccentSoftBrush"] = Frozen(Color.FromArgb(0x38, accent.R, accent.G, accent.B)),
             ["OnAccentBrush"] = onAccent,
             ["ToggleKnobOnBrush"] = onAccent,
+            ["SelectedGlyphBrush"] = Frozen(accent),
         };
+        if (t.Pictures is { } p)
+        {
+            // Its own text colors, and the state colors as readable as they are on the app's own cards (spec/picture-themes.md, Readable).
+            dict["TextPrimaryBrush"] = dict["SelectedTextBrush"] = Frozen(p.Text);
+            dict["TextSecondaryBrush"] = Frozen(p.TextSecondary);
+            dict["TextTertiaryBrush"] = Frozen(p.TextTertiary);
+            foreach (var key in (string[])["DangerBrush", "SuccessBrush", "WarningBrush"])
+                dict[key] = Frozen(Core.Contrast.Lifted(((SolidColorBrush)_darkPalette[key]).Color, p.Surfaces));
+            if (!contrast && p.Frames.Count > 0)
+            {
+                dict[FramesKey] = new ThemeFrames(p);
+                dict[TiltedKey] = Tilted;
+                // What is chosen stands on the accent's picture instead of a soft tint of it.
+                if (p.Frames.ContainsKey("accent")) dict["SelectedTextBrush"] = dict["SelectedGlyphBrush"] = onAccent;
+            }
+        }
         if (lit)
         {
             // Text stays readable on the reflection's brightest tint, #44446A (spec/themes.md, Readable light).
@@ -257,16 +285,7 @@ public static class ThemeManager
     }
 
     /// <summary>The WCAG contrast ratio of two opaque sRGB colors.</summary>
-    public static double ContrastRatio(Color a, Color b)
-    {
-        static double L(Color c)
-        {
-            static double Lin(byte v) { var x = v / 255.0; return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
-            return 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B);
-        }
-        double la = L(a), lb = L(b);
-        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
-    }
+    public static double ContrastRatio(Color a, Color b) => Core.Contrast.Ratio(a, b);
 
     /// <summary>The style's background: a vertical gradient over the height of whatever it fills, see-through as the style says.</summary>
     public static LinearGradientBrush Background(ThemeFile t, bool opaque = false)
@@ -289,6 +308,7 @@ public static class ThemeManager
     static bool TransparencyOff() => TransparencyOffOverride ?? Personalize("EnableTransparency") == 0;
 
     static SolidColorBrush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+    static BitmapCache FrozenCache() { var c = new BitmapCache(2); c.Freeze(); return c; } // twice the pixels: sharp while it turns
 
     static Color Blend(Color a, Color b, double t) => Color.FromRgb(
         (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
