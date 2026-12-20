@@ -497,7 +497,23 @@ public partial class NotchWindow : Window
         var po = Clamp01((o - 0.3) / 0.55);
         PanelLayer.Opacity = Light.Opacity = po; // the glow arrives and leaves with the panel: the collapsed pill has none
         PanelShift.Y = (1 - po) * -8;
+        CutPanel(r);
         ClampShift();
+    }
+
+    readonly RectangleGeometry _panelCut = new();
+
+    /// <summary>Ends what is in the panel at the surface's round lower corners, inside its outline: a border cuts its content along straight edges only.</summary>
+    void CutPanel(double radius)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double side = Math.Round(dpi.DpiScaleX) / dpi.DpiScaleX, below = Math.Round(dpi.DpiScaleY) / dpi.DpiScaleY; // the outline, on whole pixels as the border draws it
+        var w = Math.Max(0, Surface.Width - 2 * side);
+        var bottom = Surface.Height - below - PanelShift.Y;
+        // From above the panel, so only the lower corners are round.
+        _panelCut.Rect = new Rect((PanelW - w) / 2, -PanelR, w, Math.Max(0, bottom + PanelR));
+        _panelCut.RadiusX = _panelCut.RadiusY = Math.Max(0, radius - side);
+        PanelLayer.Clip ??= _panelCut;
     }
 
     void Finish()
@@ -515,6 +531,7 @@ public partial class NotchWindow : Window
             PillLayer.Visibility = Visibility.Collapsed;
             PanelLayer.Opacity = 1;
             PanelShift.Y = 0;
+            CutPanel(PanelR);
         }
     }
 

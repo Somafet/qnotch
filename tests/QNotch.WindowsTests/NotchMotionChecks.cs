@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Interop;
@@ -95,6 +96,7 @@ internal static class NotchMotionChecks
                 w.LiquidWanted = false;
                 opened = 0;
             }
+            Corners(w);
             Reduced(w);
             Require(opened == 0, "a style captures the display without Liquid glass being on");
         }
@@ -107,6 +109,57 @@ internal static class NotchMotionChecks
             ThemeManager.SetStyle(null);
             Motion.WindowsOverride = windows;
             Motion.Refresh(userReduce: false);
+        }
+    }
+
+    /// <summary>What fills a tab to its edges, as cards do while Home is scrolled, ends at the panel's round corners: at rest and on the way there.</summary>
+    static void Corners(NotchWindow w)
+    {
+        ThemeManager.SetStyle(null);
+        w.SetOpen(true, animate: false);
+        var filling = new Border { Background = Brushes.Magenta };
+        w.TabHost.Children.Add(filling);
+        Panel.SetZIndex(filling, 100);
+        var apply = typeof(NotchWindow).GetMethod("Apply", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        try
+        {
+            foreach (var open in new[] { 0.5, 0.75, 0.9, 1.02, 1.0 })
+                foreach (var scale in new[] { VisualTreeHelper.GetDpi(w).DpiScaleX, 2.0 })
+                {
+                    apply.Invoke(w, [open]);
+                    w.UpdateLayout();
+                    var what = FormattableString.Invariant($"the panel at {open}, drawn at {scale}");
+                    int wide = (int)(w.RootElement.ActualWidth * scale), high = (int)(w.RootElement.ActualHeight * scale);
+                    var target = new RenderTargetBitmap(wide, high, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                    target.Render(w.RootElement);
+                    var pixels = new byte[wide * high * 4];
+                    target.CopyPixels(pixels, wide * 4, 0);
+                    var box = w.Surface.TransformToAncestor(w.RootElement).TransformBounds(new Rect(w.Surface.RenderSize));
+                    var r = w.Surface.CornerRadius.BottomLeft;
+                    var content = 0;
+                    for (var y = 0; y < high; y++)
+                        for (var x = 0; x < wide; x++)
+                        {
+                            // How far the pixel's middle is inside the outline, in pixels; only the lower corners are round.
+                            double px = (x + 0.5) / scale, py = (y + 0.5) / scale, side = Math.Min(px - box.Left, box.Right - px), below = box.Bottom - py;
+                            var inside = (side < r && below < r ? r - Math.Sqrt((r - side) * (r - side) + (r - below) * (r - below)) : Math.Min(side, below)) * scale;
+                            var i = (y * wide + x) * 4;
+                            if (inside < -1) Require(pixels[i + 3] == 0, $"{what}: something is outside the notch, at {px:0.0}, {py:0.0}");
+                            else if (pixels[i + 2] > 200 && pixels[i + 1] < 40)
+                            {
+                                content++;
+                                Require(inside > 0, $"{what}: a tab covers the notch's outline, at {px:0.0}, {py:0.0}");
+                            }
+                        }
+                    // It is not cut away either: 712 x 321, without the two corners and the outline.
+                    if (open == 1) Require(content > 711 * 320 * scale * scale - 200 * scale * scale, $"{what}: the tab is cut too far: {content} pixels");
+                }
+        }
+        finally
+        {
+            w.TabHost.Children.Remove(filling);
+            w.SetOpen(false, animate: false);
+            Settle(20);
         }
     }
 
