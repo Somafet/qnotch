@@ -3,7 +3,7 @@
 // A folder holds theme.json, which is the theme as in the collection but with file names in "pictures", and those PNG files.
 // Only the pictures are put in here. The app's reader has the rules: run the Windows tests with --check-theme <file> to see what it says.
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const MAX_BYTES = 8 * 1024 * 1024;
@@ -19,8 +19,8 @@ export function readTheme(folder) {
   if (theme.pictures === undefined) return theme;
   const pictures = {};
   for (const [name, picture] of Object.entries(theme.pictures)) {
-    // Only files of this folder: a theme never takes anything else of the computer with it.
-    if (typeof picture !== 'string' || basename(picture) !== picture || !/\.png$/i.test(picture)) throw new Error(`${file}: "${name}" is not the name of a PNG file in the folder`);
+    // Only files of this folder: a theme never takes anything else of the computer with it. win32 knows / and \ on every system.
+    if (typeof picture !== 'string' || win32.basename(picture) !== picture || !/\.png$/i.test(picture)) throw new Error(`${file}: "${name}" is not the name of a PNG file in the folder`);
     const bytes = readFileSync(join(folder, picture));
     if (!bytes.subarray(0, PNG.length).equals(PNG)) throw new Error(`${join(folder, picture)}: not a PNG`);
     pictures[name] = bytes.toString('base64');
