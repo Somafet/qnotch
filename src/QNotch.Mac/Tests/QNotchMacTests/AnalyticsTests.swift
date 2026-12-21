@@ -149,7 +149,8 @@ final class AnalyticsTests: XCTestCase {
                        [["select_tab", "media", "gesture"], ["select_tab", "clipboard", "gesture"], ["toggle_pin", "-", "ui"]])
         client.setEnabled(false)
     }
-    /// spec/themes.md, Privacy: a change of the selection, and nothing about the style or about what did not change it.
+    /// spec/themes.md, Privacy: a change of the selection, an import with the kind of file before its change, and nothing about the style or about
+    /// what did not change it.
     @MainActor
     func testAStyleRecordsOnlyThatItChanged() throws {
         _ = NSApplication.shared
@@ -190,8 +191,9 @@ final class AnalyticsTests: XCTestCase {
         client.flush()
         wait(for: [sent], timeout: 2)
         let events = try XCTUnwrap(captured?["batch"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        let change = ["settings", "change", "style"], file = ["settings", "import_style", "theme_file"], collection = ["settings", "import_style", "theme_collection"]
         XCTAssertEqual(events.map { [$0["module"], $0["action"], $0["target"]].map { $0 as? String ?? "-" } },
-                       Array(repeating: ["settings", "change", "theme"], count: 6))
+                       [change, file, change, file, change, collection, change, collection, change, change])
         XCTAssertTrue(events.allSatisfy { $0["enabled"] == nil })
         client.setEnabled(false)
     }

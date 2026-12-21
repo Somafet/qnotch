@@ -1598,7 +1598,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     func chooseStyle(_ style: String) {
         guard style != self.style, style == NotchTheme.defaultStyle || theme(style) != nil else { return }
-        Analytics.setting("theme"); updateGeneral { $0.style = style }
+        Analytics.setting("style"); updateGeneral { $0.style = style }
     }
 
     /// Checks the file, replaces the Custom style and selects it; a `.qnotchpack` replaces the collection and selects its first
@@ -1611,7 +1611,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 try collection.write(to: collectionURL)
             } catch { throw ThemeError.save }
             self.collection = collection
-            Analytics.setting("theme"); updateGeneral { $0.style = NotchTheme.collectionStyles[0] }
+            Analytics.record("settings", "import_style", target: "theme_collection"); Analytics.setting("style"); updateGeneral { $0.style = NotchTheme.collectionStyles[0] }
             return
         }
         let theme = try NotchTheme(contentsOf: url)
@@ -1620,7 +1620,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             try theme.write(to: customThemeURL)
         } catch { throw ThemeError.save }
         customTheme = theme
-        Analytics.setting("theme"); updateGeneral { $0.style = NotchTheme.customStyle }
+        Analytics.record("settings", "import_style", target: "theme_file"); Analytics.setting("style"); updateGeneral { $0.style = NotchTheme.customStyle }
     }
 
     /// Writes the style on screen as one theme file: version 2 for glass. A collection theme exports on its own.

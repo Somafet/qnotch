@@ -134,11 +134,11 @@ internal static partial class ThemeChecks
         {
             var styles = new SurfaceStyles(general, applied.Add, dir);
             Require(applied is [null] && styles is { Selected: "default", Current: null, Custom: null }, "a fresh start is not Default");
-            int changes = 0, saved = 0;
+            int changes = 0, saved = 0, imports = 0;
             void Expect(string selected, ThemeFile? look, string what)
             {
                 Require(styles.Selected == selected && general.Style == selected && styles.Current == look && applied[^1] == look, $"{what}: {styles.Selected} shows");
-                Require(applied.Count == changes + 1 && saves == saved && analytics.Buffered == changes, $"{what}: applied {applied.Count - 1}, recorded {analytics.Buffered} of {changes}, saved {saves} of {saved}");
+                Require(applied.Count == changes + 1 && saves == saved && analytics.Buffered == changes + imports, $"{what}: applied {applied.Count - 1}, recorded {analytics.Buffered} of {changes + imports}, saved {saves} of {saved}");
             }
 
             foreach (var id in BuiltIns)
@@ -158,11 +158,11 @@ internal static partial class ThemeChecks
             var source = Fixture("valid/other-spelling.qnotchtheme");
             Require(styles.Import(source) is null, "a valid file was refused");
             var theme = ThemeFile.Load(source, out _)!;
-            (changes, saved) = (changes + 1, saved + 1);
+            (changes, saved, imports) = (changes + 1, saved + 1, imports + 1);
             Expect("custom", theme, "an import");
             Require(File.ReadAllText(custom) == theme.Write(), "the imported style is not saved in the canonical form");
             Require(styles.Import(custom) is null, "the saved file cannot be imported");
-            changes++; // the selection is still "custom": applied and recorded, with nothing new in general.json
+            (changes, imports) = (changes + 1, imports + 1); // the selection is still "custom": applied and recorded, with nothing new in general.json
             Expect("custom", theme, "an import over the selected imported style");
 
             var bytes = File.ReadAllBytes(custom);
@@ -181,18 +181,20 @@ internal static partial class ThemeChecks
             Require(styles.Export(export) is null && File.ReadAllText(export) == SurfaceStyles.BuiltIn("lagoon").Write(), "the exported file is not the selected style");
             Require(styles.Export(Path.Combine(dir, "missing", "a.qnotchtheme")) == new ThemeError(ThemeErrorCode.Export), "a failed export has no error");
             Require(styles.Import(export) is null && styles.Custom == SurfaceStyles.BuiltIn("lagoon"), "an exported style cannot be imported");
-            (changes, saved) = (changes + 1, saved + 1);
+            (changes, saved, imports) = (changes + 1, saved + 1, imports + 1);
             Expect("custom", SurfaceStyles.BuiltIn("lagoon"), "an exported style, imported");
             styles.Select("default");
             (changes, saved) = (changes + 1, saved + 1);
             Expect("default", null, "Default");
             Require(general is { Theme: ThemeChoice.Light, AccentColor: "#B07CFF" } && styles.Custom is not null && File.Exists(custom), "a style changed Theme, the accent or the imported style");
 
-            // One kind of event, with nothing about the style in it.
+            // A change, and an import just before its change, with nothing about the style in them.
             analytics.FlushAsync().GetAwaiter().GetResult();
             var sent = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties")).ToList();
-            Require(sent.Count == changes && sent.All(p => p.GetProperty("module").GetString() == "settings" && p.GetProperty("action").GetString() == "change" && p.GetProperty("target").GetString() == "theme"
-                && !p.TryGetProperty("enabled", out _)), "a change is not one settings/change/theme");
+            var kinds = sent.Select(p => $"{p.GetProperty("module").GetString()}/{p.GetProperty("action").GetString()}/{p.GetProperty("target").GetString()}").ToList();
+            Require(sent.Count == changes + imports && kinds.Count(k => k == "settings/change/style") == changes && kinds.Count(k => k == "settings/import_style/theme_file") == imports
+                && kinds.Select((k, i) => !k.StartsWith("settings/import_style/", StringComparison.Ordinal) || kinds.ElementAtOrDefault(i + 1) == "settings/change/style").All(ok => ok)
+                && sent.All(p => !p.TryGetProperty("enabled", out _)), "a change is not one settings/change/style, or an import not one settings/import_style/theme_file before it");
             Require(!transport.Bodies.Any(b => b.Contains('#') || BuiltIns.Append("custom").Any(id => b.Contains(id, StringComparison.OrdinalIgnoreCase))), "analytics name the style");
 
             // The next start. An unknown value and a missing or damaged file show Default, and nothing is deleted.
@@ -242,7 +244,7 @@ internal static partial class ThemeChecks
             Require(styles.Selected == "pack-1" && general.Style == "pack-1" && styles.Current == eight[0] && applied[^1] == eight[0] && styles.Collection!.SequenceEqual(eight), "a collection import does not select its first theme");
             Require(styles.Custom is not null && File.ReadAllBytes(custom).SequenceEqual(customBytes), "a collection import changed the Custom style");
             Require(File.ReadAllText(pack) == ThemeCollection.Write(eight) && !File.ReadAllBytes(pack).AsSpan().StartsWith(Encoding.UTF8.Preamble), "the installed collection is not in its canonical form");
-            Require(analytics.Buffered == recorded + 1 && changed.Contains(nameof(SurfaceStyles.Collection)), "a collection import is not one change");
+            Require(analytics.Buffered == recorded + 2 && changed.Contains(nameof(SurfaceStyles.Collection)), "a collection import is not one import and one change");
             // Every place selects; a place beyond the collection does not.
             for (var n = 0; n < Packs.Length; n++)
             {
@@ -251,7 +253,7 @@ internal static partial class ThemeChecks
             }
             Require(styles.Import(Fixture("packs/valid/one.qnotchpack")) is null && styles.Selected == "pack-1" && styles.Collection is [{ Name: "Ice" }], "a second collection does not replace the first");
             recorded = analytics.Buffered;
-            Require(styles.Import(Fixture("packs/valid/one.qnotchpack")) is null && analytics.Buffered == recorded + 1, "a collection import over a selected collection theme is not a change");
+            Require(styles.Import(Fixture("packs/valid/one.qnotchpack")) is null && analytics.Buffered == recorded + 2, "a collection import over a selected collection theme is not an import and a change");
             styles.Select("pack-2");
             Require(styles.Selected == "pack-1", "an empty place was selected");
 
@@ -285,6 +287,10 @@ internal static partial class ThemeChecks
             Require(Start("pack-1") == "default" && Start("custom") == "custom", "a missing collection is shown, or took Custom with it");
 
             analytics.FlushAsync().GetAwaiter().GetResult();
+            // Each import says which kind of file it was: the glass file, three collections, the exported theme, the diagnostics run's collection.
+            var imported = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties"))
+                .Where(p => p.GetProperty("action").GetString() == "import_style").Select(p => p.GetProperty("target").GetString()).ToList();
+            Require(imported.SequenceEqual(["theme_file", "theme_collection", "theme_collection", "theme_collection", "theme_file", "theme_collection"]), $"the imports recorded {string.Join(", ", imported)}");
             Require(!transport.Bodies.Any(b => b.Contains('#') || b.Contains("pack", StringComparison.OrdinalIgnoreCase) || b.Contains("Ice", StringComparison.Ordinal) || b.Contains("glass", StringComparison.OrdinalIgnoreCase)),
                 "analytics name the collection or its themes");
         }

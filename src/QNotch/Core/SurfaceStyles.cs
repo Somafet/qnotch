@@ -147,6 +147,7 @@ public sealed class SurfaceStyles : ObservableObject
         if (!_readOnly && !theme.TrySave(_path)) { Log.Warn("The imported theme could not be saved"); return new(ThemeErrorCode.Save); }
         Custom = theme;
         OnPropertyChanged(nameof(Custom));
+        Analytics.Track("settings", "import_style", target: "theme_file");
         Use(CustomId);
         return null;
     }
@@ -157,6 +158,7 @@ public sealed class SurfaceStyles : ObservableObject
         if (!_readOnly && !pack.TrySave(_packPath)) { Log.Warn("The theme collection could not be saved"); return new(ThemeErrorCode.Save); }
         (_collection, _packRead) = (pack.Themes, true);
         OnPropertyChanged(nameof(Collection));
+        Analytics.Track("settings", "import_style", target: "theme_collection");
         Use(PackIds[0]);
         return null;
     }
@@ -177,6 +179,6 @@ public sealed class SurfaceStyles : ObservableObject
         if (_shown != shown?.Pictures) _shown?.Release(); // only the pictures that show stay decoded
         _shown = shown?.Pictures;
         OnPropertyChanged(nameof(Selected));
-        Analytics.Track("settings", "change", target: "theme");
+        Analytics.Track("settings", "change", target: "style");
     }
 }
