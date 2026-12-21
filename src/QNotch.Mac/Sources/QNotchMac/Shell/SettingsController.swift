@@ -51,10 +51,10 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     /// App pages before the module sections, with extra search words (Search, Settings source).
     static let appPages: [(id: String, title: String, symbol: String, tint: NSColor, keywords: String)] = [
         ("general", L.t("settings.general.title"), "gearshape.fill", .systemGray, "display monitor motion animation preferences menu bar icon recovery reopen"),
+        ("appearance", L.t("settings.appearance.title"), "paintbrush.fill", .systemPurple, "style theme background accent color name photo picture cards motion animation"),
         ("features", L.t("settings.features.title"), "square.grid.2x2.fill", .systemBlue, "modules enable disable turn on off"),
         ("hotkeys", L.t("settings.hotkeys.title"), "command", .systemIndigo, "shortcuts keyboard keys"),
         ("sounds", L.t("settings.sounds.title"), "speaker.wave.2.fill", .systemPink, "audio chime alert"),
-        ("appearance", L.t("settings.appearance.title"), "paintbrush.fill", .systemPurple, "style theme background accent color name photo picture cards motion animation"),
         ("gamemode", L.t("settings.gamemode.title"), "gamecontroller.fill", .systemGreen, "games full screen fullscreen focus")
     ]
 

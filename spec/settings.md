@@ -2,6 +2,10 @@
 
 This file defines the settings rows both platforms share. The layout follows each platform, as described in [UI conventions](ui-conventions.md). Quoted labels and descriptions are exact on both platforms once the platform terms (`{surface}`, `{escape}`) are swapped in. Text marked *platform wording* only has to say the same things; its reasons can differ.
 
+## Sidebar order
+
+The settings sidebar lists the app pages first, in this order: General, Appearance, Features, Hotkeys, Sounds, Game mode. The feature pages follow, then About last.
+
 ## General: language
 
 The Language row is defined in [Interface language](localization.md#settings-language). Both apps have it.
