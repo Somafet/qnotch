@@ -150,9 +150,9 @@ final class MediaModule: NotchModule {
         changed()
     }
 
-    private func adapterUpdated(_ update: MediaAdapterProcess.Update) {
+    /// The artwork comes only when it changes, so songs of one album keep the cover they share.
+    func adapterUpdated(_ update: MediaAdapterProcess.Update) {
         guard path == .adapter else { return }
-        if adapterSession?.trackID != update.session?.trackID { adapterArtwork = nil }
         adapterSession = update.session
         if let image = update.artwork { adapterArtwork = image }
         if update.session != nil { diagnosis?.cancel(); diagnosis = nil }

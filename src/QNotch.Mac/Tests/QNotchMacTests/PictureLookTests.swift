@@ -148,6 +148,56 @@ final class PictureLookTests: XCTestCase {
         XCTAssertEqual(shell.surface.parts.count, 0)
     }
 
+    func testALongTitleIsCutAndTheStateStaysOnEveryPill() throws {
+        Palette.style = try ThemeCollection(contentsOf: blocks).themes.first
+        let registry = Registry<PillState>()
+        let song = PillState("playing", symbol: "music.note"), clock = PillState(PillStates.clockID, symbol: "clock")
+        [song, clock].forEach { registry.register($0) }
+        clock.set(true, "10:24")
+        let states = PillStates(registry: registry) { [] }
+        states.follow(true)
+        let strip = StatusStrip()
+        strip.build(Registry<SegmentContribution>(), opacity: 1) { _ in }
+        let line = try XCTUnwrap(strip.stateLine)
+        let state = try XCTUnwrap(strip.trailing.arrangedSubviews.first as? SegmentSlotView)
+        let pills: [(String, DisplayLayout?)] = [("beside a camera", SnapshotViews.notchedDisplay), ("floating", nil),
+                                                 ("without a camera", SnapshotViews.virtualDisplay)]
+        for (pill, layout) in pills {
+            song.set(true, "Song")
+            spin()
+            line.show(states)
+            _ = strip.measure(layout, hidden: [], peeking: false)
+            XCTAssertFalse(state.isHidden, pill)
+            let short = state.fittingSize.width
+            song.set(true, String(repeating: "A long title ", count: 10))
+            spin()
+            line.show(states)
+            _ = strip.measure(layout, hidden: [], peeking: false)
+            XCTAssertFalse(state.isHidden, "\(pill): a long title took the state away")
+            XCTAssertGreaterThan(state.fittingSize.width, max(short, 130), "\(pill): the title was cut more than it had to be")
+            XCTAssertTrue(strip.trailing.arrangedSubviews.contains(state), "\(pill): the state left its side")
+        }
+    }
+
+    func testSongsOfOneAlbumKeepTheCoverTheyShare() {
+        let diagnostics = Runtime.diagnostics
+        Runtime.diagnostics = true // no adapter and no players
+        defer { Runtime.diagnostics = diagnostics }
+        let media = MediaModule()
+        media.initialize(ModuleContext(settings: SettingsStore(directory: directory), registries: ModuleRegistries(), shell: nil))
+        defer { media.stop() }
+        func song(_ id: String) -> NowPlaying {
+            NowPlaying(source: nil, title: id, artist: "", album: "Album", playing: true, duration: 60, position: 0, positionAt: Date(), trackID: id)
+        }
+        let cover = NSImage(size: NSSize(width: 8, height: 8))
+        media.adapterUpdated(.init(session: song("one"), artwork: .some(cover)))
+        // The stream names the artwork only when it changes: nil is "as before", and .some(nil) is "none".
+        media.adapterUpdated(.init(session: song("two"), artwork: nil))
+        XCTAssertTrue(media.artwork(for: song("two")) === cover)
+        media.adapterUpdated(.init(session: song("three"), artwork: .some(nil)))
+        XCTAssertNil(media.artwork(for: song("three")))
+    }
+
     func testAPartTakesThePictureOfItsStateAndAMoveEndsWithNoTimerLeft() throws {
         let theme = try XCTUnwrap(ThemeCollection(data: Data(contentsOf: blocks)).themes.first?.pictures)
         XCTAssertTrue(theme.prepare())

@@ -406,7 +406,7 @@ public final class PictureTheme {
                 width = PNGPixels.uint32(png, at + 8)
                 height = PNGPixels.uint32(png, at + 12)
                 guard (1...maxSide).contains(width), (1...maxSide).contains(height) else { return nil }
-            }
+            } else if type == Array("IHDR".utf8) { return nil } // the size is checked once, so a second header cannot say another
             at += 12 + length
             if type == Array("IEND".utf8) { return at == png.count ? ThemePicture(png: bytes, width: width, height: height) : nil }
         }

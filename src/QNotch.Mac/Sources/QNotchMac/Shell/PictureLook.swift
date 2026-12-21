@@ -185,6 +185,8 @@ final class StateLine {
     private let left: NSView
     private let right: NSView
     private var cells: [SessionCell] = []
+    private let limit: CGFloat
+    private let textWidth: NSLayoutConstraint
 
     init(agents: Bool = false) {
         clock.identifier = NSUserInterfaceItemIdentifier("state-line-clock")
@@ -194,7 +196,9 @@ final class StateLine {
         icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
         text.lineBreakMode = .byTruncatingTail
         text.cell?.truncatesLastVisibleLine = true
-        text.widthAnchor.constraint(lessThanOrEqualToConstant: agents ? 100 : Self.maxText).isActive = true
+        limit = agents ? 100 : Self.maxText
+        textWidth = text.widthAnchor.constraint(lessThanOrEqualToConstant: limit)
+        textWidth.isActive = true
         [icon, text].forEach(state.addArrangedSubview)
         left = agents ? SessionCell.wrap(clock) : clock
         right = agents ? SessionCell.wrap(state) : state
@@ -203,6 +207,16 @@ final class StateLine {
 
     var leading: [NSView] { [left] + cells.prefix(1).map { $0 as NSView } }
     var trailing: [NSView] { [right] + cells.dropFirst().map { $0 as NSView } }
+
+    /// Cuts the state's text to what `width` leaves for it. A wing drops what is wider than itself (WingFit),
+    /// and a long title would take the whole state with it.
+    func fit(_ width: CGFloat) {
+        // A label measures wider than its width constraint, by the insets on its sides.
+        let insets = text.alignmentRectInsets
+        let others = right.fittingSize.width - (text.fittingSize.width - insets.left - insets.right)
+        let room = min(limit, max(0, floor(width - others)))
+        if textWidth.constant != room { textWidth.constant = room }
+    }
 
     /// Keep the first session next to the clock so three can fit beside a camera. With one
     /// session place it on the right, where the state line normally is.

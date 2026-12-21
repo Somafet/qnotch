@@ -197,6 +197,7 @@ final class StatusStrip {
                 combined = max(0, wings.left.width + wings.right.width - roomWidth - 2 * StatusGutters.inset)
             } else if !integrated { combined = 300 }
         }
+        stateLine?.fit(capacity)
         fitWings(maxWidth: capacity, hidden: hidden, keyHeight: game ? 0 : height, combined: combined)
         let left = peeking ? peekLeft.fittingSize.width : visibleWidth(leading)
         let right = peeking ? peekRight.fittingSize.width : visibleWidth(trailing)
