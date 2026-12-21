@@ -47,12 +47,32 @@ internal static partial class ThemeChecks
         ctx.Bus.Post(new MediaPlayback(false, true, true, true, true, 1));
         Settle();
         Require(player.ThemedArtwork is not null && !parts.WaitingForProgress, "a pause lost the artwork or kept the deadline");
+        PlayerPosition(ctx.Bus, player);
         ctx.Bus.Post(new MediaSessions([], null));
         Settle();
         Require(player.ThemedArtwork is null && player.Artwork is null && !parts.WaitingForProgress, "a closed session kept its cover");
         parts.Wear(null);
         states.Follow(false);
         host.Children.Remove(card);
+    }
+
+    // Players report a position only when something changes, so between two reports the module counts on from the last one.
+    static void PlayerPosition(EventBus bus, MediaState player)
+    {
+        double At() => player.Progress * player.Duration.TotalSeconds;
+        bus.Post(new MediaPlayback(true, true, true, true, true, 1));
+        bus.Post(new MediaTimeline(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(3), DateTimeOffset.Now.AddMinutes(-1)));
+        Settle();
+        Require(At() is >= 70 and < 80, $"a report from a minute ago shows {At():0} s");
+        player.PlayPauseCommand.Execute(null);
+        Require(!player.IsPlaying && At() is >= 70 and < 80, $"Pause moved the song to {At():0} s");
+        player.LastTimelineUpdate -= TimeSpan.FromSeconds(90); // a pause of a minute and a half
+        player.PlayPauseCommand.Execute(null);
+        Require(player.IsPlaying && At() is >= 70 and < 80, $"Play counted the pause and moved the song to {At():0} s");
+        player.LastTimelineUpdate -= TimeSpan.FromSeconds(20);
+        bus.Post(new MediaPlayback(false, true, true, true, true, 1));
+        Settle();
+        Require(!player.IsPlaying && At() is >= 90 and < 100, $"a pause in the player moved the song to {At():0} s");
     }
 
     static void PictureValues()

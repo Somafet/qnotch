@@ -115,7 +115,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
 
     // ---------- transport commands, called by MediaState (UI thread) ----------
 
-    public void PlayPause() { QNotch.Core.Analytics.Track("media", "play_pause", "ui");  _m.IsPlaying = !_m.IsPlaying; _provider.PlayPause(); } // optimistic, corrected by the next playback event
+    public void PlayPause() { QNotch.Core.Analytics.Track("media", "play_pause", "ui");  SetPlaying(!_m.IsPlaying); _provider.PlayPause(); } // optimistic, corrected by the next playback event
     public void Next() { QNotch.Core.Analytics.Track("media", "next", "ui");  _provider.Next(); }
     public void Previous() { QNotch.Core.Analytics.Track("media", "previous", "ui");  _provider.Previous(); }
     public void SelectSession(string sessionId) { QNotch.Core.Analytics.Track("media", "select_session", "ui");  _provider.Select(sessionId); }
@@ -151,7 +151,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
 
     void Apply(MediaPlayback e)
     {
-        _m.IsPlaying = e.Playing;
+        SetPlaying(e.Playing);
         _m.CanPlayPause = e.CanPlayPause;
         _m.CanNext = e.CanNext;
         _m.CanPrevious = e.CanPrevious;
@@ -198,6 +198,26 @@ public sealed class MediaModule : INotchModule, ICadenceAware
 
     // ---------- local progress ----------
 
+    /// <summary>The position now: the last reported one and the time since then, while it plays.</summary>
+    TimeSpan PositionNow()
+    {
+        var pos = _m.Position;
+        if (_m.IsPlaying)
+        {
+            var dt = DateTimeOffset.Now - _m.LastTimelineUpdate;
+            if (dt > TimeSpan.Zero) pos += dt * _rate;
+        }
+        return pos > _m.Duration ? _m.Duration : pos < TimeSpan.Zero ? TimeSpan.Zero : pos;
+    }
+
+    /// <summary>Playing and pausing go on from the position that shows. The player reports its own a moment later, or not at all.</summary>
+    void SetPlaying(bool playing)
+    {
+        if (playing == _m.IsPlaying) return;
+        if (_m.HasTimeline) (_m.Position, _m.LastTimelineUpdate) = (PositionNow(), DateTimeOffset.Now);
+        _m.IsPlaying = playing;
+    }
+
     void RefreshProgress()
     {
         if (!_m.HasSession || !_m.HasTimeline)
@@ -207,15 +227,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
             _m.ElapsedText = _m.DurationText = "0:00";
             return;
         }
-        var pos = _m.Position;
-        if (_m.IsPlaying)
-        {
-            var dt = DateTimeOffset.Now - _m.LastTimelineUpdate;
-            if (dt > TimeSpan.Zero) pos += dt * _rate;
-        }
-        var dur = _m.Duration;
-        if (pos > dur) pos = dur;
-        if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
+        TimeSpan pos = PositionNow(), dur = _m.Duration;
         _m.Progress = pos / dur;
         SetArtwork();
         _m.ElapsedText = Fmt(pos);

@@ -63,6 +63,7 @@
     { "file": "invalid/picture-cut.qnotchpack", "note": "a PNG that ends early", "error": "collection", "at": "themes[0].pictures.a" },
     { "file": "invalid/picture-more.qnotchpack", "note": "something after the end of the PNG", "error": "collection", "at": "themes[0].pictures.a" },
     { "file": "invalid/picture-2049.qnotchpack", "note": "a side of 2049 pixels", "error": "collection", "at": "themes[0].pictures.a" },
+    { "file": "invalid/picture-two-headers.qnotchpack", "note": "a second header with another size", "error": "collection", "at": "themes[0].pictures.a" },
     { "file": "invalid/pictures-pixels.qnotchpack", "note": "one pixel more than all pictures may have together", "error": "collection", "at": "themes[0].pictures.b" },
     { "file": "invalid/picture-damaged.qnotchpack", "note": "whole chunks, but no picture in them", "error": "collection", "at": "themes[0].pictures.a" },
     { "file": "invalid/pill-content.qnotchpack", "note": "something the pill cannot show", "error": "collection", "at": "themes[0].pill.content" },

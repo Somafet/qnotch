@@ -215,7 +215,8 @@ internal static partial class ThemeChecks
     /// <summary>The whole notch with a picture theme: the line, the parts and the frames. Runs on the STA thread of an app with the theme loaded.</summary>
     static void Pictures(string dir)
     {
-        var (windows, transparency, contrast) = (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride);
+        var (windows, transparency, contrast, still) = (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride, Stillness.Override);
+        Stillness.Override = false; // the display of this PC may be asleep, and then the level would rest
         Motion.WindowsOverride = true; // a build server has Windows' animations off, and then nothing would move
         Motion.Refresh(userReduce: true); // everything is in its place at once, but where a check is about movement
         (ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride) = (false, false);
@@ -243,7 +244,7 @@ internal static partial class ThemeChecks
         finally
         {
             ThemeManager.SetStyle(null);
-            (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride) = (windows, transparency, contrast);
+            (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride, Stillness.Override) = (windows, transparency, contrast, still);
             Motion.Refresh(userReduce: false);
         }
     }

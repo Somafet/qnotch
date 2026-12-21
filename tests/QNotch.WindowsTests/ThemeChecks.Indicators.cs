@@ -122,7 +122,7 @@ internal static partial class ThemeChecks
             Stillness.Raise();
             Require(sheen.Moving, "the water did not move again afterwards");
         }
-        finally { Stillness.Override = null; }
+        finally { Stillness.Override = false; }
 
         var old = stage.Line!;
         stage.Wear(stage.Theme);

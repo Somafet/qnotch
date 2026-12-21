@@ -359,6 +359,7 @@ public sealed class PictureTheme
                 (width, height) = ((int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(data), int.MaxValue), (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(data[4..]), int.MaxValue));
                 if (width is < 1 or > MaxSide || height is < 1 or > MaxSide) return null;
             }
+            else if (type.SequenceEqual("IHDR"u8)) return null; // the size is checked once, so a second header cannot say another
             at += 12 + (int)length;
             if (type.SequenceEqual("IEND"u8)) return at == png.Length ? new(bytes, width, height) : null;
         }
