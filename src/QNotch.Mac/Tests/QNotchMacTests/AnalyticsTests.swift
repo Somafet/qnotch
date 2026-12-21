@@ -197,6 +197,67 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertTrue(events.allSatisfy { $0["enabled"] == nil })
         client.setEnabled(false)
     }
+    /// spec/analytics.md: an accent swatch records a change of the color; clicking the selected one records nothing.
+    @MainActor
+    func testAnAccentRecordsOnlyThatItChanged() throws {
+        _ = NSApplication.shared
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let store = SettingsStore(directory: directory)
+        var settings = GeneralSettings()
+        settings.disabledModules = ModuleList.all.map(\.id)
+        settings.reduceMotion = true
+        settings.accent = GeneralSettings.accents[0]
+        XCTAssertTrue(store.save("general", settings))
+        let shell = ShellController(store: store, renderOnly: true)
+        let page = SettingsController(shell: shell, selected: "appearance")
+        page.select("appearance", animated: false)
+        defer { shell.stop(); Palette.style = nil; Palette.accentOverride = nil; try? FileManager.default.removeItem(at: directory) }
+
+        let sent = expectation(description: "batch")
+        let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [AnalyticsURLProtocol.self]
+        var captured: [String: Any]?
+        AnalyticsURLProtocol.status = 200
+        AnalyticsURLProtocol.received = { captured = Self.body(of: $0); sent.fulfill() }
+        let client = ProductAnalytics(configuration: .init(key: "synthetic"), enabled: true, version: "test", session: URLSession(configuration: config)) {
+            AnalyticsIdentity(distinctID: String(repeating: "a", count: 64), installID: String(repeating: "b", count: 64), source: "anonymous")
+        }
+        let previousClient = Analytics.client
+        Analytics.client = client
+        defer { Analytics.client = previousClient; AnalyticsURLProtocol.received = nil }
+
+        // The swatches as the page shows them now: a change rebuilds the page, so look them up for every click.
+        func swatch(_ value: String?) throws -> NSButton {
+            func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+            let group = try XCTUnwrap(views(in: try XCTUnwrap(page.window.contentView)).first {
+                $0.accessibilityRole() == .radioGroup && $0.accessibilityLabel() == L.t("settings.appearance.accent-color")
+            } as? NSStackView, "the accent swatches")
+            let label = value ?? L.t("settings.appearance.automatic")
+            return try XCTUnwrap(group.arrangedSubviews.compactMap { $0 as? NSButton }.first { $0.accessibilityLabel() == label }, label)
+        }
+        func click(_ value: String?, expect accent: String?, recorded: Int, _ what: String) throws {
+            let button = try swatch(value)
+            let selected = value == shell.general.accent
+            button.performClick(nil)
+            XCTAssertEqual(shell.general.accent, accent, what)
+            XCTAssertEqual(store.load("general", default: GeneralSettings()).accent, accent, what)
+            XCTAssertEqual(client.bufferedCount, recorded, what)
+            XCTAssertEqual(try swatch(accent).accessibilityValue() as? NSNumber, 1, what)
+            if selected { XCTAssertTrue(try swatch(value) === button, "\(what): the page is not rebuilt") }
+        }
+        let other = GeneralSettings.accents[1]
+        try click(GeneralSettings.accents[0], expect: GeneralSettings.accents[0], recorded: 0, "the selected color")
+        try click(other, expect: other, recorded: 1, "another color")
+        try click(other, expect: other, recorded: 1, "that color again")
+        try click(nil, expect: nil, recorded: 2, "multicolor")
+        try click(nil, expect: nil, recorded: 2, "multicolor again")
+        client.flush()
+        wait(for: [sent], timeout: 2)
+        let events = try XCTUnwrap(captured?["batch"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        XCTAssertEqual(events.map { [$0["module"], $0["action"], $0["target"]].map { $0 as? String ?? "-" } },
+                       Array(repeating: ["settings", "change", "accent"], count: 2))
+        XCTAssertTrue(events.allSatisfy { $0["enabled"] == nil })
+        client.setEnabled(false)
+    }
     func testPayloadHasOnlyApprovedPropertiesAndOptOutDropsQueue() throws {
         let sent = expectation(description: "batch")
         let config = URLSessionConfiguration.ephemeral; config.protocolClasses = [AnalyticsURLProtocol.self]
