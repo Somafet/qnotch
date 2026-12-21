@@ -159,19 +159,23 @@ final class PictureLookTests: XCTestCase {
         XCTAssertTrue(parts.at(0).picture as AnyObject? === up, "its own picture")
         parts.set(state: "paused", began: true, song: false)
         XCTAssertTrue(parts.at(0).picture as AnyObject? === block, "a state that is not listed shows rest")
-        // Another song plays its move, which ends with the state's picture and leaves no timer.
-        parts.set(state: "playing", began: false, song: true)
-        XCTAssertTrue(parts.isMoving)
-        XCTAssertTrue(parts.at(0).picture as AnyObject? === up)
-        let ended = expectation(description: "the move ends")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ended.fulfill() }
-        wait(for: [ended], timeout: 2)
-        XCTAssertFalse(parts.isMoving, "a timer is left after the move")
-        XCTAssertTrue(parts.at(0).picture as AnyObject? === block)
-        // With reduced motion there are no moves.
+        // Another song plays its move, which ends with the state's picture and leaves no timer. Not where the system's
+        // Reduce motion is on, as on CI's runner: there the reduced case below is the whole check.
+        if Motion.enabled {
+            parts.set(state: "playing", began: false, song: true)
+            XCTAssertTrue(parts.isMoving)
+            XCTAssertTrue(parts.at(0).picture as AnyObject? === up)
+            let ended = expectation(description: "the move ends")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ended.fulfill() }
+            wait(for: [ended], timeout: 2)
+            XCTAssertFalse(parts.isMoving, "a timer is left after the move")
+            XCTAssertTrue(parts.at(0).picture as AnyObject? === block)
+        }
+        // With reduced motion there are no moves: the state's picture shows at once.
         Motion.userReduced = true
         parts.set(state: "playing", began: false, song: true)
         XCTAssertFalse(parts.isMoving)
+        XCTAssertTrue(parts.at(0).picture as AnyObject? === block)
         // Its place: from the pill's right end, down from its top.
         let pill = CGRect(x: 100, y: 0, width: 300, height: 38)
         parts.place(pill: pill, panel: nil, shown: true, spring: nil, fades: false)
