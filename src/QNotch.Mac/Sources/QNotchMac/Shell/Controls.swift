@@ -266,13 +266,10 @@ final class CardView: FillView {
     private(set) weak var content: NSView?
 
     init(title: String?, content: NSView, padding: CGFloat = 14) {
-        let blend = Palette.pictures?.level != nil && Palette.frame("card") == nil &&
-            !DisplayOptions.increaseContrast && !DisplayOptions.reduceTransparency
-        super.init(fill: blend ? Palette.card.withAlphaComponent(0.6) : Palette.card, stroke: Palette.stroke, radius: PanelMetrics.cardRadius)
+        super.init(fill: FillView.cardFill, stroke: Palette.stroke, radius: PanelMetrics.cardRadius)
         frameSlot = "card"
         self.content = content
-        let slice = Palette.pictures?.version == 4 ? Palette.frame("card")?.0 : nil
-        let left = max(padding, CGFloat(slice?.left ?? 0)), right = max(padding, CGFloat(slice?.right ?? 0))
+        let (left, right) = FillView.cardSides(padding)
         layer?.cornerCurve = PanelMetrics.cardCorner
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
@@ -575,7 +572,18 @@ final class TabBar: FillView {
     /// The dragged tab's place, where the press began, and where on the tab it was grabbed.
     private var drag: (position: Int, start: CGFloat, grab: CGFloat, moved: Bool)?
     private var tracker = VelocityTracker()
-    private static let item = NSSize(width: 40, height: 28), gap: CGFloat = 2, inset: CGFloat = 3
+    private static let gap: CGFloat = 2, inset: CGFloat = 3
+    private var item = NSSize(width: 40, height: 28)
+    /// The widest the strip may be. Its tabs get narrower together to stay within it, but never narrower than they are tall. Nil: no limit.
+    var room: CGFloat? {
+        didSet {
+            guard room != oldValue else { return }
+            let count = CGFloat(buttons.count), free = (room ?? .infinity) - Self.inset * 2 - (count - 1) * Self.gap
+            item.width = min(40, max(item.height, floor(free / max(1, count))))
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
 
     init(items: [(id: String, symbol: String, title: String)], selected: Int, changed: @escaping (Int) -> Void) {
         self.selected = selected
@@ -602,10 +610,10 @@ final class TabBar: FillView {
 
     override var intrinsicContentSize: NSSize {
         let count = CGFloat(buttons.count)
-        return NSSize(width: Self.inset * 2 + count * Self.item.width + max(0, count - 1) * Self.gap, height: Self.item.height + Self.inset * 2)
+        return NSSize(width: Self.inset * 2 + count * item.width + max(0, count - 1) * Self.gap, height: item.height + Self.inset * 2)
     }
     private func frame(at position: Int) -> NSRect {
-        NSRect(x: Self.inset + CGFloat(position) * (Self.item.width + Self.gap), y: Self.inset, width: Self.item.width, height: Self.item.height)
+        NSRect(x: Self.inset + CGFloat(position) * (item.width + Self.gap), y: Self.inset, width: item.width, height: item.height)
     }
     private func position(of index: Int) -> Int { order.firstIndex(of: index) ?? index }
 
@@ -657,7 +665,7 @@ final class TabBar: FillView {
     override func mouseDown(with event: NSEvent) {
         guard editing else { return super.mouseDown(with: event) }
         let point = convert(event.locationInWindow, from: nil)
-        let position = max(0, min(order.count - 1, Int((point.x - Self.inset) / (Self.item.width + Self.gap))))
+        let position = max(0, min(order.count - 1, Int((point.x - Self.inset) / (item.width + Self.gap))))
         drag = (position, point.x, point.x - frame(at: position).minX, false)
         tracker = VelocityTracker()
         tracker.add(point, at: event.timestamp)
@@ -674,8 +682,8 @@ final class TabBar: FillView {
         current.moved = true
         // Held where it was grabbed; past the movable tabs it resists instead of stopping dead.
         let bounds = frame(at: fixed).minX...frame(at: order.count - 1).minX
-        button.frame.origin.x = Fluid.rubberband(x - current.grab, in: bounds, dimension: Self.item.width / 2)
-        let target = max(fixed, min(order.count - 1, Int((button.frame.midX - Self.inset) / (Self.item.width + Self.gap))))
+        button.frame.origin.x = Fluid.rubberband(x - current.grab, in: bounds, dimension: item.width / 2)
+        let target = max(fixed, min(order.count - 1, Int((button.frame.midX - Self.inset) / (item.width + Self.gap))))
         if target != current.position {
             order.insert(order.remove(at: current.position), at: target)
             current.position = target
@@ -705,27 +713,54 @@ final class TabBar: FillView {
 }
 
 /// Preset chips (5 / 15 / 25 / 50), a radio-style choice. The chosen chip uses the soft accent fill.
-final class ChipPicker: NSStackView {
+/// A chip is as wide as its text asks for; in a row too short for that, all get narrower together and equally wide.
+final class ChipPicker: NSView {
     private var chips: [(value: Int, button: HoverButton)] = []
+    private var chosen: Int?
+    private static let gap: CGFloat = 4, least: CGFloat = 44
 
     init(values: [Int], format: (Int) -> String, label: (Int) -> String, changed: @escaping (Int) -> Void) {
         super.init(frame: .zero)
-        orientation = .horizontal
-        spacing = 4
         for value in values {
             let chip = HoverButton(format(value), style: .chip, label: label(value)) { changed(value) }
             chip.isChoice = true
-            chip.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             chips.append((value, chip))
-            addArrangedSubview(chip)
+            addSubview(chip)
         }
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        setContentHuggingPriority(.defaultHigh, for: .vertical)
         setAccessibilityElement(true)
         setAccessibilityRole(.radioGroup)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    private var gaps: CGFloat { CGFloat(max(0, chips.count - 1)) * Self.gap }
+    private var widths: [CGFloat] { chips.map { max(Self.least, $0.button.intrinsicContentSize.width) } }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: widths.reduce(gaps, +), height: chips.map(\.button.intrinsicContentSize.height).max() ?? 0)
+    }
+
+    override func layout() {
+        super.layout()
+        var widths = self.widths
+        if bounds.width < widths.reduce(gaps, +) - 0.5 {
+            widths = widths.map { _ in max(0, floor((bounds.width - gaps) / CGFloat(chips.count))) }
+        }
+        var x: CGFloat = 0
+        for (chip, width) in zip(chips, widths) {
+            chip.button.frame = NSRect(x: x, y: 0, width: width, height: bounds.height)
+            x += width + Self.gap
+        }
+    }
+
     func select(_ value: Int?) {
+        guard value != chosen else { return } // asked every second while a timer runs
+        chosen = value
         for chip in chips { chip.button.isSelectedLook = chip.value == value }
+        // A theme can have a frame for one look only, and a framed chip is larger.
+        invalidateIntrinsicContentSize()
+        needsLayout = true
     }
 }
 

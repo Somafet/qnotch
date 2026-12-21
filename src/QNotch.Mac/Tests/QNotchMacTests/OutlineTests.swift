@@ -142,7 +142,7 @@ final class OutlineTests: XCTestCase {
 
         """)
         assertParses(outline)
-        let chosen = chips.arrangedSubviews[1]
+        let chosen = chips.subviews[1]
         XCTAssertEqual(chosen.accessibilityRole(), .radioButton)
         XCTAssertEqual(chosen.accessibilityValue() as? NSNumber, 1)
         XCTAssertFalse(chosen.isAccessibilitySelected())

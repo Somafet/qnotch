@@ -528,5 +528,207 @@ final class PictureLookTests: XCTestCase {
         XCTAssertNil(button.layer?.backgroundColor)
     }
 
+    /// Lays `view` out at this size in a window that never shows: only there does its frame bind its content, as in the panel.
+    private func host(_ view: NSView, width: CGFloat, height: CGFloat) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height), styleMask: .borderless, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        view.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        window.contentView?.addSubview(view)
+        window.contentView?.layoutSubtreeIfNeeded()
+        return window
+    }
+
+    private func themes(_ file: String) throws -> [NotchTheme] {
+        let themes = try ThemeCollection(contentsOf: pictures.appendingPathComponent("valid/\(file).qnotchpack")).themes
+        for theme in themes { XCTAssertTrue(theme.pictures?.prepare() ?? true) }
+        return themes
+    }
+
+    /// The AI tab's cards as they show with `style`: the provider with more to say first.
+    private func usageCards(_ style: NotchTheme?, module: AiModule) throws -> (cards: [FillView], window: NSWindow) {
+        Palette.style = style
+        let tab = AiTabView(module: module)
+        tab.reload()
+        let window = host(tab, width: 664, height: 308)
+        let cards = ["Claude Code", "Codex"].compactMap { name in
+            views(in: tab).compactMap { $0 as? FillView }.first { $0.accessibilityRole() == .group && $0.accessibilityLabel() == name }
+        }
+        XCTAssertEqual(cards.count, 2)
+        cards.forEach { $0.display() }
+        return (cards, window)
+    }
+
+    private func usageModule() -> AiModule {
+        let diagnostics = Runtime.diagnostics
+        Runtime.diagnostics = true // two providers with sample readings, and no requests
+        defer { Runtime.diagnostics = diagnostics }
+        let module = AiModule()
+        module.initialize(ModuleContext(settings: SettingsStore(directory: directory), registries: ModuleRegistries(), shell: nil))
+        return module
+    }
+
+    /// The cards of the AI tab wear the card frame, clear its sides and let a level through, all as Home's cards do.
+    func testUsageCardsWearTheCardFrameLikeHomeCards() throws {
+        DisplayOptions.increaseContrastOverride = false
+        let module = usageModule()
+        defer { module.stop() }
+        let wide = try themes("wide-card") // 28 and 24 at its sides; a version 4 and a version 3 entry
+        for (style, left, right) in [(wide[0], 28.0, 24.0), (wide[1], 16, 16), (nil, 16, 16)] as [(NotchTheme?, CGFloat, CGFloat)] {
+            let name = style.map { "version \($0.version)" } ?? "Default"
+            let shown = try usageCards(style, module: module)
+            for card in shown.cards {
+                XCTAssertEqual(card.isFramed, style != nil, "\(name): the card frame")
+                XCTAssertEqual(card.layer?.contents != nil, style != nil, "\(name): the card frame's picture")
+                XCTAssertEqual(card.layer?.backgroundColor == nil, style != nil, "\(name): the plain fill")
+                let content = try XCTUnwrap(card.subviews.first)
+                let box = content.alignmentRect(forFrame: content.frame)
+                XCTAssertEqual([box.minX, card.bounds.maxX - box.maxX], [left, right], "\(name): room at the sides")
+                XCTAssertEqual([box.minY, card.bounds.maxY - box.maxY].sorted(), [12, 14], "\(name): room above and below")
+                for view in views(in: content) where view !== content {
+                    let edges = view.convert(view.alignmentRect(forFrame: view.bounds), to: card)
+                    XCTAssertTrue(edges.minX >= left - 2.5 && edges.maxX <= card.bounds.maxX - right + 2.5, "\(name): \(type(of: view)) stands on the bevel")
+                }
+            }
+        }
+        // Over a pool both kinds of cards are see-through, unless the display has to be easier to read.
+        let pool = try XCTUnwrap(themes("mixed-entries").first { $0.pictures?.level != nil })
+        for contrast in [false, true] {
+            DisplayOptions.increaseContrastOverride = contrast
+            let shown = try usageCards(pool, module: module)
+            let home = CardView(title: nil, content: NSView())
+            home.frame = NSRect(x: 0, y: 0, width: 200, height: 120)
+            home.display()
+            let fill = try XCTUnwrap(home.layer?.backgroundColor)
+            if !DisplayOptions.reduceTransparency { XCTAssertEqual(fill.alpha < 0.7, !contrast) }
+            for card in shown.cards { XCTAssertEqual(card.layer?.backgroundColor, fill, "increased contrast \(contrast): not as see-through as a Home card") }
+        }
+    }
+
+    /// A provider with little to say has a short card beside a tall one. Auto Layout picks any height where the layout leaves it
+    /// open, so the weakest possible wish for a taller card shows whether it does.
+    func testAUsageCardKeepsItsOwnHeightBesideATallerOne() throws {
+        DisplayOptions.increaseContrastOverride = false
+        let module = usageModule()
+        defer { module.stop() }
+        for style in try themes("wide-card") + themes("limits") + [nil] {
+            let (cards, window) = try usageCards(style, module: module)
+            let own = cards.map(\.fittingSize.height)
+            for card in cards {
+                XCTAssertFalse(card.hasAmbiguousLayout, "\(style?.name ?? "Default"): the height of \(card.accessibilityLabel() ?? "") is left open")
+                let taller = card.heightAnchor.constraint(equalToConstant: 400)
+                taller.priority = NSLayoutConstraint.Priority(1)
+                taller.isActive = true
+            }
+            window.contentView?.layoutSubtreeIfNeeded()
+            for (card, own) in zip(cards, own) { XCTAssertEqual(card.frame.height, own, accuracy: 0.5, "\(style?.name ?? "Default"): \(card.accessibilityLabel() ?? "") is stretched") }
+            XCTAssertLessThan(own[1], own[0] - 20, "both cards have as much to say in this case")
+        }
+    }
+
+    /// The lengths on the Timer card share a row that is too short for them evenly, with every number in full.
+    func testPresetChipsShareAShortRowEvenly() throws {
+        DisplayOptions.increaseContrastOverride = false
+        let module = TimerModule(), registry = ModuleRegistries()
+        module.initialize(ModuleContext(settings: SettingsStore(directory: directory), registries: registry, shell: nil))
+        defer { module.stop() }
+        func chips(in view: NSView) throws -> [HoverButton] {
+            view.layoutSubtreeIfNeeded()
+            let picker = try XCTUnwrap(views(in: view).first { $0 is ChipPicker })
+            let chips = picker.subviews.compactMap { $0 as? HoverButton }.sorted { $0.frame.minX < $1.frame.minX }
+            XCTAssertEqual(chips.count, TimerModule.presets.count)
+            for chip in chips {
+                chip.display()
+                let room = chip.frameImage == nil ? chip.cell?.titleRect(forBounds: chip.bounds).width ?? 0 : chip.face.width
+                XCTAssertGreaterThanOrEqual(room, ceil(chip.attributedTitle.size().width), "\(chip.text) is cut")
+            }
+            for (chip, next) in zip(chips, chips.dropFirst()) { XCTAssertEqual(next.frame.minX - chip.frame.maxX, 4, accuracy: 0.01) }
+            XCTAssertLessThanOrEqual(picker.convert(try XCTUnwrap(chips.last).frame, to: view).maxX, view.bounds.maxX)
+            return chips
+        }
+        let wide = try themes("wide-card")[0], framed = try themes("limits")[0]
+        // A Home card is 213 wide. The same row in a frame of 26 at each side is 24 shorter.
+        for (style, width) in [(nil, 213), (wide, 213), (framed, 213), (framed, 189)] as [(NotchTheme?, CGFloat)] {
+            Palette.style = style
+            let card = CardView(title: "Timer", content: try XCTUnwrap(registry.cards.items.first).makeView())
+            let window = host(card, width: width, height: HomeView.rowHeight)
+            defer { window.close() }
+            for minutes in TimerModule.presets {
+                module.choose(minutes: minutes)
+                let widths = try chips(in: card).map(\.frame.width)
+                XCTAssertLessThan(widths.reduce(0, +), 4 * 44, "the row is not too short in this case")
+                for each in widths { XCTAssertEqual(each, widths[0], accuracy: 0.01, "\(style?.name ?? "Default") at \(width) with \(minutes): \(widths)") }
+            }
+        }
+        // With room every chip has the width its text asks for.
+        for style in [nil, framed] {
+            Palette.style = style
+            let tab = try XCTUnwrap(registry.tabs.items.first).makeView()
+            let window = host(tab, width: 664, height: 308)
+            defer { window.close() }
+            for chip in try chips(in: tab) { XCTAssertEqual(chip.frame.width, max(44, chip.intrinsicContentSize.width), accuracy: 0.5, chip.text) }
+        }
+    }
+
+    /// The tab strip stands clear of the edit button by at least what is between the buttons, and never moves for it.
+    func testTheTabStripKeepsItsDistanceFromTheEditButton() throws {
+        DisplayOptions.increaseContrastOverride = false
+        let framed = try themes("limits")[0]
+        func panel(_ style: NotchTheme?, tabs count: Int, selected: String, name: String) -> (view: PanelView, window: NSWindow) {
+            Palette.style = style
+            let tabs = ["home", "search"] + (2..<count).map { "tab-\($0)" }
+            let view = PanelView(tabs: tabs.map { PanelView.Tab(id: $0, symbol: "star", title: $0) }, selected: selected, profile: (name, nil), pinned: false,
+                                 select: { _ in }, togglePin: {}, openSettings: {}, toggleEdit: {}, reorderTabs: { _ in })
+            return (view, host(view, width: 688, height: 330))
+        }
+        func texts(_ view: PanelView) -> [CGFloat] {
+            views(in: view.header[0]).compactMap { $0 as? NSTextField }.suffix(2).map { min($0.frame.width, ceil($0.intrinsicContentSize.width)) }
+        }
+        // The columns of the header with something drawn, from the strip on.
+        func drawn(_ view: PanelView) throws -> [ClosedRange<CGFloat>] {
+            let image = try ShellController.image(of: view), scale = CGFloat(image.width) / view.bounds.width
+            let bitmap = NSBitmapImageRep(cgImage: image), row = Int((view.isFlipped ? view.tabBar.frame.midY : view.bounds.maxY - view.tabBar.frame.midY) * scale) + 1
+            var runs: [ClosedRange<CGFloat>] = []
+            for x in Int(view.tabBar.frame.minX * scale)..<image.width where (bitmap.colorAt(x: x, y: row)?.alphaComponent ?? 0) > 0.02 {
+                let at = CGFloat(x) / scale
+                if let last = runs.last, at - last.upperBound <= 1 / scale + 0.001 { runs[runs.count - 1] = last.lowerBound...at } else { runs.append(at...at) }
+            }
+            return runs
+        }
+        for count in [5, 11, 13] {
+            for name in ["Al", "Alexandra", "Alexandra Konstantina of Somewhere"] {
+                let what = "\(count) tabs, a name of \(name.count)"
+                let (home, window) = panel(framed, tabs: count, selected: "home", name: name), strip = home.tabBar.frame
+                let runs = try drawn(home)
+                XCTAssertEqual(runs.count, 4, "\(what): the strip, edit, pin and settings do not stand apart: \(runs)")
+                if runs.count == 4 {
+                    let gaps = zip(runs, runs.dropFirst()).map { $1.lowerBound - $0.upperBound }
+                    XCTAssertGreaterThanOrEqual(gaps[0], max(gaps[1], gaps[2]), "\(what): \(gaps)")
+                }
+                XCTAssertEqual(strip.midX, home.bounds.midX, accuracy: 0.5, what)
+                let tabs = home.tabBar.subviews.compactMap { $0 as? HoverButton }
+                XCTAssertEqual(tabs.count, count)
+                for tab in tabs {
+                    XCTAssertEqual(tab.frame.width, tabs[0].frame.width, accuracy: 0.01, what)
+                    XCTAssertTrue(home.tabBar.bounds.insetBy(dx: 2.9, dy: 0).contains(tab.frame), "\(what): a tab leaves the strip")
+                }
+                XCTAssertGreaterThanOrEqual(tabs[0].frame.width, 28, "\(what): the tabs are too narrow for their icons")
+                if count == 5 { XCTAssertEqual(tabs[0].frame.width, 40, "\(what): narrower with room to spare") }
+                // The same on a tab without the edit button, and while editing there.
+                let (other, second) = panel(framed, tabs: count, selected: "search", name: name)
+                XCTAssertEqual(other.tabBar.frame, strip, what)
+                other.setEditing(true, onHome: false)
+                other.layoutSubtreeIfNeeded()
+                XCTAssertEqual(other.tabBar.frame, strip, what)
+                // The name and the date keep at least what they have without frames.
+                let (plain, third) = panel(nil, tabs: count, selected: "home", name: name)
+                for (now, before) in zip(texts(home), texts(plain)) { XCTAssertGreaterThanOrEqual(now, before - 4, "\(what): the name or the date is cut more") }
+                XCTAssertGreaterThanOrEqual(strip.minX - home.header[0].frame.maxX, 8 - 2.5, "\(what): the strip runs into the name")
+                XCTAssertEqual(plain.tabBar.intrinsicContentSize.width, CGFloat(count * 42 + 4), "\(what): without frames the strip is as always")
+                XCTAssertTrue(plain.tabBar.subviews.compactMap { $0 as? HoverButton }.allSatisfy { $0.frame.width == 40 }, what)
+                [window, second, third].forEach { $0.close() }
+            }
+        }
+    }
+
     private func spin() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 }

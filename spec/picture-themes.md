@@ -269,6 +269,8 @@ Each frame is an object:
 - Text and icons on an `accent` frame are `#0B0B0D`, as on the accent.
 - Text on a `control` or `accent` frame is centred vertically on the whole face, with the same space above and below its line.
 - A row is as tall as the framed buttons in it, so none of them is cut or stands off the middle of the row.
+- Preset chips in a row that is too short for them all get narrower together and stay equally wide. Every number shows in full.
+- The space between the tab strip and the edit button is at least the space between the edit, pin and settings buttons. The strip has the same place and width on every tab, also where the edit button is hidden.
 - An icon button without a fill hangs over the edge of a card's content, so that its glyph lines up with the text there (mute, the weather link, GitHub's refresh). With a `control` frame it does not hang: the frame ends at that edge.
 - The usage bars on the AI tab and the AI usage card are progress bars too. From 75% used the done part is in the warning color and from 90% in the danger color. It keeps that color, with round ends, over the `track` frame, and does not use the `fill` frame there.
 - In a version 4 entry, a card's content (title and body) stands at least the `card` frame's left and right slices from the card's sides when that is more than the usual inset. The space above and below it stays.
@@ -404,7 +406,7 @@ The app never says what is wrong with a collection. On Windows, run the test exe
 | Display with a camera housing | None | The clock and state sit on black wings beside the camera. Room for parts widens both wings symmetrically. Parts count from the outer ends. Without a physical camera the content can use the whole width | Look |
 | Open panel width | 720 | 700. Parts count from the specified edge and may step aside for content sooner | Look |
 | Thin line | No parts | No thin line | Capability |
-| Frames | All listed slots | Some native fields, menus, AI cards, toggles, badges and focus outlines keep their system appearance | Known gap |
+| Frames | All listed slots | Some native fields, menus, toggles, badges and focus outlines keep their system appearance | Known gap |
 | Status colors on dark themes | Contrast adjusted for the surface | Outside the state line some modules keep system colors | Known gap |
 | Satellites | No parts on the game bar | Parts can remain on game wings. Hanging parts on satellites do not open the panel | Known gap |
 | [Pointer](#pointer), [Following](#following) and [Events](#events) other than `song` | As described | Validated on import. Parts respond to states and song changes, with no pointer actions, following or other event moves | Known gap |
@@ -431,6 +433,6 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
 | Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
 | Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast. Usage bars below 75%, from 75% and from 90% |
-| Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. A row fits its framed buttons, and a framed icon button ends at the content's edge. Framed segments keep their live content, native actions and order within the available width |
+| Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. A row fits its framed buttons, and a framed icon button ends at the content's edge. Preset chips in a short row are equally wide, with no number cut. The tab strip keeps its distance from the edit button with few and many tabs and with a short and a long name, and stands still between tabs. The cards of the AI tab wear the `card` frame, clear its sides and let a level through as Home cards do, and a short one keeps its own height beside a taller one. Framed segments keep their live content, native actions and order within the available width |
 | Changing readings | Initial, intermediate, interrupted and final positions, unchanged readings, movement and release, reduced motion and cleanup when hidden |
 | Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |
