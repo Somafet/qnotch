@@ -287,6 +287,8 @@ public sealed class ModuleContext
     public required Registry<SegmentDescriptor> Segments { get; init; }
     /// <summary>What a style can show in the pill in place of the segments, see <see cref="PillState"/>.</summary>
     public Registry<PillState> States { get; init; } = new();
+    /// <summary>Moments a picture theme can play a sequence for (spec/picture-themes.md, Events): raise them where the module notices them.</summary>
+    public Moments Moments { get; init; } = new();
     /// <summary>Content the Search tab can find, see <see cref="SearchSource"/>. Register in <c>Initialize</c>.</summary>
     public required Registry<SearchSource> Search { get; init; }
     /// <summary>Snapshot run only: pill states the snapshot shows one at a time, see <see cref="DemoState"/>.</summary>

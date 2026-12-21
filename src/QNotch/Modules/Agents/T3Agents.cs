@@ -33,7 +33,10 @@ public sealed partial class AgentsModule
             if ((fresh || was != s.Status) && s.Status == AgentStatus.NeedsYou)
                 Alert(s, L.Id("agents.peek-needs-you"), Icon, "WarningBrush", _cfg.SoundNeedsYou ? _needsYouSound : null);
             else if (!fresh && was == AgentStatus.Working && s.Status == AgentStatus.Done)
+            {
+                _ctx.Moments.Raise("agent-done");
                 Alert(s, L.Id("agents.peek-done"), Glyphs.Accept, "SuccessBrush", _cfg.SoundDone ? _doneSound : null);
+            }
         }
         if (changed) _st.Raise();
     }

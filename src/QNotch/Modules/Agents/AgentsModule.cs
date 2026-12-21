@@ -457,7 +457,10 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         if (s.Status == AgentStatus.NeedsYou) Alert(s, L.Id("agents.peek-needs-you"), Icon, "WarningBrush", _cfg.SoundNeedsYou ? _needsYouSound : null);
         // Only a finished turn: Done after an interrupt (Esc) is something the user just did themselves.
         else if (s.Status == AgentStatus.Done && e.Event == "Stop" && was == AgentStatus.Working)
+        {
+            _ctx.Moments.Raise("agent-done");
             Alert(s, L.Id("agents.peek-done"), Glyphs.Accept, "SuccessBrush", _cfg.SoundDone ? _doneSound : null);
+        }
     }
 
     // ---------- alerts ----------

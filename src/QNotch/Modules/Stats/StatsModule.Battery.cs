@@ -14,6 +14,8 @@ public sealed partial class StatsModule : ISmokeChecks
 {
     StatsSettings _set = new();
     readonly BatteryPeekRule _batteryRule = new();
+    /// <summary>The same rule with its power peeks always on, for a picture theme's <c>charger-in</c> and <c>charger-out</c> (spec/picture-themes.md, Events).</summary>
+    readonly BatteryPeekRule _chargerRule = new();
     /// <summary>The line of the last peek this module asked for (smoke check), whether or not the shell showed it.</summary>
     string? _lastPeek;
     IDisposable? _peek;
@@ -54,6 +56,17 @@ public sealed partial class StatsModule : ISmokeChecks
         var (glyph, text, brush) = BatteryPeekRule.Look(peek, level);
         _lastPeek = text;
         _peek = _ctx.Shell.Peek(glyph, text, brush);
+    }
+
+    /// <summary>UI thread. The charger's moments come when the power peek would show, also while it is off, and only while a theme wants them.</summary>
+    void FeedCharger(BatteryReading r)
+    {
+        if (!_ctx.Moments.Wants("charger-in") && !_ctx.Moments.Wants("charger-out")) { _chargerRule.Restart(); return; }
+        if (Environment.TickCount64 - _resumedAt < WakeMs) _chargerRule.Restart();
+        var change = _chargerRule.Next(r, powerPeek: true, lowBattery: false);
+        if (_chargerRule.Pending && !_ctx.Settings.ReadOnly) _thread.Change(_sampleJob, 1500);
+        if (change is BatteryPeek.Charging or BatteryPeek.PluggedIn) _ctx.Moments.Raise("charger-in");
+        else if (change == BatteryPeek.OnBattery) _ctx.Moments.Raise("charger-out");
     }
 
     void SetSwitch(bool power, bool value)
@@ -118,6 +131,7 @@ public sealed partial class StatsModule : ISmokeChecks
                 Step(50, false);
                 if (Step(20, false) is { } low) return $"with the warning off, 20% showed {low}";
 
+                if (ChargerCheck() is { } charger) return charger;
                 if (Find(Section(hasBattery: false), "stats-battery") is not { Visibility: Visibility.Collapsed }) return "without a battery the Battery group shows";
                 if (Find(Section(hasBattery: true), "stats-battery") is not { Visibility: Visibility.Visible }) return "with a battery the Battery group is hidden";
                 return null;
@@ -129,6 +143,33 @@ public sealed partial class StatsModule : ISmokeChecks
                 _peek?.Dispose();
                 _peek = null;
             }
+    }
+
+    /// <summary>spec/picture-themes.md, Events: a theme that wants the charger's moments hears them when the power peek would show, also while it is off.</summary>
+    string? ChargerCheck()
+    {
+        var (wanted, heard, power) = (_ctx.Moments.Wanted, new List<string>(), _set.PowerPeek);
+        void Heard(string id) => heard.Add(id);
+        _ctx.Moments.Want(new HashSet<string> { "charger-in", "charger-out" });
+        _ctx.Moments.Happened += Heard;
+        try
+        {
+            _set.PowerPeek = false;
+            _chargerRule.Restart();
+            FeedCharger(new BatteryReading(true, 50, false, false));
+            if (heard.Count > 0) return "the starting reading is a charger moment";
+            FeedCharger(new BatteryReading(true, 50, true, true));
+            FeedCharger(new BatteryReading(true, 50, true, true));
+            FeedCharger(new BatteryReading(true, 50, false, false));
+            return heard.SequenceEqual(["charger-in", "charger-out"]) ? null : "plugging in and out with the power peek off gave " + string.Join(", ", heard);
+        }
+        finally
+        {
+            _ctx.Moments.Happened -= Heard;
+            _ctx.Moments.Want(wanted);
+            _set.PowerPeek = power;
+            _chargerRule.Restart();
+        }
     }
 
     static FrameworkElement? Find(FrameworkElement root, string id)

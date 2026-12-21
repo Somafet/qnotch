@@ -181,6 +181,7 @@ internal static partial class ThemeChecks
                 PictureLine(stage);
                 PictureParts(stage);
                 PicturePanel(stage);
+                PictureReactions(stage);
                 PictureFrames(stage);
             }
             PictureTile(dir);
@@ -222,9 +223,10 @@ internal static partial class ThemeChecks
             store.Save("hotkeys", new ShortcutSettings());
             var general = new GeneralSettings { LeaveDelayMs = 600_000, HoverDwellMs = 0, MakeRoomForTabs = false }; // the last one looks at what is under the notch on this desktop
             var cards = new Registry<CardDescriptor>();
-            cards.Register(new("one", "One", 1, () => new Border()));
+            cards.Register(new("one", "One", 1, () => new Slider { Maximum = 100, Value = 50, VerticalAlignment = VerticalAlignment.Bottom })); // for following
             cards.Register(new("two", "Two", 2, () => new Button { Content = "Press", Style = (Style)Application.Current.FindResource("IconButton") }, DefaultSize: CardSize.Medium));
-            for (var i = 3; i < 9; i++) cards.Register(new("row" + i, "Row", i, () => new Border(), DefaultSize: CardSize.Medium)); // so that Home scrolls
+            // So that Home scrolls. One line of text, for what a card shows.
+            foreach (var i in Enumerable.Range(3, 6)) cards.Register(new("row" + i, "Row", i, () => i == 3 ? new TextBlock { Text = "Some words", VerticalAlignment = VerticalAlignment.Top } : new Border(), DefaultSize: CardSize.Medium));
             Cards = new CardLayout(cards, general);
             var tabs = new Registry<TabDescriptor>();
             Window.InitHandle();
@@ -411,7 +413,14 @@ internal static partial class ThemeChecks
         Open();
         var (panel, at) = (stage.Surface, stage.Parts.At(0));
         Require(at.Opacity == 1 && Math.Abs(at.Place.X - (panel.Right - 180)) < 0.6 && Math.Abs(at.Place.Y - (Card() - 34)) < 0.6, $"in the panel the part is at {at.Place}, the card's edge at {Card()}");
-        Require(w.RootElement.InputHitTest(new Point(at.Place.X + 22, at.Place.Y + 22)) != stage.Parts, "a part in the panel takes the pointer");
+        Require(w.RootElement.InputHitTest(new Point(at.Place.X + 22, at.Place.Y + 22)) == stage.Parts, "a part with a picture for the pointer on it does not take the pointer in the panel");
+        // No part covers a card's controls: they are in its body, which shows nothing above its top, and that is further down than a part reaches.
+        foreach (var card in Descendants(w.TabHost).OfType<CardHost>().Where(c => c.IsVisible))
+        {
+            var body = VisualTreeHelper.GetParent(VisualTreeHelper.GetParent((Visual)card.Content)) as Border;
+            var below = body is null ? 0 : NotchWindow.LayoutPoint(body, w.PanelLayer).Y - NotchWindow.LayoutPoint(card, w.PanelLayer).Y;
+            Require(body is { ClipToBounds: true } && below >= PictureTheme.MaxHang, $"a card's body begins {below} below its edge, where a part that hangs {PictureTheme.MaxHang} may cover its controls");
+        }
         shell.SelectTab("other");
         Settle();
         Require(!Shows(), "the part stays on another tab");
@@ -476,6 +485,54 @@ internal static partial class ThemeChecks
         Require(!Shows(), "a part without a place in the panel shows there");
         Close();
         Require(Shows(), "a part without a place in the panel does not come back");
+
+        // Inside a card: where the edge has no room, a part with `inside` stands inside a card of the first row on nothing the card shows,
+        // keeps that place while it fits, and moves at once when something there would be covered.
+        stage.Cards.SetVisible("row3", true);
+        stage.Cards.SetVisible("row4", true);
+        Settle();
+        CardHost Host(string id) => Descendants(w.TabHost).OfType<CardHost>().Single(c => c.Descriptor.Id == id);
+        Rect In(FrameworkElement e) => new(NotchWindow.LayoutPoint(e, w.PanelLayer), e.RenderSize);
+        var (two, press) = (Host("two"), Descendants(Host("two")).OfType<Button>().Single());
+        press.VerticalAlignment = VerticalAlignment.Top; // in the band where a part inside stands
+        Open();
+        var words = (TextBlock)Host("row3").Content;
+        Require(two.ShowsIn(w.PanelLayer) is [var shown] && shown == In(press) && Host("row3").ShowsIn(w.PanelLayer) is [var ink] && Rect.Inflate(In(words), 2, 2).Contains(ink)
+            && ink.Width > 20 && Host("row4").ShowsIn(w.PanelLayer).Count == 0, $"a card shows {string.Join(", ", two.ShowsIn(w.PanelLayer))}, not its button at {In(press)}, or its text or an empty body is wrong");
+        Close();
+        bool Overlap(Rect a, Rect b) => Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left) > 0.5 && Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top) > 0.5;
+        Rect Seen() { var p = stage.Parts.At(0).Place; return new(p.X - stage.Surface.Left + 2, p.Y + 2, p.Width - 4, p.Height - 4); } // these pictures are clear at their sides
+        stage.WearPart(p => p with { Panel = (540 - 720, -34), Inside = 6 });
+        Open();
+        Require(stage.Parts.At(0).Place.X - stage.Surface.Left == 540 && Math.Abs(stage.Parts.At(0).Place.Y - (edge - 34)) < 0.6, "a part with room on the edge stands inside a card");
+        Close();
+        var button = In(press);
+        var wish = button.X + button.Width / 2 - 22;
+        stage.WearPart(p => p with { Panel = ((int)wish - 720, -(int)(edge + 1)), Inside = 6 });
+        Open();
+        var inside = Seen();
+        var holder = In(Descendants(w.TabHost).OfType<CardHost>().Single(c => c.IsVisible && In(c).Contains(new Point(inside.X + inside.Width / 2, inside.Y + 10))));
+        Require(Shows() && Math.Abs(inside.Y - 2 - (holder.Top + 6)) < 0.6 && !Overlap(inside, button) && Math.Abs(inside.X - 2 - wish) <= button.Width / 2 + 22 + 1,
+            $"with no room on the edge the part is at {inside} inside {holder}, the button at {button}, the wish {wish}");
+        press.Visibility = Visibility.Collapsed;
+        Close();
+        Open();
+        Require(Seen() == inside, $"inside a card the part does not keep its place: {Seen()}, not {inside}");
+        press.Visibility = Visibility.Visible;
+        press.HorizontalAlignment = HorizontalAlignment.Left;
+        Settle();
+        press.Margin = new Thickness(inside.X + inside.Width / 2 - In(press).X - press.ActualWidth / 2, 0, 0, 0);
+        Settle();
+        Settle();
+        Require(Shows() && !Overlap(Seen(), In(press)) && Seen() != inside, $"the button came under the part inside a card at {In(press)} and it stays at {Seen()}");
+        Close();
+        press.ClearValue(FrameworkElement.MarginProperty);
+        press.ClearValue(FrameworkElement.HorizontalAlignmentProperty);
+        press.ClearValue(FrameworkElement.VerticalAlignmentProperty);
+        stage.Cards.SetVisible("row3", false);
+        stage.Cards.SetVisible("row4", false);
+        stage.Wear(stage.Theme);
+        Settle();
 
         // With motion: there and back with the panel, and one that stays behind is gone early.
         Motion.Refresh(userReduce: false);

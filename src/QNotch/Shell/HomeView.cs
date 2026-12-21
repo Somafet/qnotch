@@ -34,6 +34,9 @@ public sealed class HomeView : ScrollViewer
         Rebuild();
     }
 
+    /// <summary>The cards that show, in their order.</summary>
+    internal IEnumerable<CardHost> Hosts => _panel.Children.OfType<CardHost>();
+
     /// <summary>The cards of the first row inside <paramref name="panel"/>; none while the grid is scrolled or not laid out.</summary>
     internal IReadOnlyList<CardEdge> FirstRow(System.Windows.Media.Visual panel)
     {
@@ -44,7 +47,7 @@ public sealed class HomeView : ScrollViewer
             if (h.ActualWidth == 0) return [];
             var at = NotchWindow.LayoutPoint(h, panel);
             if (row.Count > 0 && at.Y > row[0].Top) break; // the second row begins
-            row.Add(new(at.X, at.X + h.ActualWidth, at.Y, h.TitleIn(panel)));
+            row.Add(new(at.X, at.X + h.ActualWidth, at.Y, h.TitleIn(panel), at.Y + h.ActualHeight, new(() => h.ShowsIn(panel))));
         }
         return row;
     }
