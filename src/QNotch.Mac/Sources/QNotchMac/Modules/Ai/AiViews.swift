@@ -407,8 +407,14 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
         let stack = column([top] + rows, spacing: 10)
         stack.setCustomSpacing(12, after: top)
         ([top] + rows).forEach { $0.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
-        let card = FillView(fill: Palette.card, stroke: Palette.stroke, radius: 14)
-        embed(stack, in: card, inset: NSEdgeInsets(top: 12, left: 16, bottom: 14, right: 16), fill: true)
+        let card = FillView(fill: FillView.cardFill, stroke: Palette.stroke, radius: 14)
+        card.frameSlot = "card"
+        let sides = FillView.cardSides(16)
+        embed(stack, in: card, inset: NSEdgeInsets(top: 12, left: sides.left, bottom: 14, right: sides.right), fill: true)
+        // Its row aligns only the top, and the stacks inside may stretch: without this the card could be as tall as its neighbor.
+        let short = card.heightAnchor.constraint(equalToConstant: 0)
+        short.priority = .fittingSizeCompression
+        short.isActive = true
         card.setAccessibilityElement(true)
         card.setAccessibilityRole(.group)
         card.setAccessibilityLabel(provider.name)

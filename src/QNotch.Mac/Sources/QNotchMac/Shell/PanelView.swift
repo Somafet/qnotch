@@ -15,6 +15,11 @@ final class PanelView: NSView {
     /// The profile, the tabs and the buttons: a picture theme's parts never cover them.
     private(set) var header: [NSView] = []
     private var edit: HoverButton!
+    private var actions: NSStackView!
+    private var profile: NSStackView!
+    private var date: NSTextField!
+    /// The header's margins, and what stays free on either side of the tab strip.
+    private static let left: CGFloat = 16, right: CGFloat = 12, clear: CGFloat = 8
     /// Header, tab strip and body: hidden while the drop screen covers them.
     private var chrome: [NSView] = []
     private(set) weak var dropScreen: NSView?
@@ -51,9 +56,10 @@ final class PanelView: NSView {
         let formatter = DateFormatter()
         formatter.locale = L.dateLocale
         formatter.setLocalizedDateFormatFromTemplate("EEEMMMd")
-        let greeting = column([line(name, size: 13, weight: .semibold, color: Palette.textPrimary),
-                               line(formatter.string(from: Date()), size: 11, color: Palette.textTertiary)], spacing: 1)
-        let profile = row([avatar, greeting], spacing: 9)
+        date = line(formatter.string(from: Date()), size: 11, color: Palette.textTertiary)
+        let greeting = column([line(name, size: 13, weight: .semibold, color: Palette.textPrimary), date], spacing: 1)
+        self.profile = row([avatar, greeting], spacing: 9)
+        let profile = self.profile!
         profile.setAccessibilityElement(false)
 
         let settings = HoverButton(symbol: "gearshape", style: .icon, symbolSize: 14, label: L.t("shell.settings.tip"), action: openSettings)
@@ -62,18 +68,18 @@ final class PanelView: NSView {
         pin.identifier = NSUserInterfaceItemIdentifier("panel-pin")
         edit = HoverButton(symbol: "pencil", style: .icon, symbolSize: 13, label: L.t("shell.edit-layout.tip"), action: toggleEdit)
         edit.identifier = NSUserInterfaceItemIdentifier("panel-edit")
-        let actions = row([edit, pin, settings], spacing: 2)
+        actions = row([edit, pin, settings], spacing: 2)
         for view in [profile, tabBar, actions, host] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
         NSLayoutConstraint.activate([
-            profile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            profile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.left),
             profile.centerYAnchor.constraint(equalTo: tabBar.centerYAnchor),
-            profile.trailingAnchor.constraint(lessThanOrEqualTo: tabBar.leadingAnchor, constant: -8),
+            profile.trailingAnchor.constraint(lessThanOrEqualTo: tabBar.leadingAnchor, constant: -Self.clear),
             tabBar.centerXAnchor.constraint(equalTo: centerXAnchor),
             tabBar.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            actions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            actions.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.right),
             actions.centerYAnchor.constraint(equalTo: tabBar.centerYAnchor),
             host.topAnchor.constraint(equalTo: tabBar.bottomAnchor, constant: 12),
             host.leadingAnchor.constraint(equalTo: leadingAnchor, constant: PanelMetrics.inset),
@@ -88,6 +94,23 @@ final class PanelView: NSView {
         tabBar.fixed = fixed
         tabBar.reordered = { order in reorderTabs(order.dropFirst(fixed).map { tabs[$0].id }) }
         edit.isHidden = selected != "home"
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        fitTabs()
+    }
+
+    /// A frame makes the edges of the strip and the buttons visible, so the strip stops short of the edit button
+    /// (spec/picture-themes.md, Frames). It counts that button also where it is hidden, so it stands in one place on every
+    /// tab, and leaves the date whole at the other end. A long name is cut before a tab is.
+    private func fitTabs() {
+        guard let actions, let profile, let date else { return } // not built yet
+        let framed = Palette.frame("tabs") != nil || Palette.frame("control") != nil
+        let buttons = actions.arrangedSubviews.reduce(-actions.spacing) { $0 + $1.intrinsicContentSize.width + actions.spacing }
+        let text = profile.arrangedSubviews[0].fittingSize.width + profile.spacing + date.intrinsicContentSize.width
+        tabBar.room = framed ? bounds.width - 2 * (max(Self.left + text, Self.right + buttons) + Self.clear) : nil
+        tabBar.setContentCompressionResistancePriority(framed ? .defaultHigh + 1 : .defaultHigh, for: .horizontal)
     }
 
     /// The top of the tab content, in this view's coordinates: the header is the strip above it.
