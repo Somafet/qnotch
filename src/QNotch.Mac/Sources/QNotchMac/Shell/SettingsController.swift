@@ -516,8 +516,10 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let style = StylePicker(width: width, choose: { [weak self] in self?.chooseStyle($0) }, importing: { [weak self] in self?.chooseTheme() },
                                 exporting: { [weak self] in self?.saveTheme() })
         let accent = AccentPicker(selected: shell.general.accent) { [weak self] value in
-            Analytics.setting("accent"); self?.shell.updateGeneral { $0.accent = value }
-            self?.select("appearance", animated: false)
+            // Clicking the selected color changes nothing and records nothing (spec/analytics.md).
+            guard let self, value != self.shell.general.accent else { return }
+            Analytics.setting("accent"); self.shell.updateGeneral { $0.accent = value }
+            self.select("appearance", animated: false)
         }
         let motion = ActionSwitch(L.t("settings.appearance.reduce-motion"), value: shell.general.reduceMotion) { [weak self] value in
             Analytics.setting("reduce_motion", enabled: value); self?.shell.updateGeneral { $0.reduceMotion = value }
