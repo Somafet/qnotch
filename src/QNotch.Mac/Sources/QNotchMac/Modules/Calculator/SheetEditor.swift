@@ -294,7 +294,7 @@ final class SheetTextView: NSTextView, NSTextViewDelegate, NSTextStorageDelegate
     }
 
     private func font(heading: Bool) -> NSFont {
-        heading ? .systemFont(ofSize: fontSize * Self.headingScale, weight: .semibold) : .systemFont(ofSize: fontSize)
+        heading ? Palette.font(ofSize: fontSize * Self.headingScale, weight: .semibold) : Palette.font(ofSize: fontSize)
     }
 
     /// The glyphs sit in the middle of the taller row rather than on its floor.

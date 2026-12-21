@@ -5,9 +5,9 @@ Status: publicly released for Apple silicon as a signed, notarized app. [Downloa
 ## Requirements and commands
 
 - Apple silicon (arm64), macOS 13 or newer. Intel and universal downloads are not supported by this milestone.
-- Xcode 15 or newer, including its macOS SDK and XCTest; Swift 5.9 or newer. One package dependency, [Sparkle](https://sparkle-project.org) for updates, pinned exactly in `Package.swift` and `Package.resolved`; SwiftPM fetches it on the first build. The MediaRemote adapter for Now playing is vendored source that the build compiles with `clang` (no CMake). No Windows tooling.
+- Xcode 15 or newer, including its macOS SDK and XCTest; Swift 5.9 or newer. Liquid Glass needs Xcode 26 (the macOS 26 SDK): a build made with an older Xcode leaves it out and behaves as on macOS 15, so CI and releases build with Xcode 26.2. One package dependency, [Sparkle](https://sparkle-project.org) for updates, pinned exactly in `Package.swift` and `Package.resolved`; SwiftPM fetches it on the first build. The MediaRemote adapter for Now playing is vendored source that the build compiles with `clang` (no CMake). No Windows tooling.
 - A logged-in graphical macOS session for the native UI smoke test and interactive app. Headless geometry/state/settings tests run through XCTest.
-- The deployment target is macOS 13. CI runs on macOS 15; development evidence also records the local OS. No check on a physical macOS 13 machine is recorded yet.
+- The deployment target is macOS 13. CI runs on macOS 15 with Xcode 26.2 (`DEVELOPER_DIR`), not the image's default Xcode; development evidence also records the local OS. No check on a physical macOS 13 machine is recorded yet.
 
 From the repository root:
 

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 protocol AiDisplay: AnyObject { func reload() }
 
-private func usageColor(_ percent: Double) -> NSColor { percent >= 90 ? .systemRed : percent >= 75 ? .systemOrange : Palette.accent }
+private func usageColor(_ percent: Double) -> NSColor { percent >= 90 ? Palette.status(.systemRed) : percent >= 75 ? Palette.status(.systemOrange) : Palette.accent }
 
 /// Thin bar that turns orange, then red, as usage climbs (Windows UsageBar).
 private final class UsageBar: FillView {
@@ -71,7 +71,7 @@ private final class AccountPicker: NSButton, StyledFocus {
 
     private func refresh() {
         let color = hovering ? Palette.textPrimary : Palette.textSecondary
-        let text = NSMutableAttributedString(string: prefix + names[selected], attributes: [.foregroundColor: color, .font: NSFont.systemFont(ofSize: size, weight: .regular)])
+        let text = NSMutableAttributedString(string: prefix + names[selected], attributes: [.foregroundColor: color, .font: Palette.font(ofSize: size, weight: .regular)])
         if let chevron = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: size - 4, weight: .semibold)) {
             let attachment = NSTextAttachment()
@@ -414,14 +414,14 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
 
     /// "5-hour   Resets in 2h 5m" on the left, "38% used   62% left" on the right, the bar below.
     private static func window(_ window: UsageWindow) -> NSView {
-        let left = NSMutableAttributedString(string: window.displayLabel, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: Palette.textPrimary])
+        let left = NSMutableAttributedString(string: window.displayLabel, attributes: [.font: Palette.font(ofSize: 12, weight: .semibold), .foregroundColor: Palette.textPrimary])
         let reset = window.resetText()
         if !reset.isEmpty {
-            left.append(NSAttributedString(string: "   " + reset, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textTertiary]))
+            left.append(NSAttributedString(string: "   " + reset, attributes: [.font: Palette.font(ofSize: 11), .foregroundColor: Palette.textTertiary]))
         }
         let right = NSMutableAttributedString(string: window.usedText, attributes: [.font: NSFont.rounded(13, weight: .semibold, monospacedDigits: true), .foregroundColor: Palette.textPrimary])
-        right.append(NSAttributedString(string: " " + L.t("ai.used"), attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textTertiary]))
-        right.append(NSAttributedString(string: "   " + window.leftText, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: Palette.textSecondary]))
+        right.append(NSAttributedString(string: " " + L.t("ai.used"), attributes: [.font: Palette.font(ofSize: 11), .foregroundColor: Palette.textTertiary]))
+        right.append(NSAttributedString(string: "   " + window.leftText, attributes: [.font: Palette.font(ofSize: 11), .foregroundColor: Palette.textSecondary]))
         let leftField = NSTextField(labelWithAttributedString: left)
         leftField.lineBreakMode = .byTruncatingTail
         leftField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

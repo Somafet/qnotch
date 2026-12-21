@@ -21,6 +21,9 @@ final class TimerModule: NotchModule {
     private(set) var wakeCount = 0
     var hasScheduledWake: Bool { wake?.isValid == true }
 
+    /// What a picture theme's line can show (spec/picture-themes.md, States).
+    private let endedState = PillState("timer-ended", symbol: "timer"), runningState = PillState("timer", symbol: "timer")
+
     func initialize(_ context: ModuleContext) {
         self.context = context
         preferences = context.settings.load("timer", default: TimerSettings())
@@ -28,6 +31,8 @@ final class TimerModule: NotchModule {
         countdown = Countdown(duration: TimeInterval(preferences.minutes * 60))
         context.sounds.add("timer.done", title: L.t("timer.timer-is-up"), hint: L.t("timer.a-countdown-reached-zero"), defaultName: "Glass", order: 30)
         let registry = context.registries
+        registry.states.register(endedState)
+        registry.states.register(runningState)
         registry.cards.register(ViewContribution(id: "timer", title: L.t("timer.name"), order: 26, symbol: "timer") { [unowned self] in
             self.track(TimerCardView(module: self))
         })
@@ -147,6 +152,9 @@ final class TimerModule: NotchModule {
             ring.set(progress: completionUnseen ? 1 : countdown.progress(at: now), animated: notify)
             ring.isHidden = !shown
         }
+        let ended = countdown.finished || completionUnseen
+        endedState.set(ended, L.t("timer.time-is-up"))
+        runningState.set(!ended && (countdown.isRunning || isPaused), text)
         let signature = shown ? text : ""
         guard signature != segmentState else { return }
         segmentState = signature

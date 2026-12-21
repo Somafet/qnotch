@@ -126,9 +126,22 @@ final class AgentsModule: NotchModule {
 
     var today: AgentUsage { usage.values.reduce(AgentUsage()) { $0 + $1.today } }
 
+    /// What a picture theme's line can show (spec/picture-themes.md, States).
+    private let waitingState = PillState("agent-waiting", symbol: "sparkles"), workingState = PillState("agent-working", symbol: "sparkles")
+
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("agents", default: AgentsSettings())
+        waitingState.sessions = { [weak self] in
+            // The board already orders waiting sessions first. Keep its order within each group.
+            guard let self else { return [] }
+            return self.board.sessions.prefix(3).map {
+                PillSession(label: $0.name, waiting: $0.status == .needsYou, done: $0.status == .done,
+                            status: $0.status == .needsYou ? L.t("agents.status.needs-you") : Self.meta($0))
+            }
+        }
+        context.registries.states.register(waitingState)
+        context.registries.states.register(workingState)
         context.sounds.add("agents.needsyou", title: L.t("agents.agent-needs-you"), hint: L.t("agents.an-agent-waits-for-your-answer"), defaultName: "Tink", order: 20)
         context.sounds.add("agents.done", title: L.t("agents.agent-finished"), hint: L.t("agents.an-agent-finished-its-turn"), defaultName: "Hero", order: 21)
         if !Runtime.diagnostics {
@@ -399,6 +412,9 @@ final class AgentsModule: NotchModule {
     private func changed() {
         let text = board.pillDisplayText, needsYou = board.needsYou
         pills.allObjects.forEach { $0.update(text: text, needsYou: needsYou) }
+        waitingState.set(needsYou, text ?? "")
+        waitingState.detailChanged?()
+        workingState.set(!needsYou && text != nil, text ?? "")
         context.shell?.segmentsChanged()
         refresh()
     }

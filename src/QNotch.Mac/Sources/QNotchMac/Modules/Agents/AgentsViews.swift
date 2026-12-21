@@ -2,7 +2,14 @@ import AppKit
 import QNotchMacCore
 
 /// Status dot and "api needs you" / "2 working" in the right wing; hidden while nothing runs.
-final class AgentPillView: NSStackView {
+final class AgentPillView: NSStackView, KeySegment {
+    private(set) var needsAttention = false
+    var onAccentKey = false { didSet { if oldValue != onAccentKey { applyInk() } } }
+    private func applyInk() {
+        let alert = onAccentKey ? Palette.onAccent : Palette.status(.systemOrange)
+        text.textColor = needsAttention ? alert : Palette.textPrimary
+        dot.fill = needsAttention ? alert : Palette.accent
+    }
     private let dot = FillView(fill: Palette.accent, radius: 3.5)
     private let text = line("", size: 12, weight: .semibold, color: Palette.textPrimary)
     init() {
@@ -21,8 +28,8 @@ final class AgentPillView: NSStackView {
     func update(text value: String?, needsYou: Bool) {
         isHidden = value == nil
         text.stringValue = value ?? ""
-        text.textColor = needsYou ? .systemOrange : Palette.textPrimary
-        dot.fill = needsYou ? .systemOrange : Palette.accent
+        needsAttention = needsYou
+        applyInk()
         setAccessibilityLabel(value.map { L.t("agents.agents-summary", $0) })
     }
 }
@@ -150,9 +157,9 @@ private final class GroupRow: NSView {
 private final class SessionRow: FillView {
     init(session: AgentSession, module: AgentsModule) {
         let color: NSColor = switch session.status {
-        case .needsYou: .systemOrange
+        case .needsYou: Palette.status(.systemOrange)
         case .working: Palette.accent
-        case .done: .systemGreen
+        case .done: Palette.status(.systemGreen)
         case .ready: Palette.textTertiary
         }
         super.init(fill: session.status == .needsYou ? NSColor.systemOrange.withAlphaComponent(0.08) : Palette.card,
@@ -160,7 +167,7 @@ private final class SessionRow: FillView {
         let dot = FillView(fill: color, radius: 4)
         size(dot, width: 8, height: 8)
         let title = line(session.displayTitle, size: 13, weight: .semibold, color: Palette.textPrimary)
-        let meta = line(AgentsModule.meta(session), size: 11, color: session.status == .needsYou ? .systemOrange : Palette.textTertiary)
+        let meta = line(AgentsModule.meta(session), size: 11, color: session.status == .needsYou ? Palette.status(.systemOrange) : Palette.textTertiary)
         var subtitle = [meta]
         if !session.title.isEmpty { subtitle.insert(line(session.name + " ·", size: 11, color: Palette.textTertiary), at: 0) }
         let text = column([title, row(subtitle, spacing: 4)], spacing: 2)

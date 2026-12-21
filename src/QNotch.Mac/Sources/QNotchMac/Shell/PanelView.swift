@@ -12,6 +12,8 @@ final class PanelView: NSView {
     private weak var current: NSView?
 
     private var pin: HoverButton!
+    /// The profile, the tabs and the buttons: a picture theme's parts never cover them.
+    private(set) var header: [NSView] = []
     private var edit: HoverButton!
     /// Header, tab strip and body: hidden while the drop screen covers them.
     private var chrome: [NSView] = []
@@ -80,6 +82,7 @@ final class PanelView: NSView {
         ])
         host.wantsLayer = true
         chrome = [profile, tabBar, actions, host]
+        header = [profile, tabBar, actions]
         setPinned(pinned)
         let fixed = tabs.prefix { $0.id == "home" || $0.id == "search" }.count
         tabBar.fixed = fixed
@@ -173,15 +176,16 @@ final class SearchView: NSView, NSTextFieldDelegate {
         super.init(frame: .zero)
         wantsLayer = true
         let box = FillView(fill: Palette.control, stroke: Palette.stroke, radius: 10)
+        box.frameSlot = "field"
         size(box, height: 36)
         let glass = symbol("magnifyingglass", size: 13, weight: .medium, color: Palette.textTertiary)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 14)
+        field.font = Palette.font(ofSize: 14)
         field.textColor = Palette.textPrimary
         field.placeholderAttributedString = NSAttributedString(string: L.t("search.search-qnotch"), attributes: [
-            .foregroundColor: Palette.textTertiary, .font: NSFont.systemFont(ofSize: 14)
+            .foregroundColor: Palette.textTertiary, .font: Palette.font(ofSize: 14)
         ])
         field.cell?.isScrollable = true
         field.cell?.wraps = false

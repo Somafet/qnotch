@@ -3,7 +3,7 @@ import QNotchMacCore
 
 protocol TaildropDisplay: AnyObject { func reload() }
 
-private func resultColor(_ result: TaildropResult) -> NSColor { result.success ? .systemGreen : .systemRed }
+private func resultColor(_ result: TaildropResult) -> NSColor { Palette.status(result.success ? .systemGreen : .systemRed) }
 
 // MARK: - Device tile
 
@@ -363,7 +363,7 @@ final class TaildropCardView: NSView, TaildropDisplay, NSGestureRecognizerDelega
             }
         } else if let message = state.message {
             status.stringValue = message
-            status.textColor = .systemRed
+            status.textColor = Palette.status(.systemRed)
         } else if let waiting = state.waitingText {
             status.stringValue = waiting
             status.textColor = Palette.textSecondary

@@ -343,7 +343,7 @@ final class HistoryCard: OverlayCard, NSTableViewDataSource, NSTableViewDelegate
         text.scrollerStyle = .overlay
         preview.isEditable = false
         preview.drawsBackground = false
-        preview.font = .systemFont(ofSize: 12)
+        preview.font = Palette.font(ofSize: 12)
         preview.textColor = Palette.textPrimary
         preview.textContainerInset = NSSize(width: 0, height: 2)
         preview.isVerticallyResizable = true

@@ -5,8 +5,8 @@ import QNotchMacCore
 
 func label(_ text: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor = .labelColor) -> NSTextField {
     let view = NSTextField(wrappingLabelWithString: text)
-    view.font = .systemFont(ofSize: size, weight: weight)
-    view.textColor = color
+    view.font = Palette.font(ofSize: size, weight: weight)
+    view.textColor = Palette.foreground(color)
     view.isSelectable = false
     return view
 }
@@ -14,8 +14,8 @@ func label(_ text: String, size: CGFloat = 13, weight: NSFont.Weight = .regular,
 /// A single-line label that truncates instead of wrapping.
 func line(_ text: String, size: CGFloat = 13, weight: NSFont.Weight = .regular, color: NSColor = .labelColor) -> NSTextField {
     let view = NSTextField(labelWithString: text)
-    view.font = .systemFont(ofSize: size, weight: weight)
-    view.textColor = color
+    view.font = Palette.font(ofSize: size, weight: weight)
+    view.textColor = Palette.foreground(color)
     view.lineBreakMode = .byTruncatingTail
     view.cell?.truncatesLastVisibleLine = true
     return view
@@ -34,8 +34,8 @@ final class LiveText: NSView {
     init(size points: CGFloat, weight: NSFont.Weight, color: NSColor, font: NSFont? = nil, uniformDigits: Bool = false) {
         self.uniformDigits = uniformDigits
         super.init(frame: .zero)
-        cell.font = font ?? .systemFont(ofSize: points, weight: weight)
-        cell.textColor = color
+        cell.font = font ?? Palette.font(ofSize: points, weight: weight)
+        cell.textColor = Palette.foreground(color)
         cell.isBezeled = false
         cell.isBordered = false
         cell.drawsBackground = false
@@ -126,7 +126,7 @@ func symbol(_ name: String, size: CGFloat, weight: NSFont.Weight = .regular, col
     let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
         .withSymbolConfiguration(.init(pointSize: size, weight: weight)) ?? NSImage()
     let view = NSImageView(image: image)
-    view.contentTintColor = color
+    view.contentTintColor = Palette.foreground(color)
     view.setAccessibilityElement(false)
     return view
 }
@@ -139,6 +139,13 @@ class FillView: NSView {
     var fill: NSColor? { didSet { needsDisplay = true; updateInset(insetColors) } }
     var stroke: NSColor? { didSet { needsDisplay = true; updateInset(insetColors) } }
     var radius: CGFloat { didSet { needsDisplay = true } }
+    /// A picture theme's frame in place of the fill and outline (spec/picture-themes.md, Frames); nil keeps the colors.
+    var frameSlot: String? { didSet { needsDisplay = true } }
+    /// Under the pointer or pressed, for a frame.
+    var frameTint: FrameArt.Tint? { didSet { needsDisplay = true } }
+    private let frameArt = FrameLayerCache()
+    /// Whether a frame is drawn now.
+    private(set) var isFramed = false
 
     init(fill: NSColor? = nil, stroke: NSColor? = nil, radius: CGFloat = 0) {
         self.fill = fill
@@ -153,8 +160,23 @@ class FillView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var wantsUpdateLayer: Bool { true }
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        if frameSlot != nil { needsDisplay = true }
+    }
     override func updateLayer() {
         guard let layer else { return }
+        if let frameSlot, !Palette.isPlain, bounds.width > 0, bounds.height > 0,
+           frameArt.apply(frameSlot, to: layer, size: bounds.size, scale: window?.backingScaleFactor ?? 2, tint: frameTint) {
+            // The picture is the fill, the outline and the shape.
+            isFramed = true
+            layer.cornerRadius = 0
+            layer.backgroundColor = nil
+            layer.borderWidth = 0
+            updateInset(nil)
+            return
+        }
+        if isFramed { frameArt.clear(layer); isFramed = false }
         let inset = insetColors
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer.backgroundColor = fill?.cgColor
@@ -229,7 +251,7 @@ class FillView: NSView {
     /// Changes the fill with a short cross-fade (hover and selection feedback).
     func setFill(_ color: NSColor?, animated: Bool) {
         fill = color
-        guard let layer else { return }
+        guard let layer, !isFramed else { return }
         var value: CGColor?
         effectiveAppearance.performAsCurrentDrawingAppearance { value = color?.cgColor }
         if animated { Motion.animate(0.14) { layer.backgroundColor = value } } else { layer.backgroundColor = value }
@@ -238,8 +260,19 @@ class FillView: NSView {
 
 /// Windows-style card: raised fill, hairline stroke, the panel's concentric card corners, optional title.
 final class CardView: FillView {
+    /// Its title, where a picture theme's part must not stand (spec/picture-themes.md, In the panel).
+    private(set) weak var title: NSTextField?
+    /// What the card holds below its title, where a part may stand only where nothing shows (spec/picture-themes.md, Inside a card).
+    private(set) weak var content: NSView?
+
     init(title: String?, content: NSView, padding: CGFloat = 14) {
-        super.init(fill: Palette.card, stroke: Palette.stroke, radius: PanelMetrics.cardRadius)
+        let blend = Palette.pictures?.level != nil && Palette.frame("card") == nil &&
+            !DisplayOptions.increaseContrast && !DisplayOptions.reduceTransparency
+        super.init(fill: blend ? Palette.card.withAlphaComponent(0.6) : Palette.card, stroke: Palette.stroke, radius: PanelMetrics.cardRadius)
+        frameSlot = "card"
+        self.content = content
+        let slice = Palette.pictures?.version == 4 ? Palette.frame("card")?.0 : nil
+        let left = max(padding, CGFloat(slice?.left ?? 0)), right = max(padding, CGFloat(slice?.right ?? 0))
         layer?.cornerCurve = PanelMetrics.cardCorner
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
@@ -249,19 +282,20 @@ final class CardView: FillView {
             let text = line(title, size: 12, weight: .semibold, color: Palette.textSecondary)
             text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             let header = text
+            self.title = text
             header.translatesAutoresizingMaskIntoConstraints = false
             addSubview(header)
             NSLayoutConstraint.activate([
-                header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding),
-                header.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding),
+                header.leadingAnchor.constraint(equalTo: leadingAnchor, constant: left),
+                header.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -right),
                 header.topAnchor.constraint(equalTo: topAnchor, constant: padding)
             ])
             top = header.bottomAnchor
             topInset = 8
         }
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: left),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -right),
             content.topAnchor.constraint(equalTo: top, constant: topInset),
             content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -padding)
         ])
@@ -293,6 +327,46 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     private var tracking: NSTrackingArea?
     private var fixedSize: NSSize?
     private var radius: CGFloat = 8
+    private let frameArt = FrameLayerCache()
+    /// A picture theme's frame in place of the fill (spec/picture-themes.md, Frames).
+    private(set) var frameImage: CGImage?
+    private var unframedRadius: CGFloat?
+
+    /// Icon-only buttons sit slightly above the bevel. Text uses the full height of the face.
+    var face: NSRect {
+        let inset = min(text.isEmpty ? 5 : 10, floor(bounds.width / 4))
+        let vertical = min(5, floor(bounds.height / 5))
+        return bounds.insetBy(dx: inset, dy: vertical).offsetBy(dx: 0, dy: text.isEmpty ? (isFlipped ? -1 : 1) : 0)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let frameImage else { return super.draw(dirtyRect) }
+        NSImage(cgImage: frameImage, size: bounds.size).draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        let area = face
+        guard area.width > 0, area.height > 0 else { return }
+        let title = attributedTitle
+        let size = title.size()
+        let icon = imagePosition == .noImage ? nil : image
+        let natural = icon?.size ?? .zero
+        let factor = min(1, area.height / max(1, natural.height), area.width / max(1, natural.width))
+        let symbol = CGSize(width: ceil(natural.width * factor), height: ceil(natural.height * factor))
+        let gap: CGFloat = icon == nil || text.isEmpty ? 0 : 4
+        let width = min(area.width, symbol.width + gap + ceil(size.width))
+        var x = floor(area.midX - width / 2)
+        if let icon {
+            let ink = contentTintColor ?? Palette.textPrimary
+            let glyph = icon.withSymbolConfiguration(.init(paletteColors: [ink])) ?? icon
+            let rect = CGRect(x: x, y: floor(area.midY - symbol.height / 2), width: symbol.width, height: symbol.height)
+            glyph.draw(in: rect, from: .zero, operation: .sourceOver, fraction: isEnabled ? 1 : 0.5, respectFlipped: true, hints: nil)
+            x += symbol.width + gap
+        }
+        guard !text.isEmpty, width > symbol.width + gap else { return }
+        let rect = CGRect(x: x, y: area.midY - size.height / 2, width: width - symbol.width - gap, height: size.height)
+        NSGraphicsContext.saveGraphicsState()
+        if !isEnabled { NSGraphicsContext.current?.cgContext.setAlpha(0.5) }
+        title.draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        NSGraphicsContext.restoreGraphicsState()
+    }
     /// Made for a place no style colors (Settings, the welcome tour), so it keeps Default's colors when it changes too.
     private let plain = Palette.isPlain
 
@@ -313,7 +387,7 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         }
         imagePosition = symbol == nil ? .noImage : title.isEmpty ? .imageOnly : .imageLeading
         imageHugsTitle = true
-        font = .systemFont(ofSize: style == .link ? 10 : style == .chip ? 12 : 13, weight: style == .accent || style == .chip ? .semibold : .medium)
+        font = Palette.font(ofSize: style == .link ? 10 : style == .chip ? 12 : 13, weight: style == .accent || style == .chip ? .semibold : .medium)
         switch style {
         case .icon: fixedSize = NSSize(width: 32, height: 30)
         case .tab: fixedSize = NSSize(width: 40, height: 28)
@@ -353,6 +427,12 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     override var intrinsicContentSize: NSSize {
         if let fixedSize { return fixedSize }
         let content = super.intrinsicContentSize
+        if !plain, !text.isEmpty, let slot = frameSlot, Palette.frame(slot) != nil {
+            let title = attributedTitle.size()
+            let symbol = imagePosition == .noImage ? 0 : (image?.size.width ?? 0) + 4
+            return NSSize(width: ceil(max(content.width, title.width + symbol) + max(12, padding.width) * 2),
+                          height: ceil(max(content.height, title.height) + max(7, padding.height) * 2))
+        }
         return NSSize(width: ceil(content.width + padding.width * 2), height: ceil(max(content.height, 16) + padding.height * 2))
     }
 
@@ -386,6 +466,12 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if hovering || pressing { hovering = false; pressing = false; refresh(animated: false) }
+        else if Palette.pictures != nil || frameImage != nil { refresh(animated: false) } // a frame needs the display's scale
+    }
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        // A frame is drawn at the button's size.
+        if !plain, Palette.pictures != nil || frameImage != nil { refresh(animated: false) }
     }
     var focusRadius: CGFloat { radius }
     override var focusRingMaskBounds: NSRect { bounds }
@@ -397,9 +483,18 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         if plain { Palette.plain { paint(animated: animated) } } else { paint(animated: animated) }
     }
 
+    private var frameSlot: String? {
+        switch style {
+        case .accent, .accentCircle: return "accent"
+        case .plain, .icon: return "control"
+        case .chip: return isSelectedLook ? "accent" : "control"
+        default: return nil
+        }
+    }
+
     private func paint(animated: Bool) {
         let fill: NSColor?
-        var foreground = tint ?? Palette.textPrimary
+        var foreground = tint.map(Palette.foreground) ?? Palette.textPrimary
         switch style {
         case .accent, .accentCircle:
             let accent = Palette.accent
@@ -413,6 +508,8 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         case .tab:
             fill = pressing ? Palette.control : nil
             foreground = isSelectedLook ? Palette.accent : hovering ? Palette.textPrimary : Palette.textSecondary
+            // On the accent frame of the selected tab, as on the accent.
+            if isSelectedLook, !plain, Palette.frame("accent") != nil { foreground = Palette.onAccent }
         case .link:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : nil
             // Accent, like links elsewhere (Windows LinkButton); a lighter accent on hover, as the accent button does.
@@ -421,13 +518,41 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : nil
             if style == .icon, tint == nil { foreground = hovering ? Palette.textPrimary : Palette.textSecondary }
         }
-        let color = fill?.cgColor
-        if animated, let layer { Motion.animate(0.12) { layer.backgroundColor = color } } else { layer?.backgroundColor = color }
+        // A picture theme's frame in place of the fill (spec/picture-themes.md, Frames), also at rest.
+        let slot = frameSlot
+        // Drawn under the title in `draw`: the button draws its title into its layer's contents.
+        let art = slot.flatMap { slot in
+            plain || bounds.width <= 0 ? nil : frameArt.image(slot, size: bounds.size, scale: window?.backingScaleFactor ?? 2,
+                                                              tint: pressing ? .pressed : hovering ? .hover(PictureTheme.hover) : nil)
+        }
+        if art !== frameImage {
+            if (art == nil) != (frameImage == nil), !text.isEmpty { invalidateIntrinsicContentSize() }
+            // The supplied picture defines the corners, even for a normally circular button.
+            if let layer {
+                if art != nil {
+                    if unframedRadius == nil { unframedRadius = layer.cornerRadius }
+                    layer.cornerRadius = 0
+                } else if let unframedRadius {
+                    layer.cornerRadius = unframedRadius
+                    self.unframedRadius = nil
+                }
+            }
+            frameImage = art
+            needsDisplay = true
+        }
+        if art != nil {
+            layer?.backgroundColor = nil
+            if slot == "accent" { foreground = Palette.onAccent }
+        } else {
+            let color = fill?.cgColor
+            if animated, let layer { Motion.animate(0.12) { layer.backgroundColor = color } } else { layer?.backgroundColor = color }
+        }
         contentTintColor = foreground
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = style == .row ? .left : .center
+        if art != nil { paragraph.lineBreakMode = .byTruncatingTail }
         attributedTitle = NSAttributedString(string: text, attributes: [
-            .foregroundColor: foreground, .font: font ?? .systemFont(ofSize: 13), .paragraphStyle: paragraph
+            .foregroundColor: foreground, .font: font ?? Palette.font(ofSize: 13), .paragraphStyle: paragraph
         ])
     }
 }
@@ -464,6 +589,8 @@ final class TabBar: FillView {
         buttons = made
         order = Array(items.indices)
         super.init(fill: Palette.control, radius: 12)
+        frameSlot = "tabs"
+        indicator.frameSlot = "accent"
         addSubview(indicator)
         buttons.forEach(addSubview)
         setAccessibilityElement(true)
@@ -607,7 +734,7 @@ final class ProgressRing: NSView {
     private let track = CAShapeLayer()
     private let arc = CAShapeLayer()
     var lineWidth: CGFloat { didSet { needsLayout = true } }
-    var color: NSColor = Palette.accent { didSet { arc.strokeColor = color.cgColor } }
+    var color: NSColor = Palette.accent { didSet { needsDisplay = true } }
 
     init(lineWidth: CGFloat) {
         self.lineWidth = lineWidth
@@ -618,12 +745,20 @@ final class ProgressRing: NSView {
             shape.lineCap = .round
             layer?.addSublayer(shape)
         }
-        track.strokeColor = NSColor(white: 1, alpha: 0.12).cgColor
-        arc.strokeColor = color.cgColor
         arc.strokeEnd = 1
         setAccessibilityElement(false)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    // Colors resolve with the ring's own appearance: beside a camera housing it stands on black even on light glass.
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        let light = Palette.isLight && effectiveAppearance.name != NSAppearance.Name.vibrantDark
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            track.strokeColor = NSColor(white: light ? 0 : 1, alpha: 0.12).cgColor
+            arc.strokeColor = color.cgColor
+        }
+    }
 
     override func layout() {
         super.layout()
@@ -661,6 +796,8 @@ final class ProgressBar: FillView {
 
     init() {
         super.init(fill: Palette.control, radius: 2)
+        frameSlot = "track"
+        bar.frameSlot = "fill"
         addSubview(bar)
         heightAnchor.constraint(equalToConstant: 4).isActive = true
     }
@@ -787,7 +924,7 @@ final class SettingsGroupBox: FillView {
 /// text is empty, so an unused note adds neither space nor a separator.
 func settingsNote(_ text: String = "", width: CGFloat) -> (row: NSView, note: NSTextField) {
     let note = SettingsNoteField(wrappingLabelWithString: text)
-    note.font = .systemFont(ofSize: 11)
+    note.font = Palette.font(ofSize: 11)
     note.textColor = .secondaryLabelColor
     note.isSelectable = false
     note.preferredMaxLayoutWidth = width - 30
@@ -853,6 +990,7 @@ final class LevelSlider: NSControl {
         super.init(frame: .zero)
         wantsLayer = true
         [track, fill, knob].forEach(addSubview)
+        (track.frameSlot, fill.frameSlot, knob.frameSlot) = ("track", "fill", "thumb")
         knob.layer?.shadowOpacity = 0.35
         knob.layer?.shadowRadius = 2
         knob.layer?.shadowOffset = CGSize(width: 0, height: -1)

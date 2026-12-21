@@ -31,9 +31,9 @@ final class NotificationsModule: NotchModule {
         var tint: NSColor {
             switch level {
             case .info: return Palette.accent
-            case .success: return .systemGreen
-            case .warning: return .systemOrange
-            case .error: return .systemRed
+            case .success: return Palette.status(.systemGreen)
+            case .warning: return Palette.status(.systemOrange)
+            case .error: return Palette.status(.systemRed)
             }
         }
 

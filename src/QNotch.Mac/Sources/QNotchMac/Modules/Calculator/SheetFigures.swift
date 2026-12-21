@@ -61,7 +61,7 @@ final class FigureView: NSView {
 
     // MARK: Text
 
-    private static let font = NSFont.systemFont(ofSize: labelSize)
+    private static var font: NSFont { Palette.font(ofSize: labelSize) }
     private static var textHeight: CGFloat { ceil(font.ascender - font.descender + font.leading) }
 
     private func width(_ text: String) -> CGFloat {

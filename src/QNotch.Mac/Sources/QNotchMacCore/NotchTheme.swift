@@ -234,9 +234,11 @@ public struct NotchTheme: Equatable {
     public let opacity: Int
     /// Version 2 files only; nil for a flat style, which never becomes glass.
     public let glass: Glass?
+    /// Picture themes only, which come only in a version 2 collection (spec/picture-themes.md).
+    public let pictures: PictureTheme?
 
-    /// The file's version: 2 for glass.
-    public var version: Int { glass == nil ? 1 : 2 }
+    /// The file's version: 2 for glass, 3 or 4 for a picture theme.
+    public var version: Int { pictures?.version ?? (glass == nil ? 1 : 2) }
 
     /// An inset card's outline from top to bottom: set into the glass, without a bright lower edge. Nil for a flat style.
     public var insetOutline: (top: Color, bottom: Color)? {
@@ -278,7 +280,7 @@ public struct NotchTheme: Equatable {
         bottom = try color("bottom", background)
         card = try color("card") { $0.red <= 44 && $0.green <= 44 && $0.blue <= 72 }
         border = try color("border") { $0.red <= 96 && $0.green <= 96 && $0.blue <= 128 }
-        accent = try color("accent") { 21 * $0.red + 72 * $0.green + 7 * $0.blue >= 16100 }
+        accent = try color("accent", Self.isAccent)
         if glassy {
             guard object["material"] as? String == "glass" else { throw ThemeError.material }
             let rimStart = try color("rimStart"), rimEnd = try color("rimEnd")
@@ -289,6 +291,13 @@ public struct NotchTheme: Equatable {
         }
         self.name = name
         self.opacity = opacity
+        pictures = nil
+    }
+
+    /// A picture theme, read by `PictureTheme.read`.
+    init(name: String, top: Color, bottom: Color, card: Color, border: Color, accent: Color, opacity: Int, pictures: PictureTheme) {
+        self.name = name; self.top = top; self.bottom = bottom; self.card = card; self.border = border; self.accent = accent
+        self.opacity = opacity; glass = nil; self.pictures = pictures
     }
 
     /// At most `maximum + 1` bytes of a regular file, so a larger one is known to be too large without reading it all.
@@ -318,7 +327,9 @@ public struct NotchTheme: Equatable {
         return double.isFinite && double == double.rounded() ? double : nil
     }
 
-    private static func isName(_ name: String) -> Bool {
+    static func isAccent(_ c: Color) -> Bool { 21 * c.red + 72 * c.green + 7 * c.blue >= 16100 }
+
+    static func isName(_ name: String) -> Bool {
         func plain(_ byte: UInt8?) -> Bool {
             guard let byte else { return false }
             return (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte) || (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte)
@@ -355,7 +366,9 @@ public struct NotchTheme: Equatable {
     /// `pack-1` to `pack-8`: the installed collection's themes, in file order.
     public static let collectionStyles = (1...ThemeCollection.maximumThemes).map { "pack-\($0)" }
     public static func knownStyle(_ value: String?) -> String {
-        guard let value, value == customStyle || builtInStyles.contains(value) || collectionStyles.contains(value) else { return defaultStyle }
+        guard let value, value == customStyle || value == LiquidGlass.style || builtInStyles.contains(value) || collectionStyles.contains(value) else {
+            return defaultStyle
+        }
         return value
     }
     /// The position in the collection a saved `pack-N` stands for, from 0; nil for any other value.
@@ -380,46 +393,122 @@ public struct NotchTheme: Equatable {
     private final class Marker {}
 }
 
-/// A theme collection (spec/themes.md, Theme collection): one to eight glass styles that install together. The whole file
-/// passes or nothing is installed, and a refusal never says which entry or check failed.
+/// A theme collection (spec/themes.md, Theme collection): one to eight styles that install together. Version 1 holds glass
+/// styles, version 2 also picture themes (spec/picture-themes.md). The whole file passes or nothing is installed, and a refusal
+/// never says which entry or check failed.
 public struct ThemeCollection: Equatable {
     public static let fileExtension = "qnotchpack"
-    public static let maximumBytes = 65536
+    /// The most a collection may have, and the most one of version 1 may have.
+    public static let maximumBytes = 8 * 1024 * 1024, maximumBytes1 = 65536
     public static let maximumThemes = 8
     /// The installed collection, kept in the app's data directory.
     public static let fileName = "collection.qnotchpack"
 
     /// In file order: `pack-1` is the first.
     public let themes: [NotchTheme]
+    /// 1 or 2.
+    public let version: Int
+    /// The bytes of the installed copy: a version 2 file as it was picked, version 1 in its canonical form.
+    public let installed: Data
 
-    /// Reads at most one byte more than a collection may have, then checks it.
+    /// A refusal and, for authors' tools and checks only, the place of the first problem (`themes[0].parts[0].x`).
+    public struct Problem: Error, Equatable {
+        public let error: ThemeError
+        public let at: String?
+    }
+
+    /// Reads at most one byte more than a collection may have, then checks it. The pixels are not looked at (`prepare()`).
     public init(contentsOf url: URL) throws {
         try self.init(data: NotchTheme.read(url, maximum: Self.maximumBytes))
     }
 
     public init(data: Data) throws {
-        guard data.count <= Self.maximumBytes else { throw ThemeError.tooLarge }
-        guard let object = NotchTheme.object(data) as? [String: Any], Set(object.keys) == ["version", "themes"],
-              NotchTheme.whole(object["version"]) == 1, let entries = object["themes"] as? [Any],
-              (1...Self.maximumThemes).contains(entries.count) else { throw ThemeError.collection }
-        var themes: [NotchTheme] = []
-        for entry in entries {
-            guard let fields = entry as? [String: Any], let theme = try? NotchTheme(object: fields), theme.glass != nil else { throw ThemeError.collection }
-            themes.append(theme)
-        }
-        // A name is ASCII only, so lowercasing it ignores exactly ASCII case.
-        guard Set(themes.map { $0.name.lowercased() }).count == themes.count else { throw ThemeError.collection }
-        self.themes = themes
+        do { self = try Self.read(data) } catch let problem as Problem { throw problem.error }
     }
 
-    /// The canonical form of the installed copy: each entry in the theme's own form, indented by four more spaces.
-    public var text: String {
+    /// The problem with these bytes, or nil when they are a collection; the pixels are checked too, as an import does.
+    public static func problem(in data: Data) -> Problem? {
+        do {
+            let collection = try read(data)
+            if let at = collection.unpreparedAt() { return Problem(error: .collection, at: at) }
+            return nil
+        } catch let problem as Problem { return problem } catch { return Problem(error: .collection, at: nil) }
+    }
+
+    private static func read(_ data: Data) throws -> ThemeCollection {
+        guard data.count <= maximumBytes else { throw Problem(error: .tooLarge, at: nil) }
+        var problem = Problem(error: .collection, at: nil)
+        // JSONSerialization decides what is JSON, as for a theme file; the ordered reader names places in file order.
+        guard NotchTheme.object(data) != nil else { throw problem }
+        let mark: [UInt8] = [0xEF, 0xBB, 0xBF]
+        let bytes = [UInt8](data.starts(with: mark) ? data.dropFirst(mark.count) : data)
+        guard let root = try? ThemeJSON.parse(bytes), case .object(let keys) = root else { throw problem }
+        func field(_ value: ThemeJSON, _ key: String) -> ThemeJSON? {
+            if case .object(let entries) = value { return entries.first { $0.key == key }?.value }
+            return nil
+        }
+        func whole(_ value: ThemeJSON?) -> Double? {
+            if case .number(let n)? = value, n.isFinite, n == n.rounded(.down) { return n }
+            return nil
+        }
+        guard let version = whole(field(root, "version")), version >= 1 else { throw problem }
+        guard version <= 2 else { throw Problem(error: .newerVersion, at: nil) }
+        if version == 1, data.count > maximumBytes1 { throw Problem(error: .tooLarge, at: nil) }
+        guard keys.count == Int(version) + 1, case .array(let entries)? = field(root, "themes") else { throw problem }
+        if version == 2 {
+            if entries.contains(where: { (whole(field($0, "version")) ?? 0) > 4 }) { throw Problem(error: .newerVersion, at: nil) }
+            guard case .string(let name?)? = field(root, "name"), NotchTheme.isName(name) else { throw Problem(error: .collection, at: "name") }
+        }
+        guard (1...maximumThemes).contains(entries.count) else { throw problem }
+        var themes: [NotchTheme] = []
+        for entry in entries {
+            let at = "themes[\(themes.count)]"
+            if version == 2 { problem = Problem(error: .collection, at: at) }
+            let theme: NotchTheme
+            do {
+                if version == 2, (whole(field(entry, "version")) ?? 0) >= 3 {
+                    theme = try PictureTheme.read(entry, at: at)
+                } else {
+                    // A version 1 entry is a valid theme but not glass: refused too.
+                    guard let fields = entry.plain as? [String: Any], let glass = try? NotchTheme(object: fields), glass.glass != nil else { throw problem }
+                    theme = glass
+                }
+            } catch let broken as PictureTheme.Broken { throw Problem(error: .collection, at: broken.at) }
+            // A name is ASCII only, so lowercasing it ignores exactly ASCII case.
+            guard !themes.contains(where: { $0.name.lowercased() == theme.name.lowercased() }) else { throw problem }
+            themes.append(theme)
+        }
+        let installed = version == 2 ? data : Data(ThemeCollection.text(themes).utf8)
+        return ThemeCollection(themes: themes, version: Int(version), installed: installed)
+    }
+
+    private init(themes: [NotchTheme], version: Int, installed: Data) {
+        self.themes = themes; self.version = version; self.installed = installed
+    }
+
+    /// Decodes and checks every picture of every theme, as an import does. False: the collection cannot be used.
+    public func prepare() -> Bool { unpreparedAt() == nil }
+
+    private func unpreparedAt() -> String? {
+        for (index, theme) in themes.enumerated() {
+            guard let pictures = theme.pictures else { continue }
+            let at = pictures.problem()
+            pictures.release() // only the one that shows stays decoded
+            if let at { return "themes[\(index)].\(at)" }
+        }
+        return nil
+    }
+
+    /// The canonical form of a version 1 collection: each entry in the theme's own form, indented by four more spaces.
+    public var text: String { Self.text(themes) }
+
+    static func text(_ themes: [NotchTheme]) -> String {
         let entries = themes.map { theme in
             theme.text.dropLast().split(separator: "\n", omittingEmptySubsequences: false).map { "    " + $0 }.joined(separator: "\n")
         }
         return "{\n  \"version\": 1,\n  \"themes\": [\n" + entries.joined(separator: ",\n") + "\n  ]\n}\n"
     }
 
-    /// Writes the canonical form to a temporary file that then replaces `url`: a failure leaves the old file as it was.
-    public func write(to url: URL) throws { try Data(text.utf8).write(to: url, options: .atomic) }
+    /// Writes the installed copy to a temporary file that then replaces `url`: a failure leaves the old file as it was.
+    public func write(to url: URL) throws { try installed.write(to: url, options: .atomic) }
 }

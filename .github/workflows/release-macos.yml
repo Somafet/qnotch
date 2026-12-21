@@ -19,6 +19,9 @@ jobs:
     if: github.repository == 'Somafet/qnotch'
     runs-on: macos-15
     timeout-minutes: 60
+    # Liquid Glass needs the macOS 26 SDK; the image's default Xcode is older (docs/macos/README.md).
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     permissions:
       contents: write
     outputs:
@@ -125,6 +128,8 @@ jobs:
     if: github.repository == 'Somafet/qnotch'
     runs-on: macos-15
     timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     permissions:
       contents: write
     steps:

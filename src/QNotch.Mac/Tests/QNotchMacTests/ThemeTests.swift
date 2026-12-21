@@ -516,7 +516,8 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: collection, encoding: .utf8), eight.text, "The installed copy is canonical")
         XCTAssertEqual(try Data(contentsOf: custom), customBytes, "Custom stays")
         let tiles = views(in: page).compactMap { $0 as? StyleTile }
-        XCTAssertEqual(tiles.map(\.style), ["default"] + NotchTheme.builtInStyles + NotchTheme.collectionStyles + ["custom"])
+        XCTAssertEqual(tiles.map(\.style), ["default"] + NotchTheme.builtInStyles + (LiquidBackdrop.isAvailable ? ["liquid-glass"] : []) +
+                       NotchTheme.collectionStyles + ["custom"])
         XCTAssertEqual(tiles.filter(\.isChosen).map(\.style), ["pack-1"])
         XCTAssertEqual(tiles.filter { $0.style.hasPrefix("pack-") }.map(\.name), eight.themes.map(\.name))
         XCTAssertEqual(tiles.first { $0.style == "pack-8" }?.accessibilityLabel(), "Arctic Night 24 Chars xx, custom")
@@ -656,6 +657,10 @@ final class ThemeTests: XCTestCase {
         try press("\u{F701}", 125)
         XCTAssertEqual(focused(), "frost", "The tile below it: five in a line")
         try press("\u{F703}", 124)
+        if LiquidBackdrop.isAvailable {
+            XCTAssertEqual(focused(), "liquid-glass", "Liquid Glass comes right after Frost on macOS 26")
+            try press("\u{F703}", 124)
+        }
         XCTAssertEqual(focused(), "custom")
         try press("\u{F701}", 125)
         XCTAssertEqual(chosen, [], "An arrow only moves the focus")

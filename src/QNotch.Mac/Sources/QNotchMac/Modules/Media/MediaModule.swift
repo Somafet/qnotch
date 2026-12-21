@@ -49,13 +49,29 @@ final class MediaModule: NotchModule {
         return artwork[source]
     }
 
+    var covers: PictureCovers { context.registries.covers }
+
     /// The Music/Spotify chips: fallback path only, when both have a track.
     var choices: [NowPlaying.Source] {
         path == .fallback && sessions.count > 1 ? NowPlaying.Source.allCases.filter { sessions[$0] != nil } : []
     }
 
+    /// What a picture theme's line can show (spec/picture-themes.md, States), and the song it last showed.
+    private let playingState = PillState("playing", symbol: "music.note"), pausedState = PillState("paused", symbol: "pause.fill")
+    private var lastTrack: String?
+
     func initialize(_ context: ModuleContext) {
         self.context = context
+        playingState.playback = { [weak self] in
+            guard let self, let session = self.current else { return nil }
+            let fraction = session.duration.flatMap { duration in
+                duration > 0 ? session.position(at: Date()).map { $0 / duration } : nil
+            }
+            let seconds = session.rate > 0 ? session.duration.map { $0 / session.rate } : nil
+            return PillPlayback(artwork: self.artwork(for: session), playing: session.playing, fraction: fraction, seconds: seconds)
+        }
+        context.registries.states.register(playingState)
+        context.registries.states.register(pausedState)
         context.registries.cards.register(ViewContribution(id: "media", title: L.t("media.now-playing"), order: 20, symbol: "music.note", span: 2) { [unowned self] in
             self.track(MediaView(module: self, large: false))
         })
@@ -69,7 +85,7 @@ final class MediaModule: NotchModule {
             return view
         })
         // Snapshot, smoke and measure runs never start the adapter or touch real media.
-        if Runtime.diagnostics { seedDemo(); return }
+        if Runtime.diagnostics { seedDemo(); changed(); return }
         let distributed = DistributedNotificationCenter.default()
         for source in NowPlaying.Source.allCases {
             observers.append((distributed, distributed.addObserver(forName: Notification.Name(source.notification), object: nil, queue: .main) { [weak self] note in
@@ -134,7 +150,8 @@ final class MediaModule: NotchModule {
         changed()
     }
 
-    private func adapterUpdated(_ update: MediaAdapterProcess.Update) {
+    /// The artwork comes only when it changes, so songs of one album keep the cover they share.
+    func adapterUpdated(_ update: MediaAdapterProcess.Update) {
         guard path == .adapter else { return }
         adapterSession = update.session
         if let image = update.artwork { adapterArtwork = image }
@@ -244,6 +261,13 @@ final class MediaModule: NotchModule {
         for case let view as MediaDisplay in views.allObjects { view.reload() }
         let shown = current
         pills.allObjects.forEach { $0.update(shown, artwork: shown.flatMap { artwork(for: $0) }) }
+        playingState.detailChanged?()
+        playingState.set(shown?.playing == true, shown?.title ?? "")
+        pausedState.set(shown.map { !$0.playing } ?? false, shown?.title ?? "")
+        if let shown, shown.trackID != lastTrack {
+            if lastTrack != nil, shown.playing { playingState.renew() }
+            lastTrack = shown.trackID
+        }
         context.shell?.segmentsChanged()
         scheduleTick()
     }
@@ -253,6 +277,7 @@ final class MediaModule: NotchModule {
         let needed = visible && (current.map { $0.playing && $0.duration != nil } ?? false)
         if needed, tick == nil {
             let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                self?.playingState.detailChanged?()
                 for case let view as MediaDisplay in self?.views.allObjects ?? [] { view.tick() }
             }
             timer.tolerance = 0.1
@@ -315,6 +340,7 @@ final class MediaModule: NotchModule {
             session.position = position
             session.positionAt = Date()
             self.sessions[source] = session
+            self.playingState.detailChanged?()
             for case let view as MediaDisplay in self.views.allObjects { view.tick() }
         }
     }
@@ -322,8 +348,9 @@ final class MediaModule: NotchModule {
     /// Music hands over the artwork itself; Spotify only offers a web address, which QNotch does not fetch.
     private func loadArtwork(_ source: NowPlaying.Source) {
         guard source == .music else { return }
+        let track = sessions[source]?.trackID
         run(source, "return raw data of artwork 1 of current track") { [weak self] result in
-            guard let self, let data = result?.data, let image = NSImage(data: data) else { return }
+            guard let self, self.sessions[source]?.trackID == track, let data = result?.data, let image = NSImage(data: data) else { return }
             image.size = NSSize(width: 128, height: 128)
             self.artwork[source] = image
             self.changed()
@@ -367,6 +394,7 @@ final class MediaModule: NotchModule {
 
     func seek(to seconds: Double) { Analytics.recordGesture("media", "seek") // the seek bar reports every drag step
         guard var session = current, session.controls.contains(.seek) else { return }
+        defer { playingState.detailChanged?() }
         session.position = seconds
         session.positionAt = Date()
         guard let source = session.source else { adapterSession = session; adapter?.seek(to: seconds); return }
@@ -443,7 +471,7 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
     private let large: Bool
     private var compact = false
     private var infoMinimum: NSLayoutConstraint!
-    private let art = NSImageView()
+    private let art = PictureCoverView()
     private let title: NSTextField
     private let artist: NSTextField
     private let album = line("", size: 12, color: Palette.textTertiary)
@@ -479,7 +507,7 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
         size(art, width: side, height: side)
         art.imageScaling = .scaleProportionallyUpOrDown
         art.wantsLayer = true
-        art.layer?.cornerRadius = large ? 14 : 9
+        art.ordinaryRadius = large ? 14 : 9
         art.layer?.masksToBounds = true
         chips.orientation = .horizontal
         chips.spacing = 4
@@ -541,7 +569,9 @@ final class MediaView: NSView, MediaDisplay, HomeCardSizing {
         empty.isHidden = session != nil
         emptyDetail.stringValue = module.message.isEmpty ? Self.emptyHint(large: large, adapter: module.path == .adapter) : module.message
         guard let session else { return }
-        art.image = module.artwork(for: session) ?? appIcon(session)
+        art.ordinary = module.artwork(for: session) ?? appIcon(session)
+        if Palette.pictures?.parts.contains(where: { $0.media != nil }) == true { module.covers.attach(art) }
+        else { art.show(nil) }
         title.stringValue = session.title
         artist.stringValue = session.subtitle
         album.stringValue = session.playing ? session.album : [session.album, L.t("media.paused")].filter { !$0.isEmpty }.joined(separator: " · ")

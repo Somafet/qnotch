@@ -9,6 +9,8 @@ final class StylePicker: NSView {
     let importButton: NSButton
     private let problem = label("", size: 11)
     private let problemRow: NSView
+    /// Why Liquid Glass cannot show while it is selected (spec/themes.md, Liquid Glass (macOS)).
+    private let reasonLine = label("", size: 11, color: .secondaryLabelColor)
 
     /// `width`: the settings group's width.
     init(width: CGFloat, choose: @escaping (String) -> Void, importing: @escaping () -> Void, exporting: @escaping () -> Void) {
@@ -20,10 +22,13 @@ final class StylePicker: NSView {
         problem.preferredMaxLayoutWidth = width - 48
         problemRow = row([symbol("exclamationmark.triangle.fill", size: 11, color: .systemRed), problem], spacing: 6)
         problemRow.isHidden = true
+        reasonLine.identifier = NSUserInterfaceItemIdentifier("liquid-glass-reason")
+        reasonLine.preferredMaxLayoutWidth = width - 28
+        reasonLine.isHidden = true
         super.init(frame: .zero)
         tiles.choose = choose
         let header = row([label(L.t("settings.appearance.style"), size: 13), spacer(), exportButton, importButton], spacing: 8)
-        let stack = column([header, tiles, problemRow], spacing: 8)
+        let stack = column([header, tiles, problemRow, reasonLine], spacing: 8)
         stack.detachesHiddenViews = true
         embed(stack, in: self, inset: NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14), fill: true)
         tiles.columns = max(1, Int((width - 28 + StyleTiles.gap) / (StyleTile.preview.width + StyleTiles.gap)))
@@ -31,10 +36,19 @@ final class StylePicker: NSView {
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// `custom`: the imported style, nil without one. `collection`: the installed collection's themes, in order.
-    func show(_ style: String, custom: NotchTheme?, collection: [NotchTheme] = []) {
-        exportButton.isHidden = style == NotchTheme.defaultStyle
+    /// `custom`: the imported style, nil without one. `collection`: the installed collection's themes, in order. `liquidReason`:
+    /// why Liquid Glass cannot show, while it is selected.
+    func show(_ style: String, custom: NotchTheme?, collection: [NotchTheme] = [], canExport: Bool = true, liquidReason: LiquidGlass.Reason? = nil) {
+        exportButton.isHidden = style == NotchTheme.defaultStyle || style == LiquidGlass.style || !canExport
         tiles.show(style, custom: custom, collection: collection)
+        let reason = style == LiquidGlass.style ? liquidReason.map { L.t($0.textID) } : nil
+        let appeared = reason != nil && (reasonLine.isHidden || reasonLine.stringValue != reason)
+        reasonLine.stringValue = reason ?? ""
+        reasonLine.isHidden = reason == nil
+        if appeared {
+            NSAccessibility.post(element: reasonLine, notification: .announcementRequested,
+                                 userInfo: [.announcement: reasonLine.stringValue, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
     }
 
     /// The last import's or export's error, until the next choice, import or export; nil takes it away.
@@ -78,6 +92,7 @@ final class StyleTiles: NSView {
         ("orchid", L.id("settings.appearance.style.orchid")), ("graphite", L.id("settings.appearance.style.graphite")),
         ("frost", L.id("settings.appearance.style.frost"))
     ]
+    private static let liquidName = L.id("settings.appearance.style.liquid-glass")
 
     var choose: ((String) -> Void)?
     var columns = 5
@@ -90,6 +105,8 @@ final class StyleTiles: NSView {
         for (style, name) in Self.names where style == NotchTheme.defaultStyle || NotchTheme.builtIn[style] != nil {
             add(style).set(NotchTheme.builtIn[style], name: L.t(name))
         }
+        // Liquid Glass after Frost, where the system has the material.
+        if LiquidBackdrop.isAvailable { add(LiquidGlass.style).set(nil, name: L.t(Self.liquidName)) }
         fixed = tiles.count
         setAccessibilityElement(true)
         setAccessibilityRole(.radioGroup)
@@ -211,8 +228,48 @@ enum GlassPreview {
     }
 }
 
+/// Liquid Glass's tile (spec/themes.md, Liquid Glass (macOS)): light glass over a drawn blue and violet background with a coral
+/// disc, as on Windows. It shows nothing of the screen. The tile is flipped, so y runs down.
+enum LiquidPreview {
+    static func draw(in rect: NSRect) {
+        func rounded(_ rect: NSRect, _ radius: CGFloat) -> NSBezierPath { NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius) }
+        let shape = rounded(rect, 8)
+        NSGraphicsContext.saveGraphicsState()
+        shape.addClip()
+        NSGradient(colors: [Palette.rgb(0x3D6BFF), Palette.rgb(0x8A4DFF)], atLocations: [0, 1], colorSpace: .sRGB)?.draw(in: rect, angle: 35)
+        Palette.rgb(0xFF7A66).setFill()
+        NSBezierPath(ovalIn: NSRect(x: rect.maxX - 30, y: rect.minY + 6, width: 24, height: 24)).fill()
+        // The glass: one light piece with a bright, thin edge, set into the background like the notch into the menu bar.
+        let glass = NSRect(x: rect.minX + 6, y: rect.minY + 12, width: rect.width - 12, height: rect.height - 18)
+        Palette.rgb(0xFFFFFF, alpha: 0.42).setFill()
+        rounded(glass, 9).fill()
+        let edge = rounded(glass.insetBy(dx: 0.5, dy: 0.5), 8.5)
+        edge.lineWidth = 1
+        Palette.rgb(0xFFFFFF, alpha: 0.85).setStroke()
+        edge.stroke()
+        Palette.rgb(0x1E1F23, alpha: 0.85).setFill()
+        rounded(NSRect(x: glass.minX + 8, y: glass.minY + 8, width: 26, height: 4), 2).fill()
+        Palette.rgb(0xFFFFFF, alpha: 0.30).setFill()
+        let card = NSRect(x: glass.minX + 6, y: glass.minY + 17, width: glass.width - 12, height: glass.height - 23)
+        rounded(card, 5).fill()
+        Palette.rgb(0x1B1C1F).setFill()
+        rounded(NSRect(x: card.minX + 6, y: card.midY - 2, width: 22, height: 4), 2).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+}
+
 /// One style: a small picture drawn from its own values, with the name under it. Native as a button; Space and Return choose it.
 final class StyleTile: NSButton, OutlineRoleProviding {
+    /// A picture theme's tile picture, small and kept per theme; the theme's own pictures are not decoded for it.
+    private static var tilePictures: [ObjectIdentifier: NSImage] = [:]
+    static func tilePicture(_ pictures: PictureTheme) -> NSImage? {
+        if let known = tilePictures[ObjectIdentifier(pictures)] { return known }
+        guard let image = pictures.tilePicture()?.small(width: 60) else { return nil }
+        let picture = NSImage(cgImage: image, size: NSSize(width: CGFloat(image.width) / 2, height: CGFloat(image.height) / 2))
+        tilePictures[ObjectIdentifier(pictures)] = picture
+        return picture
+    }
+
     static let preview = NSSize(width: 72, height: 44)
     /// The selection ring's reach: 2 wide, 2 outside the preview.
     static let ring: CGFloat = 4
@@ -317,7 +374,9 @@ final class StyleTile: NSButton, OutlineRoleProviding {
             // Flipped, so 90 degrees runs from the top down.
             NSGradient(colors: [top, bottom], atLocations: [0, 1], colorSpace: .sRGB)?.draw(in: ring, angle: 90)
         }
-        Palette.plain {
+        if style == LiquidGlass.style {
+            LiquidPreview.draw(in: rect)
+        } else { Palette.plain {
             let top: NSColor, bottom: NSColor, card: NSColor, border: (NSColor, NSColor), cardBorder: (NSColor, NSColor), accent: NSColor
             if let theme {
                 let alpha = CGFloat(theme.opacity) / 100
@@ -356,7 +415,15 @@ final class StyleTile: NSButton, OutlineRoleProviding {
             outline(inner, 5, cardBorder.0, cardBorder.1)
             accent.setFill()
             rounded(NSRect(x: inner.minX + 6, y: inner.midY - 2, width: 22, height: 4), 2).fill()
-        }
+            // A picture theme: the first part's rest picture stands on the card's top edge, at the trailing side, within
+            // 30 x 16, its lower end 2 below the edge (spec/picture-themes.md, Everywhere else).
+            if let pictures = theme?.pictures, let picture = StyleTile.tilePicture(pictures) {
+                let size = picture.size, fit = min(30 / size.width, 16 / size.height, 1)
+                let (w, h) = (size.width * fit, size.height * fit)
+                picture.draw(in: NSRect(x: inner.maxX - 6 - w, y: inner.minY + 2 - h, width: w, height: h), from: .zero, operation: .sourceOver,
+                             fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
+            }
+        } }
         if isHighlighted {
             NSColor.black.withAlphaComponent(0.2).setFill()
             rounded(rect, 8).fill()

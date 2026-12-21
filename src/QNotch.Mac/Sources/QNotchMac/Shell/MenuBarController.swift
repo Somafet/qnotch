@@ -20,6 +20,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
     func removeStatusItem() {
         if let item { NSStatusBar.system.removeStatusItem(item) }
         item = nil
+        MenuBarTone.iconButton = nil
         status = nil
         moduleActionItems.removeAll()
         gameItems.removeAll()
@@ -52,6 +53,7 @@ final class MenuBarController: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(.separator())
         menu.addItem(withTitle: L.t("tray.quit-qnotch"), action: #selector(quit), keyEquivalent: "q").target = self
         item?.menu = menu
+        MenuBarTone.iconButton = item?.button
     }
 
     @objc private func openPanel() {

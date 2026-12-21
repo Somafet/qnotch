@@ -52,6 +52,12 @@ struct MenuActionContribution: Contribution {
     let run: () -> Void
 }
 
+/// A segment can request a highlighted key without giving up its own content or action.
+protocol KeySegment: AnyObject {
+    var needsAttention: Bool { get }
+    var onAccentKey: Bool { get set }
+}
+
 enum SegmentSlot { case leading, trailing }
 
 /// Collapsed status content. With a camera housing, leading content sits in the left wing and
@@ -141,6 +147,9 @@ final class ModuleRegistries {
     let consumers = ConsumerRegistry()
     let shareRoutes = Registry<ShareRoute>()
     let sharedText = Registry<SharedTextSource>()
+    /// What a picture theme can show in the pill by itself (spec/picture-themes.md, States).
+    let states = Registry<PillState>()
+    let covers = PictureCovers()
     /// Set by the shell around each module's `initialize`.
     var owner: String? {
         didSet {
@@ -149,6 +158,7 @@ final class ModuleRegistries {
             dropSources.owner = owner
             shareRoutes.owner = owner
             sharedText.owner = owner
+            states.owner = owner
         }
     }
     func removeAll(owner: String) {
@@ -157,6 +167,7 @@ final class ModuleRegistries {
         dropSources.removeAll(owner: owner)
         shareRoutes.removeAll(owner: owner)
         sharedText.removeAll(owner: owner)
+        states.removeAll(owner: owner)
     }
     func removeAll() {
         cards.removeAll(); tabs.removeAll(); segments.removeAll()
@@ -164,7 +175,77 @@ final class ModuleRegistries {
         dropSources.removeAll()
         shareRoutes.removeAll()
         sharedText.removeAll()
+        states.removeAll()
     }
+}
+
+/// Short, display-only projections of existing segment data. Nothing here starts a provider or a clock.
+struct PillSession: Equatable {
+    let label: String
+    let waiting: Bool, done: Bool
+    let status: String
+}
+
+struct PillPlayback: Equatable {
+    let artwork: NSImage?
+    let playing: Bool
+    let fraction: Double?
+    /// Track length in wall-clock seconds at the current playback rate.
+    var seconds: Double?
+
+    func nextStep(for media: ThemePart.Media) -> TimeInterval? {
+        let span = Double(abs(media.end - media.start))
+        guard playing, span > 0, let seconds, seconds.isFinite, seconds > 0,
+              let fraction, fraction.isFinite, fraction >= 0, fraction < 1 else { return nil }
+        let next = min(1, (floor(fraction * span) + 1) / span)
+        return (next - fraction) * seconds
+    }
+}
+
+struct PillLevel: Equatable {
+    let fraction: Double
+    let bubbles: Int
+
+    init?(_ fraction: Double?, cpu: Double?) {
+        guard let fraction, fraction.isFinite else { return nil }
+        self.fraction = min(1, max(0, fraction))
+        bubbles = cpu.flatMap { $0.isFinite ? min(4, 1 + Int(min(100, max(0, $0)) / 25)) : nil } ?? 1
+    }
+}
+
+/// Something a style can show in the pill by itself, in place of the segments, or answer with a picture (spec/picture-themes.md,
+/// States). `id` is one of the contract's states, or the shell's clock. Register it in `initialize` and keep it current with what
+/// the module knows already: never read, count or wait for something because of it. While the user hides the module's segments,
+/// or the segment that shows the same, it is never true. Main thread only.
+final class PillState: Contribution {
+    let id: String
+    let order = 0 // the contract has the order
+    /// SF Symbol for the line.
+    let symbol: String
+    private(set) var on = false
+    /// What the segment says, in its short form. Empty while it is off.
+    private(set) var text = ""
+    /// `on` or `text` is new.
+    var changed: (() -> Void)?
+    /// The detail can change independently of the summary (e.g. artwork arrives after the title).
+    /// The shell subscribes only when the selected style asks for it.
+    var sessions: (() -> [PillSession])?
+    var playback: (() -> PillPlayback?)?
+    var level: (() -> PillLevel?)?
+    var detailChanged: (() -> Void)?
+    /// The same state, but for something else: another song.
+    var renewed: (() -> Void)?
+
+    init(_ id: String, symbol: String) { self.id = id; self.symbol = symbol }
+
+    func set(_ on: Bool, _ text: String = "") {
+        let text = on ? text : ""
+        guard on != self.on || text != self.text else { return }
+        (self.on, self.text) = (on, text)
+        changed?()
+    }
+
+    func renew() { renewed?() }
 }
 
 /// A shown peek; `end()` removes it early (e.g. the agent was answered).

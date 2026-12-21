@@ -48,6 +48,9 @@ private final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenu
                 atexit { Runtime.removeTemporaryRoot() }
             }
         }
+        // A development copy run next to the installed app: its secrets stay in memory, so it never asks for the Keychain
+        // items the installed app saved.
+        if ProcessInfo.processInfo.environment["QNOTCH_MAC_MEMORY_KEYCHAIN"] == "1" { Keychain.inMemory = [:] }
         dataDirectory = isolated.map { URL(fileURLWithPath: $0, isDirectory: true) } ??
             FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("QNotch.Mac", isDirectory: true)
         // Acquire before constructing any provider. A second process only delivers Settings to

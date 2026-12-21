@@ -194,7 +194,7 @@ final class DebugCommands {
         }
         if let window = shell.settings?.window { windows.append(["id": "settings", "visible": window.isVisible, "frame": frame(window.frame)]) }
         if let window = shell.onboarding?.window { windows.append(["id": "onboarding", "visible": window.isVisible, "frame": frame(window.frame)]) }
-        return [
+        var result: [String: Any] = [
             "panel": expanded ? "open" : "collapsed",
             "tab": shell.activeTab,
             "keyboard": shell.state.acceptsKeyboard,
@@ -204,6 +204,13 @@ final class DebugCommands {
             "modules": ModuleList.all.map { ["id": $0.id, "enabled": shell.general.isEnabled($0.id), "running": shell.module($0.id) != nil] },
             "windows": windows
         ]
+        // macOS only: Liquid Glass's light or dark while it shows. The glass starts in the menu bar's tone, macOS may turn
+        // it, and the text follows what it is drawn in (spec/themes.md, Liquid Glass (macOS)).
+        if let text = Palette.liquid {
+            result["liquid_glass"] = ["starts": "\(LiquidBackdrop.startTone)", "shown": shell.surface.liquidShown.map { "\($0)" } ?? "none",
+                                      "text": "\(text)"]
+        }
+        return result
     }
 
     private func requirePanel() throws {

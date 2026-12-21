@@ -460,8 +460,10 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     /// Shown with Default only: a style brings its own accent color.
     private weak var accentRow: NSView?
 
-    private func refreshStyle() {
-        stylePicker?.show(shell.style, custom: shell.customTheme, collection: shell.collection?.themes ?? [])
+    /// The Style row as the shell shows it now: Reduce transparency and Increase contrast can put Frost in Liquid Glass's place.
+    func refreshStyle() {
+        stylePicker?.show(shell.style, custom: shell.customTheme, collection: shell.collection?.themes ?? [], canExport: shell.canExport,
+                          liquidReason: shell.liquidReason)
         accentRow?.isHidden = shell.style != NotchTheme.defaultStyle
     }
 
@@ -489,7 +491,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     private func saveTheme() {
         stylePicker?.error = nil
-        guard let theme = shell.theme(shell.style) else { return }
+        guard shell.canExport, let theme = shell.theme(shell.style) else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = Self.themeTypes
         panel.canCreateDirectories = true
