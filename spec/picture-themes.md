@@ -268,6 +268,9 @@ Each frame is an object:
 - Under the pointer the picture is mixed toward `#FFFFFF` by 0.08, a card by 0.04. While pressed it is mixed toward `#000000` by 0.10. Transparency stays.
 - Text and icons on an `accent` frame are `#0B0B0D`, as on the accent.
 - Text on a `control` or `accent` frame is centred vertically on the whole face, with the same space above and below its line.
+- A row is as tall as the framed buttons in it, so none of them is cut or stands off the middle of the row.
+- An icon button without a fill hangs over the edge of a card's content, so that its glyph lines up with the text there (mute, the weather link, GitHub's refresh). With a `control` frame it does not hang: the frame ends at that edge.
+- The usage bars on the AI tab and the AI usage card are progress bars too. From 75% used the done part is in the warning color and from 90% in the danger color. It keeps that color, with round ends, over the `track` frame, and does not use the `fill` frame there.
 - In a version 4 entry, a card's content (title and body) stands at least the `card` frame's left and right slices from the card's sides when that is more than the usual inset. The space above and below it stays.
 - No line shows between the pieces, also on cards and tabs that wobble in edit mode.
 - A text box that has the keyboard and a card that is being moved get a 1-wide outline in the accent over their frame.
@@ -427,7 +430,7 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Pointer | A hover and a click on a hanging part open the panel. In the panel a part with a use for the pointer takes it on its visible pixels only, and one without lets it through; `over`, `pressed` and the directions with their ties; the pointer events; clicks in a row and the fallback to fewer clicks |
 | Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
 | Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
-| Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast |
-| Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. Framed segments keep their live content, native actions and order within the available width |
+| Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast. Usage bars below 75%, from 75% and from 90% |
+| Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. A row fits its framed buttons, and a framed icon button ends at the content's edge. Framed segments keep their live content, native actions and order within the available width |
 | Changing readings | Initial, intermediate, interrupted and final positions, unchanged readings, movement and release, reduced motion and cleanup when hidden |
 | Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |

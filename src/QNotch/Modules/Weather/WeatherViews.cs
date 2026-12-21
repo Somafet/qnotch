@@ -112,7 +112,8 @@ internal sealed class WeatherCard : Grid
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var open = new Button { Style = (Style)Application.Current.FindResource("IconButton"), Content = Glyphs.Link, Width = 24, Height = 24, ToolTip = L.T("weather.open-on-yr-no.tip"),
-            VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, -2, -4, 0) };
+            VerticalAlignment = VerticalAlignment.Top };
+        Overhang.Set(open, new(4, -2, -4, 0));
         open.Click += (_, _) => { svc.OpenYr(); shell.ClosePanel(); };
         Grid.SetColumn(open, 2);
         root.Children.Add(open);

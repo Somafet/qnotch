@@ -6,8 +6,9 @@ protocol AiDisplay: AnyObject { func reload() }
 
 private func usageColor(_ percent: Double) -> NSColor { percent >= 90 ? Palette.status(.systemRed) : percent >= 75 ? Palette.status(.systemOrange) : Palette.accent }
 
-/// Thin bar that turns orange, then red, as usage climbs (Windows UsageBar).
-private final class UsageBar: FillView {
+/// Thin bar that turns orange, then red, as usage climbs (Windows UsageBar). A picture theme draws it with its bar frames, but the
+/// done part keeps such a color, because it says something (spec/picture-themes.md, Frames).
+final class UsageBar: FillView {
     private let bar = FillView(radius: 2.5)
     private let percent: Double
 
@@ -15,6 +16,8 @@ private final class UsageBar: FillView {
         self.percent = min(100, max(0, percent))
         super.init(fill: Palette.controlHover, radius: 2.5)
         bar.fill = usageColor(self.percent)
+        frameSlot = "track"
+        bar.frameSlot = self.percent < 75 ? "fill" : nil
         addSubview(bar)
         heightAnchor.constraint(equalToConstant: 5).isActive = true
         setAccessibilityElement(true)

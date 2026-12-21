@@ -77,7 +77,7 @@ internal sealed class GithubCard : Grid
 
         // Header: totals left, refresh right. The 24 px button overhangs the row so the text stays aligned with other cards.
         var head = new DockPanel { Height = 20 };
-        _refresh.Margin = new Thickness(0, -2, -4, -2);
+        Overhang.Set(_refresh, new(0, -2, -4, -2));
         DockPanel.SetDock(_refresh, Dock.Right);
         head.Children.Add(_refresh);
         var line = new StackPanel { Orientation = Orientation.Horizontal };
