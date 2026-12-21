@@ -14,9 +14,12 @@ import QNotchMacCore
 /// for what is behind it. Its empty content view wears the tone the glass is drawn in, and `toneChanged` passes it on, so
 /// the notch's text can follow the glass.
 final class LiquidBackdrop: NSView {
-    /// Whether this Mac has the material: macOS 26 or later.
+    /// Whether this Mac has the material: macOS 26 or later, in a build made with the macOS 26 SDK (Xcode 26, Swift 6.2). A build
+    /// made with an older Xcode leaves the glass out and behaves as on macOS 15.
     static var isAvailable: Bool {
+        #if compiler(>=6.2)
         if #available(macOS 26, *) { return true }
+        #endif
         return false
     }
 
@@ -79,6 +82,7 @@ final class LiquidBackdrop: NSView {
     /// A new glass that starts in `tone`. One whose appearance is changed after it was shown can go on drawing the tone it
     /// had (seen on macOS 26.3), so each tone it is given gets a glass of its own, with its appearance set before it shows.
     private func makeGlass(_ tone: LiquidGlass.Tone) {
+        #if compiler(>=6.2)
         guard #available(macOS 26, *) else { return }
         let previous = glass as? NSGlassEffectView
         previous?.removeFromSuperview()
@@ -99,6 +103,7 @@ final class LiquidBackdrop: NSView {
         given = tone
         reported = nil
         DispatchQueue.main.async { [weak self] in self?.report() }
+        #endif
     }
 
     private func report() {
@@ -137,9 +142,11 @@ final class LiquidBackdrop: NSView {
         // The top corners are out of sight: above the display, or under the housing's black.
         let lift = integrated ? radius + 2 : 0
         let frame = CGRect(x: rect.minX + flare, y: rect.minY, width: max(0, rect.width - flare * 2), height: rect.height + lift).integral
+        #if compiler(>=6.2)
         if #available(macOS 26, *), let glass = glass as? NSGlassEffectView {
             if glass.cornerRadius != radius { glass.cornerRadius = radius }
         }
+        #endif
         if glass.frame != frame { glass.frame = frame }
     }
 }

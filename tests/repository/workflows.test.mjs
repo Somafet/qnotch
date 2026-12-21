@@ -157,6 +157,8 @@ test('the Store package manifest keeps the Partner Center identity, startup task
 test('Mac validation builds a real native app, runs regressions and UI smoke, checks its snapshots, without signing secrets or publishing', () => {
   const mac = yaml('.github/workflows/ci.yml').jobs.macos;
   assert.equal(mac['runs-on'], 'macos-15');
+  // The image's default Xcode lacks the macOS 26 SDK, and a build without it leaves Liquid Glass out.
+  assert.match(mac.env?.DEVELOPER_DIR ?? 'the default Xcode', /^\/Applications\/Xcode_26\.[\d.]+\.app\/Contents\/Developer$/);
   const runs = mac.steps.filter(step => step.run).map(step => step.run);
   assert.deepEqual(runs, ['dotnet build tests/QNotch.DeviceTests -c Release', 'bash scripts/macos/build.sh', 'bash scripts/macos/test.sh', 'bash scripts/macos/smoke.sh',
     'node scripts/check-snapshots.mjs dist/macos/smoke']);
@@ -186,6 +188,10 @@ test('Mac release workflow tests, signs, notarizes and publishes only through th
   const job = release.jobs.release;
   assert.equal(job['runs-on'], 'macos-15');
   assert.equal(release.jobs.appcast['runs-on'], 'macos-15');
+  // Releases build with the same Xcode as CI, so they keep Liquid Glass.
+  const ci = yaml('.github/workflows/ci.yml').jobs.macos.env?.DEVELOPER_DIR;
+  assert.ok(ci && job.env?.DEVELOPER_DIR === ci, 'The release builds with the Xcode CI uses.');
+  assert.ok(release.jobs.appcast.env?.DEVELOPER_DIR === ci, 'The appcast job uses the Xcode CI uses.');
   assert.equal(job.if, "github.repository == 'Somafet/qnotch'");
   assert.equal(job.permissions.contents, 'write');
   const runs = job.steps.filter(step => step.run).map(step => step.run);

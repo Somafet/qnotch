@@ -158,6 +158,9 @@ jobs:
     runs-on: macos-15
     # The Calculator engine package and its oracle tests compile in release mode, which takes most of this budget.
     timeout-minutes: 30
+    # Liquid Glass needs the macOS 26 SDK; the image's default Xcode is older (docs/macos/README.md).
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
