@@ -8,7 +8,7 @@ Windows and macOS read the same collections. See [Platform differences](#platfor
 
 ## The file
 
-The tables below describe the version 3 base format. Version 4 allows additional keys and values. Both readers check the same [mixed entries and rejection cases](../tests/fixtures/themes/pictures/cases.json). The entry's own version determines which keys it accepts, even in a mixed collection.
+Version 4 is version 3 with the additional keys and values under [Version 4](#version-4). The other sections describe both. Both readers check the same [mixed entries and rejection cases](../tests/fixtures/themes/pictures/cases.json). The entry's own version determines which keys it accepts, even in a mixed collection.
 
 ```json
 {
@@ -64,6 +64,7 @@ The tables below describe the version 3 base format. Version 4 allows additional
 | `pill` | No | [The pill](#the-pill) |
 | `parts` | No | A list of 1 to 4 [parts](#parts) |
 | `frames` | No | An object with 1 or more [frames](#frames) |
+| `appearance`, `typeface`, `level` | No | Version 4 only: [The whole theme](#the-whole-theme) |
 
 - A key outside the allowed set for that version, at any level, or a missing required key invalidates the entire file.
 - Every number is a whole number, as in [Theme file](themes.md#theme-file). Lengths are device-independent units (DIPs on Windows, points on macOS), which are the same size on every display. Times are milliseconds.
@@ -78,14 +79,12 @@ A later version can add keys. A file that uses them has a higher `version`, and 
 `pictures` gives each picture a name: 1 to 24 characters, small ASCII letters, digits and hyphens, starting with a letter. The value is the PNG file in standard base64 with padding and nothing else in it, no line breaks or spaces.
 
 - PNG only. Each side is 1 to 2048 pixels. All pictures of one theme together have at most 4,194,304 pixels (16 MB when decoded).
-- They are read as sRGB with straight alpha. A color profile or gamma in the file is ignored. An animated PNG shows its still picture.
+- They are read as sRGB with straight alpha. A color profile or gamma in the file is ignored. An animated PNG shows its still picture. A second header chunk makes the picture invalid.
 - The places below say how large a picture is drawn. It may have any number of pixels: twice the drawn size looks sharp at 200%, and QNotch scales it down smoothly for other displays. There is one picture for all displays.
 
 ### Readable
 
-Version 4 also permits an opaque light appearance with dark text and a dark accent. In that case the contrast checks reverse direction, the border can be any color, white on the accent must reach 4.5:1, and status colors move toward black. The 4.5:1 minimum applies to every additional surface and to frames with the chosen ink.
-
-The base rules below apply to dark themes.
+These rules are for dark themes. A light theme reverses them ([The whole theme](#the-whole-theme)).
 
 - `text`, `textSecondary` and `textTertiary` each reach 4.5:1 ([WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) contrast) and are lighter than what is behind them, on each of these: `top` and `bottom` after blending over a white window at the file's `opacity`, `card`, and a card under the pointer (`mix(card, #FFFFFF, 0.04)`).
 - `accent` keeps its rule from the theme file and also reaches 4.5:1 on all four.
@@ -118,7 +117,7 @@ QNotch knows these states. The first one in this order that is true is the state
 
 | Key | Needed | Rule |
 | --- | --- | --- |
-| `content` | No | `segments` (as always) or `line`. Default `segments` |
+| `content` | No | `segments` (as always) or `line`. Default `segments`. Version 4 adds `agents` and `keys` ([Pill content](#pill-content)) |
 | `start`, `end` | No | 0 to 120. Room left free at the left and at the right end, besides the usual margin. Default 0 |
 
 `line` shows one thing at a time in place of the segments: the clock, then the icon and the text of the [state](#states) now. The text is at most 150 wide and then cut with an ellipsis. The icon is in the accent; for `agent-waiting` the icon and the text are in the warning color. The clock comes from System, so there is none while that or its segment is off. The icons for the microphone, the camera and a waiting update stay behind it, because they must not go unseen. Weather, processor, memory and unread messages are in the panel only. The strip under the pill leaves out the song, which the line shows already.
@@ -140,6 +139,7 @@ A part is one picture on the `{surface}`. Which picture depends on the state. It
 | `panel` | No | Its place in the open panel ([In the panel](#in-the-panel)) |
 | `pointer` | No | Pictures for where the pointer is in the open panel ([Pointer](#pointer)) |
 | `follow` | No | Pictures for following a slider or a card in the open panel ([Following](#following)). Only with `panel` |
+| `hours`, `media`, `pill` | No | Version 4 only: [Extended parts](#extended-parts) |
 
 - **It never covers the pill's content.** From `start`, `x + width` is at most `start + 16`; from `end`, `x` is at least `-(end + 18)`. 16 and 18 are the pill's own margins.
 - **It hangs out at most 24**: past the end it belongs to and below the pill (`y + height` is at most 62). Nothing can be above, because the display ends there.
@@ -205,7 +205,7 @@ In the panel a part takes the pointer only when it has a use for it: `over` or `
 
 The value is a list of 1 to 16 steps, each `[picture, time]`, with a time of 30 to 1000 and at most 3000 together. After the last step the part shows [what it would without the sequence](#which-picture). A new state, and a sequence that starts, end the one that plays at once. `pointer-move` starts only while none plays.
 
-That is all that ever moves, besides [following](#following). Nothing loops, and nothing moves while nothing happens. With reduced motion there are no sequences: a state's picture and the pointer's pictures still change, and events show nothing.
+That is all that ever moves, besides [following](#following) and what [version 4](#version-4) adds. Nothing loops, and nothing moves while nothing happens. With reduced motion there are no sequences: a state's picture and the pointer's pictures still change, and events show nothing.
 
 ### Events
 
@@ -235,7 +235,7 @@ A part shows the first of these that it has:
 1. the step of the sequence that plays;
 2. while it [follows](#following), the picture for that;
 3. while the panel is open, the [`pointer`](#pointer) picture for where the pointer is;
-4. the picture of the state now, or `rest`.
+4. the picture of the state now, or `rest` (with [`hours`](#extended-parts), the picture of the hour in place of `rest`).
 
 ## Frames
 
@@ -268,7 +268,7 @@ Each frame is an object:
 - Under the pointer the picture is mixed toward `#FFFFFF` by 0.08, a card by 0.04. While pressed it is mixed toward `#000000` by 0.10. Transparency stays.
 - Text and icons on an `accent` frame are `#0B0B0D`, as on the accent.
 - Text on a `control` or `accent` frame is centred vertically on the whole face, with the same space above and below its line.
-- In a version 4 entry, a card's content stands at least the `card` frame's left and right slices from the card's sides when that is more than the usual inset.
+- In a version 4 entry, a card's content (title and body) stands at least the `card` frame's left and right slices from the card's sides when that is more than the usual inset. The space above and below it stays.
 - No line shows between the pieces, also on cards and tabs that wobble in edit mode.
 - A text box that has the keyboard and a card that is being moved get a 1-wide outline in the accent over their frame.
 - A frame that is missing is drawn as always, in the file's colors. Menus, pop-ups and tooltips have no frames of their own.
@@ -276,6 +276,85 @@ Each frame is an object:
 The two distances are the least for text and icons. The one from a corner is counted to the side and down added up, so a round button with a radius of 28 fits, which is the largest play button.
 
 **Readable.** Every pixel where text can stand is checked: all of them but those in a slice that are closer to its edge than the distance in the table, and those in a corner piece (in two slices) that are closer to the corner than the other distance. For `card`, `control`, `field` and `tabs`, each is blended over what can be behind it and still gives 4.5:1 for `text`, `textSecondary` and `textTertiary`, also with the pointer over it and, for `control` and `tabs`, while pressed. For `accent` the same holds for `#0B0B0D`, also while pressed. Behind a card is `top` or `bottom`; behind the others also `card`.
+
+## Version 4
+
+Everything here is optional, and a version 3 entry with any of it is invalid. The strings, the order of the states, the actions, what the user hid and the accessible names stay as they are, and no key makes QNotch read anything more often.
+
+### The whole theme
+
+| Key | Rule |
+| --- | --- |
+| `appearance` | `light`. Without it the theme is dark |
+| `typeface` | `rounded`: ordinary text in the system's rounded or friendly face (macOS: the rounded system font; Windows: Calibri, then Segoe UI). Symbols and fixed-width text keep theirs. The file never brings a font |
+| `level` | An object with exactly `fill` and `edge`, both `#RRGGBB`: [Level](#level) |
+
+With `appearance` or `level`, `opacity` has to be 100. They do not go together.
+
+A light theme reverses [Readable](#readable): the three text colors and the accent are darker than what is behind them and reach 4.5:1 on all of it, the border may be any color, and white on the accent reaches 4.5:1. Text and icons on the accent and on an `accent` frame are white, and the frames are checked with that ink. Danger, success and warning are mixed toward `#000000`.
+
+### Level
+
+A pool stands in the `{surface}`, from its lower edge up, behind the content and inside its shape. It is filled with `fill`, and `edge` draws its surface. Both colors count as surfaces in [Readable](#readable).
+
+- Its height is the battery's charge. A machine without a battery shows the used memory, a whole percent rounded down as in System. 0 is empty and 100% is full.
+- Only a reading the user shows on the pill counts. Without one there is no pool, and memory never stands in for a battery that is hidden.
+- When the reading changes, the pool moves there from where it is now. Dragging the `{surface}`, opening it and closing it send a wave over the pool that settles again. The pool keeps its volume meanwhile, and near empty or full the wave gets smaller instead of being cut.
+- While the surface shows, one slow wave travels over it every 5.6 s, 1.2 high on the pill and 3.5 in the open panel.
+- A theme without a `card` frame draws its cards at 60% over the pool. They are solid with increased contrast or reduced transparency.
+
+One to four bubbles rise through it, one for each quarter of processor use: 1 below 25%, 2 from 25%, 3 from 50%, 4 from 75%. It is 1 while the processor reading is hidden, and at most 2 on the pill. Each has its own period, starts below the bottom edge, rises once, fades under the surface and rests until its next period.
+
+| Bubble | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| Period in seconds | 15 | 19 | 17 | 21 |
+| Radius in the panel | 4 | 3 | 3.6 | 2.6 |
+| Radius on the pill | 2.4 | 1.8 | | |
+| Height when still, of the pool's depth | 25% | 55% | 40% | 70% |
+
+- Period `n` of bubble `i` is `floor(t / period + 0.37 × i)`.
+- It rises at 6 a second on the pill and 16 in the panel, faster only when it has to so that at least 3 s of its period are left at the surface.
+- Its column is number `(n + 2 × i) mod 5` of 0.16, 0.64, 0.32, 0.80 and 0.48 of the width, plus `0.04 × i`. So no bubble follows another up the same column.
+
+The pool is still, with its bubbles at the heights in the table, with reduced motion and with the system's energy saver (Windows) or Low Power Mode (macOS). Nothing runs while the surface is hidden, the session is locked or the display sleeps. Increased contrast removes the pool. [Cost](#cost) has the limits.
+
+### Pill content
+
+`agents` follows the rules of `line`, with compact cells in place of its icon and text:
+
+- While Agents lists any session, the first three stand in a cell each, with their name (cut with an ellipsis). The order is the board's: waiting, working, done, ready. A waiting one is on the accent, a done one has a check mark. They replace the state, and the clock stays.
+- With no session, the clock and the state stand in the cells.
+- The cells use the `control` frame, and the waiting one the `accent` frame, where the theme has them.
+
+`keys` shows the usual segments with everything they show and do, each on a `control` frame of its own. The Agents segment is on the `accent` frame while an agent waits. Where the pill has too little room, the frames give way before the content does.
+
+What stands in a cell or on a key sits a little above the middle of its frame, so that it clears a lower bevel.
+
+### Extended parts
+
+| Key | Rule |
+| --- | --- |
+| `hours` | A list of exactly 24 picture names, for the local hours 0 to 23. The part shows the one of this hour in place of `rest`. A sequence, the pointer and the picture of any other listed state still come first |
+| `media` | [A record player](#media-parts). Needs `rest` in `pictures`. Not with `hours`, `panel` or `pointer` |
+| `pill` | `true` or `false`. With `false` the part is only in the open panel, so it needs `panel`. Default `true` |
+
+A part with `"pill": false` never shows on the pill, a satellite or the game bar and adds nothing to the pill's hover area. The rule that [it never covers the pill's content](#parts) is not checked for it; every other limit is. It does not travel with the panel: it stays invisible until the panel is 70% open and is fully there when the panel is, and the reverse on the way back.
+
+#### Media parts
+
+`media` is an object with exactly these keys. Its lengths count from the part's top left corner.
+
+| Key | Rule |
+| --- | --- |
+| `arm` | A picture name. It fills the part like the others and is turned about `pivot` |
+| `cover` | `[center x, center y, radius]`. The radius is 1 or more, and the circle lies within the part |
+| `pivot` | `[x, y]`, within the part |
+| `angles` | `[parked, start, end]`, each -180 to 180 degrees, clockwise |
+
+- The part draws its own picture, then the song's cover filling the circle, then the arm. Without a cover its own picture shows there.
+- The arm is parked while nothing plays and while the timer has ended. Otherwise it stands between `start` and `end` by how much of the song has played, and at `start` when the length is unknown. A pause keeps the song's position.
+- It turns to a new angle in 240 from where it is, and at once with reduced motion. Nothing else turns.
+- The same composition stands in place of the cover in Now playing, in its proportions. What a click there does stays.
 
 ## Everywhere else
 
@@ -302,7 +381,8 @@ Only the pictures of the theme that shows are kept decoded.
 - The pointer is read only from the panel's own pointer messages while the panel is open and the theme has `pointer` or pointer events. A part is drawn again only when its picture or the shape of the `{surface}` changes, a frame only when its size or state does.
 - A part that stands inside a card looks at what that card shows after each layout of the panel, only while the panel is open.
 - Events use what the modules already watch. One difference: Volume listens for the device's own change messages, no polling, from when such a theme shows, rather than from the first time the panel opens.
-- Version 4 may interpolate between readings. Start at the current position when a new reading interrupts a move. A version 4 entry may also keep a slow, continuous movement while its surface is visible: at most 12 frames a second on the collapsed pill and 30 in the open panel. Reduce motion and the system's energy saver (Windows) or Low Power Mode (macOS) show the settled position immediately and run nothing. Hiding a surface or changing styles stops its animation. This movement is a cost the user chooses with the style, like [Liquid Glass](themes.md#liquid-glass-windows); every other style keeps the idle limits.
+- [Extended parts](#extended-parts) stay within the same limits. `hours` has one timer to the next hour. The arm of a media part wakes at most once for each degree it turns, and each turn ends after 240.
+- A [level](#level) keeps moving slowly while its surface shows: at most 12 frames a second on the resting pill, and at most 30 in the panel and while a new reading or a wave settles. With reduced motion, the energy saver (Windows) or Low Power Mode (macOS) it is still and nothing runs. Hiding the surface or changing the style stops it. This movement is a cost the user chooses with the style, like [Liquid Glass](themes.md#liquid-glass-windows); every other style keeps the idle limits.
 
 ## Making one
 
@@ -325,6 +405,8 @@ The app never says what is wrong with a collection. On Windows, run the test exe
 | Status colors on dark themes | Contrast adjusted for the surface | Outside the state line some modules keep system colors | Known gap |
 | Satellites | No parts on the game bar | Parts can remain on game wings. Hanging parts on satellites do not open the panel | Known gap |
 | [Pointer](#pointer), [Following](#following) and [Events](#events) other than `song` | As described | Validated on import. Parts respond to states and song changes, with no pointer actions, following or other event moves | Known gap |
+| [Level](#level) readings | One setting for the pill's battery, memory and processor | A setting for each | Capability |
+| Width of the state's text | At most 150 | At most 150, or 100 with `agents`, and less where the wing or the floating pill has less room | Look |
 | Placement [inside a card](#inside-a-card) | Checked after panel layout | Checked on the main run loop while the panel is open and the part stands inside the card | Capability |
 
 ## Checks
