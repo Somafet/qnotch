@@ -132,7 +132,7 @@
             </StackPanel>
 
             <DockPanel Grid.Column="2">
-                <DockPanel DockPanel.Dock="Top" Height="24" Margin="0,0,0,0">
+                <DockPanel DockPanel.Dock="Top" MinHeight="24">
                     <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="+15 min" Click="OnExtend" VerticalAlignment="Center"
                             IsEnabled="{Binding CanExtend}" ToolTip="{core:T filetray.phone.keep-sharing-15-minutes-longer.tip}"/>
                     <TextBlock Text="{Binding TimeLeft}" Style="{StaticResource Title}" FontSize="13" VerticalAlignment="Center"/>

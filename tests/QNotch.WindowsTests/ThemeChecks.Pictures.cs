@@ -235,6 +235,9 @@ internal static partial class ThemeChecks
                 PictureReactions(stage);
                 PictureFrames(stage);
                 PictureControls(stage);
+                UsageBars(stage);
+                FramedRow(stage);
+                HangingButtons(stage);
                 CardSlices(stage);
                 PicturePalette(stage);
                 PicturePlayer(stage);

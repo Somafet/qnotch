@@ -1,11 +1,16 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Modules;
+using QNotch.Modules.Ai;
+using QNotch.Modules.FileTray;
 using QNotch.Modules.Github;
 using QNotch.Modules.Media;
+using QNotch.Modules.Volume;
 using QNotch.Modules.Weather;
 using QNotch.Shell;
 using QNotch.Theme;
@@ -83,6 +88,96 @@ internal static partial class ThemeChecks
         }
         edge.Resources.Remove(ThemeManager.FramesKey);
         Require(!edge.IsFramed && RenderOptions.GetBitmapScalingMode(edge) == BitmapScalingMode.NearestNeighbor, "framing changed the plain border's scaling");
+    }
+
+    // Usage bars wear the bar frames, but keep the warning and danger colors.
+    static void UsageBars(PictureStage stage)
+    {
+        var bars = ThemeCollection.Load(Fixture("pictures/valid/limits.qnotchpack"), out _)!.Themes.Single(t => t.Pictures?.Frames.ContainsKey("track") == true);
+        var root = (Grid)stage.Window.RootElement;
+        var bar = new UsageBar { Width = 200 };
+        root.Children.Add(bar);
+        foreach (var theme in new[] { null, bars })
+        {
+            stage.Wear(theme);
+            foreach (var (percent, brush) in new[] { (0.0, "AccentBrush"), (1, "AccentBrush"), (74.9, "AccentBrush"), (75, "WarningBrush"), (89.9, "WarningBrush"), (90, "DangerBrush"), (120, "DangerBrush") })
+            {
+                bar.Percent = percent;
+                Settle();
+                var parts = Descendants(bar).OfType<FramedBorder>().ToArray();
+                Require(parts.Length == 2, "a usage bar is not drawn with the bar frames");
+                var (track, fill) = (parts[0], parts[1]);
+                Require(track.IsFramed == (theme is not null) && track.RenderSize == bar.RenderSize, $"at {percent}% the usage bar's track does not wear its frame");
+                Require(fill.IsFramed == (theme is not null && percent < 75), $"at {percent}% the usage bar's done part {(fill.IsFramed ? "hides its color under" : "does not wear")} the fill frame");
+                Require(fill.Background == bar.FindResource(brush), $"at {percent}% the usage bar is not in {brush}");
+                Require(Math.Abs(fill.RenderSize.Width - (percent <= 0 ? 0 : Math.Max(5, 2 * Math.Min(percent, 100)))) <= 0.5, $"at {percent}% the usage bar is {fill.RenderSize.Width} long");
+            }
+        }
+        stage.Wear(null);
+        root.Children.Remove(bar);
+    }
+
+    // A row fits its framed buttons.
+    static void FramedRow(PictureStage stage)
+    {
+        var buttons = ThemeCollection.Load(Fixture("pictures/valid/round.qnotchpack"), out _)!.Themes.Single();
+        var root = (Grid)stage.Window.RootElement;
+        var share = new PhoneShareView(null!, new PhoneShareState { IsActive = true, CanExtend = true, TimeLeft = "Ends in 14 min", Status = "Phone connected." }) { Width = 696, Height = 264 };
+        root.Children.Add(share);
+        foreach (var theme in new[] { null, buttons })
+        {
+            stage.Wear(theme);
+            var extend = Descendants(share).OfType<Button>().Single(b => b.IsVisible && b.Content is "+15 min");
+            var title = Descendants(share).OfType<TextBlock>().Single(t => t.IsVisible && t.Text == "Ends in 14 min");
+            var text = Descendants(extend).OfType<TextBlock>().Single();
+            double Middle(FrameworkElement e) => e.TransformToAncestor(share).Transform(new Point(0, e.ActualHeight / 2)).Y;
+            var low = Middle(text) - Middle(title);
+            // A row that is too low squeezes the text inside its button. Layout rounding may put a pixel on one side.
+            Require(LayoutInformation.GetLayoutClip(text) is null && Math.Abs(low) <= 1, $"+15 min {(theme is null ? "without" : "with")} a frame is cut or {low:0.##} below the middle of its row");
+        }
+        stage.Wear(null);
+        root.Children.Remove(share);
+    }
+
+    // An icon button that hangs over the edge of a card's content ends there when it has a frame.
+    static void HangingButtons(PictureStage stage)
+    {
+        var buttons = ThemeCollection.Load(Fixture("pictures/valid/round.qnotchpack"), out _)!.Themes.Single();
+        var root = (Grid)stage.Window.RootElement;
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var ctx = new ModuleContext
+        {
+            Bus = new EventBus(dispatcher), Dispatcher = dispatcher, Settings = new SettingsStore { ReadOnly = true }, Cards = new(), Tabs = new(),
+            SettingsSections = new(), Segments = new(), Search = new(), Shell = stage.Shell, Hotkeys = null!, Shortcuts = null!, Sounds = null!,
+        };
+        new VolumeModule().Initialize(ctx);
+        var weather = new WeatherState { Status = WeatherStatus.Ready };
+        foreach (var (id, body) in new (string, FrameworkElement)[]
+        {
+            ("mute", ctx.Cards.Find("volume")!.Factory()),
+            ("the weather link", new WeatherCard(weather, new WeatherService(null!, weather, new()), stage.Shell)),
+            ("GitHub's refresh", new GithubCard(new GithubState { GithubStatus = GithubStatus.Ready }, null!, stage.Shell)),
+        })
+        {
+            var host = new CardHost(new CardDescriptor("check", "Check", 1, () => body), stage.Cards) { Content = body, Width = 460, Height = 148 };
+            root.Children.Add(host);
+            // How far the button stands over the sides of the card's content.
+            double Over()
+            {
+                Settle();
+                var button = Descendants(body).OfType<Button>().Single(b => b.IsVisible);
+                var at = button.TransformToAncestor(body).TransformBounds(new Rect(button.RenderSize));
+                return Math.Max(-at.Left, at.Right - body.ActualWidth);
+            }
+            stage.Wear(null);
+            var plain = Over();
+            Require(plain is >= 4 and <= 6, $"{id} does not hang over the edge without a frame: {plain}");
+            stage.Wear(buttons);
+            Require(Math.Abs(Over()) <= 0.5, $"the frame of {id} ends {Over()} outside the card's content");
+            stage.Wear(null);
+            Require(Over() == plain, $"{id} did not go back after the style changed");
+            root.Children.Remove(host);
+        }
     }
 
     // A part only in the open panel: never on the pill, where it neither shows nor takes the pointer, and in the panel at its place there

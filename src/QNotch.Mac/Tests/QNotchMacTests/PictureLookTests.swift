@@ -493,6 +493,18 @@ final class PictureLookTests: XCTestCase {
         bar.layoutSubtreeIfNeeded()
         bar.subviews.forEach { $0.display() }
         XCTAssertTrue(bar.subviews.contains { $0.layer?.contents != nil }, "the done part of a bar does not wear the fill frame")
+        // Orange and red say something, so a usage bar keeps them over the track frame.
+        for (percent, framed) in [(40.0, true), (74.9, true), (75, false), (90, false)] {
+            let usage = UsageBar(percent: percent)
+            usage.frame = NSRect(x: 0, y: 0, width: 200, height: 5)
+            usage.layoutSubtreeIfNeeded()
+            usage.display()
+            let done = try XCTUnwrap(usage.subviews.first as? FillView)
+            done.display()
+            XCTAssertTrue(usage.isFramed, "at \(percent)% a usage bar does not wear the track frame")
+            XCTAssertEqual(done.isFramed, framed, "the done part of a usage bar at \(percent)%")
+            XCTAssertEqual(done.layer?.backgroundColor == nil, framed, "the color of a usage bar at \(percent)%")
+        }
         let slider = LevelSlider(label: "Level")
         slider.frame = NSRect(x: 0, y: 0, width: 200, height: 18)
         slider.value = 50

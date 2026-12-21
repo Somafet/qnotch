@@ -82,6 +82,30 @@ public sealed class FramedBorder : Border
     }
 }
 
+/// <summary>
+/// An icon button that hangs over the side of a card's content, so that its glyph lines up with what is there. With a frame it does not
+/// hang: the frame ends at that side (spec/picture-themes.md, Frames).
+/// </summary>
+public static class Overhang
+{
+    static readonly DependencyProperty MarginProperty = DependencyProperty.RegisterAttached("Margin", typeof(Thickness), typeof(Overhang), new(Apply));
+    static readonly DependencyProperty FramesProperty = DependencyProperty.RegisterAttached("Frames", typeof(ThemeFrames), typeof(Overhang), new(Apply));
+
+    /// <summary>Gives the button its margin, whose negative sides are how far it hangs over.</summary>
+    public static void Set(Button button, Thickness margin)
+    {
+        button.SetValue(MarginProperty, margin);
+        button.SetResourceReference(FramesProperty, ThemeManager.FramesKey);
+    }
+
+    static void Apply(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var margin = (Thickness)d.GetValue(MarginProperty);
+        if ((d.GetValue(FramesProperty) as ThemeFrames)?.Find("control") is not null) (margin.Left, margin.Right) = (Math.Max(0, margin.Left), Math.Max(0, margin.Right));
+        ((Button)d).Margin = margin;
+    }
+}
+
 /// <summary>The frames of one picture theme, cut and ready to draw. Built once per change of style.</summary>
 public sealed class ThemeFrames
 {
