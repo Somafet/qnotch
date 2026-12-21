@@ -106,7 +106,7 @@ The [source-site inventory](../tests/fixtures/analytics/windows-sites.json) reco
 | --- | --- |
 | Shell | User summon/hover, tab choice, settings navigation, pin/edit controls, card visibility/size/order, tab order, notch positioning, tray actions, game-mode overrides, manual update checks/install/release notes, quit, and the first-week quit reason (`quit_reason`, see [Quit question](#quit-question-windows)) |
 | Onboarding | Next/back/skip/finish, feature choices, account setup callbacks |
-| General/settings | Display, timing, pin/login/telemetry preferences, setup copy/check/apply, theme/accent/profile, sound choice/preview/reset, shortcut change/reset, feature enablement/presentation |
+| General/settings | Display, timing, pin/login/telemetry preferences, setup copy/check/apply, theme/accent/profile, style choice and import (theme file or collection, see [Themes](themes.md#privacy)), sound choice/preview/reset, shortcut change/reset, feature enablement/presentation |
 | Media | Play/pause, next/previous, session choice, seek; no playback or timeline observations |
 | Clipboard | Copy, pin, remove, clear, persistence setting; no captured clipboard observation |
 | AI | Launch/slots, custom apps, provider choices, account selection/rename, explicit usage refresh/scan; background usage polling silent |
