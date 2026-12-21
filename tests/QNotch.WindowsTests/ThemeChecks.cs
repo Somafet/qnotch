@@ -357,6 +357,34 @@ internal static partial class ThemeChecks
         styles.Select("default");
         Settle();
         Require(Rows() == "Style, Theme, Accent color, Reduce motion, Display name", "the rows did not come back: " + Rows());
+
+        // Theme and Accent color record a change only when the value changes: clicking the selected one records nothing.
+        var transport = new Transport();
+        using var analytics = new Analytics("phc_test", new Uri("https://example.invalid/batch/"), () => true, () => ("distinct", "install", "anonymous"), new HttpClient(transport), false);
+        var previous = Analytics.Current;
+        Analytics.Current = analytics;
+        try
+        {
+            var click = typeof(ButtonBase).GetMethod("OnClick", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            void Click(RadioButton b) { click.Invoke(b, null); Settle(); } // a real click: RadioButton checks itself, then raises Click
+            var modes = Descendants(host).OfType<RadioButton>().Where(r => r.GroupName == "theme").ToList();
+            Click(modes.Single(r => r.IsChecked == true));
+            Require(analytics.Buffered == 0 && general.Theme == ThemeChoice.Light, "clicking the selected Theme recorded a change");
+            Click(modes.Single(r => (string)r.Content == L.T("settings.appearance.dark")));
+            Require(analytics.Buffered == 1 && general.Theme == ThemeChoice.Dark, "choosing another Theme is not one change");
+
+            var swatches = Descendants(host).OfType<Border>().Where(b => b.Width == 26 && b.ToolTip is string s && s.StartsWith('#')).ToList();
+            void Pick(string hex) { swatches.Single(b => (string)b.ToolTip == hex).RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent }); Settle(); }
+            Require(swatches.Count == 8, $"{swatches.Count} accent swatches");
+            Pick("#FF7CB0");
+            Require(analytics.Buffered == 1 && general.AccentColor == "#FF7CB0", "clicking the selected accent recorded a change");
+            Pick("#4CD98C");
+            Require(analytics.Buffered == 2 && general.AccentColor == "#4CD98C", "choosing another accent is not one change");
+            analytics.FlushAsync().GetAwaiter().GetResult();
+            var targets = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties").GetProperty("target").GetString()).ToList();
+            Require(targets.SequenceEqual(["theme", "accent"]), "recorded " + string.Join(", ", targets));
+        }
+        finally { Analytics.Current = previous; }
         host.Close();
     }
 

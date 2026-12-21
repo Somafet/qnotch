@@ -24,8 +24,8 @@ public static class AppearanceSection
         {
             var m = mode;
             var rb = new RadioButton { Style = (Style)Application.Current.FindResource("SegmentButton"), Content = m switch { ThemeChoice.Dark => L.T("settings.appearance.dark"), ThemeChoice.Light => L.T("settings.appearance.light"), _ => L.T("settings.appearance.system") }, GroupName = "theme", IsChecked = gs.Theme == m };
-            rb.Click += (_, _) => QNotch.Core.Analytics.Track("settings", "change", target: "theme");
-            rb.Checked += (_, _) => gs.Theme = m;
+            // Checked fires only when the choice changes, so clicking the selected one records nothing (spec/analytics.md).
+            rb.Checked += (_, _) => { if (gs.Theme == m) return; QNotch.Core.Analytics.Track("settings", "change", target: "theme"); gs.Theme = m; };
             seg.Children.Add(rb);
         }
         var segBox = new Border { CornerRadius = new CornerRadius(8), Child = seg };
@@ -48,7 +48,7 @@ public static class AppearanceSection
             };
             ring.MouseEnter += (_, _) => { if (!string.Equals(h, gs.AccentColor, StringComparison.OrdinalIgnoreCase)) ring.SetResourceReference(Border.BorderBrushProperty, "StrokeStrongBrush"); };
             ring.MouseLeave += (_, _) => Mark();
-            ring.MouseLeftButtonUp += (_, _) => { Analytics.Track("settings", "change", target: "accent"); gs.AccentColor = h; Mark(); };
+            ring.MouseLeftButtonUp += (_, _) => { if (string.Equals(h, gs.AccentColor, StringComparison.OrdinalIgnoreCase)) return; Analytics.Track("settings", "change", target: "accent"); gs.AccentColor = h; Mark(); };
             rings.Add((ring, h));
             sw.Children.Add(ring);
         }
