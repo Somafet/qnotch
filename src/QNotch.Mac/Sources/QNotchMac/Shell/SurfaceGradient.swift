@@ -14,6 +14,7 @@ final class SurfaceGradient {
     let housing = CAGradientLayer()
     /// A glass style's reflection and lower bevel, over the tint and under the housing's black; nil without glass.
     private(set) var reflection: GlassReflection?
+    private(set) var pool: PictureLevel?
     private let mask = CAShapeLayer()
     private var band: CGFloat?
 
@@ -38,6 +39,16 @@ final class SurfaceGradient {
         mask.contentsScale = scale
         housing.isHidden = band == nil
         if let band { housing.locations = [0, NSNumber(value: band / (band + Self.housingFade)), 1] }
+        pool?.visible = false
+        pool?.fill.removeFromSuperlayer()
+        pool = nil
+        if let colors = theme.pictures?.level, !DisplayOptions.increaseContrast {
+            let pool = PictureLevel(colors, scale: scale)
+            // A camera's wings must show the reading too. The physical cutout is already reserved.
+            pool.mask = mask
+            layer.addSublayer(pool.fill)
+            self.pool = pool
+        }
         if let glass {
             let reflection = self.reflection ?? GlassReflection()
             if self.reflection == nil {
@@ -73,9 +84,11 @@ final class SurfaceGradient {
         guard let animation else {
             fill.removeAllAnimations()
             mask.removeAllAnimations()
+            pool?.move(to: rect, expanded: !collapsed)
             return
         }
         for (key, from, to) in moves { fill.add(animation(key, NSValue(point: from), NSValue(point: to)), forKey: key) }
         mask.add(animation("path", previous, path), forKey: "morph")
+        pool?.move(to: rect, expanded: !collapsed, from: previous?.boundingBoxOfPath)
     }
 }

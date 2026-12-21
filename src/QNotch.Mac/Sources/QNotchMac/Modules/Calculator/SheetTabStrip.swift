@@ -374,7 +374,7 @@ final class SheetTabView: NSView, OutlineRoleProviding, MiddleClickTarget {
 
     private func paint() {
         close.isHidden = !(isActive || hovering)
-        label.font = .systemFont(ofSize: 12, weight: isActive ? .semibold : .regular)
+        label.font = Palette.font(ofSize: 12, weight: isActive ? .semibold : .regular)
         label.textColor = isActive || hovering ? Palette.textPrimary : Palette.textSecondary
         needsLayout = true
     }

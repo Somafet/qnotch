@@ -258,7 +258,7 @@ final class GithubCardView: NSView, HomeCardSizing {
         footer.stringValue = module.message.isEmpty
             ? (compact ? "\(streak) · @\(data.login)" : "@\(data.login) · \(module.updatedText)") : module.message
         footer.toolTip = "@\(data.login) · \(module.updatedText)"
-        footer.textColor = module.stale ? .systemOrange : Palette.textTertiary
+        footer.textColor = module.stale ? Palette.status(.systemOrange) : Palette.textTertiary
         graph.set(data)
     }
 }

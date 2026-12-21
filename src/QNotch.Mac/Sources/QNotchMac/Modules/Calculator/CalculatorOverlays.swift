@@ -23,9 +23,9 @@ class OverlayCard: FillView {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 13)
+        field.font = Palette.font(ofSize: 13)
         field.textColor = Palette.textPrimary
-        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [.foregroundColor: Palette.textTertiary, .font: NSFont.systemFont(ofSize: 13)])
+        field.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [.foregroundColor: Palette.textTertiary, .font: Palette.font(ofSize: 13)])
         field.cell?.isScrollable = true
         field.cell?.wraps = false
         field.identifier = NSUserInterfaceItemIdentifier(id)
@@ -59,7 +59,7 @@ final class ExplanationCard: OverlayCard {
         text.isEditable = false
         text.isSelectable = true
         text.drawsBackground = false
-        text.font = .systemFont(ofSize: 12)
+        text.font = Palette.font(ofSize: 12)
         text.textColor = Palette.textPrimary
         text.textContainerInset = .zero
         text.textContainer?.lineFragmentPadding = 0

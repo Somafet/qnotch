@@ -121,7 +121,7 @@ final class WeatherCardView: NSView, HomeCardSizing {
         condition.stringValue = view.condition
         detail.stringValue = [place.name, view.detail].filter { !$0.isEmpty }.joined(separator: " · ")
         status.stringValue = module.message.isEmpty ? module.updatedText + " · MET Norway" : module.message
-        status.textColor = module.stale ? .systemOrange : Palette.textTertiary
+        status.textColor = module.stale ? Palette.status(.systemOrange) : Palette.textTertiary
         days.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for day in view.days {
             let image = NSImageView(image: weatherImage(day.symbol, size: 30) ?? NSImage())

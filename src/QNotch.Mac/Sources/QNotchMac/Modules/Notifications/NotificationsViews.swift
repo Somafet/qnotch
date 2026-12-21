@@ -21,7 +21,7 @@ final class BellSegmentView: NSStackView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     func update(unread: Int, muted: Bool) {
         bell.image = NSImage(systemSymbolName: muted ? "bell.slash.fill" : "bell.fill", accessibilityDescription: nil)
-        bell.contentTintColor = muted ? .systemOrange : Palette.accent
+        bell.contentTintColor = muted ? Palette.status(.systemOrange) : Palette.accent
         count.isHidden = unread == 0
         count.stringValue = unread > 99 ? "99+" : "\(unread)"
         isHidden = unread == 0 && !muted

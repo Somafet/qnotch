@@ -66,7 +66,7 @@ final class ResultPill: NSView, OutlineRoleProviding {
     private var muted: Bool { result.error != nil || result.pending != nil }
     private var color: NSColor { muted ? Palette.textSecondary : Palette.accent }
     private var font: NSFont {
-        muted ? .systemFont(ofSize: min(13, fontSize)) : .monospacedDigitSystemFont(ofSize: fontSize, weight: .semibold)
+        muted ? Palette.font(ofSize: min(13, fontSize)) : .monospacedDigitSystemFont(ofSize: fontSize, weight: .semibold)
     }
     var text: String { CalculatorResultText.shown(result) }
     private var underlined: Bool { result.error == nil && CalculatorResultText.card(result) != nil }

@@ -5,6 +5,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private let notch = NotchSurface()
     var panel: NotchPanel { notch.panel }
     var surface: NotchSurfaceView { notch.view }
+    /// A picture theme's part stands inside a card and is watched (for checks).
+    var watchesPartInside: Bool { notch.watchesInside }
     let store: SettingsStore
     let registries = ModuleRegistries()
     let sounds: SoundRegistry
@@ -36,6 +38,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     var menuBarRevealed: Bool { notch.menuBarRevealed }
     private var observers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
+    private var lockObservers: [NSObjectProtocol] = []
     private var previousApp: NSRunningApplication?
     private var settingsController: SettingsController?
     private var settingsCloseObserver: NSObjectProtocol?
@@ -51,6 +54,10 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     private var searchView: SearchView?
     var status: StatusStrip { notch.status }
     private var screen: NSScreen?
+    private var screensAsleep = false
+    private var sessionInactive = false
+    private var screenLocked = false
+    var allowsPoolMotion: Bool { !screensAsleep && !screenLocked && !sessionInactive && !gameActive }
     /// The display the panel opens on. Not saved.
     private(set) var activeID: UInt32?
     /// The collapsed notch on every other display, by display id, while All displays is on.
@@ -76,6 +83,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     init(store: SettingsStore, deferModules: Bool = false, renderOnly: Bool = false) {
         self.renderOnly = renderOnly
+        // A real panel can launch while loginwindow already covers this session.
+        screenLocked = !renderOnly && (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
         self.store = store
         modulesDeferred = deferModules
         general = store.load("general", default: GeneralSettings())
@@ -87,18 +96,25 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             general.style = NotchTheme.defaultStyle
         } else {
             customTheme = try? NotchTheme(contentsOf: store.directory.appendingPathComponent(NotchTheme.customFileName))
-            collection = try? ThemeCollection(contentsOf: store.directory.appendingPathComponent(ThemeCollection.fileName))
+            // The collection is read when one of its themes shows or Settings shows the tiles (spec/picture-themes.md).
         }
         NotchPanel.hiddenFromCapture = general.hideFromCapture
         sounds = SoundRegistry(store: store)
         shortcuts = ShortcutRegistry(store: store)
         super.init()
+        Palette.liquid = liquidLook()
         Palette.style = theme(general.style)
+        surface.parts.states = pillStates
+        surface.parts.covers = registries.covers
+        pillStates.follow(Palette.pictures != nil)
         panel.alphaValue = renderOnly ? 0 : 1
         panel.ignoresMouseEvents = renderOnly
         panel.delegate = self
         panel.setAccessibilityLabel(L.t("shell.qnotch-panel"))
         surface.entered = { [weak self] in self?.pointerEntered() }
+        notch.panelEdges = { [weak self] in self?.panelEdges() }
+        surface.moved = { [weak self] in self?.updatePartsPassThrough(at: NSEvent.mouseLocation) }
+        surface.liquidToneChanged = { [weak self] _ in self?.liquidToneChanged() }
         surface.exited = { [weak self] in self?.pointerLeft() }
         surface.fileDragEntered = { [weak self] files, point in self?.fileDragEntered(files, at: point, requireNotch: true) ?? [] }
         surface.fileDragUpdated = { [weak self] point in self?.fileDragUpdated(at: point) ?? [] }
@@ -184,7 +200,31 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         observers.append(center.addObserver(forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.accentChanged()
         })
+        observers.append(center.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            for surface in [self.surface] + self.satellites.values.map(\.surface) {
+                surface.gradient?.pool?.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            }
+        })
         let workspace = NSWorkspace.shared.notificationCenter
+        let distributed = DistributedNotificationCenter.default()
+        let locked = Notification.Name("com.apple.screenIsLocked")
+        for name in [locked, Notification.Name("com.apple.screenIsUnlocked")] {
+            lockObservers.append(distributed.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                self?.screenLocked = note.name == locked
+                self?.updatePictureVisibility()
+            })
+        }
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
+            workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                self?.screensAsleep = note.name == NSWorkspace.screensDidSleepNotification
+                self?.updatePictureVisibility()
+            })
+        }
+        observers.append(center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] note in
+            guard let self, let panel = note.object as? NotchPanel, panel !== self.panel else { return }
+            self.satellites.values.first { $0.panel === panel }?.updatePoolVisibility()
+        })
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.displayOptionsChanged()
         })
@@ -194,14 +234,22 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             self?.close(restoreFocus: false)
         })
-        workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.close(restoreFocus: false)
-        })
+        for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                guard let self else { return }
+                self.sessionInactive = note.name == NSWorkspace.sessionDidResignActiveNotification
+                if self.sessionInactive { self.close(restoreFocus: false) }
+                self.updatePictureVisibility()
+            })
+        }
         workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             // A display going missing also changes the Space; its hidden panel waits.
             if !self.activeLost { self.close(restoreFocus: false) }
             self.resolveDisplay(); self.rebuildSurface()
+        })
+        observers.append(center.addObserver(forName: .NSSystemTimeZoneDidChange, object: nil, queue: .main) { [weak self] _ in
+            self?.pillStates.refresh()
         })
         observers.append(center.addObserver(forName: Notification.Name("NSSystemClockDidChangeNotification"), object: nil, queue: .main) { [weak self] _ in
             self?.systemDidWake()
@@ -243,6 +291,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     func actionsChanged() { statusChanged?() }
 
     func stop() {
+        pillStates.follow(false)
+        surface.showsPoolMotion = false
+        surface.parts.show(nil)
         notch.cancelDwell(); leaveTask?.cancel()
         lost.values.forEach { $0.cancel() }
         satellites.values.forEach { $0.remove() }
@@ -254,6 +305,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         if let localMenuPointer { NSEvent.removeMonitor(localMenuPointer) }
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         workspaceObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
+        lockObservers.forEach { DistributedNotificationCenter.default().removeObserver($0) }
         panel.orderOut(nil)
     }
 
@@ -321,6 +373,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             clearSegmentDetail()
         }
         store.save("general", general)
+        if previous.hiddenNotchModules != general.hiddenNotchModules { pillStates.refresh() }
         if previous.openOnClick != general.openOnClick {
             notch.cancelDwell()
             updateSurfaceLabel()
@@ -328,13 +381,17 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         if previous.cardSizes != general.cardSizes { homeView?.applySizes(general.cardSizes) }
         Motion.userReduced = general.reduceMotion
         if previous.reduceMotion != general.reduceMotion {
-            for surface in [self.surface] + satellites.values.map(\.surface) { surface.refreshLight() }
+            for surface in [self.surface] + satellites.values.map(\.surface) {
+                surface.refreshLight()
+                surface.gradient?.pool?.refreshMotion()
+                surface.parts.draw()
+            }
         }
         Palette.accentOverride = general.accent.flatMap(Palette.hex)
         NotchPanel.hiddenFromCapture = general.hideFromCapture
-        let theme = self.theme(general.style)
-        if theme != Palette.style {
-            showStyle(theme)
+        let theme = self.theme(general.style), liquid = liquidLook()
+        if theme != Palette.style || liquid != Palette.liquid {
+            showStyle(theme, liquid: liquid)
         } else if previous.accent != general.accent || previous.profileName != general.profileName {
             accentChanged()
         }
@@ -443,7 +500,9 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     /// The files of the drag over the notch, from entering until it ends or leaves.
     private(set) var dragFiles: [URL]?
-    private(set) var dropScreen: DropScreenView?
+    private(set) var dropScreen: DropScreenView? {
+        didSet { updatePictureVisibility() }
+    }
     private var dropHold: AnyObject?
     private var dropEnd: DispatchWorkItem?
     private var dropQueried = Date.distantPast
@@ -511,6 +570,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     private func pointerEvent(_ type: NSEvent.EventType) {
         updateMenuBarAccess(at: NSEvent.mouseLocation)
+        updatePartsPassThrough(at: NSEvent.mouseLocation)
         // A plain move has no button down, so a drag still being tracked ended unseen.
         if type != .mouseMoved { trackFileDrag(type) } else if lastDragPoint != nil { trackFileDrag(.leftMouseUp) }
     }
@@ -703,7 +763,13 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         if let layout, layout.hasCameraHousing, !layout.integratesCameraHousing {
             displayMessage += (displayMessage.isEmpty ? "" : " ") + L.t("shell.camera-geometry-unavailable-using-a-pill")
         }
-        if screen == nil { clearSegmentDetail(); state.close(); panel.orderOut(nil); updateVisibility() }
+        if screen == nil {
+            clearSegmentDetail()
+            state.close()
+            panel.orderOut(nil)
+            updatePictureVisibility()
+            updateVisibility()
+        }
         statusChanged?()
     }
 
@@ -717,9 +783,13 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         return layout
     }
 
+    /// Development only: `QNOTCH_MAC_FLOATING_PILL=1` treats every camera housing as one of unknown shape, so a built-in display
+    /// shows the floating pill below the menu bar, as a Mac without a housing map would.
+    private static let floatingPill = ProcessInfo.processInfo.environment["QNOTCH_MAC_FLOATING_PILL"] == "1"
+
     func layout(for screen: NSScreen) -> DisplayLayout {
         let gap: CGRect?
-        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+        if !Self.floatingPill, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             gap = CGRect(x: left.maxX, y: screen.frame.maxY - screen.safeAreaInsets.top,
                          width: max(0, right.minX - left.maxX), height: screen.safeAreaInsets.top)
         } else { gap = nil }
@@ -885,7 +955,21 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// pointer in that padding is not on the notch.
     private func onCollapsedNotch(_ point: NSPoint) -> Bool {
         guard let layout, !state.expanded else { return false }
-        return notch.rect(layout, expanded: false, swollen: true).containsPointer(point)
+        // A picture theme's part that hangs out belongs to the pill where it has visible pixels.
+        return notch.rect(layout, expanded: false, swollen: true).containsPointer(point) || notch.onPart(point)
+    }
+
+    /// The window holds the parts that hang out of the pill: where they are transparent, the pointer and its clicks go to
+    /// what is under them (spec/picture-themes.md, Parts).
+    private var partsPassThrough = false
+
+    private func updatePartsPassThrough(at point: NSPoint) {
+        let through = !state.expanded && notch.inPartsReach(point) && !onCollapsedNotch(point)
+        guard through != partsPassThrough else { return }
+        partsPassThrough = through
+        updatePanelAccess()
+        // Back on the pill or a part from a place that let the pointer through: no entry event comes.
+        if !through, onCollapsedNotch(point) { pointerEntered() } else if through { pointerLeft() }
     }
 
     /// Keep the menu bar in front while traversing it, even across QNotch's footprint.
@@ -917,7 +1001,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         // that moves on from there without leaving the window.
         guard onCollapsedNotch(NSEvent.mouseLocation) else { return }
         if hoverSuppressed {
-            guard !(expectedFrame?.containsPointer(NSEvent.mouseLocation) ?? false) else { return }
+            guard !onHoverTarget(NSEvent.mouseLocation) else { return }
             hoverSuppressed = false
         }
         setHovering(true)
@@ -928,18 +1012,22 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         // the panel's old area, and a pointer there must not reopen it.
         notch.dwell(milliseconds: general.hoverDelayMs) { [weak self] in
             self?.traceHover("dwell-fired")
-            guard let self, !self.hoverSuppressed, self.expectedFrame?.containsPointer(NSEvent.mouseLocation) == true else { return }
+            guard let self, !self.hoverSuppressed, self.onHoverTarget(NSEvent.mouseLocation) else { return }
             self.completeHover(at: NSEvent.mouseLocation)
         }
         traceHover("scheduled delay_ms=\(general.hoverDelayMs) deadline=\(ProcessInfo.processInfo.systemUptime + Double(general.hoverDelayMs) / 1000)")
+    }
+
+    /// The settled shape, or a visible pixel of a picture theme's part that hangs out of the collapsed pill.
+    private func onHoverTarget(_ point: NSPoint) -> Bool {
+        expectedFrame?.containsPointer(point) == true || (!state.expanded && notch.onPart(point))
     }
 
     /// Resolve at the dwell deadline, in screen coordinates, before expansion changes the geometry.
     /// Already-expanded openings are latched: crossing another segment never navigates.
     func completeHover(at point: NSPoint) {
         traceHover("completeHover requested=\(point)")
-        guard !state.expanded, !hoverSuppressed, !gameActive, !general.openOnClick,
-              expectedFrame?.containsPointer(point) == true else { return }
+        guard !state.expanded, !hoverSuppressed, !gameActive, !general.openOnClick, onHoverTarget(point) else { return }
         let target = general.hoverOpensSegment ? segmentID(at: point) : nil
         open(keyboard: false, on: activeID)
         if let target, state.expanded { routeSegment(target) }
@@ -1011,7 +1099,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         // The window shrinks to the pill when a close settles, and AppKit's tracking area may then
         // report an exit and entry with the pointer never having left. Only a pointer outside the
         // settled pill ends the suppression after an explicit close.
-        if !(hoverSuppressed && !state.expanded && expectedFrame?.containsPointer(NSEvent.mouseLocation) == true) {
+        if !(hoverSuppressed && !state.expanded && onHoverTarget(NSEvent.mouseLocation)) {
             hoverSuppressed = false
         }
         if !onCollapsedNotch(NSEvent.mouseLocation) { setHovering(false) }
@@ -1034,6 +1122,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         guard screen != nil, !gameActive, !modulesDeferred else { return }
         notch.cancelDwell(); leaveTask?.cancel()
         if let display = display ?? (state.expanded ? nil : pointerDisplay) { activate(display) }
+        // The menu bar's tone, in case macOS changed it without saying so: the panel opens in the glass it will wear.
+        if !state.expanded { liquidTone?.refresh() }
         let wasExpanded = state.expanded
         notch.hovering = false
         if keyboard, !state.acceptsKeyboard { previousApp = NSWorkspace.shared.frontmostApplication }
@@ -1113,6 +1203,22 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         editHold = value ? holdOpen() : nil
         homeView?.editing = value
         panelView?.setEditing(value, onHome: activeTab == "home")
+        movePartsInPanel()
+    }
+
+    /// Where a picture theme's parts can stand in the open panel: Home's first row, while Home shows at its top and is not
+    /// being edited, and what they must not cover (spec/picture-themes.md, In the panel).
+    private func panelEdges() -> (cards: [CardView], header: [NSView])? {
+        guard state.expanded, let panelView, panelView.dropScreen == nil, activeTab == "home", transientDetail == nil,
+              let home = homeView, home.isDescendant(of: panelView) else { return nil }
+        panelView.layoutSubtreeIfNeeded()
+        return (home.firstRow, panelView.header)
+    }
+
+    /// Something in the open panel moved, came or went.
+    private func movePartsInPanel() {
+        guard state.expanded, let layout else { return }
+        notch.moveParts(layout)
     }
 
     func selectTab(_ id: String) { Analytics.record("shell", "select_tab", target: Analytics.canonical(id));
@@ -1139,6 +1245,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         panelView?.select(id, animated: !Motion.instant)
         panelView?.setEditing(editing, onHome: id == "home")
         showBody(direction: next > previous ? 1 : -1, animated: !Motion.instant)
+        movePartsInPanel()
         updateVisibility()
         if id == "search", state.acceptsKeyboard { searchView?.focus(appending: "") }
         else if state.acceptsKeyboard {
@@ -1202,6 +1309,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// The notch steps aside: the panel cannot open, the surface ignores the mouse, peeks are off,
     /// and the wings show only the segments chosen for game mode, at the chosen opacity.
     private func applyGameMode() {
+        pillStates.refresh()
         let active = gameActive
         if active { close(restoreFocus: false); peekHandle?.end() }
         updatePanelAccess()
@@ -1298,6 +1406,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         home.resized = { [weak self] id, size in Analytics.record("shell", "resize_card"); self?.updateGeneral { $0.cardSizes[id] = size.rawValue } }
         home.reordered = { [weak self] ids in Analytics.record("shell", "reorder_cards"); self?.updateGeneral { $0.cardOrder = LayoutOrder.reorder(ids, saved: $0.cardOrder) } }
         home.editing = editing
+        home.atTopChanged = { [weak self] in self?.movePartsInPanel() }
         homeView = home
         return home
     }
@@ -1336,8 +1445,36 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     private var statusOpacity: CGFloat { gameActive ? CGFloat(gameMode.settings.opacity) / 100 : 1 }
 
+    /// The state the pill is in, for a picture theme (spec/picture-themes.md, States).
+    private(set) lazy var pillStates: PillStates = {
+        let states = PillStates(registry: registries.states) { [weak self] in self?.hiddenSegmentOwners ?? [] }
+        states.changed = { [weak self] in self?.pillStateChanged() }
+        states.detailChanged = { [weak self, weak states] in
+            guard let self, let states else { return }
+            for surface in [self.surface] + self.satellites.values.map(\.surface) {
+                surface.gradient?.pool?.set(states.level)
+                if states.hour != nil || Palette.pictures?.parts.contains(where: { $0.media != nil }) == true {
+                    surface.parts.draw()
+                }
+            }
+        }
+        states.began = { [weak self] began, song in self?.pillStateBegan(began: began, song: song) }
+        return states
+    }()
+
+    private func pillStateChanged() {
+        for strip in strips { strip.stateLine?.show(pillStates) }
+        if strips.contains(where: { $0.stateLine != nil }) { segmentsChanged() }
+    }
+
+    private func pillStateBegan(began: Bool, song: Bool) {
+        for surface in [self.surface] + satellites.values.map(\.surface) { surface.parts.set(state: pillStates.state, began: began, song: song) }
+    }
+
     private func buildStatus() {
         status.build(registries.segments, opacity: statusOpacity) { [weak self] id in self?.activateSegment(id) }
+        pillStates.refresh()
+        status.stateLine?.show(pillStates)
         measureWing()
         for satellite in satellites.values { satellite.buildStatus() }
     }
@@ -1348,7 +1485,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// Whether the wing changed.
     @discardableResult
     private func measureWing() -> Bool {
-        notch.measureWing(layout, hidden: hiddenSegmentOwners, peeking: peekShown)
+        notch.measureWing(layout, hidden: hiddenSegmentOwners, peeking: peekShown, game: gameActive)
     }
 
     private func layoutStatus() {
@@ -1572,32 +1709,102 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     /// Reduce transparency makes a style's background opaque and takes the glass backdrop away; Reduce motion takes the
     /// pointer light away; Increase contrast draws glass as its version 1 values, which every view takes as it is built.
     func displayOptionsChanged() {
-        for surface in [self.surface] + satellites.values.map(\.surface) { surface.applyStyle() }
-        if Palette.style?.glass != nil { accentChanged() } else { present(.none) }
+        settingsController?.refreshStyle()
+        // Reduce transparency and Increase contrast put Frost in Liquid Glass's place, and take it back.
+        let theme = self.theme(general.style), liquid = liquidLook()
+        if theme != Palette.style || liquid != Palette.liquid {
+            showStyle(theme, liquid: liquid)
+            return
+        }
+        for surface in [self.surface] + satellites.values.map(\.surface) {
+            surface.applyStyle()
+            surface.parts.draw()
+        }
+        if Palette.style?.glass != nil || Palette.pictures != nil { accentChanged() } else { present(.none) }
     }
 
     /// The imported style; nil without one, when its file is missing or damaged, and at the start of a diagnostic run.
     private(set) var customTheme: NotchTheme?
     private var customThemeURL: URL { store.directory.appendingPathComponent(NotchTheme.customFileName) }
-    /// The installed theme collection; nil without one, when its file is missing or damaged, and in a diagnostic run.
-    private(set) var collection: ThemeCollection?
+    /// The installed theme collection; nil without one, when its file is missing or damaged, and in a diagnostic run. Read the
+    /// first time it is asked for: at launch only while one of its themes is selected (spec/picture-themes.md, Reading and storing).
+    var collection: ThemeCollection? {
+        if !collectionRead {
+            collectionRead = true
+            storedCollection = Runtime.diagnostics ? nil : try? ThemeCollection(contentsOf: collectionURL)
+        }
+        return storedCollection
+    }
+    private var storedCollection: ThemeCollection?
+    /// Whether the collection was read (for checks: nothing is read at launch while another style is selected).
+    private(set) var collectionRead = false
     private var collectionURL: URL { store.directory.appendingPathComponent(ThemeCollection.fileName) }
 
-    /// The theme a saved value stands for; nil for Default, and for a `pack-N` the collection does not have.
+    // MARK: Liquid Glass (spec/themes.md, Liquid Glass (macOS))
+
+    /// The menu bar's tone while Liquid Glass shows; nil otherwise, so nothing is observed for it.
+    private var liquidTone: MenuBarTone?
+    /// For checks and the debug channel: the glass did not start.
+    var liquidFailed = false
+
+    /// Why Liquid Glass cannot show now; nil when it can. Asked whatever style is selected.
+    var liquidReason: LiquidGlass.Reason? {
+        LiquidGlass.reason(available: LiquidBackdrop.isAvailable, reduceTransparency: DisplayOptions.reduceTransparency,
+                           increaseContrast: DisplayOptions.increaseContrast, failed: liquidFailed)
+    }
+
+    /// The tone the notch's text takes on Liquid Glass, when it is selected and can show; nil otherwise. The glass starts in
+    /// the menu bar's tone and macOS may turn it by itself; the text follows the tone the glass is drawn in.
+    private func liquidLook() -> LiquidGlass.Tone? {
+        guard general.style == LiquidGlass.style, liquidReason == nil else {
+            liquidTone = nil
+            return nil
+        }
+        if liquidTone == nil {
+            liquidTone = MenuBarTone { [weak self] _ in self?.liquidToneChanged() }
+        }
+        LiquidBackdrop.startTone = liquidTone?.tone ?? .dark
+        return surface.liquidShown ?? LiquidBackdrop.startTone
+    }
+
+    /// The menu bar's tone or the glass's changed. One tone for every display: the notch's own glass sets it.
+    private func liquidToneChanged() {
+        let liquid = liquidLook()
+        if liquid != Palette.liquid {
+            showStyle(theme(general.style), liquid: liquid)
+        } else if liquid != nil {
+            // The text stays; a glass that started in the other tone starts again.
+            for surface in [self.surface] + satellites.values.map(\.surface) { surface.applyStyle() }
+        }
+    }
+
+    /// Whether a theme file can hold the style on screen: not Default and not Liquid Glass.
+    var canExport: Bool { general.style != LiquidGlass.style && theme(general.style).map { $0.pictures == nil } ?? false }
+
+    /// The theme a saved value stands for; nil for Default, and for a `pack-N` the collection does not have. Liquid Glass is
+    /// no theme: nil while it shows, Frost while it cannot.
     func theme(_ style: String) -> NotchTheme? {
+        if style == LiquidGlass.style { return liquidReason == nil ? nil : NotchTheme.builtIn[LiquidGlass.standIn] }
         if style == NotchTheme.customStyle { return customTheme }
         if let index = NotchTheme.collectionIndex(style) {
             guard let themes = collection?.themes, themes.indices.contains(index) else { return nil }
+            // Its pixels are decoded and checked when it shows; if that fails, Default shows and nothing is deleted.
+            if let pictures = themes[index].pictures, !pictures.prepare() { return nil }
             return themes[index]
         }
         return NotchTheme.builtIn[style]
     }
 
-    /// The style on screen. A saved Custom whose file is gone, or a `pack-N` beyond the collection, shows Default.
-    var style: String { theme(general.style) == nil ? NotchTheme.defaultStyle : general.style }
+    /// The style on screen. A saved Custom whose file is gone, or a `pack-N` beyond the collection, shows Default. Liquid
+    /// Glass stays selected while Frost stands in.
+    var style: String {
+        if general.style == LiquidGlass.style { return LiquidGlass.style }
+        return theme(general.style) == nil ? NotchTheme.defaultStyle : general.style
+    }
 
     func chooseStyle(_ style: String) {
-        guard style != self.style, style == NotchTheme.defaultStyle || theme(style) != nil else { return }
+        let known = style == NotchTheme.defaultStyle || (style == LiquidGlass.style && LiquidBackdrop.isAvailable) || theme(style) != nil
+        guard style != self.style, known else { return }
         Analytics.setting("style"); updateGeneral { $0.style = style }
     }
 
@@ -1606,11 +1813,15 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     func importTheme(from url: URL) throws {
         if url.pathExtension.lowercased() == ThemeCollection.fileExtension {
             let collection = try ThemeCollection(contentsOf: url)
+            // Every picture is decoded and checked before anything is installed (spec/picture-themes.md, Reading and storing).
+            guard collection.prepare() else { throw ThemeError.collection }
             do {
                 try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
                 try collection.write(to: collectionURL)
             } catch { throw ThemeError.save }
-            self.collection = collection
+            Palette.style?.pictures?.release()
+            storedCollection = collection
+            collectionRead = true
             Analytics.record("settings", "import_style", target: "theme_collection"); Analytics.setting("style"); updateGeneral { $0.style = NotchTheme.collectionStyles[0] }
             return
         }
@@ -1625,12 +1836,20 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
 
     /// Writes the style on screen as one theme file: version 2 for glass. A collection theme exports on its own.
     func exportTheme(to url: URL) throws {
-        guard let theme = self.theme(general.style) else { throw ThemeError.export }
+        guard canExport, let theme = self.theme(general.style) else { throw ThemeError.export }
         do { try theme.write(to: url) } catch { throw ThemeError.export }
     }
 
-    private func showStyle(_ theme: NotchTheme?) {
+    private func showStyle(_ theme: NotchTheme?, liquid: LiquidGlass.Tone?) {
         let accent = Palette.accent
+        // Only the pictures of the theme that shows are kept decoded.
+        if let old = Palette.style?.pictures, old !== theme?.pictures {
+            // Stop the previous moves before changing subscriptions. Otherwise a final state
+            // refresh could decode the old images again after release.
+            for surface in [self.surface] + satellites.values.map(\.surface) { surface.parts.show(nil) }
+            old.release()
+        }
+        Palette.liquid = liquid
         Palette.style = theme
         // A peek on screen keeps its line, in the new accent color.
         if let line = peekLine, peekShown, line.tint == accent {
@@ -1644,6 +1863,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     // MARK: Surface
 
     private func accentChanged() {
+        // A picture theme follows the states; every other style reads nothing for them.
+        pillStates.follow(Palette.pictures != nil)
         clearSegmentDetail()
         contentCache.removeAll()
         searchView = nil
@@ -1726,7 +1947,11 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
                 }
             } else { view.removeFromSuperview(); closingPanel = nil }
         }
+        notch.partsHidden = gameActive || dropScreen != nil
+        updatePictureVisibility()
         notch.morph(layout, expanded: expanded, peeking: peekShown, style: style, velocity: velocity) { [weak self] in self?.settle() }
+        // Opened by a shortcut with the pointer over a clear pixel of a part: the open panel takes the pointer again.
+        updatePartsPassThrough(at: NSEvent.mouseLocation)
     }
 
     private func settle() {
@@ -1751,13 +1976,27 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     private func systemDidWake() {
+        pillStates.refresh()
         resolveDisplay(); rebuildSurface()
         modules.forEach { $0.systemDidWake() }
     }
 
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        updatePictureVisibility()
+    }
+
+    private func updatePictureVisibility() {
+        let visible = !activeLost && layout != nil && (renderOnly || panel.occlusionState.contains(.visible))
+        surface.showsPoolMotion = visible && allowsPoolMotion && dropScreen == nil
+        satellites.values.forEach { $0.updatePoolVisibility() }
+        pillStates.showsMediaPart = !gameActive && dropScreen == nil &&
+            ((!state.expanded && visible) || satellites.values.contains { !$0.hidden })
+    }
+
     private func updatePanelAccess() {
+        updatePictureVisibility()
         panel.alphaValue = renderOnly || activeLost ? 0 : 1
-        panel.ignoresMouseEvents = renderOnly || activeLost || gameActive
+        panel.ignoresMouseEvents = renderOnly || activeLost || gameActive || partsPassThrough
     }
 
     // MARK: Diagnostics

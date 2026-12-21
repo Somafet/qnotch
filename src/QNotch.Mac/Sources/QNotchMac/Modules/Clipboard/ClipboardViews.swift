@@ -204,6 +204,6 @@ private final class CopyRow: FillView {
         module?.copyAgain(entry)
         // The module reloads the list; flash on the replacement isn't needed, a short HUD-like check is enough.
         glyph.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: L.t("clipboard.copied"))?.withSymbolConfiguration(.init(pointSize: 11, weight: .bold))
-        glyph.contentTintColor = .systemGreen
+        glyph.contentTintColor = Palette.status(.systemGreen)
     }
 }

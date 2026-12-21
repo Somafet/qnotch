@@ -78,6 +78,24 @@ final class HomeView: PanelScrollView {
         set { document.editing = newValue }
     }
 
+    /// Home was scrolled away from its top, or back to it.
+    var atTopChanged: (() -> Void)?
+    private var wasAtTop = true
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        let atTop = contentView.bounds.minY <= 0
+        guard atTop != wasAtTop else { return }
+        wasAtTop = atTop
+        atTopChanged?()
+    }
+
+    /// The cards of the first row while Home is at its top and not being edited: a picture theme's parts stand on them.
+    var firstRow: [CardView] {
+        guard !editing, contentView.bounds.minY <= 0 else { return [] }
+        return document.cards.compactMap { $0.view as? CardView }.filter { $0.frame.minY == 0 && !$0.isHidden }
+    }
+
     override func layout() {
         super.layout()
         document.width = contentSize.width

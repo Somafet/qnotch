@@ -35,9 +35,17 @@ final class StatsModule: NotchModule {
     private(set) var sampleCount = 0
     var hasScheduledWake: Bool { wake?.isValid == true }
 
+    /// What a picture theme's line can show (spec/picture-themes.md, States), from the readings the wings take anyway.
+    private let clockState = PillState("clock", symbol: "clock"), cpuHigh = PillState("cpu-high", symbol: "cpu"),
+                batteryLow = PillState("battery-low", symbol: "battery.25")
+    /// Readings of 85% or more in a row, and whether the processor counts as busy: from two of them until it is under 70%.
+    private var highReadings = 0, cpuIsHigh = false
+
     func initialize(_ context: ModuleContext) {
         self.context = context
         settings = context.settings.load("stats", default: StatsSettings())
+        batteryLow.level = { [weak self] in self?.pillLevel }
+        for state in [clockState, cpuHigh, batteryLow] { context.registries.states.register(state) }
         context.registries.cards.register(ViewContribution(id: "system", title: L.t("stats.system"), order: 10, symbol: "cpu") { [unowned self] in
             let card = StatsCardView()
             self.cards.add(card)
@@ -171,6 +179,10 @@ final class StatsModule: NotchModule {
     func show(_ reading: StatsSample) {
         guard reading != sample else { return }
         sample = reading
+        if let cpu = reading.cpu {
+            highReadings = cpu >= 85 ? highReadings + 1 : 0
+            if cpu < 70 { cpuIsHigh = false } else if highReadings >= 2 { cpuIsHigh = true }
+        }
         if cardVisible { cards.allObjects.forEach { $0.update(reading, gpuAvailable: sampler.gpuAvailable) } }
         refreshSegments()
     }
@@ -280,9 +292,28 @@ final class StatsModule: NotchModule {
             }
             signature += shown ? "\(Int(width))," : "-,"
         }
+        let (clock, _, clockShown) = segmentContent(.clock), (cpu, _, cpuShown) = segmentContent(.cpu)
+        clockState.set(clockShown, clock)
+        cpuHigh.set(cpuShown && cpuIsHigh, L.t("stats.cpu").uppercased() + " " + cpu)
+        let state = battery.state
+        batteryLow.set(settings.wingBattery && (state.map { $0.percent <= 20 && !$0.charging } ?? false), state.map { "\($0.percent)%" } ?? "")
+        batteryLow.detailChanged?()
         guard signature != segmentState else { return }
         segmentState = signature
         if notify { context.shell?.segmentsChanged() }
+    }
+
+    /// Never substitute memory for a hidden battery. Only a machine known to have no battery uses memory.
+    var pillLevel: PillLevel? {
+        let fraction: Double
+        if let power = battery.state {
+            guard settings.wingBattery else { return nil }
+            fraction = Double(power.percent) / 100
+        } else {
+            guard battery.noBattery, settings.wingMemory, let sample, sample.memoryTotal > 0 else { return nil }
+            fraction = floor(100 * Double(sample.memoryUsed) / Double(sample.memoryTotal)) / 100
+        }
+        return PillLevel(fraction, cpu: settings.wingCPU ? sample?.cpu : nil)
     }
 
     private func segmentContent(_ kind: Kind) -> (String, String?, Bool) {

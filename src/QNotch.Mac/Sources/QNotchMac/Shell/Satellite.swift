@@ -25,6 +25,7 @@ final class Satellite {
         self.shell = shell
         self.displayID = displayID
         self.layout = layout
+        surface.parts.states = shell.pillStates
         // Appears and goes in one frame.
         panel.animationBehavior = .none
         if let cover { panel.order(.below, relativeTo: cover.windowNumber) }
@@ -57,6 +58,7 @@ final class Satellite {
             guard let self else { return }
             self.shell.satellitePressed(self, segment: id)
         }
+        status.stateLine?.show(shell.pillStates)
     }
 
     func buildStatus() {
@@ -78,7 +80,12 @@ final class Satellite {
         present(.none)
         hidden = false
         panel.alphaValue = 1
+        updatePoolVisibility()
         panel.ignoresMouseEvents = false
+    }
+
+    func updatePoolVisibility() {
+        surface.showsPoolMotion = !hidden && shell.allowsPoolMotion && panel.occlusionState.contains(.visible)
     }
 
     func segmentsChanged() {
@@ -92,6 +99,7 @@ final class Satellite {
     private(set) var hidden = false
     func hide() {
         hidden = true
+        surface.showsPoolMotion = false
         notch.cancelDwell()
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
@@ -99,6 +107,7 @@ final class Satellite {
 
     /// Covered by the real window: takes no input, and goes once that window has drawn.
     func retire() {
+        surface.showsPoolMotion = false
         notch.cancelDwell()
         panel.ignoresMouseEvents = true
         surface.entered = nil
@@ -108,6 +117,8 @@ final class Satellite {
     }
 
     func remove() {
+        surface.showsPoolMotion = false
+        surface.parts.show(nil)
         notch.cancelDwell()
         panel.orderOut(nil)
     }

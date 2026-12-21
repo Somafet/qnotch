@@ -37,7 +37,7 @@ final class FileTrayCardView: NSView, FileTrayDisplay {
         let items = module.items
         let missing = items.filter(\.missing).count
         count.stringValue = FileTrayList.countText(items.count, missing: missing)
-        count.textColor = missing > 0 ? .systemOrange : Palette.textSecondary
+        count.textColor = missing > 0 ? Palette.status(.systemOrange) : Palette.textSecondary
         count.isHidden = items.isEmpty
         empty.isHidden = !items.isEmpty
         tiles.arrangedSubviews.forEach { $0.removeFromSuperview() }

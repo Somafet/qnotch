@@ -160,7 +160,7 @@ private let nextFormat: DateFormatter = {
     return formatter
 }()
 
-private func dotColor(_ job: LaunchAgentJob) -> NSColor { job.failed ? .systemRed : job.paused ? Palette.textTertiary : Palette.accent }
+private func dotColor(_ job: LaunchAgentJob) -> NSColor { job.failed ? Palette.status(.systemRed) : job.paused ? Palette.textTertiary : Palette.accent }
 
 final class ScheduledCardView: NSView, ScheduledDisplay {
     private weak var module: ScheduledModule?
@@ -263,7 +263,7 @@ private final class JobRow: FillView {
         let dot = FillView(fill: dotColor(job), radius: 4)
         size(dot, width: 8, height: 8)
         let title = line(job.label, size: 13, weight: .semibold, color: Palette.textPrimary)
-        let meta = line(job.meta(formatter: nextFormat), size: 11, color: job.failed ? .systemRed : Palette.textTertiary)
+        let meta = line(job.meta(formatter: nextFormat), size: 11, color: job.failed ? Palette.status(.systemRed) : Palette.textTertiary)
         let program = line(job.program, size: 10, color: Palette.textTertiary)
         program.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
         let text = column([title, meta, program], spacing: 2)

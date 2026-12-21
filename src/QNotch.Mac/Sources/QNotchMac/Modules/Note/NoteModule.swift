@@ -123,7 +123,7 @@ private final class NoteCardView: NSView, NSTextViewDelegate {
         editor.isAutomaticQuoteSubstitutionEnabled = false
         editor.isAutomaticDashSubstitutionEnabled = false
         editor.drawsBackground = false
-        editor.font = .systemFont(ofSize: 13)
+        editor.font = Palette.font(ofSize: 13)
         editor.textColor = Palette.textPrimary
         editor.insertionPointColor = Palette.accent
         editor.textContainerInset = .zero
@@ -176,7 +176,7 @@ private final class NoteCardView: NSView, NSTextViewDelegate {
         case .failed: ("exclamationmark.triangle.fill", .systemRed, L.t("note.not-saved"))
         }
         state.image = NSImage(systemSymbolName: name, accessibilityDescription: label)?.withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
-        state.contentTintColor = color
+        state.contentTintColor = Palette.foreground(color)
         state.toolTip = label
         footer.setAccessibilityLabel(footer.stringValue + ". " + label)
     }
@@ -197,7 +197,7 @@ private final class NoteTextView: NSTextView {
         super.draw(dirtyRect)
         guard string.isEmpty else { return }
         (placeholder as NSString).draw(at: NSPoint(x: 0, y: 0), withAttributes: [
-            .font: font ?? .systemFont(ofSize: 13), .foregroundColor: Palette.textTertiary
+            .font: font ?? Palette.font(ofSize: 13), .foregroundColor: Palette.textTertiary
         ])
     }
     override func didChangeText() {

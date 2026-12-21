@@ -245,6 +245,8 @@ final class NotchSurfaceView: NSView {
     /// A press by assistive technology; nil offers none.
     var pressed: (() -> Void)?
     let world = NSView()
+    /// A picture theme's parts, over everything of the notch and outside its shape (spec/picture-themes.md, Parts).
+    let parts = PartsView()
     private let backdrop = ShapeView()
     private let outline = ShapeView()
     private let clip = CAShapeLayer()
@@ -254,6 +256,18 @@ final class NotchSurfaceView: NSView {
     private(set) var edges: GlassEdges?
     /// A glass style's blurred backdrop under the tint; nil without glass, with Reduce transparency or Increase contrast.
     private(set) var glassBackdrop: GlassBackdrop?
+    /// Liquid Glass: macOS's own glass in place of the fill, gradient and outline; nil while another style shows.
+    private(set) var liquidBackdrop: LiquidBackdrop?
+    /// The light or dark Liquid Glass is drawn in, when it changes (LiquidBackdrop).
+    var liquidToneChanged: ((LiquidGlass.Tone) -> Void)?
+    /// The light or dark this surface's Liquid Glass is drawn in; nil without one, or while it has not started in the tone
+    /// it is to start in.
+    var liquidShown: LiquidGlass.Tone? {
+        guard let liquidBackdrop, liquidBackdrop.given == LiquidBackdrop.startTone else { return nil }
+        return liquidBackdrop.shown
+    }
+    /// The bottom corners' radius of the shape as it was last set.
+    private var bottomRadius: CGFloat = 11
     /// The outline's flat color; nil while a glass rim takes its place.
     var outlineColor: CGColor? { outline.shape.strokeColor }
     /// The shape's fill and outline as they are set, in the world's coordinates.
@@ -298,6 +312,7 @@ final class NotchSurfaceView: NSView {
         wantsLayer = true
         world.wantsLayer = true
         addSubview(world)
+        addSubview(parts)
         outline.shape.fillColor = nil
         outline.shape.lineWidth = 1
         outline.shape.opacity = 0
@@ -312,9 +327,19 @@ final class NotchSurfaceView: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() { RenderDiagnostics.drawCount += 1 }
 
+    /// Pointer moves over the window are reported while a picture theme's parts hang out of the pill: where they are
+    /// transparent, the pointer goes through to what is under them. Otherwise nothing follows them.
+    var movesTracked = false {
+        didSet { if oldValue != movesTracked { updateTrackingAreas() } }
+    }
+    var moved: (() -> Void)?
+
+    override func mouseMoved(with event: NSEvent) { moved?() }
+
     override func updateTrackingAreas() {
         if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        let area = NSTrackingArea(rect: .zero, options: movesTracked ? [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect]
+                                                                    : [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
         tracking = area
         addTrackingArea(area)
         refreshLight()
@@ -392,11 +417,18 @@ final class NotchSurfaceView: NSView {
         self.housing = housing
         let bounds = CGRect(origin: .zero, size: rect.size)
         world.setFrameSize(rect.size)
+        parts.setFrameSize(rect.size)
         backdrop.frame = bounds
         outline.frame = bounds
         clip.frame = bounds
         applyStyle()
         syncToWindow()
+    }
+
+    /// The window can stay covered through a theme or display rebuild. Retain the visibility on
+    /// the surface so a replacement pool cannot start a ripple while the old one was hidden.
+    var showsPoolMotion = true {
+        didSet { gradient?.pool?.visible = showsPoolMotion }
     }
 
     /// Colors the shape with the selected style (spec/themes.md), at once.
@@ -407,12 +439,15 @@ final class NotchSurfaceView: NSView {
             CATransaction.commit()
             refreshLight()
         }
+        window?.appearance = Palette.appearance
+        if applyLiquid() { return }
         let glass = Palette.glass
         // Glass draws its rim in place of the outline.
         outline.shape.strokeColor = glass == nil ? Palette.outline.cgColor : nil
         applyGlass(glass)
         guard let theme = Palette.style else {
             backdrop.shape.fillColor = Palette.surface.cgColor
+            gradient?.pool?.visible = false
             gradient?.layer.removeFromSuperlayer()
             gradient = nil
             return
@@ -424,8 +459,35 @@ final class NotchSurfaceView: NSView {
             backdrop.shape.addSublayer(gradient.layer)
         }
         gradient.configure(theme, glass: glass, bounds: backdrop.bounds, band: housing ? band : nil, scale: window?.backingScaleFactor ?? 2)
+        gradient.pool?.visible = showsPoolMotion
+        gradient.pool?.set(parts.states?.level)
         if let path = backdrop.shape.path { gradient.move(to: local(shapeRect), path: path, collapsed: !outlined) }
         quietLight()
+    }
+
+    /// Liquid Glass, when it shows (spec/themes.md, Liquid Glass (macOS)): the system's glass is the whole background, with no
+    /// fill, gradient, outline or glass edges of the notch's own. Returns whether it shows.
+    private func applyLiquid() -> Bool {
+        guard Palette.liquid != nil, LiquidBackdrop.isAvailable else {
+            liquidBackdrop?.removeFromSuperview()
+            liquidBackdrop = nil
+            return false
+        }
+        outline.shape.strokeColor = nil
+        applyGlass(nil)
+        gradient?.pool?.visible = false
+        gradient?.layer.removeFromSuperlayer()
+        gradient = nil
+        backdrop.shape.fillColor = nil
+        let view = liquidBackdrop ?? LiquidBackdrop()
+        if liquidBackdrop == nil {
+            liquidBackdrop = view
+            view.toneChanged = { [weak self] tone in self?.liquidToneChanged?(tone) }
+            world.addSubview(view, positioned: .below, relativeTo: backdrop)
+        }
+        view.configure(bounds: backdrop.frame, band: housing ? band : nil, integrated: integrated, scale: window?.backingScaleFactor ?? 2)
+        if let path = backdrop.shape.path { view.move(to: local(shapeRect), path: path, radius: bottomRadius) }
+        return true
     }
 
     /// The glass edges and backdrop for `glass`, or none (spec/themes.md, Glass). Set up once per change, like the gradient.
@@ -460,7 +522,12 @@ final class NotchSurfaceView: NSView {
 
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        if gradient != nil { applyStyle() }
+        if gradient != nil || liquidBackdrop != nil { applyStyle() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.appearance = Palette.appearance
     }
 
     /// The one flat color of the background behind `view`, for what covers something on it.
@@ -479,6 +546,7 @@ final class NotchSurfaceView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         world.setFrameOrigin(NSPoint(x: worldRect.minX - window.frame.minX, y: worldRect.minY - window.frame.minY))
+        parts.setFrameOrigin(world.frame.origin)
         CATransaction.commit()
     }
 
@@ -521,6 +589,7 @@ final class NotchSurfaceView: NSView {
         generation += 1
         let token = generation
         shapeRect = rect
+        bottomRadius = bottom
         let target = local(rect)
         let shapePath = NotchShape.path(target, integrated: integrated, top: top, bottom: bottom, circular: circular)
         let edgePath = NotchShape.outline(target, integrated: integrated, top: top, bottom: bottom, circular: circular)
@@ -541,6 +610,7 @@ final class NotchSurfaceView: NSView {
                 guard let self, self.generation == token else { return }
                 self.isMorphing = false
                 self.world.layer?.mask = nil
+                self.liquidBackdrop?.settle(target, radius: bottom)
                 completion()
             }
         }
@@ -558,6 +628,7 @@ final class NotchSurfaceView: NSView {
             gradient?.move(to: target, path: shapePath, collapsed: !outlined, from: fromShape) { animation($0, from: $1, to: $2) }
             edges?.move(to: target, shape: shapePath, edge: edgePath, from: (fromShape, fromEdge)) { animation($0, from: $1, to: $2) }
             glassBackdrop?.move(to: target, path: shapePath, from: fromShape) { animation($0, from: $1, to: $2) }
+            liquidBackdrop?.move(to: target, path: shapePath, radius: bottom, from: fromShape) { animation($0, from: $1, to: $2) }
             if let fromEdge { outline.shape.add(animation(from: fromEdge, to: edgePath), forKey: "morph") }
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = fromOpacity
@@ -569,6 +640,7 @@ final class NotchSurfaceView: NSView {
             gradient?.move(to: target, path: shapePath, collapsed: !outlined)
             edges?.move(to: target, shape: shapePath, edge: edgePath)
             glassBackdrop?.move(to: target, path: shapePath)
+            liquidBackdrop?.move(to: target, path: shapePath, radius: bottom)
             world.layer?.mask = nil
             isMorphing = false
         }

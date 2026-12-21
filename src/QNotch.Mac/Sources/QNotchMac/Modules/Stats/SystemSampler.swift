@@ -151,6 +151,7 @@ final class SystemSampler {
 final class BatteryWatch {
     static let standIn = PowerReading(percent: 80, external: false, charging: false)
     private(set) var state: PowerReading?
+    private(set) var noBattery = false
     private var source: CFRunLoopSource?
     private var running = false
     private let diagnostic: Bool
@@ -191,28 +192,32 @@ final class BatteryWatch {
     /// Diagnostics only: the stand-in battery changes to `reading` (nil: no battery).
     func simulate(_ reading: PowerReading?) {
         guard diagnostic else { return }
-        update(reading)
+        update(reading, noBattery: reading == nil)
     }
 
     private func read() {
         guard !diagnostic else { return }
         var next: PowerReading?
+        var absent = false
         if let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
            let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] {
+            absent = true
             for item in list {
                 guard let description = IOPSGetPowerSourceDescription(info, item)?.takeUnretainedValue() as? [String: Any],
-                      description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-                      let current = description[kIOPSCurrentCapacityKey] as? Int, let max = description[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
+                      description[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
+                absent = false
+                guard let current = description[kIOPSCurrentCapacityKey] as? Int, let max = description[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
                 let charging = description[kIOPSIsChargingKey] as? Bool ?? false
                 let external = description[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
                 next = PowerReading(percent: Int((Double(current) / Double(max) * 100).rounded()), external: external, charging: charging)
             }
         }
-        update(next)
+        update(next, noBattery: absent)
     }
 
-    private func update(_ next: PowerReading?) {
-        guard next != state else { return }
+    private func update(_ next: PowerReading?, noBattery: Bool) {
+        guard next != state || self.noBattery != noBattery else { return }
+        self.noBattery = noBattery
         state = next
         changed?()
     }
