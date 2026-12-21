@@ -1,6 +1,6 @@
 # Themes
 
-A style recolors the `{surface}`, its panel and the Home cards as one picture: a background gradient, a card color, a border and an accent. A glass style adds light: a still reflection across the tint and light on its edges ([Glass](#glass)). QNotch has six built-in styles, one more on Windows 11 ([Liquid Glass](#liquid-glass-windows)), up to eight from an installed [theme collection](#theme-collection), and one slot for a style the user imports from a file. Default is no style: QNotch looks exactly as it did before this setting existed.
+A style recolors the `{surface}`, its panel and the Home cards as one picture: a background gradient, a card color, a border and an accent. A glass style adds light: a still reflection across the tint and light on its edges ([Glass](#glass)). QNotch has six built-in styles, one more on [Windows 11](#liquid-glass-windows) and [macOS 26](#liquid-glass-macos) (Liquid Glass), up to eight from an installed [theme collection](#theme-collection), and one slot for a style the user imports from a file. Default is no style: QNotch looks exactly as it did before this setting existed.
 
 A style in a collection can also bring pictures: something that sits on the `{surface}`, and pictures for cards and buttons. [Picture themes](picture-themes.md) defines those.
 
@@ -17,7 +17,7 @@ Style is the first row of the Appearance page on both platforms. Its tiles sit u
 | Import | Button "Import…", last on the label's line | Always | `style-import` |
 | Tiles | One tile per style, in the order below | Always; collection tiles while a collection is installed, Custom only after an import | `style-default` and the others below |
 | Error | One line under the tiles ([Errors](#errors)) | After a failed import or export | `style-error` |
-| Liquid Glass | One line saying why it cannot show ([When it cannot show](#when-it-cannot-show)) | Windows: while it is selected and cannot show. Otherwise nothing, and no space | `liquid-glass-reason` |
+| Liquid Glass | One line saying why it cannot show ([Windows](#when-it-cannot-show), [macOS](#when-it-cannot-show-macos)) | While it is selected and cannot show. Otherwise nothing, and no space | `liquid-glass-reason` |
 
 Export sits before Import, so Import stays where it is when Export appears. Both are the platform's ordinary Settings buttons, like the ones in the profile picture row. The row has no other buttons, labels, hints, badges or links.
 
@@ -32,7 +32,7 @@ Export sits before Import, so Import stays where it is when Export appears. Both
 | 5 | `orchid` | `style-orchid` | "Orchid" | Plum with pink |
 | 6 | `graphite` | `style-graphite` | "Graphite" | Neutral graphite with silver and a fine border |
 | 7 | `frost` | `style-frost` | "Frost" | Glass: cool silver ice with an icy rim, brighter than the other styles |
-| After Frost | `liquid-glass` | `style-liquid-glass` | "Liquid Glass" | Windows 11 only: clear, neutral glass that bends what is behind it ([Liquid Glass](#liquid-glass-windows)) |
+| After Frost | `liquid-glass` | `style-liquid-glass` | "Liquid Glass" | [Windows 11](#liquid-glass-windows) and [macOS 26](#liquid-glass-macos) only |
 | 8 to 15 | `pack-1` to `pack-8` | `style-pack-1` to `style-pack-8` | The collection theme's `name` | The installed collection's themes, in file order |
 | Last | `custom` | `style-custom` | The imported file's `name` | Whatever the file says |
 
@@ -80,7 +80,7 @@ Covered, on every display:
 
 Not covered; they look the same whatever the style is: the Settings window (except the tiles), the welcome tour, the quit question, alerts, file dialogs, system menus, the tray or menu-bar icon, the phone-share web page and pictures QNotch exports.
 
-A style is always dark. On Windows this holds with the Theme setting on Light too: the covered surfaces use the dark text palette, and the Settings window keeps following Theme.
+Styles use the dark palette unless a picture entry specifies a light appearance or Liquid Glass selects a light background. The Settings window keeps following Theme.
 
 ### How the values are used
 
@@ -102,11 +102,11 @@ Derived, with the same formula in both apps. `mix(a, b, t)` is `a + (b - a) × t
 | Text and knobs on the accent | `#0B0B0D` |
 | Soft accent | `accent` at the platform's existing alpha |
 
-Everything else comes from the app's dark palette, unchanged: primary text `#F4F4F7`, secondary `#A1A1AD`, tertiary `#6F6F7B`, danger, success, warning, and the white control overlays. A style cannot change them, except that glass lightens secondary and tertiary text ([Glass](#glass)).
+Flat styles keep the default primary text `#F4F4F7`, secondary `#A1A1AD`, tertiary `#6F6F7B`, danger, success, warning and white control overlays. Glass lightens secondary and tertiary text ([Glass](#glass)). [Picture themes](picture-themes.md#readable) supply their own text colors and adjust status colors for contrast.
 
 Where one flat color is needed (a mask or a cut-out ring), use the gradient's color at that position.
 
-A style changes colors only; only a [picture theme](picture-themes.md) also has pictures and can simplify the collapsed `{surface}`. Sizes, corner radii, spacing, shadows, fonts, sounds and [motion](ui-conventions.md#motion) stay as they are. Windows draws and moves every style through the same code.
+A [picture theme](picture-themes.md) can also draw parts and frames, simplify the collapsed `{surface}` and select a local face for ordinary UI text. Spacing, sounds, keyboard controls and [motion preferences](ui-conventions.md#motion) stay the same.
 
 When the system asks for less transparency (Windows: Transparency effects off; macOS: Reduce transparency), the background is drawn at 100. There is no blur behind it.
 
@@ -176,7 +176,7 @@ Nothing else: no shadow, blur, noise, grain, texture, extra outline or change of
 
 ### Liquid Glass (Windows)
 
-A style of its own, `liquid-glass`: the `{surface}` and the open panel **are** one thick piece of clear glass. It ends exactly where the notch ends, and what is really behind it shows bent and softly blurred through its whole body. Cards are faint fills on it, not glass of their own. The glass is light with dark text over a bright background, and dark with white text over a dark one. It is not a frame, an edge or an overlay on another theme: no theme's background, card or outline is painted under, over or beside it. The only color in it is the color behind it. It is Windows only. Default stays the default, and there is no switch, editor or colored variant. Frost and every other style are exactly what they are without it.
+A style of its own, `liquid-glass`: the `{surface}` and the open panel **are** one thick piece of clear glass. It ends exactly where the notch ends, and what is really behind it shows bent and softly blurred through its whole body. Cards are faint fills on it, not glass of their own. The glass is light with dark text over a bright background, and dark with white text over a dark one. It is not a frame, an edge or an overlay on another theme: no theme's background, card or outline is painted under, over or beside it. The only color in it is the color behind it. Default stays the default, and there is no switch, editor or colored variant. Frost and every other style are exactly what they are without it.
 
 Windows' own backdrop materials cannot be bent: the compositor refuses a transform on a backdrop brush, and the ways around that are not safe. So this one style captures the display. That is the only exception to [No screen capture](#fallbacks-and-limits), and it holds only under the [capture rules](#capture-rules) below.
 
@@ -293,6 +293,25 @@ Text can stand anywhere, so the glass bounds the brightness of everything that c
 
 The falloff of the lens and the glints are adapted from [LiquidGlassWinUI](https://github.com/luckyelysia/LiquidGlassWinUI) and [liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio), both MIT. Their notices are in the source and in the notices the app carries. No package, hook or runtime of either is used.
 
+### Liquid Glass (macOS)
+
+The `style-liquid-glass` tile follows Frost on macOS 26 and later. The style uses the system glass material across the notch and panel. It requests no capture permission. A file or setup code cannot select it. Export stays hidden while it is selected.
+
+#### Readable (macOS)
+
+The glass starts in the menu bar's tone, or dark when the menu bar item is hidden. macOS chooses when to change tone. Text follows the material's appearance. A 12% black or white fill under the content reinforces the chosen tone. The wings beside the camera stay black.
+
+#### When it cannot show (macOS)
+
+Keep the selection and show Frost. Show the first applicable reason in `liquid-glass-reason` and remove it when the material becomes available again.
+
+| Condition in priority order | Text |
+| --- | --- |
+| Unsupported system | Liquid Glass could not start, so Frost shows instead. |
+| Reduce transparency | Reduce transparency is on, so Frost shows instead. |
+| Increase contrast | Increase contrast is on, so Frost shows instead. |
+| Material failed | Liquid Glass could not start, so Frost shows instead. |
+
 ## Theme file
 
 A theme file has the extension `.qnotchtheme`. It is one JSON object. Version 1 has exactly these eight keys:
@@ -395,7 +414,7 @@ Export and the saved Custom style use one canonical form, so both apps write the
 
 ## Theme collection
 
-A theme collection has the extension `.qnotchpack`. It holds one to eight glass styles that install together as the collection tiles. There is one installed collection at a time.
+A theme collection has the extension `.qnotchpack`. It holds one to eight styles that install together as the collection tiles. There is one installed collection at a time.
 
 ```json
 {
@@ -418,7 +437,7 @@ A theme collection has the extension `.qnotchpack`. It holds one to eight glass 
 Version 2 is for [picture themes](picture-themes.md). It differs in this:
 
 - It has exactly three keys: `version`, equal to 2, `name`, with the rule of a theme's `name`, and `themes`. The name says which collection this is, so that a later QNotch can keep more than one and replace the right one. It does not show anywhere yet.
-- Each entry is a valid version 2 or version 3 theme.
+- Each entry is a valid version 2 glass theme or a version 3 or 4 picture theme.
 - The file is at most 8388608 bytes (8 MiB).
 
 ### Reading a collection
@@ -427,10 +446,10 @@ Version 2 is for [picture themes](picture-themes.md). It differs in this:
 2. The encoding and JSON rules of a theme file, and a whole `version` of 1 or more. Otherwise: `collection`.
 3. `version` more than 2: `newer-version`, whatever else the file has.
 4. Version 1 with more than 65536 bytes: `too-large`.
-5. Version 2 with an entry whose `version` is a whole number more than 3: `newer-version`.
+5. Version 2 with an entry whose `version` is a whole number more than 4: `newer-version`.
 6. Every other problem, in any order: `collection`. That covers the keys, the name, the number of entries, any entry that fails a theme check, a repeated name, and a picture that is damaged or makes text unreadable.
 
-macOS reads version 1 only: at most 65537 bytes, and any other `version` is `collection` ([known gap](picture-themes.md#platform-differences)).
+Both readers use the same limits and error codes. See [platform differences](picture-themes.md#platform-differences) for rendering.
 
 The whole file passes or nothing is installed. The error never says which entry or check failed.
 
@@ -479,7 +498,7 @@ A collection can show only `read`, `too-large`, `newer-version`, `collection` an
 
 ## Texts
 
-Every text is in `locales/shared/`, in English, Spanish and Italian. Both apps use these identifiers and add none of their own for this feature, except the Windows texts of [Liquid Glass](#liquid-glass-windows): `settings.appearance.style.liquid-glass` and the identifiers below it, in `locales/windows/`.
+English, Spanish and Italian strings are in `locales/shared/`. The `settings.appearance.style.liquid-glass` strings are in `locales/windows/` and `locales/macos/` so each platform can name its own settings.
 
 | Identifier | English |
 | --- | --- |
@@ -539,8 +558,8 @@ Only the built-in styles, Frost included, ship with QNotch and live in this repo
 | Display with a camera housing | None | The strip level with the housing stays the housing's black, collapsed and open, and is opaque. Below it, the open panel goes from that black to `top` within 24 points, then follows the gradient to `bottom`. The game wings beside the housing stay black. Cards, borders and accents are the style's | Look |
 | Outline of the `{surface}` and panel | Drawn in `border`, or the rim for glass | Drawn in `border`, or the rim for glass, only where the app draws an outline today | Look |
 | Glass backdrop | A system backdrop only if it clips to the morphing pill within the limits; otherwise none | A visual effect material, clipped to the notch shape, only if it stays within the limits; otherwise none | Capability |
-| [Liquid Glass](#liquid-glass-windows) | A style of its own on Windows 11 that captures the display to bend what is behind the notch | None. macOS 26 has a glass material of its own, which needs no capture; using it would be a separate contract | Capability |
-| [Picture themes](picture-themes.md) and version 2 collections | Yes | Not yet | Known gap |
+| Liquid Glass | [Windows 11](#liquid-glass-windows) uses display capture and explains this in the tile tooltip | [macOS 26](#liquid-glass-macos) uses the system material and follows its tone | Capability |
+| [Picture themes](picture-themes.md) and version 2 collections | Yes | Yes, with [rendering differences](picture-themes.md#platform-differences) | Known gap |
 | Alpha of the soft accent | 22% | 24% | Look |
 | Settings window | Follows Theme and Accent color | Follows the macOS appearance and accent | Look |
 
@@ -551,7 +570,7 @@ Shared files:
 - `themes/midnight.json`, `lagoon.json`, `ember.json`, `orchid.json`, `graphite.json`, `frost.json`: the built-in styles, named after their saved value. Both apps bundle these files and read them with the same code as an import. Neither app repeats a color in source.
 - `tests/fixtures/themes/cases.json` lists every theme file fixture. `valid` gives the `theme` each file has to read as, colors in uppercase. `invalid` gives the `error` code and, for `color`, the `field`. The files are in `valid/` and `invalid/` next to it. Read them as bytes: some are not valid text.
 - `tests/fixtures/themes/packs/cases.json` lists every collection fixture the same way: `valid` gives the `themes` in order, `invalid` the `error`. The files are in `packs/valid/` and `packs/invalid/`. `packs/valid/one.qnotchpack` is in the canonical form.
-- `tests/fixtures/themes/pictures/cases.json` lists the version 2 collections ([Picture themes](picture-themes.md#checks)), for a platform that implements them.
+- `tests/fixtures/themes/pictures/cases.json` lists the version 2 collections for both readers ([Picture themes](picture-themes.md#checks)).
 
 Each app's own tests cover:
 

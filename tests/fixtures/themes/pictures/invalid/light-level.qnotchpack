@@ -1,0 +1,25 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 4,
+      "name": "Paper",
+      "top": "#FFFFFF",
+      "bottom": "#F3F3F3",
+      "card": "#E9E9E9",
+      "border": "#CCCCCC",
+      "accent": "#063F88",
+      "opacity": 100,
+      "text": "#202020",
+      "textSecondary": "#303030",
+      "textTertiary": "#444444",
+      "appearance": "light",
+      "typeface": "rounded",
+      "level": {
+        "fill": "#102030",
+        "edge": "#143143"
+      }
+    }
+  ]
+}

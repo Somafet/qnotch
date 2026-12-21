@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Theme;
@@ -7,7 +8,7 @@ namespace QNotch.Modules.Media;
 /// <summary>
 /// Now playing from Windows media sessions. The provider (thread pool, event driven) posts typed events; this class applies them
 /// to <see cref="MediaState"/> on the UI thread and interpolates the progress locally at 1 Hz only while the panel shows Home or
-/// Media. While collapsed there is no timer at all.
+/// Media. While collapsed there is no module timer. A theme can use the same timeline for its progress indicator.
 /// </summary>
 public sealed class MediaModule : INotchModule, ICadenceAware
 {
@@ -18,7 +19,13 @@ public sealed class MediaModule : INotchModule, ICadenceAware
     bool _fast, _canSeekCap;
     double _rate = 1;
 
-    public MediaModule() => _m = new MediaState(this);
+    readonly Action<ImageSource?> _show;
+
+    public MediaModule()
+    {
+        _m = new MediaState(this);
+        _show = ShowArtwork;
+    }
 
     public void Initialize(ModuleContext ctx)
     {
@@ -44,6 +51,8 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         {
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.HasTimeline)) UpdateTicker();
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Title) or nameof(MediaState.Artist) or nameof(MediaState.AppName)) SetStates();
+            if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Artwork)) RefreshProgress();
+            if (e.PropertyName is nameof(MediaState.IsPlaying) or nameof(MediaState.ThemedArtwork)) _provider.SetPill(_m.IsPlaying && _m.ThemedArtwork is not null);
         };
         ctx.States.Register(_playing);
         ctx.States.Register(_paused);
@@ -53,7 +62,8 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         _provider.Start();
     }
 
-    readonly PillState _playing = new("playing", "media.pill", Glyphs.Music), _paused = new("paused", "media.pill", Glyphs.Pause);
+    readonly PillValue<PillPlayback> _playing = new("playing", "media.pill", Glyphs.Music);
+    readonly PillState _paused = new("paused", "media.pill", Glyphs.Pause);
     (string Title, string Artist) _song;
 
     void SetStates()
@@ -66,6 +76,15 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         _song = (_m.Title, _m.Artist);
         _playing.Renew();
     }
+
+    void SetArtwork()
+    {
+        var playing = _m.HasSession && _m.IsPlaying;
+        var rate = playing && _m.HasTimeline && _m.Duration > TimeSpan.Zero ? _rate / _m.Duration.TotalSeconds : 0;
+        _playing.SetValue(_m.HasSession ? new(_m.Artwork, playing, _m.Progress, rate, rate > 0 ? Environment.TickCount64 : 0, _show) : default);
+    }
+
+    void ShowArtwork(ImageSource? picture) => _m.ThemedArtwork = picture;
 
     void SeedDemo()
     {
@@ -184,6 +203,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         if (!_m.HasSession || !_m.HasTimeline)
         {
             _m.Progress = 0;
+            SetArtwork();
             _m.ElapsedText = _m.DurationText = "0:00";
             return;
         }
@@ -197,6 +217,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         if (pos > dur) pos = dur;
         if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
         _m.Progress = pos / dur;
+        SetArtwork();
         _m.ElapsedText = Fmt(pos);
         _m.DurationText = Fmt(dur);
     }

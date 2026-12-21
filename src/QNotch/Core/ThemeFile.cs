@@ -19,7 +19,7 @@ public sealed record GlassFinish(Color RimStart, Color RimEnd, int Sheen);
 /// <summary>
 /// One theme file (spec/themes.md, Theme file): the colors of a style, and for a version 2 file its glass. Data only. Reading checks everything
 /// before it returns and never repairs a value, so an instance read from a file always holds colors the app's fixed text stays readable on.
-/// A version 3 theme, which only a collection can hold, brings its own text colors and pictures (<see cref="PictureTheme"/>).
+/// A picture entry, which only a collection can hold, brings its own text colors and pictures (<see cref="PictureTheme"/>).
 /// </summary>
 public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card, Color Border, Color Accent, int Opacity, GlassFinish? Glass = null)
 {
@@ -33,7 +33,7 @@ public sealed record ThemeFile(string Name, Color Top, Color Bottom, Color Card,
     /// <summary>Version 2: glass (spec/themes.md, Glass).</summary>
     public bool IsGlass => Glass is not null;
 
-    /// <summary>Version 3: what it has besides its colors (spec/picture-themes.md). Null for every theme file.</summary>
+    /// <summary>What a picture entry has besides its colors (spec/picture-themes.md). Null for every theme file.</summary>
     public PictureTheme? Pictures { get; init; }
 
     /// <summary>Reads at most one byte more than a theme may have, then checks it.</summary>

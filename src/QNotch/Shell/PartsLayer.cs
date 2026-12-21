@@ -30,6 +30,7 @@ internal sealed class PartsLayer : FrameworkElement
     Rect _surface;
     double _open;
     bool _takes, _tracking;
+    bool _shown, _visible, _parked;
     Stand?[] _stands = [];
     (Point From, int Ms)?[] _glides = [];
     bool[] _inPanel = [];
@@ -44,6 +45,7 @@ internal sealed class PartsLayer : FrameworkElement
         (_parts, _place, _replace, _panel, _visuals) = (parts, place, replace ?? place, panel, new(this));
         parts.Changed += Rebuild;
         parts.Repainted += Repaint;
+        IsVisibleChanged += VisibilityChanged;
         Rebuild();
     }
 
@@ -52,7 +54,25 @@ internal sealed class PartsLayer : FrameworkElement
     {
         _parts.Changed -= Rebuild;
         _parts.Repainted -= Repaint;
+        IsVisibleChanged -= VisibilityChanged;
+        SetParked(true);
         _visuals.Clear();
+    }
+
+    internal void SetParked(bool parked)
+    {
+        _parked = parked;
+        SyncVisibility();
+    }
+
+    void VisibilityChanged(object sender, DependencyPropertyChangedEventArgs e) => SyncVisibility();
+
+    void SyncVisibility()
+    {
+        var visible = _shown && !_parked && IsVisible;
+        if (_visible == visible) return;
+        _visible = visible;
+        _parts.LayerVisibilityChanged(visible);
     }
 
     public int Count => _visuals.Count;
@@ -90,6 +110,8 @@ internal sealed class PartsLayer : FrameworkElement
     /// <param name="spots">Each part's place in the panel, from the side and the top; null where it has none.</param>
     public void Place(Rect surface, double open, double shown, IReadOnlyList<Point?> spots)
     {
+        _shown = shown > 0 || open > 0;
+        SyncVisibility();
         (_surface, _open, _takes) = (surface, open, open == 0 && shown > 0);
         if (open == 0)
         {
@@ -102,11 +124,16 @@ internal sealed class PartsLayer : FrameworkElement
             var (part, visual, stand) = (_parts.Parts[i], (Picture)_visuals[i], _stands[i]);
             var side = part.FromEnd ? surface.Right : surface.Left;
             var at = new Point(side + part.X, surface.Top + part.Y);
-            var opacity = shown;
+            var opacity = part.OnPill ? shown : 0;
             var spot = stand?.At ?? (i < spots.Count ? spots[i] : null);
             if (open > 0)
             {
-                if (spot is { } s) at = new(side + part.X + (s.X - part.X) * open, surface.Top + part.Y + (s.Y - part.Y) * open);
+                if (!part.OnPill)
+                {
+                    // Only in the panel: at its place there, coming in over the last 30% of the opening.
+                    if (spot is { } s) (at, opacity) = (new(side + s.X, surface.Top + s.Y), Math.Clamp((open - 0.7) / 0.3, 0, 1));
+                }
+                else if (spot is { } s) at = new(side + part.X + (s.X - part.X) * open, surface.Top + part.Y + (s.Y - part.Y) * open);
                 else opacity *= 1 - Math.Min(1, open / 0.3); // with the pill's content
                 if (stand is { Hidden: true }) opacity = 0;
             }
@@ -244,7 +271,8 @@ internal sealed class PartsLayer : FrameworkElement
         public Picture(PartsLayer owner, int index)
         {
             (_owner, _index) = (owner, index);
-            RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+            // DrawingVisual does not apply the attached RenderOptions setting as a UIElement would.
+            VisualBitmapScalingMode = BitmapScalingMode.HighQuality;
             Transform = _glide;
         }
 
@@ -291,7 +319,8 @@ internal sealed class PartsLayer : FrameworkElement
 
         protected override HitTestResult? HitTestCore(PointHitTestParameters p)
         {
-            if (_owner._takes) return !_owner._surface.Contains(p.HitPoint + Offset) ? base.HitTestCore(p) : null;
+            if (_owner._takes)
+                return _owner._parts.Parts[_index].OnPill && !_owner._surface.Contains(p.HitPoint + Offset) ? base.HitTestCore(p) : null;
             return _owner.Takes(_index) && _owner.OnShape(_index, p.HitPoint) ? new PointHitTestResult(this, p.HitPoint) : null;
         }
     }

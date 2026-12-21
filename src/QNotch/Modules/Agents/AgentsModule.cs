@@ -63,6 +63,7 @@ internal sealed record SessionUsage(string Cwd, Dictionary<DateOnly, Usage> Days
 internal sealed partial class AgentsState : ObservableObject
 {
     public List<AgentSession> Sessions { get; } = [];
+    internal PillValue<PillCell[]?> Cells { get; } = new("agents", "agents.pill", "");
     /// <summary>Usage by session id, for sessions shown now or earlier today.</summary>
     public Dictionary<string, SessionUsage> Usage { get; } = [];
     public event Action? Changed;
@@ -100,6 +101,9 @@ internal sealed partial class AgentsState : ObservableObject
             _ => working > 0 ? L.P("agents.working-count", working) : "",
         };
         PillVisible = PillText.Length > 0;
+        // Sessions are already in display order. A completion changes a cell even when the summary is unchanged.
+        var cells = Sessions.Take(3).Select(s => new PillCell(s.Name, s.Status == AgentStatus.NeedsYou, s.Status == AgentStatus.Done)).ToArray();
+        if (!cells.AsSpan().SequenceEqual(Cells.Value)) Cells.SetValue(cells);
         foreach (var id in Usage.Where(u => u.Value.Today.Tokens == 0 && !Sessions.Exists(s => s.Id == u.Key)).Select(u => u.Key).ToList())
             Usage.Remove(id);
         Changed?.Invoke();
@@ -184,6 +188,7 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         PillState waiting = new("agent-waiting", "agents.pill", Icon), working = new("agent-working", "agents.pill", Icon);
         ctx.States.Register(waiting);
         ctx.States.Register(working);
+        ctx.States.Register(_st.Cells);
         void SetStates() { waiting.Set(_st.NeedsYou, _st.PillText); working.Set(_st.PillVisible && !_st.NeedsYou, _st.PillText); }
         _st.Changed += SetStates;
 

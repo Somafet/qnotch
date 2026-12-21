@@ -134,6 +134,7 @@ internal sealed class AllDisplays
 
     /// <summary>Every pill shows what the notch window's does.</summary>
     internal void ApplyStyle(PillPlan plan) { foreach (var s in _satellites.Values) s.ApplyStyle(plan, _shell.States); }
+    internal void SyncLevel() { foreach (var s in _satellites.Values) s.GlassSheen.Level = _w.GlassSheen.Level; }
 
     bool ActiveMissing => On && _missing.ContainsKey(_active!);
     /// <summary>The satellite under the notch window, on a display that is gone, or under a game.</summary>

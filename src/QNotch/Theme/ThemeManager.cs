@@ -20,8 +20,8 @@ public static class ThemeManager
     static bool? _dark;
     /// <summary>The app's own appearance: Settings, the tour and what QNotch exports.</summary>
     public static bool IsDark => _dark ?? true;
-    /// <summary>The notch's appearance: a style is always dark, but for light liquid glass.</summary>
-    public static bool IsNotchDark => _style is not null || IsDark;
+    /// <summary>The notch's palette before any local liquid glass override.</summary>
+    public static bool IsNotchDark => _theme is null ? IsDark : _theme.Pictures?.Light != true;
 
     public static void Apply(GeneralSettings gs)
     {
@@ -73,7 +73,7 @@ public static class ThemeManager
 
     static readonly BitmapCache Tilted = FrozenCache();
     static readonly List<WeakReference<Window>> Covered = [];
-    static ResourceDictionary? _style, _darkPalette;
+    static ResourceDictionary? _style, _darkPalette, _lightPalette;
     static ThemeFile? _theme;
     static bool _opaque, _contrast, _popups, _watching;
 
@@ -116,6 +116,7 @@ public static class ThemeManager
 
     /// <summary>Glass and frames give way to a contrast theme.</summary>
     static bool Yields(ThemeFile? theme) => theme is { IsGlass: true } or { Pictures: not null };
+    static bool UsesTransparency(ThemeFile theme) => theme.Opacity < 100 || theme.Pictures?.Level is not null;
 
     /// <summary>Recolors the notch with <paramref name="theme"/>, or gives it the app's own look back (null).</summary>
     public static void SetStyle(ThemeFile? theme)
@@ -130,7 +131,7 @@ public static class ThemeManager
             };
         }
         _theme = theme;
-        _opaque = theme is { Opacity: < 100 } && TransparencyOff();
+        _opaque = theme is not null && UsesTransparency(theme) && TransparencyOff();
         _contrast = Yields(theme) && Contrast;
         _style = theme is null ? null : StyleBrushes(theme, _opaque, _contrast);
         foreach (var r in Covered)
@@ -142,7 +143,7 @@ public static class ThemeManager
     public static void RefreshTransparency()
     {
         if (_theme is null) return;
-        if ((_theme.Opacity < 100 && TransparencyOff() != _opaque) || (Yields(_theme) && Contrast != _contrast)) SetStyle(_theme);
+        if ((UsesTransparency(_theme) && TransparencyOff() != _opaque) || (Yields(_theme) && Contrast != _contrast)) SetStyle(_theme);
         else StyleChanged?.Invoke();
     }
 
@@ -165,17 +166,21 @@ public static class ThemeManager
         e.SetValue(WornProperty, style);
     }
 
-    /// <summary>The dark palette with the style's colors over it (spec/themes.md, How the values are used, and Glass). Frozen: built once per change.</summary>
+    /// <summary>The base palette with the style's colors over it (spec/themes.md, How the values are used, and Glass). Frozen: built once per change.</summary>
     /// <param name="contrast">A contrast theme is on and the style is glass or has pictures: its version 1 values at opacity 100, outlined in the strong border.</param>
     static ResourceDictionary StyleBrushes(ThemeFile t, bool opaque, bool contrast)
     {
-        _darkPalette ??= new ResourceDictionary { Source = new Uri(Palette + "Dark.xaml") };
-        var onAccent = Frozen(Color.FromRgb(0x0B, 0x0B, 0x0D));
+        var light = t.Pictures?.Light == true;
+        var palette = light
+            ? _lightPalette ??= new ResourceDictionary { Source = new Uri(Palette + "Light.xaml") }
+            : _darkPalette ??= new ResourceDictionary { Source = new Uri(Palette + "Dark.xaml") };
+        var onAccent = Frozen(t.Pictures?.OnAccent ?? Color.FromRgb(0x0B, 0x0B, 0x0D));
+        var stronger = light ? Colors.Black : Colors.White;
         var lit = t.IsGlass && !contrast;
         var accent = lit ? GlassAccent(t.Accent) : t.Accent;
         var dict = new ResourceDictionary
         {
-            MergedDictionaries = { _darkPalette },
+            MergedDictionaries = { palette },
             [StyleKey] = t,
             ["SurfaceBrush"] = Background(t, opaque || contrast),
             ["SurfaceRaisedBrush"] = Frozen(t.Card),
@@ -184,10 +189,10 @@ public static class ThemeManager
             // Glass: cards are set into it, darker at the top edge and catching the rim's light at the bottom one.
             ["StrokeBrush"] = lit ? Inset(t) : Frozen(t.Border),
             // The outline of the notch itself: the rim for glass, the strong border when contrast asks for a plain one.
-            ["RimBrush"] = lit ? Rim(t) : contrast ? Frozen(Mix(t.Border, 0.12)) : Frozen(t.Border),
-            ["StrokeStrongBrush"] = Frozen(Mix(t.Border, 0.12)),
+            ["RimBrush"] = lit ? Rim(t) : contrast ? Frozen(Mix(t.Border, stronger, 0.12)) : Frozen(t.Border),
+            ["StrokeStrongBrush"] = Frozen(Mix(t.Border, stronger, 0.12)),
             ["AccentBrush"] = Frozen(accent),
-            ["AccentHoverBrush"] = Frozen(Mix(accent, 0.18)),
+            ["AccentHoverBrush"] = Frozen(Mix(accent, stronger, 0.18)),
             ["AccentSoftBrush"] = Frozen(Color.FromArgb(0x38, accent.R, accent.G, accent.B)),
             ["OnAccentBrush"] = onAccent,
             ["ToggleKnobOnBrush"] = onAccent,
@@ -195,12 +200,20 @@ public static class ThemeManager
         };
         if (t.Pictures is { } p)
         {
+            if (p.Rounded) dict["UiFont"] = new FontFamily("Calibri, Segoe UI Variable Text, Segoe UI");
+            // Both the card and everything behind it have passed the same text contrast checks.
+            if (p.Level is not null && !contrast && !opaque && !p.Frames.ContainsKey("card"))
+            {
+                dict[LiquidPalette.SolidCardKey] = dict["CardBrush"];
+                dict["CardBrush"] = Frozen(t.Card with { A = 153 });
+                dict["CardHoverBrush"] = Frozen(Mix(t.Card, PictureTheme.CardHover) with { A = 153 });
+            }
             // Its own text colors, and the state colors as readable as they are on the app's own cards (spec/picture-themes.md, Readable).
             dict["TextPrimaryBrush"] = dict["SelectedTextBrush"] = Frozen(p.Text);
             dict["TextSecondaryBrush"] = Frozen(p.TextSecondary);
             dict["TextTertiaryBrush"] = Frozen(p.TextTertiary);
             foreach (var key in (string[])["DangerBrush", "SuccessBrush", "WarningBrush"])
-                dict[key] = Frozen(Core.Contrast.Lifted(((SolidColorBrush)_darkPalette[key]).Color, p.Surfaces));
+                dict[key] = Frozen(Core.Contrast.Lifted(((SolidColorBrush)palette[key]).Color, p.Surfaces, light));
             if (!contrast && p.Frames.Count > 0)
             {
                 dict[FramesKey] = new ThemeFrames(p);

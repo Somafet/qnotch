@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Shell;
@@ -69,7 +70,7 @@ public sealed record SegmentDescriptor(string Id, SegmentSlot Slot, int Order, F
 /// the contract's states (or the shell's clock), Segment the pill segment that shows the same: while the user hides that, the state is never true. Register in
 /// <c>Initialize</c> and keep it current with what the module knows already: never read, count or wait for something because of it. UI thread only.
 /// </summary>
-public sealed class PillState(string id, string segment, string glyph) : IRegistryItem
+public class PillState(string id, string segment, string glyph) : IRegistryItem
 {
     public string Id => id;
     public int Order => 0; // the contract has the order
@@ -95,6 +96,29 @@ public sealed class PillState(string id, string segment, string glyph) : IRegist
 
     public void Renew() => Renewed?.Invoke();
 }
+
+/// <summary>Extra data for styles that use it, independent of which state wins the line. Updated with the segment, on the UI thread.</summary>
+internal sealed class PillValue<T>(string id, string segment, string glyph) : PillState(id, segment, glyph)
+{
+    public T Value { get; private set; } = default!;
+    public event Action? ValueChanged;
+
+    public void SetValue(T value)
+    {
+        if (EqualityComparer<T>.Default.Equals(value, Value)) return;
+        Value = value;
+        ValueChanged?.Invoke();
+    }
+}
+
+/// <summary>One short session label. The source supplies at most three in display order.</summary>
+internal readonly record struct PillCell(string Label, bool Waiting, bool Done);
+
+/// <summary>The filled fraction of the surface and its secondary indicator, in quarters.</summary>
+internal readonly record struct PillLevel(double Fraction, int Bubbles);
+
+/// <summary>Progress at a monotonic timestamp and the fraction per second. Show shares the composed image with the panel, or clears it.</summary>
+internal readonly record struct PillPlayback(ImageSource? Cover, bool Playing, double Fraction, double PerSecond, long At, Action<ImageSource?>? Show);
 
 /// <summary>One entry of <see cref="ModuleList.All"/>. Create is called only when the module is enabled. Early: registers pill or glance segments, so it initializes before the first frame.
 /// Shared: the fields of the module's settings file (named Id) that a setup code carries, or null for none.

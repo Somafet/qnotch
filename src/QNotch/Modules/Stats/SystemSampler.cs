@@ -13,6 +13,8 @@ public sealed record StatsSample(int Cpu, int? Gpu, long RamUsed, long RamTotal,
     public int? GpuTemp { get; init; }
     /// <summary>On external power (ACLineStatus); null when Windows does not know. The battery peeks use it (spec/battery-peeks.md).</summary>
     public bool? External { get; init; }
+    /// <summary>False when the system could not tell us whether this machine has a battery.</summary>
+    internal bool BatteryPresenceKnown { get; init; } = true;
 }
 
 /// <summary>Win32 sampling: GetSystemTimes, GlobalMemoryStatusEx, GetIfTable2 or GetIfEntry2, GetSystemPowerStatus. Stats thread only, never on the UI thread.</summary>
@@ -70,14 +72,19 @@ internal sealed unsafe class SystemSampler
         (_rx, _tx, _netStamp, _netOk) = (rx, tx, now, ok);
 
         var hasBattery = false; int? pct = null; var charging = false; bool? external = null;
-        if (StatsNative.GetSystemPowerStatus(out var ps))
+        var powerAvailable = StatsNative.GetSystemPowerStatus(out var ps);
+        if (powerAvailable)
         {
             hasBattery = ps.BatteryFlag != 128 && ps.BatteryFlag != 255;
             if (hasBattery && ps.BatteryLifePercent <= 100) pct = ps.BatteryLifePercent;
             charging = hasBattery && (ps.BatteryFlag & 8) != 0;
             external = ps.ACLineStatus switch { 0 => false, 1 => true, _ => null };
         }
-        return new StatsSample(_lastCpu, gpu, (long)(mem.ullTotalPhys - mem.ullAvailPhys), (long)mem.ullTotalPhys, down, up, hasBattery, pct, charging) { External = external };
+        return new StatsSample(_lastCpu, gpu, (long)(mem.ullTotalPhys - mem.ullAvailPhys), (long)mem.ullTotalPhys, down, up, hasBattery, pct, charging)
+        {
+            External = external,
+            BatteryPresenceKnown = powerAvailable && ps.BatteryFlag != 255,
+        };
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 using QNotch.Core;
 
 namespace QNotch.Theme;
@@ -9,8 +10,8 @@ namespace QNotch.Theme;
 /// A glass style's still light (spec/themes.md, Glass): the reflection over the tint (wash, highlight and satin), the two catchlights on the rim and
 /// the lower bevel inside it. It sits under the content inside a surface's border, between the tint and the content, and draws over the whole area
 /// inside that border's outline whatever its own layout slot is, with the catchlights on the outline's own pixels.
-/// <para>It follows the style's <see cref="ThemeManager.GlassKey"/> unless <see cref="Finish"/> is set, so it draws nothing with Default, a flat style
-/// or a contrast theme. Drawn once per change of style or size, with frozen brushes; nothing runs while idle.</para>
+/// <para>It follows the style's <see cref="ThemeManager.GlassKey"/> unless <see cref="Finish"/> is set. A picture style can show a level
+/// in this same space instead. Nothing runs while idle.</para>
 /// </summary>
 public sealed class GlassSheen : FrameworkElement
 {
@@ -39,7 +40,12 @@ public sealed class GlassSheen : FrameworkElement
         new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
     static DependencyProperty Register(string name, double value) =>
-        DependencyProperty.Register(name, typeof(double), typeof(GlassSheen), new FrameworkPropertyMetadata(value, FrameworkPropertyMetadataOptions.AffectsRender));
+        DependencyProperty.Register(name, typeof(double), typeof(GlassSheen), new FrameworkPropertyMetadata(value, FrameworkPropertyMetadataOptions.AffectsRender,
+            (d, e) =>
+            {
+                if (d is GlassSheen { Level: not null } sheen && (e.Property == CollapsedProperty || e.Property == ReflectProperty))
+                    sheen.UpdateMotion();
+            }));
 
     /// <summary>Wash and highlight at the collapsed alpha, in relative units: built once per style.</summary>
     (Brush Wash, Brush Highlight)? _pools;
@@ -49,8 +55,9 @@ public sealed class GlassSheen : FrameworkElement
         IsHitTestVisible = false;
         Focusable = false;
         SetResourceReference(FinishProperty, ThemeManager.GlassKey);
-        Loaded += (_, _) => Watch(Host());
-        Unloaded += (_, _) => Watch(null);
+        Loaded += (_, _) => { Watch(Host()); UpdateMotion(); };
+        Unloaded += (_, _) => { Watch(null); StopMotion(); };
+        IsVisibleChanged += (_, _) => UpdateMotion();
     }
 
     Border? _host;
@@ -91,6 +98,96 @@ public sealed class GlassSheen : FrameworkElement
     public bool Closed { get => (bool)GetValue(ClosedProperty); set => SetValue(ClosedProperty, value); }
     public bool Edges { get => (bool)GetValue(EdgesProperty); set => SetValue(EdgesProperty, value); }
 
+    internal LevelFill? Level
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            if (field?.Colors != value?.Colors) StopMotion();
+            field = value;
+            UpdateMotion();
+            InvalidateVisual();
+        }
+    }
+
+    LevelMotion? _motion;
+    DispatcherTimer? _frames;
+    bool _parked;
+    static double Now => System.Diagnostics.Stopwatch.GetTimestamp() / (double)System.Diagnostics.Stopwatch.Frequency;
+    internal bool Moving => _frames?.IsEnabled == true;
+
+    internal void Park(bool parked)
+    {
+        _parked = parked;
+        UpdateMotion();
+    }
+
+    internal void Push(double dx)
+    {
+        if (_motion is null || Motion.Instant || Math.Abs(dx) < .01) return;
+        _motion.Push(Now, dx);
+        UpdateMotion();
+    }
+
+    internal void Splash()
+    {
+        _motion?.Splash(Now);
+        UpdateMotion();
+    }
+
+    void StopMotion()
+    {
+        if (_motion is null) return;
+        Motion.Changed -= UpdateMotion;
+        Stillness.Changed -= UpdateMotion;
+        _frames?.Stop();
+        _motion = null;
+        InvalidateVisual();
+    }
+
+    /// <summary>The water rests: reduced motion, the energy saver, the display off or the session locked.</summary>
+    static bool Still => !Motion.Enabled || Stillness.Now;
+
+    void UpdateMotion()
+    {
+        if (Level is not { } reading || !IsLoaded || !IsVisible || _parked || Reflect <= 0)
+        {
+            StopMotion();
+            return;
+        }
+        var now = Now;
+        if (_motion is null)
+        {
+            Motion.Changed += UpdateMotion;
+            Stillness.Changed += UpdateMotion;
+            _motion = new(reading.Fraction);
+        }
+        if (Still)
+        {
+            _frames?.Stop();
+            _motion = new(reading.Fraction);
+            InvalidateVisual();
+            return;
+        }
+        _motion.Aim(now, reading.Fraction);
+        if (!_motion.Moving(now, 1 - Collapsed)) return;
+        if (_frames is null)
+        {
+            _frames = new DispatcherTimer(DispatcherPriority.Render, Dispatcher);
+            _frames.Tick += (_, _) =>
+            {
+                var at = Now;
+                if (_motion?.Moving(at, 1 - Collapsed) != true || Still) _frames.Stop();
+                else if (_motion.Interval(at, 1 - Collapsed) is var next && _frames.Interval != next) _frames.Interval = next;
+                InvalidateVisual();
+            };
+        }
+        var interval = _motion.Interval(now, 1 - Collapsed);
+        if (_frames.Interval != interval) _frames.Interval = interval;
+        _frames.Start();
+    }
+
     // ---------- the contract's numbers ----------
 
     public static double WashAlpha(GlassFinish g) => 0.20 + 0.40 * g.Sheen / 100.0;
@@ -111,14 +208,36 @@ public sealed class GlassSheen : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        if (Finish is not { } g) return;
+        var fill = Level;
+        var wave = default(SurfaceWave);
+        double? time = null;
+        if (Finish is null)
+        {
+            if (fill is not { } reading || Reflect <= 0) return;
+            if (_motion is not null && !Still)
+            {
+                var now = Now;
+                fill = reading with { Fraction = _motion.Fraction(now) };
+                wave = _motion.Wave(now, 1 - Collapsed);
+                time = now;
+            }
+            if (fill.Value.Fraction <= 0) return;
+        }
         var area = Area();
         if (area.Width <= 0 || area.Height <= 0) return;
         double w = area.Width, h = area.Height;
         var shift = new TranslateTransform(area.X, area.Y);
         shift.Freeze();
         dc.PushTransform(shift);
-        Draw(dc, g, w, h);
+        if (Finish is { } g) Draw(dc, g, w, h);
+        else if (fill is { } level)
+        {
+            dc.PushClip(Shape(0, 0, w, h, 0, Math.Max(0, BottomRadius - 1)));
+            dc.PushOpacity(Math.Clamp(Reflect, 0, 1));
+            level.Draw(dc, w, h, wave, time, pill: Collapsed >= 0.5);
+            dc.Pop();
+            dc.Pop();
+        }
         dc.Pop();
     }
 

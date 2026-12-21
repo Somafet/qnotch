@@ -1,8 +1,10 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using QNotch.Core;
 using QNotch.Modules;
+using QNotch.Theme;
 
 namespace QNotch.Shell;
 
@@ -18,6 +20,9 @@ internal sealed class SegmentStrips : IDisposable
     readonly Action<bool> _glanceChanged;
     readonly List<(SegmentDescriptor D, FrameworkElement View, Border Host)> _segments = [];
     StateLine? _line;
+    IDisposable? _agentKey;
+    bool _keys;
+    double _available;
 
     /// <summary>What shows next to the line: things that must not go unseen (spec/picture-themes.md, The pill).</summary>
     static readonly string[] BesideLine = ["capture.pill", "updates.pill"];
@@ -37,7 +42,9 @@ internal sealed class SegmentStrips : IDisposable
 
     void Add(SegmentDescriptor d, FrameworkElement view)
     {
-        var host = new Border { Child = view, Tag = d.Id };
+        Border host = d.Slot == SegmentSlot.Glance ? new Border() : new FramedBorder();
+        host.Child = view;
+        host.Tag = d.Id;
         if (d.Slot == SegmentSlot.Glance) _glance.Children.Add(host);
         else
         {
@@ -51,18 +58,78 @@ internal sealed class SegmentStrips : IDisposable
 
     void OnVisible(object? sender, EventArgs e) => Sync();
 
-    /// <summary>Shows one thing at a time in place of the segments, or the segments again (null).</summary>
-    public void SetLine(PillStates? states)
+    /// <summary>Keep the original views and their bindings when a style frames the live segments.</summary>
+    public void SetPlan(PillPlan plan, PillStates states)
     {
-        if (states is null == _line is null) return;
+        _agentKey?.Dispose();
+        _agentKey = null;
+        if (_keys || plan.Keys)
+        {
+            if (_keys) _pill.SizeChanged -= OnKeysChanged;
+            _keys = plan.Keys;
+            if (_keys)
+            {
+                var room = NotchWindow.PillMargin(plan);
+                _available = NotchWindow.WinW - 4 - room.Left - room.Right;
+                _pill.SizeChanged += OnKeysChanged;
+                FitKeys();
+            }
+            else _pill.ClearValue(FrameworkElement.LayoutTransformProperty);
+            foreach (var (d, view, host) in _segments)
+            {
+                if (host is not FramedBorder key) continue;
+                // This action already owns a control frame. Give the button the whole key,
+                // including its hit target, and leave the segment wrapper undecorated.
+                if (d.Id == "updates.pill" && view is Button update)
+                {
+                    if (_keys) update.MinWidth = update.MinHeight = 32;
+                    else
+                    {
+                        update.ClearValue(FrameworkElement.MinWidthProperty);
+                        update.ClearValue(FrameworkElement.MinHeightProperty);
+                    }
+                    continue;
+                }
+                key.Height = _keys ? 32 : double.NaN;
+                key.Padding = _keys ? new Thickness(8, 2, 8, 5) : default;
+                key.CornerRadius = _keys ? new CornerRadius(6) : default;
+                key.Slot = _keys ? "control" : "";
+                if (_keys) key.SetResourceReference(Border.BackgroundProperty, "ControlBrush");
+                else key.ClearValue(Border.BackgroundProperty);
+                if (d.Id != "agents.pill") continue;
+                key.Resources.Remove("WarningBrush");
+                if (_keys) _agentKey = states.Watch<PillCell[]?>("agents", cells =>
+                {
+                    var waiting = cells is [{ Waiting: true }, ..];
+                    key.Slot = waiting ? "accent" : "control";
+                    key.SetResourceReference(Border.BackgroundProperty, waiting ? "AccentBrush" : "ControlBrush");
+                    if (waiting) key.Resources["WarningBrush"] = key.FindResource("OnAccentBrush");
+                    else key.Resources.Remove("WarningBrush");
+                });
+            }
+        }
         if (_line is not null)
         {
             _pill.Children.Remove(_line);
             _line.Dispose();
             _line = null;
         }
-        else _pill.Children.Insert(0, _line = new StateLine(states!));
+        if (plan.Line) _pill.Children.Insert(0, _line = new StateLine(states, plan.Agents));
         Sync();
+    }
+
+    void OnKeysChanged(object sender, SizeChangedEventArgs e) => FitKeys();
+
+    // The segment views measure at their natural size. Only a row wider than the largest
+    // surface needs scaling. The left and right reserves for artwork stay full size.
+    void FitKeys()
+    {
+        if (_pill.ActualWidth <= _available) _pill.ClearValue(FrameworkElement.LayoutTransformProperty);
+        else
+        {
+            var scale = _available / _pill.ActualWidth;
+            _pill.LayoutTransform = new ScaleTransform(scale, scale);
+        }
     }
 
     /// <summary>Whether a style's line leaves this segment in place. The song in the glance strip is in the line already.</summary>
@@ -77,7 +144,13 @@ internal sealed class SegmentStrips : IDisposable
             host.Visibility = (d.Presented is not null || _presentation.SegmentVisible(d.Id)) && view.Visibility == Visibility.Visible && (_line is null || StaysWithLine(d))
                 ? Visibility.Visible : Visibility.Collapsed;
             if (d.Slot == SegmentSlot.Glance) continue;
-            host.Margin = _line is null ? Gap(d, host) : default;
+            host.Margin = !_keys && _line is null ? Gap(d, host) : default;
+            if (_keys && host.Visibility == Visibility.Visible)
+            {
+                if (before is not null) host.Margin = new Thickness(4, 0, 0, 0);
+                before = host;
+                continue;
+            }
             if (before is null || host.Visibility != Visibility.Visible) continue;
             before.Margin = new Thickness(0, 0, 12, 0); // next to the line only some show, so the last of them is not the strip's last
             before = host;
@@ -94,6 +167,8 @@ internal sealed class SegmentStrips : IDisposable
 
     public void Dispose()
     {
+        if (_keys) _pill.SizeChanged -= OnKeysChanged;
+        _agentKey?.Dispose();
         foreach (var (_, view, _) in _segments) Visible.RemoveValueChanged(view, OnVisible);
         _segments.Clear();
         _line?.Dispose();

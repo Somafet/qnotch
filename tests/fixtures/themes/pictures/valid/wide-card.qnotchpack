@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 4,
+      "name": "A",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "wide": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAWklEQVR4nO3QMQ0AMAzAsEIpf5IrDB/L4T/K7O772egArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0A37h+JdrBa03AAAAAElFTkSuQmCC"
+      },
+      "frames": {
+        "card": {
+          "picture": "wide",
+          "scale": 1,
+          "slice": [
+            28,
+            4,
+            24,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "version": 3,
+      "name": "B",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "wide": "iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAWklEQVR4nO3QMQ0AMAzAsEIpf5IrDB/L4T/K7O772egArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0BugArQE6QGuADtAaoAO0A37h+JdrBa03AAAAAElFTkSuQmCC"
+      },
+      "frames": {
+        "card": {
+          "picture": "wide",
+          "scale": 1,
+          "slice": [
+            28,
+            4,
+            24,
+            4
+          ]
+        }
+      }
+    }
+  ]
+}

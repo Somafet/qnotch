@@ -259,7 +259,7 @@ internal sealed class StylePicker : StackPanel
             var check = UiKit.Glyph(Glyphs.Accept, 8);
             check.HorizontalAlignment = HorizontalAlignment.Center;
             check.VerticalAlignment = VerticalAlignment.Center;
-            Fill(check, TextBlock.ForegroundProperty, Own(_ => Ink), "SurfaceBrush");
+            Fill(check, TextBlock.ForegroundProperty, Own(t => t.Pictures?.OnAccent ?? Ink), "SurfaceBrush");
             var badge = new Grid { Width = 14, Height = 14, Margin = new Thickness(0, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Children = { disc, check } };
             badge.SetBinding(VisibilityProperty, new Binding(nameof(RadioButton.IsChecked)) { Source = tile, Converter = (IValueConverter)Application.Current.FindResource("BoolToVis") });
 

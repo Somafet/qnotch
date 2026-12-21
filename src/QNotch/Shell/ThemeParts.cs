@@ -8,9 +8,10 @@ namespace QNotch.Shell;
 
 /// <summary>
 /// The parts of the picture theme that shows (spec/picture-themes.md, Parts): which picture each has now. One for all displays; a <see cref="PartsLayer"/> per
-/// pill draws them. What the pointer and following show is for the panel only. A sequence has a timer that ends with it, and nothing else here runs by itself.
+/// pill draws them. What the pointer and following show is for the panel only. A sequence has a timer that ends with it.
+/// Visible time and progress indicators share their next deadlines across displays.
 /// </summary>
-internal sealed class ThemeParts
+internal sealed partial class ThemeParts
 {
     /// <summary>The longest pause between two clicks in a row.</summary>
     internal const int ClickRowMs = 500;
@@ -66,13 +67,21 @@ internal sealed class ThemeParts
     }
 
     /// <summary>The picture of a part now, if it has one. <paramref name="panel"/>: drawn by the window with the panel, where the pointer and following count.</summary>
-    public ImageSource? Picture(int part, bool panel = true) => Name(part, panel) is { } name ? Theme!.Pictures[name].Image : null;
-    string? Name(int part, bool panel) => _moves[part]?.Picture ?? (panel ? _follow[part] ?? _pointer[part] : null) ?? Parts[part].PictureOf(_states.State);
+    public ImageSource? Picture(int part, bool panel = true) => _media?[part]?.Image ?? BasePicture(part, panel);
+
+    ImageSource? BasePicture(int part, bool panel) => Name(part, panel) is { } name ? Theme!.Pictures[name].Image : null;
+
+    string? Name(int part, bool panel)
+    {
+        if ((_moves[part]?.Picture ?? (panel ? _follow[part] ?? _pointer[part] : null)) is { } name) return name;
+        return Parts[part].PictureOf(_states.State, _hour);
+    }
 
     public void Wear(PictureTheme? theme)
     {
         if (ReferenceEquals(theme, Theme)) return;
         foreach (var m in _moves) m?.Stop();
+        StopValues();
         Theme = theme;
         _moves = new Move?[Parts.Count];
         _shapes = new bool[,]?[Parts.Count];
@@ -81,6 +90,7 @@ internal sealed class ThemeParts
             Parts.Select(p => p.Y + p.Height - NotchWindow.PillH).Append(0).Max());
         WatchesPointer = Parts.Any(p => p.Panel is not null && (p.Pointer.Count > 0 || p.TakesPointer));
         Moments.Want(Parts.SelectMany(p => p.Moves.Keys).Where(PictureTheme.Events.Contains).ToHashSet());
+        FollowValues();
         Changed?.Invoke();
     }
 
@@ -139,8 +149,14 @@ internal sealed class ThemeParts
     {
         _moves[part]?.Stop();
         _moves[part] = null;
-        if (steps is not null) _moves[part] = new Move(steps, over => { if (over) _moves[part] = null; Repainted?.Invoke(part, over); });
-        Repainted?.Invoke(part, steps is null);
+        if (steps is not null) _moves[part] = new Move(steps, over => { if (over) _moves[part] = null; Repaint(part, over); });
+        Repaint(part, steps is null);
+    }
+
+    void Repaint(int part, bool settled)
+    {
+        if (_media?[part] is { } media) media.Base.ImageSource = BasePicture(part, true);
+        Repainted?.Invoke(part, settled);
     }
 
     /// <summary>The listed direction nearest to the pointer's, seen from the part's middle: by angle, then the one closer to horizontal, then the

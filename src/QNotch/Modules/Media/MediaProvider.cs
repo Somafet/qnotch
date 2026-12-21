@@ -29,7 +29,7 @@ internal sealed class MediaProvider(EventBus bus)
     string? _manual;
     string? _selectedId;
     volatile GlobalSystemMediaTransportControlsSession? _selected;
-    volatile bool _fast;
+    volatile bool _fast, _pill;
     bool _relabeled; // pump only
     int _dirty, _running, _seq;
     ImageSource? _art;
@@ -52,11 +52,19 @@ internal sealed class MediaProvider(EventBus bus)
         Mark(All);
     });
 
-    /// <summary>Panel open (fast) or not. Timeline events are ignored while collapsed; going fast re-reads the position once.</summary>
+    /// <summary>Panel open. Going fast re-reads the position once.</summary>
     public void SetFast(bool fast)
     {
         _fast = fast;
         if (fast && _mgr is not null) Mark(Timeline);
+    }
+
+    /// <summary>A visible part uses progress even with the panel closed. Only listen for events; no sampling timer.</summary>
+    public void SetPill(bool pill)
+    {
+        if (_pill == pill) return;
+        _pill = pill;
+        if (pill && !_fast && _selected is not null) Mark(Timeline);
     }
 
     public void Select(string id) { _manual = id; Mark(All); }
@@ -110,6 +118,12 @@ internal sealed class MediaProvider(EventBus bus)
 
     async Task Process(int d)
     {
+        // A position update in the pill never needs to enumerate sessions or look up their titles.
+        if (d == Timeline && !_fast && _pill && _selected is { } current)
+        {
+            ReadTimeline(current);
+            return;
+        }
         var post = await Reconcile((d & (Props | Sessions)) != 0);
         if (_relabeled) { _relabeled = false; d |= Props; }
         if (post.SelectedId != _selectedId) { _selectedId = post.SelectedId; d = All; }
@@ -119,7 +133,7 @@ internal sealed class MediaProvider(EventBus bus)
         {
             if ((d & Props) != 0) await ReadProps(s, post.SelectedId!);
             if ((d & (Playback | Timeline)) != 0) ReadPlayback(s);
-            if ((d & Timeline) != 0 || ((d & Playback) != 0 && _fast)) ReadTimeline(s);
+            if ((d & Timeline) != 0 || ((d & Playback) != 0 && _fast) || ((d & (Playback | Props)) != 0 && _pill)) ReadTimeline(s);
         }
         bus.Post(post); // last, so HasSession flips only after the first data for a new session arrived
     }
@@ -235,7 +249,12 @@ internal sealed class MediaProvider(EventBus bus)
     void ReadTimeline(GlobalSystemMediaTransportControlsSession s)
     {
         var t = s.GetTimelineProperties();
-        if (t is null) return;
+        if (t is null)
+        {
+            // Only a progress part must discard its previous deadline when the timeline disappears.
+            if (_pill) bus.Post(new MediaTimeline(TimeSpan.Zero, TimeSpan.Zero, DateTimeOffset.Now));
+            return;
+        }
         var updated = t.LastUpdatedTime.Year < 2000 ? DateTimeOffset.Now : t.LastUpdatedTime;
         bus.Post(new MediaTimeline(t.Position - t.StartTime, t.EndTime - t.StartTime, updated));
     }
@@ -300,7 +319,7 @@ internal sealed class MediaProvider(EventBus bus)
             Aumid = s.SourceAppUserModelId;
             _props = (_, _) => p.Mark(id == p._selectedId ? Props | Sessions : Sessions); // Sessions: labels and the YouTube Music check
             _play = (_, _) => { if (id == p._selectedId) p.Mark(Playback); };
-            _time = (_, _) => { if (id == p._selectedId && p._fast) p.Mark(Timeline); };
+            _time = (_, _) => { if (id == p._selectedId && (p._fast || p._pill)) p.Mark(Timeline); };
             s.MediaPropertiesChanged += _props;
             s.PlaybackInfoChanged += _play;
             s.TimelinePropertiesChanged += _time;

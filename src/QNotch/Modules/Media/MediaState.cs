@@ -19,6 +19,8 @@ public sealed partial class MediaState : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NowPlayingText))] string _title = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NowPlayingText))] string _artist = "";
     [ObservableProperty] ImageSource? _artwork;
+    /// <summary>The picture part, while the active style puts it in the artwork tile.</summary>
+    [ObservableProperty] ImageSource? _themedArtwork;
     [ObservableProperty] bool _isPlaying;
     [ObservableProperty] TimeSpan _position;
     [ObservableProperty] TimeSpan _duration;

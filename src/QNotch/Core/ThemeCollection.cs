@@ -40,7 +40,7 @@ public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMe
             if (root.GetPropertyCount() != version + 1 || !root.TryGetProperty("themes", out var themes) || themes.ValueKind != JsonValueKind.Array) return null;
             if (version == 2)
             {
-                if (themes.EnumerateArray().Any(t => Version(t) > 3)) { error = new(ThemeErrorCode.NewerVersion); return null; }
+                if (themes.EnumerateArray().Any(t => Version(t) > PictureTheme.LatestVersion)) { error = new(ThemeErrorCode.NewerVersion); return null; }
                 if (!root.TryGetProperty("name", out var name) || ThemeFile.Text(name) is not { } n || !ThemeFile.IsName(n)) { error = error with { At = "name" }; return null; }
             }
             if (themes.GetArrayLength() is < 1 or > MaxThemes) return null;
@@ -50,7 +50,9 @@ public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMe
                 var at = $"themes[{read.Count}]";
                 if (version == 2) error = error with { At = at };
                 // A version 1 entry is a valid theme but not glass: refused too.
-                var theme = version == 2 && Version(entry) == 3 ? PictureTheme.Read(entry, at) : ThemeFile.Check(entry, out _) is { IsGlass: true } glass ? glass : null;
+                var theme = version == 2 && Version(entry) is 3 or 4
+                    ? PictureTheme.Read(entry, at)
+                    : ThemeFile.Check(entry, out _) is { IsGlass: true } glass ? glass : null;
                 if (theme is null || read.Any(t => Ascii.EqualsIgnoreCase(t.Name, theme.Name))) return null;
                 read.Add(theme);
             }

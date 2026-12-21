@@ -2,11 +2,13 @@
 
 A picture theme is a [style](themes.md) that brings pictures as well as colors: something that sits on the `{surface}` and changes with what happens, and pictures for cards, buttons and bars in place of flat fills. It is data only. The file holds colors, numbers and PNG pictures, and QNotch decides everything else: what the states are, when something changes, how it moves and where it never goes. A file cannot run anything, reach anything or make text unreadable.
 
-A picture theme is a version 3 theme. It comes only inside a version 2 [theme collection](themes.md#theme-collection), because a theme file is too small for pictures. Everything in [Themes](themes.md) applies unless this page says otherwise.
+A picture theme is a version 3 or 4 entry. It comes only inside a version 2 [theme collection](themes.md#theme-collection), because a theme file is too small for pictures. Everything in [Themes](themes.md) applies unless this page says otherwise.
 
-Windows implements this page. macOS does not yet ([Platform differences](#platform-differences)).
+Windows and macOS read the same collections. See [Platform differences](#platform-differences) for differences in how they draw them.
 
 ## The file
+
+The tables below describe the version 3 base format. Version 4 allows additional keys and values. Both readers check the same [mixed entries and rejection cases](../tests/fixtures/themes/pictures/cases.json). The entry's own version determines which keys it accepts, even in a mixed collection.
 
 ```json
 {
@@ -54,7 +56,7 @@ Windows implements this page. macOS does not yet ([Platform differences](#platfo
 
 | Key | Needed | Rule |
 | --- | --- | --- |
-| `version` | Yes | 3 |
+| `version` | Yes | 3 for the base format, 4 for extended entries |
 | `name`, `accent`, `border`, `opacity` | Yes | As in a [theme file](themes.md#theme-file) |
 | `top`, `bottom`, `card` | Yes | Colors, dark enough for the file's own text ([Readable](#readable)), in place of the limits in [Color bounds](themes.md#color-bounds) |
 | `text`, `textSecondary`, `textTertiary` | Yes | The three text colors, in place of the app's ([Readable](#readable)) |
@@ -63,11 +65,11 @@ Windows implements this page. macOS does not yet ([Platform differences](#platfo
 | `parts` | No | A list of 1 to 4 [parts](#parts) |
 | `frames` | No | An object with 1 or more [frames](#frames) |
 
-- A key that is not in a table on this page makes the whole file invalid, at every level. So does a missing needed key.
+- A key outside the allowed set for that version, at any level, or a missing required key invalidates the entire file.
 - Every number is a whole number, as in [Theme file](themes.md#theme-file). Lengths are device-independent units (DIPs on Windows, points on macOS), which are the same size on every display. Times are milliseconds.
 - Left and right are screen directions. They are not mirrored for right-to-left languages.
 - A name that points to a picture has to be a key in `pictures`.
-- There are no links, paths, fonts, scripts, sounds or other file types in it.
+- The file contains no links, paths, font files, scripts, sounds or other file types.
 
 A later version can add keys. A file that uses them has a higher `version`, and an older QNotch says that it needs a newer one.
 
@@ -81,7 +83,9 @@ A later version can add keys. A file that uses them has a higher `version`, and 
 
 ### Readable
 
-A picture theme is dark, with light text.
+Version 4 also permits an opaque light appearance with dark text and a dark accent. In that case the contrast checks reverse direction, the border can be any color, white on the accent must reach 4.5:1, and status colors move toward black. The 4.5:1 minimum applies to every additional surface and to frames with the chosen ink.
+
+The base rules below apply to dark themes.
 
 - `text`, `textSecondary` and `textTertiary` each reach 4.5:1 ([WCAG](https://www.w3.org/TR/WCAG22/#contrast-minimum) contrast) and are lighter than what is behind them, on each of these: `top` and `bottom` after blending over a white window at the file's `opacity`, `card`, and a card under the pointer (`mix(card, #FFFFFF, 0.04)`).
 - `accent` keeps its rule from the theme file and also reaches 4.5:1 on all four.
@@ -263,6 +267,8 @@ Each frame is an object:
 - `thumb` is drawn at its own size, at most 24 wide and high, centered on the app's grip and not in place of its size. It has no `slice`, `across` or `down`.
 - Under the pointer the picture is mixed toward `#FFFFFF` by 0.08, a card by 0.04. While pressed it is mixed toward `#000000` by 0.10. Transparency stays.
 - Text and icons on an `accent` frame are `#0B0B0D`, as on the accent.
+- Text on a `control` or `accent` frame is centred vertically on the whole face, with the same space above and below its line.
+- In a version 4 entry, a card's content stands at least the `card` frame's left and right slices from the card's sides when that is more than the usual inset.
 - No line shows between the pieces, also on cards and tabs that wobble in edit mode.
 - A text box that has the keyboard and a card that is being moved get a 1-wide outline in the accent over their frame.
 - A frame that is missing is drawn as always, in the file's colors. Menus, pop-ups and tooltips have no frames of their own.
@@ -296,6 +302,7 @@ Only the pictures of the theme that shows are kept decoded.
 - The pointer is read only from the panel's own pointer messages while the panel is open and the theme has `pointer` or pointer events. A part is drawn again only when its picture or the shape of the `{surface}` changes, a frame only when its size or state does.
 - A part that stands inside a card looks at what that card shows after each layout of the panel, only while the panel is open.
 - Events use what the modules already watch. One difference: Volume listens for the device's own change messages, no polling, from when such a theme shows, rather than from the first time the panel opens.
+- Version 4 may interpolate between readings. Start at the current position when a new reading interrupts a move. A version 4 entry may also keep a slow, continuous movement while its surface is visible: at most 12 frames a second on the collapsed pill and 30 in the open panel. Reduce motion and the system's energy saver (Windows) or Low Power Mode (macOS) show the settled position immediately and run nothing. Hiding a surface or changing styles stops its animation. This movement is a cost the user chooses with the style, like [Liquid Glass](themes.md#liquid-glass-windows); every other style keeps the idle limits.
 
 ## Making one
 
@@ -305,16 +312,24 @@ Only the pictures of the theme that shows are kept decoded.
 node scripts/theme-pack.mjs --name "Examples" --out Examples.qnotchpack path/to/blocks
 ```
 
-The app never says what is wrong with a collection. To find out, run the Windows tests with the file: `--check-theme Examples.qnotchpack` prints the first problem with its place, such as `themes[0].parts[0].x`.
+The app never says what is wrong with a collection. On Windows, run the test executable with `--check-theme Examples.qnotchpack` to print the first problem and its location, such as `themes[0].parts[0].x`. On macOS, run `QNOTCH_CHECK_THEME=/path/to/Examples.qnotchpack swift test --filter PictureThemeTests/testCheckAFile` from the Mac package directory.
 
 ## Platform differences
 
 | Area | Windows | macOS | Kind |
 | --- | --- | --- | --- |
-| Picture themes and version 2 collections | Yes | Not yet. A version 2 collection shows the `collection` error and changes nothing | Known gap |
-| Display with a camera housing | None | To be settled with the Mac version: the housing covers the top of the pill, where parts sit | Known gap |
+| Display with a camera housing | None | The clock and state sit on black wings beside the camera. Room for parts widens both wings symmetrically. Parts count from the outer ends. Without a physical camera the content can use the whole width | Look |
+| Open panel width | 720 | 700. Parts count from the specified edge and may step aside for content sooner | Look |
+| Thin line | No parts | No thin line | Capability |
+| Frames | All listed slots | Some native fields, menus, AI cards, toggles, badges and focus outlines keep their system appearance | Known gap |
+| Status colors on dark themes | Contrast adjusted for the surface | Outside the state line some modules keep system colors | Known gap |
+| Satellites | No parts on the game bar | Parts can remain on game wings. Hanging parts on satellites do not open the panel | Known gap |
+| [Pointer](#pointer), [Following](#following) and [Events](#events) other than `song` | As described | Validated on import. Parts respond to states and song changes, with no pointer actions, following or other event moves | Known gap |
+| Placement [inside a card](#inside-a-card) | Checked after panel layout | Checked on the main run loop while the panel is open and the part stands inside the card | Capability |
 
 ## Checks
+
+The same collection may mix versions. Both readers must preserve the order, selection and original file bytes, reject extensions in version 3, and refuse the entire collection for a bad reference, invalid geometry or unreadable colors in any entry. Version 4 uses the same controls, strings, visibility and export rules as version 3. No entry starts a capture or loads external resources.
 
 Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collections the same way as the [other lists](themes.md#checks). `valid` gives each theme's name, version and how many pictures, parts and frames it has. `invalid` gives the `error` and, for authors' tools, the `at` of the first problem. A platform reads this list once it implements this page. `pictures/blocks/` is the theme from [The file](#the-file) as a folder, with plain shapes drawn for the checks; no picture theme ships with QNotch.
 
@@ -331,4 +346,6 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
 | Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
 | Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast |
+| Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. Framed segments keep their live content, native actions and order within the available width |
+| Changing readings | Initial, intermediate, interrupted and final positions, unchanged readings, movement and release, reduced motion and cleanup when hidden |
 | Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |
