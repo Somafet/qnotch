@@ -43,9 +43,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <theme:FramedBorder x:Name="Bd" Slot="control" RenderTransformOrigin="0.5,0.5" Background="{DynamicResource ControlBrush}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ContentPresenter x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
+                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Label" Property="Margin" Value="3,3.5,3,3.5"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/><Setter TargetName="Bd" Property="Face" Value="Hover"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlPressedBrush}"/><Setter TargetName="Bd" Property="Face" Value="Pressed"/><Setter TargetName="Bd" Property="RenderTransform" Value="{DynamicResource PressScale}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
@@ -62,9 +63,10 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <theme:FramedBorder x:Name="Bd" Slot="accent" RenderTransformOrigin="0.5,0.5" Background="{DynamicResource AccentBrush}" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ContentPresenter x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
+                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Label" Property="Margin" Value="3,3.5,3,3.5"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHoverBrush}"/><Setter TargetName="Bd" Property="Face" Value="Hover"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.85"/><Setter TargetName="Bd" Property="Face" Value="Pressed"/><Setter TargetName="Bd" Property="RenderTransform" Value="{DynamicResource PressScale}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
@@ -111,6 +113,7 @@
                                    Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
+                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Bd" Property="Padding" Value="0,0,0,2"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                             <Setter TargetName="Bd" Property="Face" Value="Hover"/>
@@ -139,6 +142,7 @@
                                    Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
+                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Bd" Property="Padding" Value="0,0,0,2"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                             <Setter TargetName="Bd" Property="Face" Value="Hover"/>
@@ -751,8 +755,8 @@
                                 </StackPanel>
                                 <TextBlock x:Name="TitleText" Text="{TemplateBinding Title}" Style="{StaticResource Caption}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </DockPanel>
-                            <!-- Cut a little outside: a button's plate at the side of a body reaches past it. -->
-                            <Border Grid.Row="1" Margin="-10,8,-10,0" Padding="10,0" ClipToBounds="True"><ContentPresenter/></Border>
+                            <!-- Keep the body at the same inset. Small actions extend 2 above its first row and past its sides. -->
+                            <Border Grid.Row="1" Margin="-10,6,-10,0" Padding="10,2,10,0" ClipToBounds="True"><ContentPresenter/></Border>
                         </Grid>
                     </theme:FramedBorder>
                     <Grid Visibility="{TemplateBinding IsEditMode, Converter={StaticResource BoolToVis}}">

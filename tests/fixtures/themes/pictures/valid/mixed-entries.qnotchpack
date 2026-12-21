@@ -1,0 +1,150 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 3,
+      "name": "A",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0"
+    },
+    {
+      "version": 4,
+      "name": "Sample",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pill": {
+        "content": "agents"
+      },
+      "level": {
+        "fill": "#102030",
+        "edge": "#143143"
+      }
+    },
+    {
+      "version": 4,
+      "name": "Paper",
+      "top": "#FFFFFF",
+      "bottom": "#F3F3F3",
+      "card": "#E9E9E9",
+      "border": "#CCCCCC",
+      "accent": "#063F88",
+      "opacity": 100,
+      "text": "#202020",
+      "textSecondary": "#303030",
+      "textTertiary": "#444444",
+      "appearance": "light",
+      "typeface": "rounded"
+    },
+    {
+      "version": 4,
+      "name": "Shapes",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "square": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "dot": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
+      },
+      "parts": [
+        {
+          "from": "end",
+          "x": -14,
+          "y": 0,
+          "width": 12,
+          "height": 12,
+          "pictures": {
+            "rest": "square"
+          },
+          "media": {
+            "arm": "dot",
+            "cover": [
+              6,
+              6,
+              6
+            ],
+            "pivot": [
+              0,
+              12
+            ],
+            "angles": [
+              -180,
+              0,
+              180
+            ]
+          }
+        },
+        {
+          "from": "end",
+          "x": -14,
+          "y": 14,
+          "width": 12,
+          "height": 12,
+          "pictures": {
+            "rest": "square"
+          },
+          "hours": [
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot"
+          ]
+        }
+      ]
+    },
+    {
+      "version": 2,
+      "name": "Ice",
+      "top": "#101820",
+      "bottom": "#080C10",
+      "card": "#182028",
+      "border": "#304050",
+      "accent": "#80D0FF",
+      "opacity": 95,
+      "material": "glass",
+      "rimStart": "#E0F0FF",
+      "rimEnd": "#405060",
+      "sheen": 50
+    }
+  ]
+}

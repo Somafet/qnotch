@@ -283,19 +283,37 @@ public sealed class ShellController : IShell
     }
 
     bool _styled;
+    ThemeLevel? _level;
+    IDisposable? _reading;
 
     /// <summary>The style is another one: what the pill shows, the room it keeps and the parts on it (spec/picture-themes.md). Nothing of it without a picture theme.</summary>
     void ApplyStyle()
     {
         var pictures = ThemeManager.Style?.Pictures;
+        // Contrast can change while the picture theme stays the same.
+        var level = pictures?.Level is { } colors && !ThemeManager.ContrastIsOn ? colors : null;
+        if (_level != level)
+        {
+            _reading?.Dispose();
+            _level = level;
+            _reading = level is null ? null : States.Watch<PillLevel?>("level", ShowLevel);
+            if (level is null) ShowLevel(null);
+        }
         if (_styled && ReferenceEquals(pictures, Parts.Theme)) return;
         _styled = true;
         var plan = pictures?.Pill ?? PillPlan.Usual;
         States.Follow(plan.Line || pictures is { Parts.Count: > 0 });
         Parts.Wear(pictures);
-        _strips!.SetLine(plan.Line ? States : null);
+        _strips!.SetPlan(plan, States);
         _w.SetPillRoom(plan);
         Displays.ApplyStyle(plan);
+    }
+
+    void ShowLevel(PillLevel? reading)
+    {
+        _w.GlassSheen.Level = reading is { } value && _level is { } colors
+            ? new LevelFill(colors, value.Fraction, value.Bubbles) : null;
+        Displays.SyncLevel();
     }
 
     /// <summary>The cards or what is around them changed place: a part may stand on one.</summary>
@@ -876,6 +894,12 @@ public sealed class ShellController : IShell
 
     nint SettingsHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
+        const int WM_TIMECHANGE = 0x1E, WM_POWERBROADCAST = 0x218, PBT_APMRESUMEAUTOMATIC = 0x12;
+        if (msg == WM_TIMECHANGE || (msg == WM_POWERBROADCAST && (int)wParam == PBT_APMRESUMEAUTOMATIC))
+        {
+            if (msg == WM_TIMECHANGE) TimeZoneInfo.ClearCachedData();
+            Parts.RefreshHour();
+        }
         if (msg == Native.WM_SETTINGCHANGE)
         {
             Motion.Refresh(_general.ReduceMotion);

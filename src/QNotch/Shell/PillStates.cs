@@ -8,7 +8,7 @@ namespace QNotch.Shell;
 /// The state the pill is in (spec/picture-themes.md, States): the first true one in the contract's order, with its icon and text, and the clock.
 /// Modules keep their <see cref="PillState"/>s current; this only reads them, and only while a style uses states (<see cref="Follow"/>).
 /// </summary>
-internal sealed class PillStates(Registry<PillState> registry, WindowsPresentationSettings presentation, Dispatcher dispatcher)
+internal sealed partial class PillStates(Registry<PillState> registry, WindowsPresentationSettings presentation, Dispatcher dispatcher)
 {
     /// <summary>Nothing happens, and what is behind every state.</summary>
     public const string Rest = "rest";
@@ -51,7 +51,55 @@ internal sealed class PillStates(Registry<PillState> registry, WindowsPresentati
     }
 
     /// <summary>The user showed or hid a segment: a hidden one's states are never true.</summary>
-    public void Refresh() { if (_on) Read(); }
+    public void Refresh()
+    {
+        if (_on) Read();
+        _refreshed?.Invoke();
+    }
+
+    Action? _refreshed;
+
+    /// <summary>A style uses another value besides the winning state. Its source may have appeared or its segment's visibility changed.</summary>
+    public event Action? ValuesRefreshed
+    {
+        add { registry.Changed += value; _refreshed += value; }
+        remove { registry.Changed -= value; _refreshed -= value; }
+    }
+
+    internal PillState? VisibleState(string id) =>
+        registry.Find(id) is { } s && presentation.SegmentVisible(s.Segment) ? s : null;
+
+    public PillValue<T>? Value<T>(string id) => VisibleState(id) as PillValue<T>;
+
+    /// <summary>Follows just one visible value until the style changes or the view is discarded. Missing values show as default.</summary>
+    public IDisposable Watch<T>(string id, Action<T> show)
+    {
+        var watch = new ValueWatch<T>(this, id, show);
+        ValuesRefreshed += watch.Refresh;
+        watch.Refresh();
+        return watch;
+    }
+
+    sealed class ValueWatch<T>(PillStates states, string id, Action<T> show) : IDisposable
+    {
+        PillValue<T>? _source;
+
+        public void Refresh()
+        {
+            if (_source is not null) _source.ValueChanged -= Update;
+            _source = states.Value<T>(id);
+            if (_source is not null) _source.ValueChanged += Update;
+            Update();
+        }
+
+        void Update() => show(_source is null ? default! : _source.Value);
+        public void Dispose()
+        {
+            states.ValuesRefreshed -= Refresh;
+            if (_source is not null) _source.ValueChanged -= Update;
+            _source = null;
+        }
+    }
 
     void Hook()
     {
@@ -73,7 +121,7 @@ internal sealed class PillStates(Registry<PillState> registry, WindowsPresentati
         dispatcher.BeginInvoke(DispatcherPriority.Normal, () => { _queued = false; if (_on) Read(); }); // a song's title, artist and play state come one after the other
     }
 
-    PillState? Find(string id) => registry.Find(id) is { On: true } s && presentation.SegmentVisible(s.Segment) ? s : null;
+    PillState? Find(string id) => VisibleState(id) is { On: true } s ? s : null;
 
     void Read()
     {

@@ -9,10 +9,15 @@ using QNotch.Theme;
 namespace QNotch.Core;
 
 /// <summary>What the collapsed pill shows and the room it keeps at its ends (spec/picture-themes.md, The pill).</summary>
-public sealed record PillPlan(bool Line, int Start, int End)
+public sealed record PillPlan(bool Line, int Start, int End, bool Agents = false, bool Keys = false)
 {
     public static readonly PillPlan Usual = new(false, 0, 0);
 }
+
+public sealed record ThemeLevel(Color Fill, Color Edge);
+
+/// <summary>Artwork and a progress indicator in the coordinates of a part. Angles are clockwise degrees.</summary>
+public sealed record PartMedia(string Arm, int CenterX, int CenterY, int Radius, int PivotX, int PivotY, int Parked, int Start, int End);
 
 /// <summary>One step of a move: a picture, and how long it shows in milliseconds.</summary>
 public sealed record MoveStep(string Picture, int Ms);
@@ -23,18 +28,21 @@ public sealed record MoveStep(string Picture, int Ms);
 /// <param name="Pointer">Pictures for where the pointer is in the open panel (<see cref="PictureTheme.PointerKeys"/>).</param>
 /// <param name="Follow">Pictures for following a slider or a dragged card (<see cref="PictureTheme.FollowKeys"/>).</param>
 /// <param name="Inside">Where the edge has no room, it stands inside a card: its top this far below the card's top edge. Null: never inside.</param>
+/// <param name="OnPill">False: only in the open panel, where it fades in with the panel's content instead of travelling from the pill.</param>
 public sealed record ThemePart(bool FromEnd, int X, int Y, int Width, int Height, IReadOnlyDictionary<string, string> Pictures,
     IReadOnlyDictionary<string, IReadOnlyList<MoveStep>> Moves, (int X, int Y)? Panel, IReadOnlyDictionary<string, string> Pointer,
-    IReadOnlyDictionary<string, string> Follow, int? Inside = null)
+    IReadOnlyDictionary<string, string> Follow, int? Inside = null, IReadOnlyList<string>? Hours = null, PartMedia? Media = null, bool OnPill = true)
 {
-    /// <summary>The picture of a state: its own, else the one of <c>rest</c>, else none.</summary>
-    public string? PictureOf(string state) => Pictures.TryGetValue(state, out var own) ? own : Pictures.GetValueOrDefault("rest");
+    /// <summary>A specific state takes priority over the local hour, then the ordinary rest picture.</summary>
+    public string? PictureOf(string state, int hour) =>
+        state != "rest" && Pictures.TryGetValue(state, out var own) ? own : Hours?[hour] ?? Pictures.GetValueOrDefault("rest");
 
     /// <summary>In the panel it takes the pointer on its visible pixels: it has a picture or a sequence for the pointer being on it.</summary>
     public bool TakesPointer => Pointer.ContainsKey("over") || Pointer.ContainsKey("pressed") || Moves.Keys.Any(PictureTheme.IsPointerEvent);
 
     /// <summary>Every picture it can show, for the shape that steps aside and takes the pointer.</summary>
-    public IEnumerable<string> AllPictures => Pictures.Values.Concat(Moves.Values.SelectMany(m => m.Select(s => s.Picture))).Concat(Pointer.Values).Concat(Follow.Values).Distinct();
+    public IEnumerable<string> AllPictures => Pictures.Values.Concat(Moves.Values.SelectMany(m => m.Select(s => s.Picture)))
+        .Concat(Pointer.Values).Concat(Follow.Values).Concat(Hours ?? []).Concat(Media is null ? [] : new[] { Media.Arm }).Distinct();
 }
 
 /// <summary>A picture in place of something the app draws (spec/picture-themes.md, Frames). The slices are in DIPs.</summary>
@@ -119,11 +127,12 @@ public sealed class ThemePicture(ReadOnlyMemory<byte> png, int width, int height
 }
 
 /// <summary>
-/// What a version 3 theme adds to its colors (spec/picture-themes.md): its own text colors, pictures, what the pill shows, the parts on the notch and the frames.
+/// What a picture theme adds to its colors (spec/picture-themes.md): its own text colors, pictures, what the pill shows, the parts on the notch and the frames.
 /// Data only. <see cref="Read"/> checks all of it but the pixels, which <see cref="Prepare"/> decodes and checks before the theme shows for the first time.
 /// </summary>
 public sealed class PictureTheme
 {
+    public const int LatestVersion = 4;
     public const int MaxPictures = 32, MaxSide = 2048, MaxPixels = 4_194_304, MaxParts = 4, MaxRoom = 120, MaxPart = 160, MaxHang = 24, MaxSteps = 16, MaxStepMs = 1000, MaxMoveMs = 3000, MaxInside = 48, MaxSlice = 64, MaxThumb = 24;
     /// <summary>The pill's own margins left and right of its content, and its height (NotchWindow.xaml).</summary>
     internal const int MarginStart = 16, MarginEnd = 18, PillHeight = 38;
@@ -150,7 +159,14 @@ public sealed class PictureTheme
     public const double CardHover = 0.04, Hover = 0.08, Press = 0.10;
 
     static readonly string[] Keys = ["version", "name", "top", "bottom", "card", "border", "accent", "opacity", "text", "textSecondary", "textTertiary"];
+    static readonly string[] Common = [.. Keys, "pictures", "pill", "parts", "frames"];
+    static readonly string[] PartKeys = ["from", "x", "y", "width", "height", "pictures", "moves", "panel", "pointer", "follow"];
 
+    public int Version { get; init; } = 3;
+    public bool Light { get; init; }
+    public bool Rounded { get; init; }
+    public ThemeLevel? Level { get; init; }
+    public Color OnAccent => Light ? Colors.White : Ink;
     public required Color Text { get; init; }
     public required Color TextSecondary { get; init; }
     public required Color TextTertiary { get; init; }
@@ -158,7 +174,7 @@ public sealed class PictureTheme
     public required PillPlan Pill { get; init; }
     public required IReadOnlyList<ThemePart> Parts { get; init; }
     public required IReadOnlyDictionary<string, ThemeFrame> Frames { get; init; }
-    /// <summary>Everything that can be behind text: the background's two ends over a white window, a card, and a card under the pointer.</summary>
+    /// <summary>Gradient endpoints, card, hovered card and any extra fill colors drawn under them.</summary>
     public required IReadOnlyList<Color> Surfaces { get; init; }
 
     // ---------- reading ----------
@@ -169,26 +185,39 @@ public sealed class PictureTheme
         public string At => Message;
     }
 
-    /// <summary>One version 3 theme object. Throws <see cref="Broken"/> at the first problem.</summary>
+    /// <summary>One picture theme object. Throws <see cref="Broken"/> at the first problem.</summary>
     internal static ThemeFile Read(JsonElement root, string at)
     {
-        var theme = new Node(root, at).Object([.. Keys, "pictures", "pill", "parts", "frames"], needed: Keys);
+        var extended = ThemeFile.Whole(root.GetProperty("version")) == 4;
+        var theme = new Node(root, at).Object(extended ? [.. Common, "appearance", "typeface", "level"] : Common, needed: Keys);
+        var light = theme.Has("appearance") && theme["appearance"].Choice("light") == 0;
+        var rounded = theme.Has("typeface") && theme["typeface"].Choice("rounded") == 0;
         var name = ThemeFile.Text(theme["name"].Value) is { } n && ThemeFile.IsName(n) ? n : throw theme["name"].Broken();
-        var opacity = theme["opacity"].Number(85, 100);
+        var opacity = theme["opacity"].Number(light || theme.Has("level") ? 100 : 85, 100);
         Color Color(string key) => ThemeFile.Hex(ThemeFile.Text(theme[key].Value)) ?? throw theme[key].Broken();
         var (top, bottom, card, border, accent) = (Color("top"), Color("bottom"), Color("card"), Color("border"), Color("accent"));
-        if (border is not { R: <= 96, G: <= 96, B: <= 128 }) throw theme["border"].Broken();
+        if (!light && border is not { R: <= 96, G: <= 96, B: <= 128 }) throw theme["border"].Broken();
 
         // The worst case behind text: what is see-through has a white window behind it.
         Color OverWhite(Color c) => ThemeManager.Mix(Colors.White, c, opacity / 100.0);
         Color[] surfaces = [OverWhite(top), OverWhite(bottom), card, ThemeManager.Mix(card, Colors.White, CardHover)];
-        Color Light(string key)
+        ThemeLevel? level = null;
+        if (theme.Has("level"))
+        {
+            if (light) throw theme["level"].Broken();
+            var l = theme["level"].Object(["fill", "edge"], "fill", "edge");
+            Color ReadColor(Node node) => ThemeFile.Hex(ThemeFile.Text(node.Value)) ?? throw node.Broken();
+            level = new(ReadColor(l["fill"]), ReadColor(l["edge"]));
+            surfaces = [.. surfaces, level.Fill, level.Edge];
+        }
+        Color Foreground(string key)
         {
             var c = Color(key);
-            return surfaces.All(s => Contrast.Luminance(c) > Contrast.Luminance(s) && Contrast.Ratio(c, s) >= Contrast.Text) ? c : throw theme[key].Broken();
+            return surfaces.All(s => (Contrast.Luminance(c) < Contrast.Luminance(s)) == light && Contrast.Ratio(c, s) >= Contrast.Text) ? c : throw theme[key].Broken();
         }
-        var (text, secondary, tertiary) = (Light("text"), Light("textSecondary"), Light("textTertiary"));
-        if (Light("accent") is var a && !ThemeFile.IsAccent(a)) throw theme["accent"].Broken();
+        var (text, secondary, tertiary) = (Foreground("text"), Foreground("textSecondary"), Foreground("textTertiary"));
+        _ = Foreground("accent");
+        if (light ? Contrast.Ratio(Colors.White, accent) < Contrast.Text : !ThemeFile.IsAccent(accent)) throw theme["accent"].Broken();
 
         var pictures = new Dictionary<string, ThemePicture>();
         if (theme.Has("pictures"))
@@ -209,18 +238,23 @@ public sealed class PictureTheme
         if (theme.Has("pill"))
         {
             var p = theme["pill"].Object(["content", "start", "end"]);
-            pill = new(p.Has("content") && p["content"].Choice("segments", "line") == 1, p.Has("start") ? p["start"].Number(0, MaxRoom) : 0, p.Has("end") ? p["end"].Number(0, MaxRoom) : 0);
+            var content = p.Has("content") ? p["content"].Choice(extended ? ["segments", "line", "agents", "keys"] : ["segments", "line"]) : 0;
+            pill = new(content is 1 or 2, p.Has("start") ? p["start"].Number(0, MaxRoom) : 0, p.Has("end") ? p["end"].Number(0, MaxRoom) : 0,
+                Agents: content == 2, Keys: content == 3);
         }
 
         var parts = new List<ThemePart>();
         if (theme.Has("parts"))
             foreach (var node in theme["parts"].Items(1, MaxParts))
             {
-                var p = node.Object(["from", "x", "y", "width", "height", "pictures", "moves", "panel", "pointer", "follow"], needed: ["from", "x", "y", "width", "height", "pictures"]);
+                var p = node.Object(extended ? [.. PartKeys, "hours", "media", "pill"] : PartKeys, needed: ["from", "x", "y", "width", "height", "pictures"]);
                 var end = p["from"].Choice("start", "end") == 1;
                 int width = p["width"].Number(1, MaxPart), height = p["height"].Number(1, MaxPart);
+                // A part only in the panel is never on the pill, so the room the pill keeps free does not bind it.
+                var onPill = !p.Has("pill") || p["pill"].Flag();
+                int startRoom = onPill ? pill.Start : MaxRoom, endRoom = onPill ? pill.End : MaxRoom;
                 // Only in the room the pill keeps free, and at most a little out of it.
-                var x = end ? p["x"].Number(-(pill.End + MarginEnd), MaxHang - width) : p["x"].Number(-MaxHang, pill.Start + MarginStart - width);
+                var x = end ? p["x"].Number(-(endRoom + MarginEnd), MaxHang - width) : p["x"].Number(-MaxHang, startRoom + MarginStart - width);
                 var y = p["y"].Number(0, PillHeight + MaxHang - height);
                 var states = new Dictionary<string, string>();
                 foreach (var (key, picture) in p["pictures"].Entries(1, States.Count))
@@ -247,6 +281,7 @@ public sealed class PictureTheme
                     panel = (end ? place["x"].Number(-PanelWidth, -width) : place["x"].Number(0, PanelWidth - width), place["y"].Number(-PanelWidth, Math.Min(0, MaxHang - height)));
                     if (place.Has("inside")) inside = place["inside"].Number(0, MaxInside);
                 }
+                if (!onPill && panel is null) throw p["pill"].Broken();
                 Dictionary<string, string> Named(string key, IReadOnlyList<string> keys)
                 {
                     var named = new Dictionary<string, string>();
@@ -258,7 +293,21 @@ public sealed class PictureTheme
                 var pointer = Named("pointer", PointerKeys);
                 var follow = Named("follow", FollowKeys);
                 if (follow.Count > 0 && panel is null) throw p["follow"].Broken();
-                parts.Add(new(end, x, y, width, height, states, moves, panel, pointer, follow, inside));
+                var hours = p.Has("hours") ? p["hours"].Items(24, 24).Select(Picture).ToArray() : null;
+                PartMedia? media = null;
+                if (p.Has("media"))
+                {
+                    if (hours is not null || panel is not null || pointer.Count != 0 || !states.ContainsKey("rest")) throw p["media"].Broken();
+                    var m = p["media"].Object(["arm", "cover", "pivot", "angles"], "arm", "cover", "pivot", "angles");
+                    var arm = Picture(m["arm"]);
+                    var cover = m["cover"].Items(3, 3);
+                    var radius = cover[2].Number(1, Math.Min(width, height) / 2);
+                    var pivot = m["pivot"].Items(2, 2);
+                    var angles = m["angles"].Items(3, 3);
+                    media = new(arm, cover[0].Number(radius, width - radius), cover[1].Number(radius, height - radius), radius,
+                        pivot[0].Number(0, width), pivot[1].Number(0, height), angles[0].Number(-180, 180), angles[1].Number(-180, 180), angles[2].Number(-180, 180));
+                }
+                parts.Add(new(end, x, y, width, height, states, moves, panel, pointer, follow, inside, hours, media, onPill));
             }
 
         var frames = new Dictionary<string, ThemeFrame>();
@@ -280,7 +329,10 @@ public sealed class PictureTheme
         return new ThemeFile(name, top, bottom, card, border, accent, opacity)
         {
             Pictures = new PictureTheme
-            { Text = text, TextSecondary = secondary, TextTertiary = tertiary, Pictures = pictures, Pill = pill, Parts = parts, Frames = frames, Surfaces = surfaces },
+            {
+                Version = extended ? 4 : 3, Light = light, Rounded = rounded, Level = level,
+                Text = text, TextSecondary = secondary, TextTertiary = tertiary, Pictures = pictures, Pill = pill, Parts = parts, Frames = frames, Surfaces = surfaces,
+            },
         };
     }
 
@@ -307,6 +359,7 @@ public sealed class PictureTheme
                 (width, height) = ((int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(data), int.MaxValue), (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(data[4..]), int.MaxValue));
                 if (width is < 1 or > MaxSide || height is < 1 or > MaxSide) return null;
             }
+            else if (type.SequenceEqual("IHDR"u8)) return null; // the size is checked once, so a second header cannot say another
             at += 12 + (int)length;
             if (type.SequenceEqual("IEND"u8)) return at == png.Length ? new(bytes, width, height) : null;
         }
@@ -349,6 +402,8 @@ public sealed class PictureTheme
             foreach (var e in value.EnumerateArray()) list.Add(new(e, $"{at}[{list.Count}]"));
             return list;
         }
+
+        public bool Flag() => value.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => throw Broken() };
 
         public int Number(int min, int max) => ThemeFile.Whole(value) is { } n && n >= min && n <= max ? (int)n : throw Broken();
 
@@ -403,8 +458,8 @@ public sealed class PictureTheme
         int left = Edge(frame.Left), top = Edge(frame.Top), right = w - Edge(frame.Right), bottom = h - Edge(frame.Bottom);
         var pixels = new byte[w * h * 4];
         image.CopyPixels(pixels, w * 4, 0);
-        Color[] texts = slot == "accent" ? [Ink] : [Text, TextSecondary, TextTertiary];
-        var behind = slot == "card" ? Surfaces.Take(2).ToArray() : [.. Surfaces];
+        Color[] texts = slot == "accent" ? [OnAccent] : [Text, TextSecondary, TextTertiary];
+        var behind = slot == "card" ? Surfaces.Take(2).Concat(Surfaces.Skip(4)).ToArray() : [.. Surfaces];
         (Color To, double T)[] faces = slot switch
         {
             "card" => [(Colors.White, 0), (Colors.White, CardHover)],
@@ -457,14 +512,15 @@ internal static class Contrast
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
-    /// <summary><paramref name="c"/>, mixed toward white in steps of 0.05 until it reaches 4.5:1 on every one of <paramref name="surfaces"/>.</summary>
-    public static Color Lifted(Color c, IReadOnlyList<Color> surfaces)
+    /// <summary>Mix toward the high-contrast ink in steps of 0.05 until the color reaches 4.5:1 on every surface.</summary>
+    public static Color Lifted(Color c, IReadOnlyList<Color> surfaces, bool light = false)
     {
+        var ink = light ? Colors.Black : Colors.White;
         for (var step = 0; step < 20; step++)
         {
-            var lifted = step == 0 ? c : ThemeManager.Mix(c, Colors.White, step * 0.05);
+            var lifted = step == 0 ? c : ThemeManager.Mix(c, ink, step * 0.05);
             if (surfaces.All(s => Ratio(lifted, s) >= Text)) return lifted;
         }
-        return Colors.White;
+        return ink;
     }
 }

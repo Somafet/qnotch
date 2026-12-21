@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Windows.Threading;
 using QNotch.Core;
 using QNotch.Theme;
@@ -7,7 +8,7 @@ namespace QNotch.Modules.Media;
 /// <summary>
 /// Now playing from Windows media sessions. The provider (thread pool, event driven) posts typed events; this class applies them
 /// to <see cref="MediaState"/> on the UI thread and interpolates the progress locally at 1 Hz only while the panel shows Home or
-/// Media. While collapsed there is no timer at all.
+/// Media. While collapsed there is no module timer. A theme can use the same timeline for its progress indicator.
 /// </summary>
 public sealed class MediaModule : INotchModule, ICadenceAware
 {
@@ -18,7 +19,13 @@ public sealed class MediaModule : INotchModule, ICadenceAware
     bool _fast, _canSeekCap;
     double _rate = 1;
 
-    public MediaModule() => _m = new MediaState(this);
+    readonly Action<ImageSource?> _show;
+
+    public MediaModule()
+    {
+        _m = new MediaState(this);
+        _show = ShowArtwork;
+    }
 
     public void Initialize(ModuleContext ctx)
     {
@@ -44,6 +51,8 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         {
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.HasTimeline)) UpdateTicker();
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Title) or nameof(MediaState.Artist) or nameof(MediaState.AppName)) SetStates();
+            if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Artwork)) RefreshProgress();
+            if (e.PropertyName is nameof(MediaState.IsPlaying) or nameof(MediaState.ThemedArtwork)) _provider.SetPill(_m.IsPlaying && _m.ThemedArtwork is not null);
         };
         ctx.States.Register(_playing);
         ctx.States.Register(_paused);
@@ -53,7 +62,8 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         _provider.Start();
     }
 
-    readonly PillState _playing = new("playing", "media.pill", Glyphs.Music), _paused = new("paused", "media.pill", Glyphs.Pause);
+    readonly PillValue<PillPlayback> _playing = new("playing", "media.pill", Glyphs.Music);
+    readonly PillState _paused = new("paused", "media.pill", Glyphs.Pause);
     (string Title, string Artist) _song;
 
     void SetStates()
@@ -66,6 +76,15 @@ public sealed class MediaModule : INotchModule, ICadenceAware
         _song = (_m.Title, _m.Artist);
         _playing.Renew();
     }
+
+    void SetArtwork()
+    {
+        var playing = _m.HasSession && _m.IsPlaying;
+        var rate = playing && _m.HasTimeline && _m.Duration > TimeSpan.Zero ? _rate / _m.Duration.TotalSeconds : 0;
+        _playing.SetValue(_m.HasSession ? new(_m.Artwork, playing, _m.Progress, rate, rate > 0 ? Environment.TickCount64 : 0, _show) : default);
+    }
+
+    void ShowArtwork(ImageSource? picture) => _m.ThemedArtwork = picture;
 
     void SeedDemo()
     {
@@ -96,7 +115,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
 
     // ---------- transport commands, called by MediaState (UI thread) ----------
 
-    public void PlayPause() { QNotch.Core.Analytics.Track("media", "play_pause", "ui");  _m.IsPlaying = !_m.IsPlaying; _provider.PlayPause(); } // optimistic, corrected by the next playback event
+    public void PlayPause() { QNotch.Core.Analytics.Track("media", "play_pause", "ui");  SetPlaying(!_m.IsPlaying); _provider.PlayPause(); } // optimistic, corrected by the next playback event
     public void Next() { QNotch.Core.Analytics.Track("media", "next", "ui");  _provider.Next(); }
     public void Previous() { QNotch.Core.Analytics.Track("media", "previous", "ui");  _provider.Previous(); }
     public void SelectSession(string sessionId) { QNotch.Core.Analytics.Track("media", "select_session", "ui");  _provider.Select(sessionId); }
@@ -132,7 +151,7 @@ public sealed class MediaModule : INotchModule, ICadenceAware
 
     void Apply(MediaPlayback e)
     {
-        _m.IsPlaying = e.Playing;
+        SetPlaying(e.Playing);
         _m.CanPlayPause = e.CanPlayPause;
         _m.CanNext = e.CanNext;
         _m.CanPrevious = e.CanPrevious;
@@ -179,24 +198,38 @@ public sealed class MediaModule : INotchModule, ICadenceAware
 
     // ---------- local progress ----------
 
-    void RefreshProgress()
+    /// <summary>The position now: the last reported one and the time since then, while it plays.</summary>
+    TimeSpan PositionNow()
     {
-        if (!_m.HasSession || !_m.HasTimeline)
-        {
-            _m.Progress = 0;
-            _m.ElapsedText = _m.DurationText = "0:00";
-            return;
-        }
         var pos = _m.Position;
         if (_m.IsPlaying)
         {
             var dt = DateTimeOffset.Now - _m.LastTimelineUpdate;
             if (dt > TimeSpan.Zero) pos += dt * _rate;
         }
-        var dur = _m.Duration;
-        if (pos > dur) pos = dur;
-        if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
+        return pos > _m.Duration ? _m.Duration : pos < TimeSpan.Zero ? TimeSpan.Zero : pos;
+    }
+
+    /// <summary>Playing and pausing go on from the position that shows. The player reports its own a moment later, or not at all.</summary>
+    void SetPlaying(bool playing)
+    {
+        if (playing == _m.IsPlaying) return;
+        if (_m.HasTimeline) (_m.Position, _m.LastTimelineUpdate) = (PositionNow(), DateTimeOffset.Now);
+        _m.IsPlaying = playing;
+    }
+
+    void RefreshProgress()
+    {
+        if (!_m.HasSession || !_m.HasTimeline)
+        {
+            _m.Progress = 0;
+            SetArtwork();
+            _m.ElapsedText = _m.DurationText = "0:00";
+            return;
+        }
+        TimeSpan pos = PositionNow(), dur = _m.Duration;
         _m.Progress = pos / dur;
+        SetArtwork();
         _m.ElapsedText = Fmt(pos);
         _m.DurationText = Fmt(dur);
     }

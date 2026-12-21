@@ -28,10 +28,36 @@ public sealed class FramedBorder : Border
 
     static void Reframe(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (e.Property == SlotProperty || e.Property == FramesProperty) d.SetValue(IsFramedKey, ((FramedBorder)d).Art is not null);
+        if (e.Property != SlotProperty && e.Property != FramesProperty) return;
+        var border = (FramedBorder)d;
+        border.ClearSlices();
+        var framed = border.Art is not null;
+        if (framed == border.IsFramed) return;
+        d.SetValue(IsFramedKey, framed);
+        // A corner can have four source pixels per DIP and shrink further on small controls.
+        // Filter all nine pieces, leaving any scaling preference for the plain border intact.
+        if (framed) border.SetCurrentValue(RenderOptions.BitmapScalingModeProperty, BitmapScalingMode.HighQuality);
+        else border.InvalidateProperty(RenderOptions.BitmapScalingModeProperty);
     }
 
-    public FramedBorder() => SetResourceReference(FramesProperty, ThemeManager.FramesKey);
+    public FramedBorder()
+    {
+        SetResourceReference(FramesProperty, ThemeManager.FramesKey);
+        // A template may set its padding after the slot and the style are known.
+        Loaded += (_, _) => ClearSlices();
+    }
+
+    /// <summary>In a version 4 entry a card's content stands at least the card frame's side slices from its sides (spec/picture-themes.md, Frames):
+    /// the template's padding grows to that where it is less, and comes back with any other style.</summary>
+    void ClearSlices()
+    {
+        if (Slot != "card") return;
+        InvalidateProperty(PaddingProperty);
+        if (GetValue(FramesProperty) is not ThemeFrames { Version: >= 4 } frames || frames.Find(Slot) is not { } art) return;
+        var (pad, edge) = (Padding, BorderThickness);
+        double left = Math.Max(pad.Left, art.Frame.Left - edge.Left), right = Math.Max(pad.Right, art.Frame.Right - edge.Right);
+        if (left != pad.Left || right != pad.Right) SetCurrentValue(PaddingProperty, new Thickness(left, pad.Top, right, pad.Bottom));
+    }
 
     /// <summary>Which picture: a key of <see cref="PictureTheme.Slots"/>.</summary>
     public string Slot { get => (string)GetValue(SlotProperty); set => SetValue(SlotProperty, value); }
@@ -63,8 +89,12 @@ public sealed class ThemeFrames
 
     public ThemeFrames(PictureTheme theme)
     {
+        Version = theme.Version;
         foreach (var (slot, frame) in theme.Frames) _art[slot] = new(slot, frame, theme.Pictures[frame.Picture].Image);
     }
+
+    /// <summary>The entry's version: some rules about the content apply from 4 on.</summary>
+    public int Version { get; }
 
     public FrameArt? Find(string slot) => _art.GetValueOrDefault(slot);
 }
@@ -77,6 +107,9 @@ public sealed class FrameArt
     readonly double _hover;
     readonly BitmapSource _picture;
     readonly Dictionary<FrameFace, BitmapSource?[]> _faces = [];
+
+    /// <summary>The frame as the file gives it: picture, scale and slices in DIPs.</summary>
+    internal ThemeFrame Frame => _frame;
 
     internal FrameArt(string slot, ThemeFrame frame, BitmapSource picture)
     {

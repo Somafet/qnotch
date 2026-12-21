@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using QNotch.Modules;
 using QNotch.Theme;
 
 namespace QNotch.Shell;
@@ -15,22 +16,74 @@ internal sealed class StateLine : StackPanel, IDisposable
     readonly TextBlock _icon = UiKit.Glyph("", 12, "AccentBrush");
     readonly TextBlock _text = new() { MaxWidth = MaxText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
 
-    public StateLine(PillStates states)
+    readonly IDisposable? _cells;
+    readonly FrameworkElement _time;
+    readonly FramedBorder? _fallback;
+    PillCell[]? _shown;
+    public bool Agents => _cells is not null;
+
+    public StateLine(PillStates states, bool agents = false)
     {
         _states = states;
         Orientation = Orientation.Horizontal;
         VerticalAlignment = _icon.VerticalAlignment = VerticalAlignment.Center;
-        Children.Add(_clock);
-        Children.Add(_icon);
-        Children.Add(_text);
+        if (agents)
+        {
+            _clock.Margin = default;
+            _time = Cell(_clock);
+            _time.Margin = new Thickness(0, 0, 4, 0);
+            _fallback = Cell(new StackPanel { Orientation = Orientation.Horizontal, Children = { _icon, _text } });
+            Children.Add(_time);
+            Children.Add(_fallback);
+            _cells = states.Watch<PillCell[]?>("agents", ShowCells);
+        }
+        else
+        {
+            Children.Add(_time = _clock);
+            Children.Add(_icon);
+            Children.Add(_text);
+        }
         states.Changed += Show;
         Show();
+    }
+
+    static FramedBorder Cell(FrameworkElement content, bool waiting = false)
+    {
+        content.HorizontalAlignment = HorizontalAlignment.Center;
+        var cell = new FramedBorder
+        {
+            Child = content, Slot = waiting ? "accent" : "control",
+            Height = 30, MinWidth = 58, Padding = new Thickness(10, 2, 10, 6), CornerRadius = new CornerRadius(6),
+        };
+        cell.SetResourceReference(Border.BackgroundProperty, waiting ? "AccentBrush" : "ControlBrush");
+        return cell;
+    }
+
+    void ShowCells(PillCell[]? cells)
+    {
+        if (ReferenceEquals(cells, _shown)) return;
+        _shown = cells;
+        if (Children.Count > 2) Children.RemoveRange(2, Children.Count - 2);
+        _fallback!.Visibility = cells is { Length: > 0 } ? Visibility.Collapsed : Visibility.Visible;
+        if (cells is null) return;
+        foreach (var item in cells)
+        {
+            var label = new TextBlock
+            {
+                Text = item.Done ? "\u2713 " + item.Label : item.Label, FontSize = 13, FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 52,
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, item.Waiting ? "OnAccentBrush" : "TextPrimaryBrush");
+            var cell = Cell(label, item.Waiting);
+            if (Children.Count > 2) cell.Margin = new Thickness(4, 0, 0, 0);
+            Children.Add(cell);
+        }
     }
 
     void Show()
     {
         _clock.Text = _states.Clock;
-        _clock.Visibility = _states.Clock.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _time.Visibility = _states.Clock.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         (_icon.Text, _text.Text) = (_states.Glyph, _states.Text);
         // What waits for the user is in the warning color, as in the segments.
         var waits = _states.State == "agent-waiting";
@@ -38,5 +91,9 @@ internal sealed class StateLine : StackPanel, IDisposable
         _text.SetResourceReference(TextBlock.ForegroundProperty, waits ? "WarningBrush" : "TextPrimaryBrush");
     }
 
-    public void Dispose() => _states.Changed -= Show;
+    public void Dispose()
+    {
+        _states.Changed -= Show;
+        _cells?.Dispose();
+    }
 }

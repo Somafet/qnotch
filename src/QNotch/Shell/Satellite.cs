@@ -27,7 +27,12 @@ internal sealed class Satellite : Window
     const double Step = 64, GlanceY = 44, GlanceH = 24;
 
     /// <summary>Sideways offset from the display's center, like <see cref="NotchWindow.SetNotchX"/>.</summary>
-    static readonly DependencyProperty XProperty = DependencyProperty.Register(nameof(X), typeof(double), typeof(Satellite), new(0.0, (d, _) => ((Satellite)d).Place()));
+    static readonly DependencyProperty XProperty = DependencyProperty.Register(nameof(X), typeof(double), typeof(Satellite), new(0.0, (d, e) =>
+    {
+        var satellite = (Satellite)d;
+        satellite._sheen.Push((double)e.NewValue - (double)e.OldValue);
+        satellite.Place();
+    }));
 
     /// <summary>0 = the pill, 1 = the tucked line, like the notch window's.</summary>
     static readonly DependencyProperty TuckProperty = DependencyProperty.Register("Tuck", typeof(double), typeof(Satellite), new(0.0, (d, _) => ((Satellite)d).ApplyTuck()));
@@ -72,7 +77,7 @@ internal sealed class Satellite : Window
         ShowInTaskbar = ShowActivated = false;
         Topmost = UseLayoutRounding = SnapsToDevicePixels = true;
         ResizeMode = ResizeMode.NoResize;
-        FontFamily = main.FontFamily;
+        SetResourceReference(FontFamilyProperty, "UiFont");
         FontSize = main.FontSize;
         SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
@@ -186,6 +191,8 @@ internal sealed class Satellite : Window
     {
         if (on == Parked) return;
         Parked = on;
+        _sheen.Park(on);
+        _partsLayer.SetParked(on);
         Native.Cloak(_hwnd, on);
         UIElementAutomationPeer.FromElement(this)?.ResetChildrenCache();
     }
@@ -215,7 +222,8 @@ internal sealed class Satellite : Window
     public void ApplyStyle(PillPlan plan, PillStates states)
     {
         _plan = plan;
-        _strips.SetLine(plan.Line ? states : null);
+        _strips.SetPlan(plan, states);
+        _sheen.Level = _main.GlassSheen.Level;
         _pill.Margin = NotchWindow.PillMargin(plan);
         if (_peek is not null) _peek.Margin = NotchWindow.PeekMargin(plan);
         Invalidate(exact: true);

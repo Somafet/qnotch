@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -23,6 +24,7 @@ using QNotch.Theme;
 internal static partial class ThemeChecks
 {
     const string Blocks = "pictures/valid/blocks.qnotchpack";
+    const string Mixed = "pictures/valid/mixed-entries.qnotchpack";
 
     static ThemeError? Problem(string path) => ThemeCollection.Load(path, out var error) is { } pack && pack.Prepare(out error) ? null : error;
 
@@ -46,7 +48,7 @@ internal static partial class ThemeChecks
             var pack = ThemeCollection.Load(Fixture("pictures/" + file), out var error);
             Require(pack is not null && pack.Prepare(out error) && error is null, $"pictures/{file}: {error}");
             var want = c.GetProperty("themes").EnumerateArray().Select(t => (Version: t.GetProperty("version").GetInt32(), Name: t.GetProperty("name").GetString(), Pictures: t.GetProperty("pictures").GetInt32(), Parts: t.GetProperty("parts").GetInt32(), Frames: t.GetProperty("frames").GetInt32()));
-            var got = pack!.Themes.Select(t => (Version: t.Pictures is null ? 2 : 3, (string?)t.Name, Pictures: t.Pictures?.Pictures.Count ?? 0, Parts: t.Pictures?.Parts.Count ?? 0, Frames: t.Pictures?.Frames.Count ?? 0));
+            var got = pack!.Themes.Select(t => (Version: t.Pictures?.Version ?? 2, (string?)t.Name, Pictures: t.Pictures?.Pictures.Count ?? 0, Parts: t.Pictures?.Parts.Count ?? 0, Frames: t.Pictures?.Frames.Count ?? 0));
             Require(got.SequenceEqual(want), $"pictures/{file} is read as {string.Join(", ", got)}");
             Require(pack.Themes.All(t => t.Pictures is { } p ? !t.IsGlass && p.Pictures.Values.All(i => !i.IsDecoded) : t.IsGlass), $"pictures/{file}: a theme is of another kind, or stays decoded without being shown");
             Require(pack.Installed.Span.SequenceEqual(File.ReadAllBytes(Fixture("pictures/" + file))), $"pictures/{file} would be installed as other bytes");
@@ -71,9 +73,47 @@ internal static partial class ThemeChecks
         Require(Padded(Blocks, 8 * 1024 * 1024) is null && Padded(Blocks, 8 * 1024 * 1024 + 1) == new ThemeError(ThemeErrorCode.TooLarge), "the limit of a version 2 collection is another");
         Require(Padded("packs/valid/one.qnotchpack", 65536) is null && Padded("packs/valid/one.qnotchpack", 65537) == new ThemeError(ThemeErrorCode.TooLarge), "the limit of a version 1 collection is another");
         PictureKinds();
+        PictureExtensions();
         // A picture theme is never a theme file of its own.
         using var blocks = JsonDocument.Parse(File.ReadAllBytes(Fixture(Blocks)));
         Require(ThemeFile.Read(Encoding.UTF8.GetBytes(blocks.RootElement.GetProperty("themes")[0].GetRawText()), out var single) is null && single is not null, "a theme file can have pictures");
+    }
+
+    static void PictureExtensions()
+    {
+        var fixture = File.ReadAllBytes(Fixture(Mixed));
+        var entries = ThemeCollection.Read(fixture, out _)!.Themes;
+        Require(entries[1].Pictures is { Pill: { Agents: true, Line: true }, Level: not null } &&
+            entries[2].Pictures is { Rounded: true, Light: true } &&
+            entries[3].Pictures!.Parts is [{ Media: { Start: 0, End: 180 } }, { Hours.Count: 24 }],
+            "an extended entry silently discarded its display settings");
+
+        void Reject(int index, Action<JsonNode> edit)
+        {
+            var pack = JsonNode.Parse(fixture)!;
+            edit(pack["themes"]![index]!);
+            var result = ThemeCollection.Read(JsonSerializer.SerializeToUtf8Bytes(pack), out var error);
+            Require(result is null && error?.Code == ThemeErrorCode.Collection, $"an invalid change to entry {index} was accepted");
+        }
+        Reject(1, t => t["opacity"] = 99);
+        Reject(1, t => t["level"]!["extra"] = 1);
+        Reject(1, t => t["level"]!["edge"] = "#000000FF");
+        Reject(2, t => t["typeface"] = "file:///font.ttf");
+        Reject(2, t => t["appearance"] = "dark");
+        Reject(2, t => t["accent"] = "#AAAAAA");
+        Reject(2, t => t["version"] = 3);
+        Reject(2, t => t["level"] = new JsonObject { ["fill"] = "#FFFFFF", ["edge"] = "#FFFFFF" });
+        Reject(3, t => t["version"] = 3);
+        Reject(3, t => t["parts"]![1]!["hours"]![23] = "unknown");
+        Reject(3, t => t["parts"]![1]!["media"] = t["parts"]![0]!["media"]!.DeepClone());
+        Reject(3, t => t["parts"]![0]!["media"]!["angles"]![0] = -181);
+        Reject(3, t => t["parts"]![0]!["media"]!["pivot"]![1] = 13);
+        Reject(3, t => t["parts"]![0]!["media"]!["cover"]![2] = 0);
+        Reject(3, t => t["parts"]![0]!["media"]!["arm"] = "unknown");
+        Reject(3, t => t["parts"]![0]!["media"]!.AsObject().Remove("pivot"));
+        Reject(3, t => t["parts"]![0]!["pictures"] = new JsonObject { ["playing"] = "dot" });
+        Reject(3, t => t["parts"]![0]!["panel"] = new JsonObject { ["x"] = -12, ["y"] = -4 });
+        Reject(3, t => t["parts"]![0]!["pointer"] = new JsonObject { ["over"] = "square" });
     }
 
     /// <summary>Every kind of PNG is read, and one changed byte in its pixel data is found.</summary>
@@ -147,6 +187,13 @@ internal static partial class ThemeChecks
         var settings = new GeneralSettings { Style = "pack-1" };
         next = new SurfaceStyles(settings, applied.Add, dir);
         Require(next.Selected == "default" && applied[^1] is null && settings.Style == "pack-1" && File.Exists(pack), "a damaged picture in the installed copy does not start as Default");
+
+        Require(next.Import(Fixture(Mixed)) is null && File.ReadAllBytes(pack).SequenceEqual(File.ReadAllBytes(Fixture(Mixed))), "a mixed collection changed on import");
+        next.Select("pack-3");
+        next = new SurfaceStyles(settings, applied.Add, dir);
+        Require(next is { Selected: "pack-3", Current.Pictures.Light: true, CanExport: false }, "the selected light entry was lost after restart");
+        next.Select("pack-5");
+        Require(next.CanExport, "a glass entry in a mixed collection lost export");
     });
 
     /// <summary>The limits of the states that come from a reading.</summary>
@@ -168,7 +215,8 @@ internal static partial class ThemeChecks
     /// <summary>The whole notch with a picture theme: the line, the parts and the frames. Runs on the STA thread of an app with the theme loaded.</summary>
     static void Pictures(string dir)
     {
-        var (windows, transparency, contrast) = (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride);
+        var (windows, transparency, contrast, still) = (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride, Stillness.Override);
+        Stillness.Override = false; // the display of this PC may be asleep, and then the level would rest
         Motion.WindowsOverride = true; // a build server has Windows' animations off, and then nothing would move
         Motion.Refresh(userReduce: true); // everything is in its place at once, but where a check is about movement
         (ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride) = (false, false);
@@ -178,20 +226,51 @@ internal static partial class ThemeChecks
             FramePixels();
             using (var stage = new PictureStage())
             {
+                PictureValues();
                 PictureLine(stage);
+                PictureIndicators(stage);
                 PictureParts(stage);
                 PicturePanel(stage);
+                PanelOnly(stage);
                 PictureReactions(stage);
                 PictureFrames(stage);
+                PictureControls(stage);
+                CardSlices(stage);
+                PicturePalette(stage);
+                PicturePlayer(stage);
             }
             PictureTile(dir);
         }
         finally
         {
             ThemeManager.SetStyle(null);
-            (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride) = (windows, transparency, contrast);
+            (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride, Stillness.Override) = (windows, transparency, contrast, still);
             Motion.Refresh(userReduce: false);
         }
+    }
+
+    static void PicturePalette(PictureStage stage)
+    {
+        var themes = ThemeCollection.Load(Fixture(Mixed), out _)!.Themes;
+        Color BrushColor(string name) => ((SolidColorBrush)stage.Window.FindResource(name)).Color;
+        var normal = stage.Window.FontFamily;
+        var satellite = new Satellite(stage.Window, Monitors.Get(0), stage.Segments, stage.Shell.Presentation, stage.Shell.Parts);
+        stage.Wear(themes[2]);
+        Require(!ThemeManager.IsNotchDark && BrushColor("OnAccentBrush") == Colors.White && stage.Window.FontFamily != normal &&
+            satellite.FontFamily == stage.Window.FontFamily,
+            "light ink or the requested face did not reach the notch");
+        foreach (var key in new[] { "WarningBrush", "DangerBrush", "SuccessBrush" })
+            Require(themes[2].Pictures!.Surfaces.All(s => Contrast.Luminance(BrushColor(key)) < Contrast.Luminance(s)), "light status ink was not darkened");
+        stage.Wear(themes[1]);
+        Require(satellite.FontFamily == normal, "the satellite kept the previous font");
+        satellite.Close();
+        Require(ThemeManager.IsNotchDark && BrushColor("CardBrush").A == 153 && stage.Window.FontFamily == normal, "the previous palette stayed");
+        Require(QNotch.Theme.Liquid.LiquidPalette.SolidCard(stage.Window) is SolidColorBrush { Color.A: 255 }, "terminal background became translucent");
+        ThemeManager.TransparencyOffOverride = true;
+        ThemeManager.RefreshTransparency();
+        Require(BrushColor("CardBrush").A == 255 && BrushColor("CardHoverBrush").A == 255, "a card stayed translucent");
+        ThemeManager.TransparencyOffOverride = false;
+        stage.Wear(null);
     }
 
     /// <summary>A real shell with a few made-up segments, states and cards, far outside every display.</summary>
@@ -200,6 +279,8 @@ internal static partial class ThemeChecks
         public readonly NotchWindow Window = new() { Offscreen = true };
         public readonly ShellController Shell;
         public readonly Registry<SegmentDescriptor> Segments = new();
+        public readonly Registry<PillState> Sources = new();
+        public readonly QNotch.Modules.Agents.AgentsState Agents = new();
         public readonly CardLayout Cards;
         public readonly Dictionary<string, PillState> States;
         public readonly ThemeFile Theme = ThemeCollection.Load(Fixture(Blocks), out _)!.Themes[0];
@@ -208,12 +289,16 @@ internal static partial class ThemeChecks
         {
             TextBlock Text(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };
             Segments.Register(new("media.pill", SegmentSlot.PillLeft, 10, () => Text("song")));
-            Segments.Register(new("updates.pill", SegmentSlot.PillRight, 1, () => Text("update")));
+            Segments.Register(new("updates.pill", SegmentSlot.PillRight, 1, () => new Button
+            {
+                Content = UpdatesSection.UpdateGlyph, Style = (Style)Application.Current.FindResource("IconButton"), Width = 22, Height = 22,
+            }));
+            Segments.Register(new("agents.pill", SegmentSlot.PillRight, 2, () => QNotch.Modules.Agents.AgentsViews.Segment(Agents)));
             Segments.Register(new("stats.pill", SegmentSlot.PillRight, 10, () => Text("stats")));
             Segments.Register(new("capture.pill", SegmentSlot.PillRight, 20, () => Text("microphone")));
             Segments.Register(new("media.glance", SegmentSlot.Glance, 10, () => Text("song below")));
             Segments.Register(new("note.glance", SegmentSlot.Glance, 20, () => Text("note below")));
-            var states = new Registry<PillState>();
+            var states = Sources;
             States = PictureTheme.States.SkipLast(1).Select((id, i) => new PillState(id, id is "playing" or "paused" ? "media.pill" : "stats.pill", ((char)(0xE700 + i)).ToString())).Append(new(PillStates.ClockId, "stats.pill", "")).ToDictionary(s => s.Id);
             foreach (var s in States.Values) states.Register(s);
 

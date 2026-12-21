@@ -12,6 +12,8 @@ dotnet publish src/QNotch/QNotch.csproj -p:PublishProfile=win-x64
 
 This writes `dist\QNotch.exe`. If a normal QNotch instance locks it, you may stop that process, publish, and restart it without asking. For parallel test instances, use unique `QNOTCH_INSTANCE` and `QNOTCH_DATA_DIR` values and only stop processes you started, by PID.
 
+Testing never touches what the user is working in: don't stop or pause their QNotch for a test run, and don't focus, move, click or send keys to their windows (browsers included) on any display. When a reproduction needs real windows, open your own test windows, or ask first.
+
 Always start the interactive app through Explorer, never directly:
 
 ```powershell

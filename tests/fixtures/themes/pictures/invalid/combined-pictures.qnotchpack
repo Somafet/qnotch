@@ -1,0 +1,78 @@
+{
+  "version": 2,
+  "name": "Examples",
+  "themes": [
+    {
+      "version": 4,
+      "name": "Shapes",
+      "top": "#101010",
+      "bottom": "#101010",
+      "card": "#202020",
+      "border": "#404040",
+      "accent": "#80D0FF",
+      "opacity": 100,
+      "text": "#FFFFFF",
+      "textSecondary": "#D0D0D0",
+      "textTertiary": "#C0C0C0",
+      "pictures": {
+        "square": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "dot": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
+      },
+      "parts": [
+        {
+          "from": "end",
+          "x": -14,
+          "y": 0,
+          "width": 12,
+          "height": 12,
+          "pictures": {
+            "rest": "square"
+          },
+          "media": {
+            "arm": "dot",
+            "cover": [
+              6,
+              6,
+              6
+            ],
+            "pivot": [
+              0,
+              12
+            ],
+            "angles": [
+              -180,
+              0,
+              180
+            ]
+          },
+          "hours": [
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "square",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot",
+            "dot"
+          ]
+        }
+      ]
+    }
+  ]
+}

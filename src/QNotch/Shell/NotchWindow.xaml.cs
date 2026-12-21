@@ -251,7 +251,7 @@ public partial class NotchWindow : Window
     internal double PillWidth => _pillW;
     internal bool IsCloaked { get; private set; }
     /// <summary>Out of sight and without input, but still drawn.</summary>
-    internal void Cloak(bool on) { IsCloaked = on; Native.Cloak(_hwnd, on); _liquidHost?.Cloak(on); RunLiquid(); }
+    internal void Cloak(bool on) { IsCloaked = on; Sheen.Park(on); Native.Cloak(_hwnd, on); _liquidHost?.Cloak(on); RunLiquid(); }
 
     /// <summary>Moves the window to the active display as the collapsed pill, without motion. <paramref name="keepPanel"/> leaves the panel
     /// in place but transparent, so it keeps its focus and state for the open that follows.</summary>
@@ -297,6 +297,7 @@ public partial class NotchWindow : Window
     /// <paramref name="squash"/> stretches the pill horizontally (1 = none).</summary>
     public void SetNotchX(double x, double squash = 1)
     {
+        Sheen.Push(x - _notchX);
         _notchX = x;
         SurfaceSquash.ScaleX = squash;
         SurfaceSquash.ScaleY = 1 / squash;
@@ -454,6 +455,7 @@ public partial class NotchWindow : Window
             return;
         }
         _durMs = (open ? OpenMs : CloseMs) * Math.Max(0.35, Math.Abs(_to - _from));
+        Sheen.Splash();
         _clock.Restart(Refresh);
         SyncLiquid(); // it follows from the first frame on
         if (!_animating) { _animating = true; CompositionTarget.Rendering += OnRendering; }
