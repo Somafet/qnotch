@@ -498,11 +498,26 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         }
     }
 
-    private func ink(on color: NSColor) -> NSColor {
-        guard let rgb = color.usingColorSpace(.sRGB) else { return .white }
-        let fill = NotchTheme.Color(red: Int((rgb.redComponent * 255).rounded()), green: Int((rgb.greenComponent * 255).rounded()),
-                                    blue: Int((rgb.blueComponent * 255).rounded()))
+    private static func rgb(_ color: NSColor) -> NotchTheme.Color? {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return nil }
+        return .init(red: Int((rgb.redComponent * 255).rounded()), green: Int((rgb.greenComponent * 255).rounded()),
+                     blue: Int((rgb.blueComponent * 255).rounded()))
+    }
+
+    private static func ink(on color: NSColor) -> NSColor {
+        guard let fill = rgb(color) else { return .white }
         return fill.contrast(.black) > fill.contrast(.white) ? .black : .white
+    }
+
+    static func settingsLink(_ link: NSColor, background: NSColor, ink: NSColor) -> NSColor {
+        guard let base = rgb(link), let surface = rgb(background), base.contrast(surface) < 4.5,
+              let label = rgb(ink) else { return link }
+        let target = surface.mix(label, Double(ink.alphaComponent))
+        for step in 1...100 {
+            let candidate = base.mix(target, Double(step) / 100)
+            if candidate.contrast(surface) >= 4.5 { return Palette.color(candidate) }
+        }
+        return Self.ink(on: background)
     }
 
     private func paint(animated: Bool) {
@@ -514,7 +529,7 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
                 let accent = NSColor.controlAccentColor
                 let color = accent.shadow(withLevel: pressing ? 0.2 : hovering ? 0.08 : 0) ?? accent
                 fill = color
-                foreground = ink(on: color)
+                foreground = Self.ink(on: color)
             } else {
                 let accent = Palette.accent
                 fill = pressing ? accent.blended(withFraction: 0.2, of: .black) : hovering ? Palette.accentHover : accent
@@ -532,7 +547,7 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
             if isSelectedLook, !plain, Palette.frame("accent") != nil { foreground = Palette.onAccent }
         case .link where settings:
             fill = nil
-            foreground = .linkColor
+            foreground = Self.settingsLink(.linkColor, background: .windowBackgroundColor, ink: .labelColor)
         case .link:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : nil
             // Accent, like links elsewhere (Windows LinkButton); a lighter accent on hover, as the accent button does.

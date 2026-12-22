@@ -21,6 +21,17 @@ final class DevicesSettingsTests: XCTestCase {
         try check(module, page, window)
     }
 
+    func testSettingsLinkOnlyAdjustsLowContrastColors() {
+        let link = Palette.rgb(0x0068DA), background = Palette.rgb(0xECECEC)
+        let ink = NSColor.black.withAlphaComponent(0.85)
+        let adjusted = rgb(HoverButton.settingsLink(link, background: background, ink: ink))
+        XCTAssertGreaterThanOrEqual(adjusted.contrast(rgb(background)), 4.5)
+        XCTAssertEqual(adjusted.red, 0, accuracy: 3)
+        XCTAssertEqual(adjusted.green, 104, accuracy: 3)
+        XCTAssertEqual(adjusted.blue, 218, accuracy: 3)
+        XCTAssertEqual(HoverButton.settingsLink(link, background: .white, ink: ink), link)
+    }
+
     func testSettingsColorsTrackAppearance() throws {
         try settings { module, page, window in
             module.demo(code: false)
@@ -36,8 +47,9 @@ final class DevicesSettingsTests: XCTestCase {
                           let accent = primary.layer?.backgroundColor.flatMap(NSColor.init(cgColor:)),
                           let title = primary.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
                     else { return XCTFail("Missing Settings colors") }
-                    XCTAssertEqual(rgb(foreground), rgb(.linkColor))
-                    XCTAssertGreaterThanOrEqual(rgb(foreground).contrast(rgb(.windowBackgroundColor)), 4.5)
+                    let link = rgb(.linkColor), background = rgb(.windowBackgroundColor)
+                    if link.contrast(background) >= 4.5 { XCTAssertEqual(rgb(foreground), link) }
+                    XCTAssertGreaterThanOrEqual(rgb(foreground).contrast(background), 4.5)
                     XCTAssertEqual(rgb(accent), rgb(.controlAccentColor))
                     XCTAssertGreaterThanOrEqual(rgb(title).contrast(rgb(accent)), 4.5)
                 }
