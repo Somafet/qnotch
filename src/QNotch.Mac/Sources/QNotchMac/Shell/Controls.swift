@@ -574,11 +574,11 @@ final class TabBar: FillView {
     private var tracker = VelocityTracker()
     private static let gap: CGFloat = 2, inset: CGFloat = 3
     private var item = NSSize(width: 40, height: 28)
-    /// The widest the strip may be. Its tabs get narrower together to stay within it, but never narrower than they are tall. Nil: no limit.
-    var room: CGFloat? {
+    /// The widest the strip may be. Its tabs get narrower together to stay within it, but never narrower than they are tall.
+    var room: CGFloat = .infinity {
         didSet {
             guard room != oldValue else { return }
-            let count = CGFloat(buttons.count), free = (room ?? .infinity) - Self.inset * 2 - (count - 1) * Self.gap
+            let count = CGFloat(buttons.count), free = room - Self.inset * 2 - (count - 1) * Self.gap
             item.width = min(40, max(item.height, floor(free / max(1, count))))
             invalidateIntrinsicContentSize()
             needsLayout = true
