@@ -207,8 +207,10 @@ The page shows one of three views. Wording is the shared catalog's text for the 
   computer when the page opens, after pairing, when sharing turns on and on **Check connection**. Nothing polls.
 - **Remove** acts at once and says "Removed {0}. Remove this computer there too." Removing the last computer
   turns Local sharing off.
-- **Advanced**, collapsed, is always last: **Listening port** (`devices-port`), "Change this only if another app
-  uses the same port." While sharing is on it is disabled and says "Turn off local sharing to change the port."
+- **Advanced** (`devices-advanced`), collapsed, is always last. The whole row, triangle and word, is one button that
+  opens and closes it in place, without rebuilding the page ([Disclosure rows](ui-conventions.md#shared-patterns)). It
+  holds **Listening port** (`devices-port`), "Change this only if another app uses the same port."
+  While sharing is on it is disabled and says "Turn off local sharing to change the port."
 
 **2. Add a computer** opens with `devices-add`. It starts local sharing if it is off, turns on add mode and
 lists nearby computers. A start error shows here with the port row, and **Add a computer** tries again.
@@ -310,8 +312,8 @@ other. Each computer's user confirms, so a pairing gives one `pair` and two `con
 | Area | Windows | macOS |
 | --- | --- | --- |
 | Discovery | `DnsServiceRegister` and `DnsServiceBrowse` (the DNS client service, so no firewall rule for port 5353) | `NWListener.service` and `NWBrowser`, with `_qnotch._tcp` in `NSBonjourServices` |
-| Local network permission | None. Windows may ask to let QNotch through the firewall | When macOS denies it, Add a computer says "Allow QNotch in System Settings, Privacy & Security, Local Network." |
-| Advanced | Expander | Disclosure |
+| Local network permission | None. Windows may ask to let QNotch through the firewall | When macOS reports that it denied access, Add a computer says "Allow QNotch in System Settings, Privacy & Security, Local Network." A slow start alone does not show it. After the user allows access, the text goes and the search and the announcement carry on without reopening the page |
+| Advanced | The standard `Expander`, which opens at once | A disclosure row that opens with motion |
 | Listening port | Saved when the field loses the focus | Saved with **Apply** |
 
 ### Checks
