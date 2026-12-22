@@ -50,10 +50,16 @@ struct DeviceNetwork {
 }
 
 final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
+    private let startBrowser: (NWBrowser) -> Void
+
+    init(startBrowser: @escaping (NWBrowser) -> Void = { $0.start(queue: .main) }) {
+        self.startBrowser = startBrowser
+    }
+
     private static let type = "_qnotch._tcp"
     private weak var listener: NWListener?
     private var browser: NWBrowser?
-    private var registrationCheck: DispatchWorkItem?
+    private var denied = false
     private var services: [String: NetService] = [:]
     private var names: [String: String] = [:]
     private var peers: [String: DevicePeer] = [:]
@@ -71,33 +77,42 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
     func start(_ listener: NWListener, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void) {
         self.listener = listener
         self.changed = changed
-        // On a locked Mac the browser can report ready while the system withholds registration.
-        let check = DispatchWorkItem { [weak self] in
-            guard let self, self.peers.isEmpty else { return }
-            self.changed?([], true)
-        }
-        registrationCheck = check
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: check)
-        listener.serviceRegistrationUpdateHandler = { [weak self] change in
-            guard case .add = change else { return }
-            self?.registrationCheck?.cancel()
-            self?.publish()
-        }
         let txt = NWTXTRecord(["v": "1", "n": Self.advertisedName(name)])
-        listener.service = NWListener.Service(name: id, type: Self.type, domain: "local.", txtRecord: txt)
+        let service = NWListener.Service(name: id, type: Self.type, domain: "local.", txtRecord: txt)
+        listener.service = service
+        browse(id, service: service)
+    }
+
+    private func browse(_ id: String, service: NWListener.Service) {
         let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Self.type, domain: "local."), using: .tcp)
         self.browser = browser
         browser.stateUpdateHandler = { [weak self, weak browser] state in
             guard let self, let browser, self.browser === browser else { return }
             switch state {
             case .waiting(.dns(Int32(kDNSServiceErr_PolicyDenied))), .failed(.dns(Int32(kDNSServiceErr_PolicyDenied))):
-                changed([], true)
-            case .ready: self.publish()
+                if !self.denied {
+                    self.denied = true
+                    self.listener?.service = nil
+                    self.update([:])
+                }
+                // A waiting browser can resume on Allow. A failed one is terminal.
+                if case .failed = state {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak browser] in
+                        guard let self, let browser, self.browser === browser else { return }
+                        self.browse(id, service: service)
+                    }
+                }
+            case .ready:
+                if self.denied {
+                    self.listener?.service = service
+                    self.denied = false
+                }
+                self.publish()
             default: break
             }
         }
         browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
-            guard let self, let browser, self.browser === browser else { return }
+            guard let self, let browser, self.browser === browser, !self.denied else { return }
             var found: [String: String] = [:]
             for result in results {
                 guard case let .service(instance, _, _, _) = result.endpoint, instance != id, DeviceWire.validID(instance),
@@ -108,7 +123,7 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
             }
             self.update(found)
         }
-        browser.start(queue: .main)
+        startBrowser(browser)
     }
 
     private func update(_ found: [String: String]) {
@@ -152,11 +167,10 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
         publish()
     }
 
-    private func publish() { changed?(peers.values.sorted(by: DevicePeer.ordered), false) }
+    private func publish() { changed?(peers.values.sorted(by: DevicePeer.ordered), denied) }
 
     func stop() {
-        registrationCheck?.cancel(); registrationCheck = nil
-        listener?.serviceRegistrationUpdateHandler = nil
+        denied = false
         listener?.service = nil
         listener = nil
         browser?.cancel(); browser = nil

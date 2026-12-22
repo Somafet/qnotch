@@ -108,14 +108,11 @@ final class DevicesSettingsView: NSView {
             list.addArrangedSubview(settingsGroup([settingsRow(L.t("devices.inbox"), detail: L.t("devices.inbox.hint"), control: open, width: width)], width: width))
         }
         list.addArrangedSubview(trailing([addButton(module)]))
-        let disclosure = actionButton("", size: .regular, bezel: .disclosure) { [weak self] in
-            self?.advanced.toggle(); self?.reload()
+        let disclosure = SettingsDisclosure(L.t("devices.advanced"), content: portGroup(module), expanded: advanced) { [weak self] in
+            self?.advanced = $0
         }
-        disclosure.setButtonType(.pushOnPushOff)
-        disclosure.state = advanced ? .on : .off
-        disclosure.setAccessibilityLabel(L.t("devices.advanced"))
-        list.addArrangedSubview(row([disclosure, label(L.t("devices.advanced"), weight: .medium)], spacing: 5))
-        if advanced { showPort(module) }
+        disclosure.identifier = NSUserInterfaceItemIdentifier("devices-advanced")
+        list.addArrangedSubview(column([disclosure, disclosure.section], spacing: 0))
     }
 
     private func showPeer(_ module: DevicesModule, _ peer: DevicePeer, _ index: Int) {
@@ -173,7 +170,7 @@ final class DevicesSettingsView: NSView {
         }
     }
 
-    private func showPort(_ module: DevicesModule) {
+    private func portGroup(_ module: DevicesModule) -> NSView {
         let port = NSTextField(string: String(module.settings.port))
         port.identifier = NSUserInterfaceItemIdentifier("devices-port")
         port.setAccessibilityLabel(L.t("devices.port"))
@@ -184,7 +181,7 @@ final class DevicesSettingsView: NSView {
         }
         port.isEnabled = !module.active; apply.isEnabled = port.isEnabled
         let hint = module.active ? L.t("devices.port.locked") : L.t("devices.port.hint")
-        list.addArrangedSubview(settingsGroup([settingsRow(L.t("devices.port"), detail: hint, control: row([port, apply]), width: width)], width: width))
+        return settingsGroup([settingsRow(L.t("devices.port"), detail: hint, control: row([port, apply]), width: width)], width: width)
     }
 
     private func showNearby(_ module: DevicesModule) {
@@ -192,7 +189,7 @@ final class DevicesSettingsView: NSView {
         let hosts = Runtime.diagnostics ? ["192.168.1.10"] : DevicesModule.addresses()
         let full = module.peers.count >= 20
         if !module.active && module.node == nil {
-            showPort(module)
+            list.addArrangedSubview(portGroup(module))
             list.addArrangedSubview(trailing([addButton(module)]))
         } else if hosts.isEmpty {
             list.addArrangedSubview(note(L.t("devices.no-network")))

@@ -3,6 +3,8 @@ import QNotchMacCore
 import ServiceManagement
 import UniformTypeIdentifiers
 
+final class SettingsWindow: NSWindow {}
+
 /// Sidebar settings window, laid out like the Windows one (navigation left, titled pages of
 /// label/detail/control rows right) and styled like System Settings. Follows the system appearance.
 final class SettingsController: NSObject, NSTextFieldDelegate {
@@ -33,8 +35,8 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         self.shell = shell
         if let selected { self.selected = selected }
         let size = NSSize(width: Self.sidebarWidth + Self.contentWidth + Self.pagePadding * 2, height: 540)
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                          styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = SettingsWindow(contentRect: NSRect(origin: .zero, size: size),
+                                styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
         window.title = L.t("shell.qnotch-settings")
         window.titleVisibility = .hidden

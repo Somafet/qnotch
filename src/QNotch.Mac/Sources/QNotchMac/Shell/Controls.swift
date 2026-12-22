@@ -366,6 +366,7 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     }
     /// Made for a place no style colors (Settings, the welcome tour), so it keeps Default's colors when it changes too.
     private let plain = Palette.isPlain
+    private var settings: Bool { window is SettingsWindow && (style == .link || style == .accent) }
 
     init(_ title: String = "", symbol: String? = nil, style: Style, symbolSize: CGFloat = 14, label accessibility: String? = nil, action: @escaping () -> Void) {
         self.style = style
@@ -424,7 +425,7 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     override var intrinsicContentSize: NSSize {
         if let fixedSize { return fixedSize }
         let content = super.intrinsicContentSize
-        if !plain, !text.isEmpty, let slot = frameSlot, Palette.frame(slot) != nil {
+        if !plain, !text.isEmpty, !settings, let slot = frameSlot, Palette.frame(slot) != nil {
             let title = attributedTitle.size()
             let symbol = imagePosition == .noImage ? 0 : (image?.size.width ?? 0) + 4
             return NSSize(width: ceil(max(content.width, title.width + symbol) + max(12, padding.width) * 2),
@@ -462,7 +463,8 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
     }
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if hovering || pressing { hovering = false; pressing = false; refresh(animated: false) }
+        if settings && style == .link { font = .systemFont(ofSize: 13, weight: .medium) }
+        if settings || hovering || pressing { hovering = false; pressing = false; refresh(animated: false) }
         else if Palette.pictures != nil || frameImage != nil { refresh(animated: false) } // a frame needs the display's scale
     }
     override func setFrameSize(_ newSize: NSSize) {
@@ -476,8 +478,15 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
     }
 
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        if settings { refresh(animated: false) }
+    }
+
     private func refresh(animated: Bool) {
-        if plain { Palette.plain { paint(animated: animated) } } else { paint(animated: animated) }
+        if settings {
+            effectiveAppearance.performAsCurrentDrawingAppearance { paint(animated: animated) }
+        } else if plain { Palette.plain { paint(animated: animated) } } else { paint(animated: animated) }
     }
 
     private var frameSlot: String? {
@@ -489,14 +498,28 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         }
     }
 
+    private func ink(on color: NSColor) -> NSColor {
+        guard let rgb = color.usingColorSpace(.sRGB) else { return .white }
+        let fill = NotchTheme.Color(red: Int((rgb.redComponent * 255).rounded()), green: Int((rgb.greenComponent * 255).rounded()),
+                                    blue: Int((rgb.blueComponent * 255).rounded()))
+        return fill.contrast(.black) > fill.contrast(.white) ? .black : .white
+    }
+
     private func paint(animated: Bool) {
         let fill: NSColor?
         var foreground = tint.map(Palette.foreground) ?? Palette.textPrimary
         switch style {
         case .accent, .accentCircle:
-            let accent = Palette.accent
-            fill = pressing ? accent.blended(withFraction: 0.2, of: .black) : hovering ? Palette.accentHover : accent
-            foreground = Palette.onAccent
+            if settings {
+                let accent = NSColor.controlAccentColor
+                let color = accent.shadow(withLevel: pressing ? 0.2 : hovering ? 0.08 : 0) ?? accent
+                fill = color
+                foreground = ink(on: color)
+            } else {
+                let accent = Palette.accent
+                fill = pressing ? accent.blended(withFraction: 0.2, of: .black) : hovering ? Palette.accentHover : accent
+                foreground = Palette.onAccent
+            }
         case .plain:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : Palette.control
         case .chip:
@@ -507,6 +530,9 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
             foreground = isSelectedLook ? Palette.accent : hovering ? Palette.textPrimary : Palette.textSecondary
             // On the accent frame of the selected tab, as on the accent.
             if isSelectedLook, !plain, Palette.frame("accent") != nil { foreground = Palette.onAccent }
+        case .link where settings:
+            fill = nil
+            foreground = .linkColor
         case .link:
             fill = pressing ? Palette.controlPressed : hovering ? Palette.controlHover : nil
             // Accent, like links elsewhere (Windows LinkButton); a lighter accent on hover, as the accent button does.
@@ -519,7 +545,7 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         let slot = frameSlot
         // Drawn under the title in `draw`: the button draws its title into its layer's contents.
         let art = slot.flatMap { slot in
-            plain || bounds.width <= 0 ? nil : frameArt.image(slot, size: bounds.size, scale: window?.backingScaleFactor ?? 2,
+            plain || settings || bounds.width <= 0 ? nil : frameArt.image(slot, size: bounds.size, scale: window?.backingScaleFactor ?? 2,
                                                               tint: pressing ? .pressed : hovering ? .hover(PictureTheme.hover) : nil)
         }
         if art !== frameImage {
@@ -548,9 +574,11 @@ final class HoverButton: NSButton, OutlineRoleProviding, StyledFocus {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = style == .row ? .left : .center
         if art != nil { paragraph.lineBreakMode = .byTruncatingTail }
-        attributedTitle = NSAttributedString(string: text, attributes: [
+        var attributes: [NSAttributedString.Key: Any] = [
             .foregroundColor: foreground, .font: font ?? Palette.font(ofSize: 13), .paragraphStyle: paragraph
-        ])
+        ]
+        if settings && style == .link && (hovering || pressing) { attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        attributedTitle = NSAttributedString(string: text, attributes: attributes)
     }
 }
 

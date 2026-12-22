@@ -92,6 +92,34 @@ final class DropScreenTests: XCTestCase {
         XCTAssertTrue(screen.tile(at: center(off)) === off)
     }
 
+    func testStationaryDragReachesLastTileAndStopsOnExit() throws {
+        let targets = (0..<24).map { DropTarget(id: String($0), title: "Target", glyph: "tray") { _ in } }
+        let made = DropScreenModel.make(files: [zip], sources: [source("files", order: 0) { _ in targets }])
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 676, height: 364), styleMask: [.borderless], backing: .buffered, defer: true)
+        let screen = DropScreenView()
+        window.contentView = screen
+        screen.apply(made.model, actions: made.actions)
+        screen.layoutSubtreeIfNeeded()
+        let last = try XCTUnwrap(screen.tiles.last)
+        let clip = try XCTUnwrap(last.enclosingScrollView?.contentView)
+        XCTAssertEqual(clip.bounds.minY, 0)
+        let area = clip.convert(clip.bounds, to: nil)
+        let x = last.convert(last.bounds, to: nil).midX
+        screen.hover(at: NSPoint(x: x, y: area.minY + 8))
+        RunLoop.main.run(until: Date().addingTimeInterval(1.3))
+        XCTAssertTrue(last.dropping)
+        let bottom = clip.bounds.minY
+        XCTAssertGreaterThan(bottom, 0)
+        XCTAssertEqual(clip.bounds.maxY, clip.documentRect.height)
+        screen.hover(at: NSPoint(x: x, y: area.maxY + 5))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        screen.hover(at: nil)
+        let stopped = clip.bounds.minY
+        XCTAssertLessThan(stopped, bottom)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertEqual(clip.bounds.minY, stopped)
+    }
+
     // MARK: File tray
 
     func testFileTrayTargetIsDisabledWhenEverythingIsAlreadyInTheTray() {

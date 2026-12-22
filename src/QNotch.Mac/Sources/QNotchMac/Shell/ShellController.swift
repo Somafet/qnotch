@@ -703,6 +703,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
             if hadDrag, !panel.frame.containsPointer(NSEvent.mouseLocation) { pointerLeft() }
             return
         }
+        dropScreen?.hover(at: nil)
         dropScreen = nil
         surface.quietsLight = false
         (panelView ?? closingPanel)?.setDropScreen(nil)

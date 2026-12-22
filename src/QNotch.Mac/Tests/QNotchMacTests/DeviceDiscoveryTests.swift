@@ -45,6 +45,36 @@ final class DeviceDiscoveryTests: XCTestCase {
         XCTAssertEqual(DeviceWire.displayName("One\nTwo"), "One Two")
     }
 
+    @MainActor func testPermissionRequiresDenialAndReadvertisesOnAllow() async throws {
+        var browser: NWBrowser?
+        let discovery = BonjourDiscovery { browser = $0 }
+        let listener = try NWListener(using: .tcp)
+        defer { discovery.stop(); listener.cancel() }
+        var denied = false
+        discovery.start(listener, id: "test", name: "Test") { _, value in denied = value }
+        let first = try XCTUnwrap(browser)
+        first.stateUpdateHandler?(.ready)
+        try await Task.sleep(nanoseconds: 5_200_000_000)
+        XCTAssertFalse(denied)
+        let policy = NWError.dns(Int32(kDNSServiceErr_PolicyDenied))
+        first.stateUpdateHandler?(.waiting(policy))
+        XCTAssertTrue(denied)
+        XCTAssertNil(listener.service)
+        first.stateUpdateHandler?(.ready)
+        XCTAssertFalse(denied)
+        XCTAssertEqual(listener.service?.name, "test")
+        first.stateUpdateHandler?(.failed(policy))
+        XCTAssertTrue(denied)
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        XCTAssertFalse(first === browser)
+        browser?.stateUpdateHandler?(.ready)
+        XCTAssertFalse(denied)
+        XCTAssertEqual(listener.service?.name, "test")
+        discovery.stop()
+        first.stateUpdateHandler?(.ready)
+        XCTAssertNil(listener.service)
+    }
+
     @MainActor func testLiveBonjourWithdrawal() async throws {
         guard ProcessInfo.processInfo.environment["QNOTCH_TEST_BONJOUR"] == "1" else { throw XCTSkip("Set QNOTCH_TEST_BONJOUR=1 to advertise on the local network.") }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

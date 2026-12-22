@@ -131,6 +131,10 @@ final class DropScreenView: NSView {
     private let stack = NSStackView()
     private let scroll = PanelScrollView()
     private weak var highlighted: DropTile?
+    private var dragPoint: NSPoint?
+    private var edgeTimer: Timer?
+    private var lastTick: TimeInterval = 0
+    private var remainder: CGFloat = 0
     /// A tile was pressed with accessibility: the shell ends the screen and drops.
     var pressed: ((DropTile) -> Void)?
 
@@ -229,6 +233,20 @@ final class DropScreenView: NSView {
     /// Highlights the enabled tile under the drag; copy over it, refused anywhere else.
     @discardableResult
     func hover(at point: NSPoint?) -> NSDragOperation {
+        dragPoint = point
+        if edgeSpeed == 0 {
+            edgeTimer?.invalidate()
+            edgeTimer = nil
+        } else if edgeTimer == nil {
+            lastTick = CACurrentMediaTime()
+            remainder = 0
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+                guard let self else { timer.invalidate(); return }
+                self.scrollStep()
+            }
+            edgeTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
         let target = point.flatMap(tile(at:)).flatMap { $0.tile.enabled ? $0 : nil }
         if target !== highlighted {
             highlighted?.dropping = false
@@ -236,6 +254,32 @@ final class DropScreenView: NSView {
             highlighted = target
         }
         return target == nil ? [] : .copy
+    }
+
+    private var edgeSpeed: CGFloat {
+        guard let point = dragPoint, !scroll.isHidden, let document = scroll.documentView else { return 0 }
+        let clip = scroll.contentView
+        let area = clip.convert(clip.bounds, to: nil)
+        if point.y < area.minY + 40 && clip.bounds.maxY < document.frame.height {
+            return 600 * min(1, (area.minY + 40 - point.y) / 40)
+        }
+        if point.y > area.maxY - 40 && clip.bounds.minY > 0 {
+            return -600 * min(1, (point.y - area.maxY + 40) / 40)
+        }
+        return 0
+    }
+
+    private func scrollStep() {
+        let now = CACurrentMediaTime()
+        let distance = remainder + edgeSpeed * (now - lastTick)
+        lastTick = now
+        let clip = scroll.contentView
+        let y = clip.bounds.minY + distance
+        let bottom = max(0, clip.documentRect.height - clip.bounds.height)
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(bottom, max(0, y))))
+        remainder = y - clip.bounds.minY
+        scroll.reflectScrolledClipView(clip)
+        hover(at: dragPoint)
     }
 
     /// The drop action of an enabled tile.
