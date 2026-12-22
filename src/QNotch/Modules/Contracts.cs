@@ -24,8 +24,26 @@ public interface ICadenceAware
 
 public interface IRegistryItem { string Id { get; } int Order { get; } }
 
-/// <summary>A module's native sharing composer. Preparing never transfers data without an explicit Send.</summary>
-public sealed record ShareRoute(string Id, int Order, Action<string> Prepare) : IRegistryItem;
+public sealed record ShareTarget(string Name, Action Send, bool Enabled = true, string? Hint = null);
+public sealed record ShareRoute(string Id, int Order, Func<string, Action<string>, ShareTarget[]> Text,
+    Func<string, ShareTarget[]> File) : IRegistryItem;
+public sealed record FileInbox(string Id, int Order, Action<string, string> Receive) : IRegistryItem;
+public sealed record TextInbox(string Id, int Order, Func<string, string, bool> Receive) : IRegistryItem;
+
+public sealed class TransferStatus
+{
+    public string Message { get; private set; } = "";
+    public double? Progress { get; private set; }
+    public Action? Cancel { get; private set; }
+    public event Action? Changed;
+    public void Show(string message, double? progress = null, Action? cancel = null)
+    {
+        Message = message;
+        Progress = progress;
+        Cancel = cancel;
+        Changed?.Invoke();
+    }
+}
 
 /// <summary>Text owned by a feature. Null Read means not loaded/available yet. Apply must throw
 /// if the text could not be applied, so sync cannot acknowledge a failed revision. Main thread only.</summary>
@@ -231,7 +249,7 @@ public sealed record QuickActionDescriptor(string Id, int Order, Func<FrameworkE
 /// snapshot renders the collapsed pill in this state as <c>&lt;View&gt;.png</c> instead (<c>peek-headphones</c>): a module's own view of the
 /// pill that is not one of the contract's pill states.
 /// </summary>
-public sealed record DemoState(string Id, string State, int Order, Func<Action> Show, string? View = null) : IRegistryItem;
+public sealed record DemoState(string Id, string State, int Order, Func<Action> Show, string? View = null, string? Tab = null, string? Section = null) : IRegistryItem;
 
 /// <summary>
 /// A module's own debug channel command (<c>QNotch.exe debug &lt;Id&gt; --name value</c>), registered only when <c>ModuleContext.Diagnostic</c>.
@@ -326,6 +344,9 @@ public sealed class ModuleContext
     public Core.Consumers.ConsumerRegistry Consumers { get; init; } = new();
     /// <summary>A --snapshot, --smoke-test, --measure or --debug-control run: nothing may change files outside the app's own data folder.</summary>
     public bool Diagnostic { get; init; }
+    public Registry<FileInbox> FileInboxes { get; init; } = new();
+    public Registry<TextInbox> TextInboxes { get; init; } = new();
+    public TransferStatus Transfer { get; } = new();
     public Registry<ShareRoute> ShareRoutes { get; init; } = new();
     public Registry<SharedTextSource> SharedText { get; init; } = new();
 }

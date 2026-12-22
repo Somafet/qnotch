@@ -159,7 +159,7 @@ private final class CopyRow: FillView {
             }
             body.append(text)
         }
-        if !compact { body.append(line("\(entry.meta) · \(ClipText.age(entry.created))", size: 10, color: Palette.textTertiary)) }
+        if !compact { body.append(line(module.detail(entry), size: 10, color: Palette.textTertiary)) }
         let content = column(body, spacing: 2)
         content.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         pinMark.isHidden = !entry.pinned
@@ -171,9 +171,15 @@ private final class CopyRow: FillView {
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
         setAccessibilityLabel(L.t("clipboard.copies-it-again", entry.line, entry.meta))
-        menu = NSMenu()
-        if entry.text != nil && module.canShare { menu?.addItem(ClosureMenuItem(title: L.t("devices.send-to-device")) { [weak module] in module?.sendToDevice(entry) }) }
-        menu?.addItem(ClosureMenuItem(title: L.t("clipboard.delete")) { [weak module] in module?.remove(entry) })
+    }
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = NSMenu()
+        module?.addTargets(entry, to: menu)
+        menu.addItem(ClosureMenuItem(title: L.t("clipboard.delete")) { [weak self] in
+            guard let self else { return }
+            self.module?.remove(self.entry)
+        })
+        return menu
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 

@@ -23,6 +23,12 @@ if (args is ["--picture-themes"])
     Console.WriteLine("PASS picture themes: the shared files, importing, the states, the line, the parts, the panel and the frames");
     return 0;
 }
+if (args is ["--drop-screen"])
+{
+    LiquidEvidence.OnThread(DropChecks.Scrolling);
+    Console.WriteLine("PASS the drop screen scrolls at its edges");
+    return 0;
+}
 if (args is ["--notch-motion"])
 {
     NotchMotionChecks.Clock();
@@ -64,7 +70,7 @@ var tests = new List<(string Name, Action Run)>
     ("Liquid glass: the lens, the glass's shapes, readable colors, never on by default, by an import or a setup code, the old switch, what Settings says, and no way to keep a picture of the screen", LiquidChecks.Rules),
     ("Themes: general.json without or with a wrong style, and setup codes leave the style alone", ThemeChecks.Storage),
     ("Render-and-exit runs: the imported style and collection stay private without --style custom or pack-N, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors, picture themes and the glass light", CardRenderingChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors, picture themes and the glass light; the drop screen scrolls at its edges", CardRenderingChecks.Run),
     ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
     {
         // spec/battery-peeks.md, When peeks fire.

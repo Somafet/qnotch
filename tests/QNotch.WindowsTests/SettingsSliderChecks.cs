@@ -34,6 +34,7 @@ internal static class SettingsSliderChecks
         Analytics.Current = analytics;
         try
         {
+            DeviceViewChecks.Run(shell);
             var page = GeneralSection.Create(general, store, [], () => { }, () => { }, _ => { });
             var delays = Sliders(page);
             Require(delays.Count == 2, $"General has {delays.Count} sliders: add the new one here and record it with TrackGesture");

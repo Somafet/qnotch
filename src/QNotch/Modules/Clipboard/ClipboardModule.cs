@@ -65,6 +65,7 @@ public sealed class ClipboardModule : INotchModule, ICadenceAware
             _selfSeq = ClipboardNative.GetClipboardSequenceNumber(); Add(entry);
         });
         ctx.SharedText.Register(_sharing);
+        ctx.TextInboxes.Register(new("clipboard", 10, Receive));
         ctx.Bus.Subscribe<ClipReady>(e => { Add(e.Entry); if (!e.Entry.IsImage) _sharing.Publish(e.Entry.Text); });
         ctx.Shell.TabChanged += _ => UpdateAgeTimer();
 
@@ -151,13 +152,32 @@ public sealed class ClipboardModule : INotchModule, ICadenceAware
 
     int PinnedCount(ClipEntry? except = null) => _st.Entries.Count(e => e.Pinned && e != except);
 
+    internal bool Receive(string text, string name)
+    {
+        if (ClipProcessor.FromText(text) is not { } entry) return false;
+        entry.From = L.T("devices.from", name);
+        Add(entry);
+        return true;
+    }
+
+    async void Feedback(ClipEntry entry, string message)
+    {
+        var version = ++entry.SendVersion;
+        entry.Subtitle = entry.Feedback = message;
+        if (message == L.T("devices.text-sending")) return;
+        await Task.Delay(4000);
+        if (version != entry.SendVersion) return;
+        entry.Feedback = null;
+        entry.Subtitle = Subtitle(entry);
+    }
+
     void Add(ClipEntry e)
     {
         var list = _st.Entries;
         var dup = list.FirstOrDefault(x => x.IsImage == e.IsImage && x.Key == e.Key);
-        if (dup is not null) { dup.Created = DateTime.Now; Reposition(dup); Changed(); return; }
+        if (dup is not null) { dup.Created = DateTime.Now; dup.From = e.From; dup.Subtitle = Subtitle(dup); Reposition(dup); Changed(); return; }
         e.Subtitle = Subtitle(e);
-        Log.Info($"Clipboard captured: {e.Meta}");
+        if (e.From == null) Log.Info($"Clipboard captured: {e.Meta}");
         list.Insert(PinnedCount(), e);
         while (list.Count > MaxEntries)
         {
@@ -188,14 +208,15 @@ public sealed class ClipboardModule : INotchModule, ICadenceAware
         var delete = new MenuItem { Header = L.T("clipboard.delete") };
         delete.Click += (_, _) => Remove(e);
         var menu = new ContextMenu();
-        if (!e.IsImage && _ctx.ShareRoutes.Items.FirstOrDefault() is { } route)
-        {
-            var send = new MenuItem { Header = L.T("devices.send-to-device") };
-            send.Click += (_, _) => route.Prepare(e.Text);
-            menu.Items.Add(send);
-        }
         menu.Items.Add(delete);
-        menu.Opened += (_, _) => hold ??= _ctx.Shell.HoldOpen();
+        menu.Opened += (_, _) =>
+        {
+            hold ??= _ctx.Shell.HoldOpen();
+            if (e.IsImage) return;
+            if (menu.Items.Count > 1) menu.Items.RemoveAt(0);
+            var targets = _ctx.ShareRoutes.Items.SelectMany(r => r.Text(e.Text, message => Feedback(e, message))).ToArray();
+            if (ShareControls.Menu(targets) is { } send) menu.Items.Insert(0, send);
+        };
         menu.Closed += (_, _) => { hold?.Dispose(); hold = null; };
         return menu;
     }
@@ -259,7 +280,7 @@ public sealed class ClipboardModule : INotchModule, ICadenceAware
     {
         var d = DateTime.Now - e.Created;
         var age = d.TotalSeconds < 60 ? L.T("clipboard.just-now") : d.TotalMinutes < 60 ? L.T("clipboard.m-ago", (int)d.TotalMinutes) : d.TotalHours < 24 ? L.T("clipboard.h-ago", (int)d.TotalHours) : L.T("clipboard.d-ago", (int)d.TotalDays);
-        return $"{e.Meta} · {age}";
+        return e.Feedback ?? $"{e.From ?? e.Meta} · {age}";
     }
 
     // ---------- persistence (text only, off by default) ----------

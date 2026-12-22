@@ -14,7 +14,7 @@ public static class DeviceProtocol
     public const int Chunk = 65536;
     public const long MaxFile = 2L * 1024 * 1024 * 1024;
     public const int MaxSync = 8 * 1024 * 1024;
-    public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    public static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, AllowDuplicateProperties = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     public static byte[] Encode<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Json);
     public static T Decode<T>(byte[] bytes) => JsonSerializer.Deserialize<T>(bytes, Json) ?? throw new IOException("Invalid message.");
     public static string Id() => Guid.NewGuid().ToString("D");
@@ -70,31 +70,78 @@ public static class DeviceProtocol
 }
 
 public sealed record DeviceHello(int V, string Id, bool Pair, string Nonce);
-public sealed record DevicePeer(string Id, string Name, string Host, int Port, bool Receive = true, bool SyncNotes = false, bool SyncClipboard = false);
-public sealed record DeviceInvitation(int V, string Id, string Name, string Host, int Port, string Secret, long Expires)
+public sealed record DevicePeer(string Id, string Name, string Host, int Port, bool Receive = true, bool SyncNotes = false, bool SyncClipboard = false, string Credential = "");
+public sealed record DeviceMessage(string Op, string Name = "", string Text = "", long Size = 0);
+public sealed record PairHello(int V, string Id, bool Pair, string Name, int Port, byte[] Commit);
+public sealed record PairReply(int V, string Id, string Name, int Port, byte[] Key, byte[] Nonce);
+public sealed record PairReveal(byte[] Key, byte[] Nonce);
+
+public static class PairProtocol
 {
-    [System.Text.Json.Serialization.JsonIgnore]
-    public string Code => "qnotch-device:" + Convert.ToBase64String(DeviceProtocol.Encode(this));
-    public static DeviceInvitation Parse(string code)
+    public static byte[] Point(ECDiffieHellman local)
     {
-        if (code.Length > 4096 || !code.StartsWith("qnotch-device:", StringComparison.Ordinal)) throw new IOException("Invalid invitation.");
-        var item = DeviceProtocol.Decode<DeviceInvitation>(Convert.FromBase64String(code[14..]));
-        if (item.V != 1 || !DeviceProtocol.ValidId(item.Id) || item.Name is not { Length: > 0 and <= 80 } || !DeviceProtocol.LocalAddress(item.Host) ||
-            item.Port is < 1 or > 65535 || Convert.FromBase64String(item.Secret).Length != 32 || item.Expires <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
-            throw new IOException("Invalid or expired invitation.");
-        return item;
+        var q = local.ExportParameters(false).Q;
+        return [4, .. q.X!, .. q.Y!];
     }
+
+    public static byte[] Agreement(ECDiffieHellman local, byte[] point, byte[] nonce)
+    {
+        if (point is not { Length: 65 } || point[0] != 4 || nonce is not { Length: 32 }) throw new IOException("Invalid pairing key.");
+        // Import checks that the affine point is on P-256 before the raw agreement.
+        using var remote = ECDiffieHellman.Create(new ECParameters
+        {
+            Curve = ECCurve.NamedCurves.nistP256,
+            Q = new ECPoint { X = point[1..33], Y = point[33..] }
+        });
+        return local.DeriveRawSecretAgreement(remote.PublicKey);
+    }
+
+    public static byte[] Commit(byte[] key, byte[] nonce) =>
+        SHA256.HashData((byte[])[.. "qnotch-pair-commit-v1"u8, .. key, .. nonce]);
+
+    public static byte[] Transcript(byte[] first, byte[] second, byte[] third)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData("qnotch-pair-v1"u8);
+        Span<byte> size = stackalloc byte[4];
+        foreach (var packet in new[] { first, second, third })
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(size, (uint)packet.Length);
+            hash.AppendData(size);
+            hash.AppendData(packet);
+        }
+        return hash.GetHashAndReset();
+    }
+
+    public static byte[] Keys(byte[] secret, byte[] transcript)
+    {
+        var result = new byte[72];
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, result, transcript, "qnotch-pair-v1"u8);
+        return result;
+    }
+
+    public static string Code(byte[] keys) => (BinaryPrimitives.ReadUInt64BigEndian(keys.AsSpan(64)) % 1000000)
+        .ToString("D6", System.Globalization.CultureInfo.InvariantCulture);
 }
-public sealed record DeviceMessage(string Op, string Id = "", string Name = "", int Port = 0, string Key = "", string Text = "", long Size = 0);
+
 public sealed record DeviceReply(bool Ok, string Error = "", string Id = "", string Name = "", long Size = 0);
 
-public sealed class DeviceChannel(Stream stream, byte[] key, byte[] challenge, bool client, CancellationToken ct)
+/// <param name="moved">Called after every frame sent, and every frame received that authenticated.</param>
+public sealed class DeviceChannel(Stream stream, byte[] key, byte[] challenge, bool client, CancellationToken ct, Action? moved = null)
 {
     ulong sent, received;
-    public Task Send(byte[] plain) => DeviceProtocol.WritePacket(stream,
-        DeviceProtocol.Seal(key, plain, DeviceProtocol.Aad(challenge, (byte)(client ? 0 : 1), sent++)), ct);
-    public async Task<byte[]> Read() => DeviceProtocol.Open(key, await DeviceProtocol.ReadPacket(stream, DeviceProtocol.Chunk + 28, ct),
-        DeviceProtocol.Aad(challenge, (byte)(client ? 1 : 0), received++));
+    public async Task Send(byte[] plain)
+    {
+        await DeviceProtocol.WritePacket(stream, DeviceProtocol.Seal(key, plain, DeviceProtocol.Aad(challenge, (byte)(client ? 0 : 1), sent++)), ct);
+        moved?.Invoke();
+    }
+    public async Task<byte[]> Read()
+    {
+        var plain = DeviceProtocol.Open(key, await DeviceProtocol.ReadPacket(stream, DeviceProtocol.Chunk + 28, ct),
+            DeviceProtocol.Aad(challenge, (byte)(client ? 1 : 0), received++));
+        moved?.Invoke();
+        return plain;
+    }
     public Task Reply(DeviceReply reply) => Send(DeviceProtocol.Encode(reply));
     public async Task SendBytes(byte[] data)
     {

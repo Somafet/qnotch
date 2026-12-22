@@ -8,7 +8,7 @@ using QNotch.Modules;
 internal static class AnalyticsChecks
 {
     static void Check(bool value) { if (!value) throw new Exception("Analytics contract failed"); }
-    sealed class Transport : HttpMessageHandler
+    internal sealed class Transport : HttpMessageHandler
     {
         internal readonly List<string> Bodies = [];
         internal HttpStatusCode Status = HttpStatusCode.OK;

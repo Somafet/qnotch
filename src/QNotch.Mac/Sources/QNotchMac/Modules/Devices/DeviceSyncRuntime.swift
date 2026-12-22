@@ -15,7 +15,7 @@ final class DeviceSyncRuntime {
     private var attempts = 0
     private var pending: DispatchWorkItem?
     private var pendingSave: DispatchWorkItem?
-    private let network = NWPathMonitor()
+    private var network: NWPathMonitor?
     private var attached: [String: ObjectIdentifier] = [:]
     private(set) var status = L.t("devices.sync.hint")
     var changed: () -> Void = {}
@@ -28,8 +28,6 @@ final class DeviceSyncRuntime {
         guard !Runtime.diagnostics else { loaded = true; return }
         context.registries.sharedText.changed = { [weak self] in self?.attach() }
         attach()
-        network.pathUpdateHandler = { [weak self] _ in DispatchQueue.main.async { [weak self] in self?.schedule(1) } }
-        network.start(queue: io)
         let path = path
         io.async { [weak self] in
             do {
@@ -55,8 +53,8 @@ final class DeviceSyncRuntime {
         }
     }
     private func source(_ id: String) -> SharedTextSource? { context.registries.sharedText.items.first { $0.id == id } }
-    private var notesOn: Bool { peers().contains { $0.receive && $0.syncNotes } }
-    private var clipsOn: Bool { peers().contains { $0.receive && $0.syncClipboard } }
+    var notesOn: Bool { source("note") != nil && peers().contains { $0.receive && $0.syncNotes } }
+    var clipsOn: Bool { source("clipboard") != nil && peers().contains { $0.receive && $0.syncClipboard } }
     private func attach() {
         let sources = context.registries.sharedText.items
         attached = attached.filter { key, _ in sources.contains { $0.id == key } }
@@ -68,6 +66,17 @@ final class DeviceSyncRuntime {
     }
     func configure() {
         guard loaded, !failed, !stopped, !Runtime.diagnostics else { return }
+        if (node()?.port ?? 0) > 0 && (notesOn || clipsOn) {
+            if network == nil {
+                let monitor = NWPathMonitor()
+                monitor.pathUpdateHandler = { [weak self] _ in DispatchQueue.main.async { [weak self] in self?.schedule(1) } }
+                monitor.start(queue: io)
+                network = monitor
+            }
+        } else {
+            network?.cancel(); network = nil
+            pending?.cancel(); pending = nil
+        }
         do {
             if notesOn, let text = source("note")?.read(), text != lastNote {
                 if lastNote == nil { try state.reconcileEditor(text) } else { try state.editNote(text) }
@@ -125,7 +134,7 @@ final class DeviceSyncRuntime {
     }
     private func schedule(_ seconds: Int) {
         guard loaded, !failed, !stopped, !Runtime.diagnostics, (node()?.port ?? 0) > 0,
-              peers().contains(where: { $0.receive && ($0.syncNotes || $0.syncClipboard) }) else { return }
+              notesOn || clipsOn else { return }
         if working { again = true; return }
         pending?.cancel()
         let item = DispatchWorkItem { [weak self] in Task { @MainActor [weak self] in await self?.pump() } }
@@ -135,7 +144,8 @@ final class DeviceSyncRuntime {
         guard !working, !stopped, !failed, let active = node(), active.port > 0 else { return }
         working = true; again = false
         var hadFailure = false
-        for peer in peers().filter({ $0.receive && ($0.syncNotes || $0.syncClipboard) }) {
+        let notes = notesOn, clips = clipsOn
+        for peer in peers() where peer.receive && ((notes && peer.syncNotes) || (clips && peer.syncClipboard)) {
             guard !stopped, node() === active else { working = false; return }
             do {
                 let payload = try await DeviceSyncCodec.encode(bundle(peer))
@@ -165,7 +175,7 @@ final class DeviceSyncRuntime {
         }
     }
     func stop() {
-        pending?.cancel(); pendingSave?.cancel(); network.cancel(); context.registries.sharedText.changed = nil
+        pending?.cancel(); pendingSave?.cancel(); network?.cancel(); context.registries.sharedText.changed = nil
         if loaded, !failed, !Runtime.diagnostics {
             let snapshot = state.journal, path = path
             io.sync { try? JSONEncoder().encode(snapshot).write(to: path, options: .atomic) }

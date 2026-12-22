@@ -123,7 +123,6 @@ final class DropTile: NSControl, OutlineRoleProviding {
 /// where they go", then a group per drop source with its target tiles. Rebuilt only when the
 /// model changes, so a drag resting on a tile keeps its highlight.
 final class DropScreenView: NSView {
-    static let columns = 3
     private(set) var model: DropScreenModel?
     private var actions: [String: ([URL]) -> Void] = [:]
     private(set) var tiles: [DropTile] = []
@@ -132,6 +131,10 @@ final class DropScreenView: NSView {
     private let stack = NSStackView()
     private let scroll = PanelScrollView()
     private weak var highlighted: DropTile?
+    private var dragPoint: NSPoint?
+    private var edgeTimer: Timer?
+    private var lastTick: TimeInterval = 0
+    private var remainder: CGFloat = 0
     /// A tile was pressed with accessibility: the shell ends the screen and drops.
     var pressed: ((DropTile) -> Void)?
 
@@ -191,6 +194,7 @@ final class DropScreenView: NSView {
             return true
         }
         for group in model.groups {
+            let columns = model.groups.count >= 3 && group.tiles.count == 4 ? 4 : 3
             let heading = row([symbol(group.glyph, size: 11, weight: .semibold, color: Palette.textSecondary),
                                line(group.title, size: 11, weight: .semibold, color: Palette.textSecondary)], spacing: 6)
             let grid = column([], spacing: 8)
@@ -203,9 +207,9 @@ final class DropScreenView: NSView {
                 return view
             }
             tiles += made
-            for start in stride(from: 0, to: made.count, by: Self.columns) {
-                var cells: [NSView] = Array(made[start..<min(start + Self.columns, made.count)])
-                while cells.count < Self.columns { cells.append(NSView()) }
+            for start in stride(from: 0, to: made.count, by: columns) {
+                var cells: [NSView] = Array(made[start..<min(start + columns, made.count)])
+                while cells.count < columns { cells.append(NSView()) }
                 let cellRow = row(cells, spacing: 8)
                 cellRow.distribution = .fillEqually
                 grid.addArrangedSubview(cellRow)
@@ -229,6 +233,20 @@ final class DropScreenView: NSView {
     /// Highlights the enabled tile under the drag; copy over it, refused anywhere else.
     @discardableResult
     func hover(at point: NSPoint?) -> NSDragOperation {
+        dragPoint = point
+        if edgeSpeed == 0 {
+            edgeTimer?.invalidate()
+            edgeTimer = nil
+        } else if edgeTimer == nil {
+            lastTick = CACurrentMediaTime()
+            remainder = 0
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+                guard let self else { timer.invalidate(); return }
+                self.scrollStep()
+            }
+            edgeTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
         let target = point.flatMap(tile(at:)).flatMap { $0.tile.enabled ? $0 : nil }
         if target !== highlighted {
             highlighted?.dropping = false
@@ -236,6 +254,32 @@ final class DropScreenView: NSView {
             highlighted = target
         }
         return target == nil ? [] : .copy
+    }
+
+    private var edgeSpeed: CGFloat {
+        guard let point = dragPoint, !scroll.isHidden, let document = scroll.documentView else { return 0 }
+        let clip = scroll.contentView
+        let area = clip.convert(clip.bounds, to: nil)
+        if point.y < area.minY + 40 && clip.bounds.maxY < document.frame.height {
+            return 600 * min(1, (area.minY + 40 - point.y) / 40)
+        }
+        if point.y > area.maxY - 40 && clip.bounds.minY > 0 {
+            return -600 * min(1, (point.y - area.maxY + 40) / 40)
+        }
+        return 0
+    }
+
+    private func scrollStep() {
+        let now = CACurrentMediaTime()
+        let distance = remainder + edgeSpeed * (now - lastTick)
+        lastTick = now
+        let clip = scroll.contentView
+        let y = clip.bounds.minY + distance
+        let bottom = max(0, clip.documentRect.height - clip.bounds.height)
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: min(bottom, max(0, y))))
+        remainder = y - clip.bounds.minY
+        scroll.reflectScrolledClipView(clip)
+        hover(at: dragPoint)
     }
 
     /// The drop action of an enabled tile.

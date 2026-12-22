@@ -33,6 +33,12 @@ final class ClipboardModule: NotchModule {
 
     func initialize(_ context: ModuleContext) {
         self.context = context
+        context.registries.textInboxes.register(TextInbox(id: "clipboard") { [weak self] text, sender in
+            guard let self, var entry = ClipText.entry(text) else { return false }
+            entry.meta = L.t("devices.from", sender) + " · " + entry.meta
+            self.add(entry)
+            return self.history.entries.contains { $0.key == entry.key }
+        })
         let source = SharedTextSource(id: "clipboard", order: 20, read: { nil }, apply: { [weak self] text in
             guard let self, let entry = ClipText.entry(text) else { return }
             let board = NSPasteboard.general; board.clearContents()
@@ -175,12 +181,27 @@ final class ClipboardModule: NotchModule {
 
     // MARK: Actions
 
-    var canShare: Bool { !context.registries.shareRoutes.items.isEmpty }
+    private var feedback: [UUID: (UUID, String)] = [:]
+    func detail(_ entry: ClipEntry) -> String {
+        feedback[entry.id]?.1 ?? entry.meta + " · " + ClipText.age(entry.created)
+    }
 
-    func sendToDevice(_ entry: ClipEntry) {
+    func addTargets(_ entry: ClipEntry, to menu: NSMenu) {
         guard let text = entry.text else { return }
-        if let route = context.registries.shareRoutes.items.first { route.prepare(text) }
-
+        context.registries.shareRoutes.addTargets(to: menu, tooLong: text.utf16.count > 16000) { [weak self] target in
+            let token = UUID(), id = entry.id
+            self?.feedback[id] = (token, L.t("devices.text-sending"))
+            self?.refresh()
+            target.sendText(text) { [weak self] result in
+                self?.feedback[id] = (token, result)
+                self?.refresh()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                    guard self?.feedback[id]?.0 == token else { return }
+                    self?.feedback[id] = nil
+                    self?.refresh()
+                }
+            }
+        }
     }
 
     func copyAgain(_ entry: ClipEntry) { Analytics.record("clipboard", "copy");

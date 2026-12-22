@@ -15,10 +15,15 @@ namespace QNotch.Shell;
 internal sealed class DropScreen : Grid
 {
     const double TileWidth = 160, TileGap = 8;
+    /// <summary>Resting this close to the top or bottom of the groups scrolls them, up to <see cref="ScrollSpeed"/> per second at the edge.</summary>
+    const double ScrollEdge = 40, ScrollSpeed = 600;
 
     readonly Registry<DropSourceDescriptor> _sources;
     readonly TextBlock _title = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly StackPanel _groups = new();
+    readonly ScrollViewer _scroll;
+    double _speed;
+    TimeSpan _frame;
     readonly ContentControl _empty = new() { Focusable = false };
     IReadOnlyList<string> _files = [];
     string _shown = "";
@@ -50,10 +55,11 @@ internal sealed class DropScreen : Grid
         header.Children.Add(hint);
         Children.Add(header);
 
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _groups, Margin = new Thickness(23, 0, 17, 14) };
-        SetRow(scroll, 1);
+        // Windows reports no pointer over the window during a drag: the tag keeps the scroll bar showing.
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _groups, Margin = new Thickness(23, 0, 17, 14), Tag = "bar" };
+        SetRow(_scroll, 1);
         SetRow(_empty, 1);
-        Children.Add(scroll);
+        Children.Add(_scroll);
         Children.Add(_empty);
 
         // Anywhere but a tile: no drop. Tiles mark their own events handled first.
@@ -66,6 +72,48 @@ internal sealed class DropScreen : Grid
         DragEnter += Refuse;
         DragOver += Refuse;
         Drop += (_, e) => e.Handled = true;
+
+        // The wheel goes to the drag's own loop, not to this window, so the edges scroll. Preview: a tile handles the events after it.
+        PreviewDragEnter += (_, e) => ScrollAt(e.GetPosition(_scroll).Y);
+        PreviewDragOver += (_, e) => ScrollAt(e.GetPosition(_scroll).Y);
+        PreviewDragLeave += (_, _) => StopScroll();
+        PreviewDrop += (_, _) => StopScroll();
+    }
+
+    /// <summary>How fast the groups scroll (DIPs per second, down is positive) with the drag at <paramref name="y"/> in a view this high.</summary>
+    internal static double SpeedAt(double y, double height)
+    {
+        var edge = Math.Min(ScrollEdge, height / 2);
+        if (edge <= 0) return 0;
+        var into = y < edge ? y - edge : Math.Max(0, y - (height - edge));
+        return Math.Clamp(into / edge, -1, 1) * ScrollSpeed;
+    }
+
+    void ScrollAt(double y)
+    {
+        var speed = SpeedAt(y, _scroll.ActualHeight);
+        if (speed < 0 ? _scroll.VerticalOffset <= 0 : _scroll.VerticalOffset >= _scroll.ScrollableHeight) speed = 0;
+        if (speed == 0) { StopScroll(); return; }
+        if (_speed == 0) { _frame = default; CompositionTarget.Rendering += OnFrame; }
+        _speed = speed;
+    }
+
+    void StopScroll()
+    {
+        if (_speed == 0) return;
+        _speed = 0;
+        CompositionTarget.Rendering -= OnFrame;
+    }
+
+    void OnFrame(object? sender, EventArgs e)
+    {
+        var now = ((RenderingEventArgs)e).RenderingTime;
+        var seconds = _frame == default ? 0 : Math.Min(0.05, (now - _frame).TotalSeconds); // a late frame does not jump
+        _frame = now;
+        if (seconds <= 0) return;
+        var to = Math.Clamp(_scroll.VerticalOffset + _speed * seconds, 0, _scroll.ScrollableHeight);
+        _scroll.ScrollToVerticalOffset(to);
+        if (to <= 0 && _speed < 0 || to >= _scroll.ScrollableHeight && _speed > 0) StopScroll();
     }
 
     public bool IsShown => Visibility == Visibility.Visible;
@@ -84,6 +132,7 @@ internal sealed class DropScreen : Grid
         _shown = "";
         Build();
         var was = IsShown;
+        if (!was) _scroll.ScrollToTop();
         Visibility = Visibility.Visible;
         _recheck.Start();
         if (!was) ShownChanged?.Invoke(true);
@@ -102,7 +151,7 @@ internal sealed class DropScreen : Grid
         if (key == _shown && _groups.Children.Count + (_empty.Content is null ? 0 : 1) > 0) return;
         _shown = key;
         _groups.Children.Clear();
-        foreach (var (source, targets) in lists) _groups.Children.Add(Group(source, targets));
+        foreach (var (source, targets) in lists) _groups.Children.Add(Group(source, targets, lists.Count >= 3));
         _empty.Content = lists.Count == 0 ? Placeholder.Create("", "", L.T("shell.nothing-can-take-these-files-right")) : null;
         _empty.Visibility = lists.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -111,6 +160,7 @@ internal sealed class DropScreen : Grid
     {
         if (!IsShown) return;
         _recheck.Stop();
+        StopScroll();
         Visibility = Visibility.Collapsed;
         _groups.Children.Clear();
         _files = [];
@@ -123,7 +173,7 @@ internal sealed class DropScreen : Grid
         return n.Length > 0 ? n : path;
     }
 
-    FrameworkElement Group(DropSourceDescriptor source, IReadOnlyList<DropTarget> targets)
+    FrameworkElement Group(DropSourceDescriptor source, IReadOnlyList<DropTarget> targets, bool compact)
     {
         var glyph = UiKit.Glyph(source.Glyph, 12, "TextSecondaryBrush");
         glyph.VerticalAlignment = VerticalAlignment.Center;
@@ -133,22 +183,30 @@ internal sealed class DropScreen : Grid
         heading.Children.Add(glyph);
         heading.Children.Add(title);
         var tiles = new WrapPanel();
-        foreach (var t in targets) tiles.Children.Add(Tile(source, t));
+        foreach (var t in targets) tiles.Children.Add(Tile(source, t, compact));
         var group = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
         group.Children.Add(heading);
         group.Children.Add(tiles);
         return group;
     }
 
-    FrameworkElement Tile(DropSourceDescriptor source, DropTarget target)
+    FrameworkElement Tile(DropSourceDescriptor source, DropTarget target, bool compact)
     {
-        var glyph = UiKit.Glyph(target.Glyph, 20, target.Enabled ? "TextPrimaryBrush" : "TextTertiaryBrush");
+        var glyph = UiKit.Glyph(target.Glyph, compact ? 16 : 20, target.Enabled ? "TextPrimaryBrush" : "TextTertiaryBrush");
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
         var name = new TextBlock { Text = target.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
         name.SetResourceReference(TextBlock.ForegroundProperty, target.Enabled ? "TextPrimaryBrush" : "TextSecondaryBrush");
-        var content = new StackPanel { Width = TileWidth - 27 };
-        content.Children.Add(glyph);
-        content.Children.Add(name);
+        var content = new StackPanel { Width = TileWidth - 27, MinHeight = compact ? 34 : 0 };
+        if (compact)
+        {
+            name.Margin = new Thickness(8, 0, 0, 0);
+            content.Children.Add(new DockPanel { Children = { glyph, name } });
+        }
+        else
+        {
+            content.Children.Add(glyph);
+            content.Children.Add(name);
+        }
         if (target.Subtitle is { Length: > 0 } sub)
         {
             var subtitle = new TextBlock { Text = sub, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };

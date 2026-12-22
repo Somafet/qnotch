@@ -12,6 +12,7 @@ final class FileTrayModule: NSObject, NotchModule {
         var url: URL
         var bookmark: Data?
         var missing = false
+        var sender: String?
         var name: String { FileManager.default.displayName(atPath: url.path) }
     }
 
@@ -31,12 +32,18 @@ final class FileTrayModule: NSObject, NotchModule {
     /// The pasteboard Paste reads: the general one, or a stand-in for the smoke check.
     var pasteboard: NSPasteboard = .general
 
+    var transfers: TransferStatus { context.registries.transfers }
+    var routes: Registry<ShareRoute> { context.registries.shareRoutes }
     var contextShell: ModuleShell? { context.shell }
     private var fileURL: URL { context.settings.directory.appendingPathComponent("filetray.json") }
 
     func initialize(_ context: ModuleContext) {
         self.context = context
         load()
+        context.registries.fileInboxes.register(FileInbox(id: "files") { [weak self] url, sender in
+            guard let self, self.items.count < FileTrayList.limit else { return }
+            self.insert([url], sender: sender)
+        })
         context.registries.cards.register(ViewContribution(id: "filetray", title: L.t("filetray.file-tray"), order: 80, symbol: "tray.full") { [unowned self] in
             self.track(FileTrayCardView(module: self))
         })
@@ -96,17 +103,17 @@ final class FileTrayModule: NSObject, NotchModule {
     func add(_ urls: [URL]) { Analytics.record("files", "add"); insert(urls) }
 
     /// Puts files at the front of the tray (ones already in it move there), saves and shows the add text.
-    private func insert(_ urls: [URL]) {
+    private func insert(_ urls: [URL], sender: String? = nil) {
         let fresh = urls.map(\.standardizedFileURL)
         let paths = FileTrayList.adding(fresh.map(\.path), to: items.map(\.url.path))
         let known = Dictionary(items.map { ($0.url.path, $0) }, uniquingKeysWith: { first, _ in first })
         items = paths.map { path in
             if let item = known[path], !fresh.contains(where: { $0.path == path }) { return item }
             let url = URL(fileURLWithPath: path)
-            return Item(url: url, bookmark: try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil))
+            return Item(url: url, bookmark: try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil), sender: sender ?? known[path]?.sender)
         }
         save()
-        show(urls.count == 1 ? L.t("filetray.added", FileManager.default.displayName(atPath: urls[0].path)) : L.p("filetray.added-files", urls.count))
+        if sender == nil { show(urls.count == 1 ? L.t("filetray.added", FileManager.default.displayName(atPath: urls[0].path)) : L.p("filetray.added-files", urls.count)) }
         refresh()
     }
 

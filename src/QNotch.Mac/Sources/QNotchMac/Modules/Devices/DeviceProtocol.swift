@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import Network
 
-enum DeviceError: Error { case invalid, declined, unavailable, disconnected }
+enum DeviceError: Error { case invalid, declined, unavailable, disconnected, pairAgain }
 
 struct DevicePeer: Codable, Equatable {
     let id: String
@@ -16,42 +16,14 @@ struct DevicePeer: Codable, Equatable {
         self.id = id; self.name = name; self.host = host; self.port = port; self.receive = receive
         self.syncNotes = syncNotes; self.syncClipboard = syncClipboard
     }
-    private enum CodingKeys: String, CodingKey { case id, name, host, port, receive, syncNotes, syncClipboard }
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decode(String.self, forKey: .id); name = try values.decode(String.self, forKey: .name)
-        host = try values.decode(String.self, forKey: .host); port = try values.decode(Int.self, forKey: .port)
-        receive = try values.decodeIfPresent(Bool.self, forKey: .receive) ?? true
-        syncNotes = try values.decodeIfPresent(Bool.self, forKey: .syncNotes) ?? false
-        syncClipboard = try values.decodeIfPresent(Bool.self, forKey: .syncClipboard) ?? false
-    }
-}
-
-struct DeviceInvitation: Codable {
-    let v: Int
-    let id: String
-    let name: String
-    let host: String
-    let port: Int
-    let secret: String
-    let expires: Int64
-    var code: String { "qnotch-device:" + ((try? JSONEncoder().encode(self)) ?? Data()).base64EncodedString() }
-    static func parse(_ code: String) throws -> Self {
-        guard code.count <= 4096, code.hasPrefix("qnotch-device:"), let bytes = Data(base64Encoded: String(code.dropFirst(14))) else { throw DeviceError.invalid }
-        let invite = try JSONDecoder().decode(Self.self, from: bytes)
-        guard invite.v == 1, DeviceWire.validID(invite.id), !invite.name.isEmpty, invite.name.count <= 80,
-              DeviceWire.localAddress(invite.host), (1...65535).contains(invite.port), Data(base64Encoded: invite.secret)?.count == 32,
-              invite.expires > Int64(Date().timeIntervalSince1970) else { throw DeviceError.invalid }
-        return invite
-    }
+    var credential = UUID().uuidString
+    var address: String { port == 45874 ? host : "\(host):\(port)" }
+    static func ordered(_ a: Self, _ b: Self) -> Bool { (a.name, a.id) < (b.name, b.id) }
 }
 
 struct DeviceMessage: Codable {
     let op: String
-    var id: String? = nil
     var name: String? = nil
-    var port: Int? = nil
-    var key: String? = nil
     var text: String? = nil
     var size: Int64? = nil
 }
@@ -62,7 +34,7 @@ struct DeviceReply: Codable {
     var name: String? = nil
     var size: Int64? = nil
 }
-struct DeviceHello: Codable { let v: Int; let id: String; let pair: Bool; let nonce: String }
+struct DeviceHello: Codable { let v: Int; let id: String; let pair: Bool; let nonce: Data? }
 
 enum DeviceWire {
     static let chunk = 65536
@@ -108,16 +80,17 @@ enum DeviceWire {
 
 /// Exactly one reader and writer per connection. Network.framework owns socket I/O on a utility queue.
 final class DeviceSocket {
+    var peerID: String?
     let connection: NWConnection
     private let deadline = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
     init(_ connection: NWConnection, timeout: TimeInterval = 120) {
         self.connection = connection
-        deadline.setEventHandler { [weak connection] in connection?.cancel() }
+        deadline.setEventHandler { [weak self] in self?.close() }
         deadline.schedule(deadline: .now() + timeout); deadline.resume()
         connection.start(queue: DispatchQueue.global(qos: .utility))
     }
     func close() { deadline.cancel(); connection.cancel() }
-    func authenticated() { deadline.schedule(deadline: .now() + 120) }
+    func setDeadline(after timeout: TimeInterval) { deadline.schedule(deadline: .now() + timeout) }
     func write(_ bytes: Data) async throws {
         try Task.checkCancellation()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -142,6 +115,14 @@ final class DeviceSocket {
         }
         return bytes
     }
+    func readChallenge() async throws -> Data {
+        do { return try await read(32) }
+        catch DeviceError.disconnected, NWError.posix(.ECONNRESET) {
+            // Network.framework can report EOF for our own timeout cancellation too.
+            guard !deadline.isCancelled, !Task.isCancelled else { throw DeviceError.unavailable }
+            throw DeviceError.pairAgain
+        }
+    }
     func writePacket(_ bytes: Data) async throws {
         var size = UInt32(bytes.count).bigEndian
         try await write(withUnsafeBytes(of: &size) { Data($0) } + bytes)
@@ -161,18 +142,23 @@ final class DeviceChannel {
     let client: Bool
     private var sent: UInt64 = 0
     private var received: UInt64 = 0
-    init(socket: DeviceSocket, key: Data, challenge: Data, client: Bool) {
+    private let idleTimeout: TimeInterval?
+    init(socket: DeviceSocket, key: Data, challenge: Data, client: Bool, idleTimeout: TimeInterval?) {
+        self.idleTimeout = idleTimeout
         self.socket = socket; self.key = key; self.challenge = challenge; self.client = client
     }
     func send(_ plain: Data) async throws {
         let aad = DeviceWire.aad(challenge: challenge, direction: client ? 0 : 1, sequence: sent)
         sent += 1
         try await socket.writePacket(DeviceWire.seal(key: key, plain: plain, aad: aad))
+        if let idleTimeout { socket.setDeadline(after: idleTimeout) }
     }
     func read() async throws -> Data {
         let aad = DeviceWire.aad(challenge: challenge, direction: client ? 1 : 0, sequence: received)
         received += 1
-        return try DeviceWire.open(key: key, box: await socket.readPacket(max: DeviceWire.chunk + 28), aad: aad)
+        let plain = try DeviceWire.open(key: key, box: await socket.readPacket(max: DeviceWire.chunk + 28), aad: aad)
+        if let idleTimeout { socket.setDeadline(after: idleTimeout) }
+        return plain
     }
     func send<T: Encodable>(_ value: T) async throws { try await send(JSONEncoder().encode(value)) }
     func reply() async throws -> DeviceReply { try JSONDecoder().decode(DeviceReply.self, from: await read()) }
@@ -207,10 +193,19 @@ private final class IncomingFiles: @unchecked Sendable {
         do { let file = try FileHandle(forWritingTo: path); paths.insert(path); return file }
         catch { try? FileManager.default.removeItem(at: path); throw error }
     }
-    func commit(_ path: URL, target: URL) throws {
+    func commit(_ path: URL, target: URL) throws -> URL {
         lock.lock(); defer { lock.unlock() }
         guard !stopped else { throw DeviceError.unavailable }
-        try FileManager.default.moveItem(at: path, to: target); paths.remove(path)
+        let stem = target.deletingPathExtension().lastPathComponent
+        let suffix = target.pathExtension.isEmpty ? "" : "." + target.pathExtension
+        var destination = target, index = 1
+        while renamex_np(path.path, destination.path, UInt32(RENAME_EXCL)) != 0 {
+            guard errno == EEXIST else { throw DeviceError.unavailable }
+            index += 1
+            destination = target.deletingLastPathComponent().appendingPathComponent("\(stem) (\(index))" + suffix)
+        }
+        paths.remove(path)
+        return destination
     }
     func discard(_ path: URL) {
         lock.lock(); defer { lock.unlock() }
@@ -232,13 +227,13 @@ actor DeviceDisk {
         try incoming.create(path)
     }
     func append(_ data: Data, to file: FileHandle) throws { try file.write(contentsOf: data) }
-    func finish(_ file: FileHandle, part: URL, target: URL) throws {
-        try file.synchronize(); try file.close(); try incoming.commit(part, target: target)
+    func finish(_ file: FileHandle, part: URL, target: URL) throws -> URL {
+        try file.synchronize(); try file.close(); return try incoming.commit(part, target: target)
     }
     func discard(_ file: FileHandle?, part: URL) { try? file?.close(); incoming.discard(part) }
     func saveText(_ text: String, at url: URL) throws {
         let part = url.appendingPathExtension("part"), file = try incoming.create(part)
-        do { try file.write(contentsOf: Data(text.utf8)); try file.synchronize(); try file.close(); try incoming.commit(part, target: url) }
+        do { try file.write(contentsOf: Data(text.utf8)); try file.synchronize(); try file.close(); _ = try incoming.commit(part, target: url) }
         catch { try? file.close(); incoming.discard(part); throw error }
     }
     func open(_ url: URL) throws -> (FileHandle, Int64) {
@@ -248,4 +243,24 @@ actor DeviceDisk {
     }
     func read(_ file: FileHandle, count: Int) throws -> Data { try file.read(upToCount: count) ?? Data() }
     func close(_ file: FileHandle) { try? file.close() }
+}
+
+extension DeviceWire {
+    static func displayName(_ value: String) -> String {
+        let clean = value.components(separatedBy: CharacterSet.controlCharacters.union(.newlines)).joined(separator: " ")
+        var name = ""
+        for character in clean.trimmingCharacters(in: .whitespacesAndNewlines) {
+            guard name.utf16.count + character.utf16.count <= 80 else { break }
+            name.append(character)
+        }
+        return name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func address(_ input: String) -> DevicePeer? {
+        let parts = input.split(separator: ":", omittingEmptySubsequences: false)
+        guard (1...2).contains(parts.count), localAddress(String(parts[0])) else { return nil }
+        let value = parts.count == 1 ? "45874" : String(parts[1])
+        guard value.allSatisfy({ $0.isNumber }), let port = UInt16(value), port > 0 else { return nil }
+        return DevicePeer(id: "", name: input, host: String(parts[0]), port: Int(port))
+    }
 }

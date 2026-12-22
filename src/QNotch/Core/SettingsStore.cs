@@ -70,12 +70,25 @@ public sealed class SettingsStore
     /// <summary>A file was saved (id, JSON), also in a read-only run: what <c>--smoke-test</c> observes instead of the disk.</summary>
     internal event Action<string, string>? Saved;
 
+    internal bool SaveNow<T>(string id, T value)
+    {
+        lock (_gate)
+        {
+            if (ReadOnly || _sealed.Contains(id) || !Write(id, JsonSerializer.Serialize(value, Json))) return false;
+            _pending.Remove(id);
+            _cache[id] = value!;
+            return true;
+        }
+    }
+
     /// <summary>Writes everything pending now. Called on exit.</summary>
     public void Flush()
     {
-        KeyValuePair<string, string>[] items;
-        lock (_gate) { items = ReadOnly ? [] : _pending.ToArray(); _pending.Clear(); }
-        foreach (var (id, json) in items) Write(id, json);
+        lock (_gate)
+        {
+            if (!ReadOnly) foreach (var (id, json) in _pending) Write(id, json);
+            _pending.Clear();
+        }
     }
 
     /// <summary>

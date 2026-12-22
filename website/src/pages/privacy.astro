@@ -6,7 +6,7 @@ import { CONTACT, CONTACT_LINK } from '../lib/contact';
 // Keep this page true to the apps and the site. It mirrors spec/analytics.md, spec/website-analytics.md,
 // docs/windows/README.md#privacy-and-data and docs/macos/README.md#data-permissions-and-diagnostics: change it in
 // the same pull request as any new network request, identifier or stored data, and move the date.
-const updated = { iso: '2026-12-21', text: '21 December 2026' };
+const updated = { iso: '2026-12-22', text: '22 December 2026' };
 
 const online = [
   { what: 'Update checks', who: 'GitHub', sends: 'A request for the latest QNotch release, with no token or identifier. The update itself downloads only when you choose to install it.', when: 'Automatically, unless you turn update checks off in Settings or the welcome tour.' },
@@ -29,7 +29,7 @@ const online = [
     <h2 id="short">In short</h2>
     <ul>
       <li>QNotch needs no account and shows no ads. We don’t sell or share your data.</li>
-      <li>Your notes, clipboard, files, settings and coding agent sessions stay on your computer.</li>
+      <li>Your notes, clipboard, files, settings and coding agent sessions stay on your computer, apart from what you send or sync to your own computers with Devices.</li>
       <li>By default QNotch sends usage events: which features and commands you use, never what you typed, copied or opened, apart from an optional note you choose to send when you quit. You can turn this off.</li>
       <li>Online features contact only the service they are for, and only when you use them.</li>
       <li>This website counts visits. It sets a cookie only if you say yes.</li>
@@ -72,6 +72,7 @@ const online = [
   <section aria-labelledby="network">
     <h2 id="network">On your own network</h2>
     <p><b>Phone sharing</b> (Windows) runs a small web server on your local network while a session is open, so a phone on the same network can open its private link. Files go directly between the two devices, not through the internet or any server of ours, and the server stops when you stop sharing or the session ends.</p>
+    <p><b>Devices</b> (off until you turn it on) sends files and text, and syncs notes and copied text if you ask it to, directly between computers you have paired. It is encrypted and goes over your local network or Tailscale, not through any server of ours. While the Add a computer page is open, QNotch shows your computer’s name, its network address and a random device ID to other devices on the network, so your computers can find each other. Paired computers’ names and addresses are kept in your settings, and the keys in Windows Credential Manager or the macOS Keychain. None of this is in usage events, which only record that you used an action such as pairing or sending.</p>
     <p><b>Notifications</b> from other apps and scripts, the <code>qnotch</code> command and agent hooks reach QNotch only from your own computer, through a local connection. Notifications sent over HTTP need your notifications token.</p>
   </section>
 

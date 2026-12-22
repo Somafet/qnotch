@@ -121,31 +121,31 @@
   },
   {
     "file": "src/QNotch/Modules/Clipboard/ClipboardModule.cs",
-    "line": 174,
+    "line": 202,
     "module": "clipboard",
     "action": "remove"
   },
   {
     "file": "src/QNotch/Modules/Clipboard/ClipboardModule.cs",
-    "line": 191,
+    "line": 226,
     "module": "clipboard",
     "action": "clear"
   },
   {
     "file": "src/QNotch/Modules/Clipboard/ClipboardModule.cs",
-    "line": 196,
+    "line": 231,
     "module": "clipboard",
     "action": "pin"
   },
   {
     "file": "src/QNotch/Modules/Clipboard/ClipboardModule.cs",
-    "line": 199,
+    "line": 234,
     "module": "clipboard",
     "action": "copy"
   },
   {
     "file": "src/QNotch/Modules/Clipboard/ClipboardModule.cs",
-    "line": 261,
+    "line": 297,
     "module": "clipboard",
     "action": "change"
   },
@@ -162,74 +162,152 @@
     "action": "pick"
   },
   {
+    "file": "src/QNotch/Modules/Devices/DevicesModule.cs",
+    "line": 344,
+    "module": "devices",
+    "action": "send_text"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesModule.cs",
+    "line": 359,
+    "module": "devices",
+    "action": "cancel_send"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesModule.cs",
+    "line": 366,
+    "module": "devices",
+    "action": "send_files"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 109,
+    "module": "devices",
+    "action": "change"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 162,
+    "module": "devices",
+    "action": "remove"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 193,
+    "module": "devices",
+    "action": "change"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 199,
+    "module": "devices",
+    "action": "change"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 205,
+    "module": "devices",
+    "action": "change"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 216,
+    "module": "devices",
+    "action": "add"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 229,
+    "module": "devices",
+    "action": "pair"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 329,
+    "module": "devices",
+    "action": "cancel_pair"
+  },
+  {
+    "file": "src/QNotch/Modules/Devices/DevicesSettingsView.cs",
+    "line": 335,
+    "module": "devices",
+    "action": "confirm"
+  },
+  {
     "file": "src/QNotch/Modules/FileTray/FileTrayService.cs",
-    "line": 38,
+    "line": 47,
     "module": "files",
     "action": "add"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayService.cs",
-    "line": 59,
+    "line": 98,
+    "module": "files",
+    "action": "paste"
+  },
+  {
+    "file": "src/QNotch/Modules/FileTray/FileTrayService.cs",
+    "line": 103,
     "module": "files",
     "action": "remove"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayService.cs",
-    "line": 64,
+    "line": 108,
     "module": "files",
     "action": "clear"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayService.cs",
-    "line": 171,
+    "line": 215,
     "module": "files",
     "action": "open"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayService.cs",
-    "line": 173,
+    "line": 217,
     "module": "files",
     "action": "reveal"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 41,
+    "line": 49,
     "module": "files",
     "action": "share_open"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 42,
+    "line": 50,
     "module": "files",
     "action": "share_close"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 43,
+    "line": 51,
     "module": "files",
     "action": "share_stop"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 83,
+    "line": 91,
     "module": "files",
     "action": "choose_files"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 98,
+    "line": 106,
     "module": "files",
     "action": "share_open"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 102,
+    "line": 110,
     "module": "files",
     "action": "copy_path"
   },
   {
     "file": "src/QNotch/Modules/FileTray/FileTrayView.xaml.cs",
-    "line": 113,
+    "line": 165,
     "module": "files",
     "action": "export"
   },
