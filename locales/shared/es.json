@@ -199,6 +199,7 @@
     "devices.start-error": "No se pudo iniciar el uso compartido. Comprueba el puerto y los permisos de red.",
     "devices.status.checking": "Comprobando…",
     "devices.status.off": "El uso compartido local está desactivado",
+    "devices.status.pair-again": "Vuelve a vincularlo para conectarte",
     "devices.status.reachable": "Disponible",
     "devices.status.unreachable": "No disponible",
     "devices.sync.hint": "Activa la sincronización en ambos equipos.",

@@ -112,6 +112,7 @@
     "devices.pair-again": "Pair Again",
     "devices.permission": "Allow QNotch in System Settings, Privacy & Security, Local Network.",
     "devices.send-to-menu": "Send To",
+    "devices.status.keychain": "Allow Keychain access, then check the connection.",
     "filetray.add": "Add",
     "filetray.add-files": "Add Files…",
     "filetray.added-files.other": "Added {0} files",

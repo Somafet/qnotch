@@ -103,6 +103,7 @@
     "devices.apply": "Aplicar",
     "devices.empty": "(Nota vacía)",
     "devices.permission": "Permite QNotch en Ajustes del Sistema, Privacidad y seguridad, Red local.",
+    "devices.status.keychain": "Permite el acceso al Llavero y comprueba la conexión.",
     "filetray.add": "Añadir",
     "filetray.add-files": "Añadir archivos…",
     "filetray.added-files.one": "Se añadió 1 archivo",

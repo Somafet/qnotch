@@ -103,6 +103,7 @@
     "devices.apply": "Applica",
     "devices.empty": "(Nota vuota)",
     "devices.permission": "Consenti QNotch in Impostazioni di Sistema, Privacy e sicurezza, Rete locale.",
+    "devices.status.keychain": "Consenti l'accesso al Portachiavi, poi controlla la connessione.",
     "filetray.add": "Aggiungi",
     "filetray.add-files": "Aggiungi file…",
     "filetray.added-files.one": "Aggiunto 1 file",

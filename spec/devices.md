@@ -203,8 +203,15 @@ The page shows one of three views. Wording is the shared catalog's text for the 
   3. Sync status when a sync switch is on, and any conflicting note versions with **Use version {0}**.
   4. **Received files**, "Downloads/QNotch/Devices", with **Open folder** (`devices-folder`).
   5. **Add a computer** (`devices-add`), trailing.
-- **Status** is "Checking…", "Reachable", "Not reachable" or "Local sharing is off". Send one `ping` to each
+- **Status** is "Checking…", "Reachable", "Not reachable", "Pair again to reconnect" or "Local sharing is off". Send one `ping` to each
   computer when the page opens, after pairing, when sharing turns on and on **Check connection**. Nothing polls.
+- **"Pair again to reconnect"** means the network works but the pairing does not: this computer has no key for the
+  other one, or the other one closed the connection after the hello without sending its challenge, as it does for a
+  computer it does not know (the pairing was removed there, or its key is gone). No connection, a timeout and a
+  failure after the challenge are "Not reachable".
+- **Check connection** reads a missing key again before the `ping`. Opening the page does not, so macOS never asks for
+  Keychain access without a click. On macOS, a key that exists but that the user or Keychain refused shows "Allow
+  Keychain access, then check the connection." instead.
 - **Remove** acts at once and says "Removed {0}. Remove this computer there too." Removing the last computer
   turns Local sharing off.
 - **Advanced** (`devices-advanced`), collapsed, is always last. The whole row, triangle and word, is one button that
@@ -322,7 +329,7 @@ Tests on both platforms: the shared vectors; a full pairing over loopback with e
 add mode; a wrong commitment, a bad point and the own id; cancel before and after one confirmation from each side;
 a failed save on each side, which leaves neither side paired; pairing again, also after a failure, which keeps the
 old pairing; both clicking Pair; five attempts a minute; a relay in the middle, which gives different codes; the choice between several addresses; a computer that
-never answers, which fails after ten seconds; a transfer that lasts longer than the idle deadline and
+never answers, which fails after ten seconds; a missing key on either side, which says to pair again, and a key that can be read again; a transfer that lasts longer than the idle deadline and
 succeeds, and one that stalls and fails;
 name collisions on receive; a full tray; the analytics table, with nothing recorded for incoming content; text with and without a text inbox.
 

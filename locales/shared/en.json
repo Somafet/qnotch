@@ -198,6 +198,7 @@
     "devices.start-error": "Could not start sharing. Check the port and network permissions.",
     "devices.status.checking": "Checking…",
     "devices.status.off": "Local sharing is off",
+    "devices.status.pair-again": "Pair again to reconnect",
     "devices.status.reachable": "Reachable",
     "devices.status.unreachable": "Not reachable",
     "devices.sync.hint": "Enable sync on both computers.",

@@ -199,6 +199,7 @@
     "devices.start-error": "Impossibile avviare la condivisione. Controlla porta e permessi di rete.",
     "devices.status.checking": "Controllo in corso…",
     "devices.status.off": "La condivisione locale è disattivata",
+    "devices.status.pair-again": "Abbina di nuovo per riconnetterti",
     "devices.status.reachable": "Raggiungibile",
     "devices.status.unreachable": "Non raggiungibile",
     "devices.sync.hint": "Attiva la sincronizzazione su entrambi i computer.",
