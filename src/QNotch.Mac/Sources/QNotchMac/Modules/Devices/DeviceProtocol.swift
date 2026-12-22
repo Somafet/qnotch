@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import Network
 
-enum DeviceError: Error { case invalid, declined, unavailable, disconnected }
+enum DeviceError: Error { case invalid, declined, unavailable, disconnected, pairAgain }
 
 struct DevicePeer: Codable, Equatable {
     let id: String
@@ -85,7 +85,7 @@ final class DeviceSocket {
     private let deadline = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
     init(_ connection: NWConnection, timeout: TimeInterval = 120) {
         self.connection = connection
-        deadline.setEventHandler { [weak connection] in connection?.cancel() }
+        deadline.setEventHandler { [weak self] in self?.close() }
         deadline.schedule(deadline: .now() + timeout); deadline.resume()
         connection.start(queue: DispatchQueue.global(qos: .utility))
     }
@@ -114,6 +114,14 @@ final class DeviceSocket {
             bytes.append(piece)
         }
         return bytes
+    }
+    func readChallenge() async throws -> Data {
+        do { return try await read(32) }
+        catch DeviceError.disconnected, NWError.posix(.ECONNRESET) {
+            // Network.framework can report EOF for our own timeout cancellation too.
+            guard !deadline.isCancelled, !Task.isCancelled else { throw DeviceError.unavailable }
+            throw DeviceError.pairAgain
+        }
     }
     func writePacket(_ bytes: Data) async throws {
         var size = UInt32(bytes.count).bigEndian

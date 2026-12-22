@@ -43,6 +43,7 @@ final class DeviceNode {
     init(id: String, name: String, inbox: URL, discovery: DeviceDiscovery? = nil, attempts: Attempts = Attempts()) {
         self.id = id; self.name = name; self.inbox = inbox; self.discovery = discovery; self.attempts = attempts
     }
+    func hasKey(_ id: String) -> Bool { peers[id] != nil }
     func restore(_ peer: DevicePeer, key: Data) { if key.count == 32 { peers[peer.id] = (peer, key) } }
     func remove(_ id: String) { peers[id] = nil; for socket in sockets.values where socket.peerID == id { socket.close() } }
     func setReceive(_ id: String, _ receive: Bool) {
@@ -220,13 +221,13 @@ final class DeviceNode {
         try await withTaskCancellationHandler {
             let bytes = try JSONEncoder().encode(DeviceHello(v: 1, id: id, pair: false, nonce: DeviceWire.randomKey()))
             try await socket.writePacket(bytes)
-            let challenge = try await socket.read(32)
+            let challenge = try await socket.readChallenge()
             socket.setDeadline(after: idleTimeout)
             try await action(DeviceChannel(socket: socket, key: DeviceWire.connectionKey(secret: key, challenge: challenge, hello: bytes), challenge: challenge, client: true, idleTimeout: idleTimeout))
         } onCancel: { socket.connection.cancel() }
     }
     @MainActor func send(_ id: String, text: String? = nil, file: URL? = nil, progress: @escaping (Int) -> Void = { _ in }) async throws {
-        guard let trusted = peers[id] else { throw DeviceError.declined }
+        guard let trusted = peers[id] else { throw DeviceError.pairAgain }
         try await use(trusted.0, key: trusted.1) { channel in
             guard let file else {
                 if let text, text.utf16.count > 16000 { throw DeviceError.invalid }

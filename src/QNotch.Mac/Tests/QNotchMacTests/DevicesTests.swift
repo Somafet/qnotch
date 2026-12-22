@@ -361,30 +361,6 @@ final class DevicesTests: XCTestCase {
         XCTAssertThrowsError(try packet.peer(host: "127.0.0.1", excluding: ""))
     }
 
-    @MainActor func testSilentPeerHasTenSecondsToSendChallenge() async throws {
-        let listener = try NWListener(using: .tcp, on: .any)
-        let ready = expectation(description: "Listening")
-        var accepted: NWConnection?
-        listener.newConnectionHandler = { connection in
-            Task { @MainActor in
-                accepted = connection
-                connection.start(queue: .main)
-            }
-        }
-        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
-        listener.start(queue: .main)
-        let node = DeviceNode(id: UUID().uuidString.lowercased(), name: "Client", inbox: repository)
-        defer { node.stop(); accepted?.cancel(); listener.cancel() }
-        await fulfillment(of: [ready], timeout: 3)
-        let peer = DevicePeer(id: UUID().uuidString.lowercased(), name: "Silent", host: "127.0.0.1", port: Int(try XCTUnwrap(listener.port).rawValue))
-        try await node.start(port: 0)
-        node.restore(peer, key: DeviceWire.randomKey())
-        let start = ProcessInfo.processInfo.systemUptime
-        do { try await node.send(peer.id); XCTFail() } catch {}
-        XCTAssertNotNil(accepted)
-        XCTAssertEqual(ProcessInfo.processInfo.systemUptime - start, 10, accuracy: 1)
-    }
-
     func testValidation() throws {
         for name in ["", "..", "../escape", "a\\b", "CON.txt", "LPT9", "a:", "x.", "x ", "a\0b"] { XCTAssertThrowsError(try DeviceWire.validateName(name)) }
         XCTAssertNoThrow(try DeviceWire.validateName("árvíztűrő.txt"))

@@ -6,13 +6,29 @@ import Security
 enum Keychain {
     static var inMemory: [String: String]?
 
+    enum Lookup: Equatable {
+        case value(String), missing, refused
+
+        init(status: OSStatus, data: Data?) {
+            if status == errSecItemNotFound { self = .missing }
+            else if status != errSecSuccess { self = .refused }
+            else if let data, let value = String(data: data, encoding: .utf8) { self = .value(value) }
+            else { self = .missing }
+        }
+    }
+
     static func read(_ service: String, account: String = "QNotch") -> String? {
-        if let inMemory { return inMemory[service + "/" + account] }
+        guard case let .value(value) = lookup(service, account: account) else { return nil }
+        return value
+    }
+
+    static func lookup(_ service: String, account: String = "QNotch") -> Lookup {
+        if let inMemory { return inMemory[service + "/" + account].map(Lookup.value) ?? .missing }
         let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                     kSecAttrAccount as String: account, kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let data = result as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return Lookup(status: status, data: result as? Data)
     }
 
     @discardableResult

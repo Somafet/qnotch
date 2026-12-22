@@ -5,7 +5,7 @@ import XCTest
 final class DeviceDiscoveryTests: XCTestCase {
     final class Fake: DeviceDiscovery {
         var running = false
-        func start(_ listener: NWListener, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void) {
+        func start(_ listener: DeviceAdvertiser, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void) {
             running = true
             changed([], true)
         }
@@ -45,33 +45,77 @@ final class DeviceDiscoveryTests: XCTestCase {
         XCTAssertEqual(DeviceWire.displayName("One\nTwo"), "One Two")
     }
 
+    private final class Advertiser: DeviceAdvertiser {
+        var service: NWListener.Service?
+    }
+
+    private final class Browser: DeviceBrowser {
+        var state: ((NWBrowser.State) -> Void)?
+        var results: ((Set<NWBrowser.Result>) -> Void)?
+        var running = false
+        func start(state: @escaping (NWBrowser.State) -> Void, results: @escaping (Set<NWBrowser.Result>) -> Void) {
+            self.state = state
+            self.results = results
+            running = true
+        }
+        func cancel() { running = false }
+    }
+
     @MainActor func testPermissionRequiresDenialAndReadvertisesOnAllow() async throws {
-        var browser: NWBrowser?
-        let discovery = BonjourDiscovery { browser = $0 }
-        let listener = try NWListener(using: .tcp)
-        defer { discovery.stop(); listener.cancel() }
-        var denied = false
-        discovery.start(listener, id: "test", name: "Test") { _, value in denied = value }
-        let first = try XCTUnwrap(browser)
-        first.stateUpdateHandler?(.ready)
+        var browsers: [Browser] = []
+        let discovery = BonjourDiscovery { _ in
+            let browser = Browser()
+            browsers.append(browser)
+            return browser
+        }
+        let listener = Advertiser()
+        var updates: [Bool] = []
+        discovery.start(listener, id: "test", name: "Test") { _, denied in updates.append(denied) }
+        let first = try XCTUnwrap(browsers.first)
+        XCTAssertTrue(first.running)
+        XCTAssertEqual(listener.service?.name, "test")
+        first.state?(.ready)
         try await Task.sleep(nanoseconds: 5_200_000_000)
-        XCTAssertFalse(denied)
+        XCTAssertEqual(updates, [false])
         let policy = NWError.dns(Int32(kDNSServiceErr_PolicyDenied))
-        first.stateUpdateHandler?(.waiting(policy))
-        XCTAssertTrue(denied)
+        first.state?(.waiting(policy))
+        XCTAssertEqual(updates.last, true)
         XCTAssertNil(listener.service)
-        first.stateUpdateHandler?(.ready)
-        XCTAssertFalse(denied)
+        first.state?(.ready)
+        XCTAssertEqual(updates.last, false)
         XCTAssertEqual(listener.service?.name, "test")
-        first.stateUpdateHandler?(.failed(policy))
-        XCTAssertTrue(denied)
+        first.state?(.failed(policy))
+        XCTAssertEqual(updates.last, true)
+        XCTAssertNil(listener.service)
         try await Task.sleep(nanoseconds: 1_300_000_000)
-        XCTAssertFalse(first === browser)
-        browser?.stateUpdateHandler?(.ready)
-        XCTAssertFalse(denied)
+        XCTAssertEqual(browsers.count, 2)
+        let second = try XCTUnwrap(browsers.last)
+        XCTAssertTrue(second.running)
+        first.state?(.ready)
+        XCTAssertNil(listener.service)
+        second.state?(.ready)
+        XCTAssertEqual(updates.last, false)
         XCTAssertEqual(listener.service?.name, "test")
+        let count = updates.count
         discovery.stop()
-        first.stateUpdateHandler?(.ready)
+        XCTAssertFalse(second.running)
+        second.state?(.ready)
+        second.results?([])
+        XCTAssertEqual(updates.count, count)
+        XCTAssertNil(listener.service)
+    }
+
+    @MainActor func testStopDuringPermissionRetryDoesNotRestartDiscovery() async throws {
+        let listener = Advertiser(), browser = Browser()
+        var starts = 0
+        let discovery = BonjourDiscovery { _ in starts += 1; return browser }
+        discovery.start(listener, id: "test", name: "Test") { _, _ in }
+        browser.state?(.failed(.dns(Int32(kDNSServiceErr_PolicyDenied))))
+        discovery.stop()
+        browser.state?(.ready)
+        try await Task.sleep(nanoseconds: 1_300_000_000)
+        XCTAssertEqual(starts, 1)
+        XCTAssertFalse(browser.running)
         XCTAssertNil(listener.service)
     }
 

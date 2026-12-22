@@ -1,8 +1,27 @@
 import Foundation
 import Network
 
+protocol DeviceAdvertiser: AnyObject {
+    var service: NWListener.Service? { get set }
+}
+
+extension NWListener: DeviceAdvertiser {}
+
+protocol DeviceBrowser: AnyObject {
+    func start(state: @escaping (NWBrowser.State) -> Void, results: @escaping (Set<NWBrowser.Result>) -> Void)
+    func cancel()
+}
+
+extension NWBrowser: DeviceBrowser {
+    func start(state: @escaping (NWBrowser.State) -> Void, results: @escaping (Set<NWBrowser.Result>) -> Void) {
+        stateUpdateHandler = { state($0) }
+        browseResultsChangedHandler = { found, _ in results(found) }
+        start(queue: .main)
+    }
+}
+
 protocol DeviceDiscovery: AnyObject {
-    func start(_ listener: NWListener, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void)
+    func start(_ listener: DeviceAdvertiser, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void)
     func stop()
 }
 
@@ -50,20 +69,19 @@ struct DeviceNetwork {
 }
 
 final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
-    private let startBrowser: (NWBrowser) -> Void
-
-    init(startBrowser: @escaping (NWBrowser) -> Void = { $0.start(queue: .main) }) {
-        self.startBrowser = startBrowser
-    }
-
     private static let type = "_qnotch._tcp"
-    private weak var listener: NWListener?
-    private var browser: NWBrowser?
+    private let makeBrowser: (NWBrowser.Descriptor) -> DeviceBrowser
+    private weak var listener: DeviceAdvertiser?
+    private var browser: DeviceBrowser?
     private var denied = false
     private var services: [String: NetService] = [:]
     private var names: [String: String] = [:]
     private var peers: [String: DevicePeer] = [:]
     private var changed: (([DevicePeer], Bool) -> Void)?
+
+    init(makeBrowser: @escaping (NWBrowser.Descriptor) -> DeviceBrowser = { NWBrowser(for: $0, using: .tcp) }) {
+        self.makeBrowser = makeBrowser
+    }
 
     static func advertisedName(_ name: String) -> String {
         var result = ""
@@ -74,7 +92,7 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
         return result
     }
 
-    func start(_ listener: NWListener, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void) {
+    func start(_ listener: DeviceAdvertiser, id: String, name: String, changed: @escaping ([DevicePeer], Bool) -> Void) {
         self.listener = listener
         self.changed = changed
         let txt = NWTXTRecord(["v": "1", "n": Self.advertisedName(name)])
@@ -84,9 +102,9 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
     }
 
     private func browse(_ id: String, service: NWListener.Service) {
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: Self.type, domain: "local."), using: .tcp)
+        let browser = makeBrowser(.bonjourWithTXTRecord(type: Self.type, domain: "local."))
         self.browser = browser
-        browser.stateUpdateHandler = { [weak self, weak browser] state in
+        browser.start(state: { [weak self, weak browser] state in
             guard let self, let browser, self.browser === browser else { return }
             switch state {
             case .waiting(.dns(Int32(kDNSServiceErr_PolicyDenied))), .failed(.dns(Int32(kDNSServiceErr_PolicyDenied))):
@@ -110,8 +128,7 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
                 self.publish()
             default: break
             }
-        }
-        browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
+        }, results: { [weak self, weak browser] results in
             guard let self, let browser, self.browser === browser, !self.denied else { return }
             var found: [String: String] = [:]
             for result in results {
@@ -122,8 +139,7 @@ final class BonjourDiscovery: NSObject, DeviceDiscovery, NetServiceDelegate {
                 if !clean.isEmpty { found[instance] = clean }
             }
             self.update(found)
-        }
-        startBrowser(browser)
+        })
     }
 
     private func update(_ found: [String: String]) {

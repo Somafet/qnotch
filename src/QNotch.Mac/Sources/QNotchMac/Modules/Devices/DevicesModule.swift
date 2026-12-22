@@ -37,7 +37,12 @@ final class DevicesModule: NotchModule {
     }
     private let inbox: URL
     private let discovery: DeviceDiscovery
-    init(discovery: DeviceDiscovery = BonjourDiscovery(), inbox: URL? = nil) {
+    private enum KeyAccess { case reading, refused }
+    private var keyAccess: [String: KeyAccess] = [:]
+    private let readKey: (String) -> Keychain.Lookup
+    init(discovery: DeviceDiscovery = BonjourDiscovery(), inbox: URL? = nil,
+         readKey: @escaping (String) -> Keychain.Lookup = { Keychain.lookup($0) }) {
+        self.readKey = readKey
         self.discovery = discovery
         self.inbox = inbox ?? FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent("QNotch/Devices", isDirectory: true)
     }
@@ -112,7 +117,24 @@ final class DevicesModule: NotchModule {
         await withCheckedContinuation { continuation in DispatchQueue.global(qos: .utility).async { continuation.resume(returning: action()) } }
     }
 
+    private func currentPeer(_ peer: DevicePeer, on node: DeviceNode) -> DevicePeer? {
+        guard self.node === node else { return nil }
+        return settings.peers.first { $0.id == peer.id && $0.credential == peer.credential }
+    }
+
+    @MainActor private func restoreKey(_ peer: DevicePeer, on node: DeviceNode) async {
+        guard currentPeer(peer, on: node) != nil else { return }
+        keyAccess[peer.credential] = .reading
+        let result = await credentials { [readKey] in readKey("QNotch/Devices/" + peer.credential) }
+        guard let current = currentPeer(peer, on: node) else { return }
+        keyAccess[peer.credential] = result == .refused ? .refused : nil
+        if case let .value(value) = result, let key = Data(base64Encoded: value) {
+            node.restore(current, key: key)
+        }
+    }
+
     private func deleteCredential(_ peer: DevicePeer) {
+        keyAccess[peer.credential] = nil
         DispatchQueue.global(qos: .utility).async { Keychain.delete("QNotch/Devices/" + peer.credential) }
     }
 
@@ -185,12 +207,7 @@ final class DevicesModule: NotchModule {
         fresh.exchange = { [weak sync] id, input in guard let sync else { throw DeviceError.unavailable }; return try await sync.exchange(id, input: input) }
         installInboxes(fresh)
         Task { @MainActor in
-            guard node === fresh else { return }
-            for peer in settings.peers {
-                let value = await credentials { Keychain.read("QNotch/Devices/" + peer.credential) }
-                guard node === fresh, settings.peers.contains(peer) else { continue }
-                if let value, let key = Data(base64Encoded: value) { fresh.restore(peer, key: key) }
-            }
+            for peer in settings.peers { await restoreKey(peer, on: fresh) }
             guard node === fresh else { return }
             do {
                 try await fresh.start(port: settings.port)
@@ -209,6 +226,7 @@ final class DevicesModule: NotchModule {
     private func disable() {
         operation?.cancel(); node?.stop(); node = nil
         if staged != nil { _ = finish(false) }
+        keyAccess.removeAll()
         settings.enabled = false; save(); checks.removeAll(); sync.configure()
         context.registries.transfers.current = nil
     }
@@ -238,16 +256,28 @@ final class DevicesModule: NotchModule {
     }
 
     func check(_ peer: DevicePeer) {
-        guard let node, active else { return }
+        guard let node, active, currentPeer(peer, on: node) != nil else { return }
         checks[peer.id] = L.t("devices.status.checking")
         if !adding { view?.reload() }
-        Task { @MainActor in await ping(peer, on: node) }
+        Task { @MainActor in await ping(peer, on: node, retryKey: true) }
     }
 
-    @MainActor private func ping(_ peer: DevicePeer, on node: DeviceNode) async {
-        let ok = (try? await node.send(peer.id)) != nil
-        guard self.node === node else { return }
-        checks[peer.id] = ok ? L.t("devices.status.reachable") : L.t("devices.status.unreachable")
+    @MainActor private func ping(_ peer: DevicePeer, on node: DeviceNode, retryKey: Bool = false) async {
+        guard currentPeer(peer, on: node) != nil, keyAccess[peer.credential] != .reading else { return }
+        if retryKey && !node.hasKey(peer.id) {
+            await restoreKey(peer, on: node)
+            guard currentPeer(peer, on: node) != nil else { return }
+            if node.hasKey(peer.id) { sync.configure() }
+        }
+        let status: String
+        do {
+            try await node.send(peer.id)
+            status = L.t("devices.status.reachable")
+        } catch DeviceError.pairAgain {
+            status = keyAccess[peer.credential] == .refused ? L.t("devices.status.keychain") : L.t("devices.status.pair-again")
+        } catch { status = L.t("devices.status.unreachable") }
+        guard currentPeer(peer, on: node) != nil else { return }
+        checks[peer.id] = status
         if !adding { view?.reload() }
     }
 
