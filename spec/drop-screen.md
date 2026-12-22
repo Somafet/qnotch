@@ -33,7 +33,7 @@ A target has an `id`, a `title`, an optional `subtitle`, a `glyph`, `enabled`, a
 | --- | --- | --- |
 | `files`, File tray | 10 | `add`, "Add to tray": "Keep them within reach". Disabled with "Already in the tray" when every dragged item is already in the tray. Its drop adds the items and selects the Files tab. |
 | `taildrop`, Taildrop | 20 | One tile per device (id: its stable id) while Tailscale is ready. The subtitle is the device's OS. A device is disabled with the first reason that applies: "Folders can't be sent" when every item is a folder, "Busy sending" while a send runs, then "Offline". When Tailscale is not ready, there is one disabled tile titled with the state ("Tailscale is not running", "Sign in to Tailscale", ...). Its drop sends the files and selects the Taildrop tab. |
-| `devices`, Devices | 30 | One tile per paired computer while local sharing is active (id: peer id). Hide the group without peers. Disable for "Folders can't be sent" if any item is a folder, then "Busy sending" during an operation. Dropping sends the files in order and opens Devices for progress and cancellation. |
+| `devices`, Devices | 30 | One tile per paired computer while local sharing is active (id: peer id). Hide the group without peers. Disable for "Folders can't be sent" if any item is a folder, then "Busy sending" during an operation. Dropping sends the files in order and selects the Files tab, whose [transfer strip](devices.md#sending) shows progress and Cancel. |
 
 ## Accessibility and diagnostics
 

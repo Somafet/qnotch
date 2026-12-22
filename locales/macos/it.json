@@ -102,7 +102,7 @@
     "colorpicker.picked-colors-show-up-here": "I colori scelti compaiono qui.",
     "devices.apply": "Applica",
     "devices.empty": "(Nota vuota)",
-    "devices.open-error": "Impossibile aprire la cartella di ricezione.",
+    "devices.permission": "Consenti QNotch in Impostazioni di Sistema, Privacy e sicurezza, Rete locale.",
     "filetray.add": "Aggiungi",
     "filetray.add-files": "Aggiungi file…",
     "filetray.added-files.one": "Aggiunto 1 file",

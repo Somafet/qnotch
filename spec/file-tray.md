@@ -1,6 +1,6 @@
 # File tray
 
-The File tray keeps references to files and folders the user wants within reach. It never copies, moves, changes or deletes them. This file defines pasting into the tray. The rest of the tray is not written down here yet; until it is, each app's source is the reference, and [Drop screen](drop-screen.md) defines the tray's drop target.
+The File tray keeps references to files and folders the user wants within reach. It never copies, moves, changes or deletes them. This file defines pasting into the tray. The rest of the tray is not written down here yet; until it is, each app's source is the reference, and [Drop screen](drop-screen.md) defines the tray's drop target, and [Devices](devices.md#where-received-content-goes) defines received files, the transfer strip and **Send to** in the tile menu.
 
 ## Paste
 

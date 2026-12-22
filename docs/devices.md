@@ -1,65 +1,70 @@
 # Sharing with devices
 
-Settings, **Devices** shares text and files directly between QNotch computers. Native Windows
-and macOS implementations use a common [versioned protocol](../spec/devices.md).
+**Devices** sends files and text directly between your computers and can keep notes and copied text in
+sync. Native Windows and macOS implementations use a common [versioned protocol](../spec/devices.md).
+Nothing goes through a cloud service.
 
-## Connect two computers
+## Pair two computers
 
-1. Enable **Local sharing** in Settings, Devices on both computers. Enable the Devices feature
-   in Settings, Features if the page is missing.
-2. On the first computer, choose its reachable IPv4 address and select **Create invitation**.
-3. Send the invitation privately to the second computer. It is a temporary password: do not
-   post it publicly. It expires after five minutes and is single-use.
-4. Paste it into the second computer's Devices page and choose **Add device**.
-5. Approve the incoming device on the first computer. Only approve requests you initiated.
+1. Turn on **Devices** in Settings, Features on both computers.
+2. On both, open Settings, **Devices** and choose **Add a computer**. They find each other on the same network.
+3. Choose **Pair** next to the other computer's name. Both screens show a six-digit number.
+4. If the numbers are the same, choose **They match** on both computers. If they differ, choose **Cancel**:
+   something else on the network answered.
 
-Pair keys live in Windows Credential Manager or macOS Keychain. Settings store names,
-addresses and preferences, not keys. Pairings are excluded from setup codes.
+A computer can only be found, and can only be paired, while its **Add a computer** page is open.
+
+If the other computer isn't listed, for example over Tailscale or on a network that blocks discovery, choose
+**Enter an address…** and type the address the other computer shows on that page. The number check is the same.
+
+Pair keys live in Windows Credential Manager or macOS Keychain. Settings store names, addresses and
+preferences, not keys. Pairings are excluded from setup codes.
 
 ## Send and receive
 
-Drop one or more files on a paired computer under **Devices** on the drop screen, or choose a paired device in Settings, then **Send text** or **Send file**. Items arrive in
-`Downloads/QNotch/Devices`. **Show in folder** locates received items. Text is saved as a text
-file; nothing is executed, opened or copied to the clipboard automatically. Unique file name
-prefixes preserve existing files.
+- **Files:** drag them onto the notch and drop them on the computer, or right-click a file in the File tray and
+  choose **Send to**. The Files tab shows progress and **Cancel**.
+- **Text:** copy it, then right-click it in the Clipboard tab and choose **Send to**.
 
-Receiving controls refuse new transfers from a peer. **Remove device** revokes trust and ends
-active connections; remove it on both computers to clear both lists. **Cancel** ends the current
-outgoing transfer. Turning sharing off closes the listener and active transfers.
+Received files are saved in `Downloads/QNotch/Devices` under their own name, with a number added when that name is
+taken, and appear in the File tray. Received text appears in Clipboard history; it does not replace what you last
+copied. With the Clipboard feature off, it is saved as a `.txt` file. Nothing is opened or run automatically.
 
-Files are limited to 2 GiB, with a two-minute connection deadline. Interrupted partial files are
-removed. A completed receipt followed by a lost acknowledgement can produce a duplicate when
+**Receive text and files** refuses new transfers from one computer. **Remove**, in the computer's menu, revokes trust
+and ends active connections; remove it on both computers. Turning **Local sharing** off closes the listener and stops
+active transfers.
+
+Files are limited to 2 GiB. A transfer can take as long as it needs, but stops when no data has moved for two minutes. Text can be up to 16,000 characters. Interrupted
+partial files are removed. A completed receipt followed by a lost acknowledgement can produce a duplicate when
 retried; this version does not promise exactly-once delivery.
 
 ## Reachability
 
-Computers must be reachable over the local network or Tailscale. Ethernet and Wi-Fi can be mixed. Allow
-QNotch's listening port (45874 by default) for private networks in your firewall. macOS may also
-ask for local-network permission. Guest Wi-Fi often isolates devices. This version supports
-private/link-local IPv4 addresses and Tailscale IPv4 addresses, with manual pairing. QNotch does
-not discover peers, operate a cloud relay or support IPv6-only networks. Change the listening port while sharing is off if
-another app uses it.
+Computers must reach each other over the local network or Tailscale. Ethernet and Wi-Fi can be mixed. Allow QNotch
+on private networks if your firewall asks (port 45874 by default). macOS asks for local network permission. Guest
+Wi-Fi often isolates devices. QNotch supports private and link-local IPv4 addresses and Tailscale IPv4 addresses, not
+IPv6-only networks. If another app uses the port, turn Local sharing off and change it under **Advanced**.
 
-**Check connection** tests the authenticated connection. Saved addresses are fixed; if DHCP
-changes an address, remove that pairing and add it again.
+Each computer's status is checked when you open Settings, Devices, and with **Check connection** in its menu. If a
+computer's address changed, it shows as not reachable: open **Add a computer** on both and choose **Pair again**.
+Pairing again turns that computer's sync switches off.
 
 ## Optional synchronization
 
-Select a paired device and enable **Sync notes with this device** or **Automatically share
-clipboard text** separately on both computers. These switches start off. Clipboard sync shares
-future captured text and can include sensitive content. The sync service skips pairing invitations and copies made while sharing is off. Clipboard history follows its own retention setting. The sync service keeps clipboard text in memory and
-the disk journal stores only its replay-prevention stamp. Images are not synchronized.
+Turn on **Sync notes** or **Sync clipboard text** for a computer, on both computers. These switches start off.
+Clipboard sync shares future copied text and can include sensitive content. It skips copies made while sharing is off.
+The sync service keeps clipboard text in memory, and the disk journal stores only its replay-prevention stamp. Images
+are not synchronized.
 
 Notes keep local edits while the other computer is offline and retry when it reconnects.
-Concurrent edits preserve both versions: inspect them in Devices and choose **Use version**
+Concurrent edits preserve both versions: inspect them in Settings, Devices and choose **Use version**
 to resolve the conflict. Clearing a note is synchronized as an edit, so replaying an older note
 does not restore its text. A mismatch between the note file and sync journal after restart is
 also preserved for resolution. Corrupt journals pause sync without replacing the files.
 
 Sync supports notes up to 100000 UTF-16 code units, eight concurrent versions and 64 causal
-authors. Resolve current conflicts before adding more versions. Disabling incoming transfers
-from a device also stops synchronization with it. Turning local sharing off keeps pending note
-edits locally until sharing is enabled again.
+authors. Resolve current conflicts before adding more versions. Turning off receiving from a computer also stops
+synchronization with it. Turning local sharing off keeps pending note edits locally until sharing is on again.
 
 ## Checks
 
@@ -67,8 +72,8 @@ For running the builds and checking real LAN/Tailscale connections, see the
 [manual test checklist](devices-testing.md).
 
 Run `dotnet run --project tests/QNotch.DeviceTests -c Release` on Windows or macOS to test
-the exact transport compiled into Windows. Native Mac tests cover shared cryptographic fixtures
+the exact transport compiled into Windows. Native Mac tests cover the shared cryptographic fixtures
 and actual Mac-to-Mac sockets. For native Swift/.NET interoperability, build that .NET project
 and set `QNOTCH_DEVICE_TEST_DLL` to its absolute `bin/Release/net10.0/QNotch.DeviceTests.dll`
 path before `bash scripts/macos/test.sh`. CI sets this automatically. Loopback compatibility
-does not establish firewall permissions or physical Windows/Mac LAN reachability.
+does not establish firewall permissions, discovery or physical Windows/Mac LAN reachability.

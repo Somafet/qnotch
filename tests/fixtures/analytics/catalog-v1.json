@@ -48,6 +48,17 @@
       "format",
       "pick"
     ],
+    "devices": [
+      "add",
+      "cancel_pair",
+      "cancel_send",
+      "change",
+      "confirm",
+      "pair",
+      "remove",
+      "send_files",
+      "send_text"
+    ],
     "files": [
       "add",
       "choose_files",
@@ -303,6 +314,13 @@
     "style",
     "tab_visibility",
     "devices",
+    "devices_address",
+    "devices_again",
+    "devices_clipboard",
+    "devices_nearby",
+    "devices_notes",
+    "devices_receive",
+    "devices_sharing",
     "taildrop",
     "telemetry",
     "terminal",

@@ -115,6 +115,7 @@ The [source-site inventory](../tests/fixtures/analytics/windows-sites.json) reco
 | Agents | Show, dismiss, stop process, hook connect/disconnect and first received CLI hook per agent session, each with the agent (`agents_claude`, `agents_codex`) as target; no transcript/tool contents |
 | Notes | Debounced save attempt; single note on Windows, no fabricated multi-note actions |
 | Files/phone share | Add/drop/paste/open/reveal/remove/clear/export, copy path action, share open/back/start/stop/extend/link copy/select all/none/reveal received; no paths or names |
+| Devices | Add a computer, pair, confirm or cancel the number, send files or text, cancel a send, remove, and the sharing/receive/notes/clipboard switches ([list](devices.md#analytics)); nothing for discovery, incoming content, sync or results |
 | Notifications | Invoke/dismiss/clear/mute, test/token renewal/copy, settings, external command receipt; no automatic alerts/read tracking |
 | Timer | Start/pause, user duration/reset through duration command, one per wheel gesture; no ticks/completion events |
 | Color picker | Pick and copy result/recent color; no color value |
