@@ -381,6 +381,15 @@ try
     await b.Send(a.Id, text: "after restart");
     Check(Directory.GetFiles(Path.Combine(root, "restored")).Length == 1, "restored trust works after restart");
     restored.Remove(b.Id); await Reject(() => b.Send(a.Id, text: "unpaired"), "revoked trust");
+    async Task<bool> PairAgain(Func<Task> action) { try { await action(); } catch (PairAgainException) { return true; } catch (Exception) { } return false; }
+    Check(!restored.Knows(b.Id) && await PairAgain(() => b.Send(a.Id)) && await PairAgain(() => restored.Send(b.Id)), "a missing key on either side says to pair again");
+    var closed = new TcpListener(IPAddress.Loopback, 0); closed.Start(); var closedPort = ((IPEndPoint)closed.LocalEndpoint).Port; closed.Stop();
+    b.Restore(bp with { Port = closedPort }, saved.Item2);
+    Check(!await PairAgain(() => b.Send(a.Id)), "a computer that is off is not reachable, not unpaired");
+    b.Restore(bp with { Port = restored.Port }, saved.Item2);
+    restored.Restore(saved.Item1, saved.Item2); await b.Send(a.Id); await restored.Send(b.Id);
+    Check(restored.Knows(b.Id), "a key that can be read again works without pairing");
+    restored.Remove(b.Id);
     restored.Store = Save;
     await Connect(restored, b);
     await b.Send(restored.Id);

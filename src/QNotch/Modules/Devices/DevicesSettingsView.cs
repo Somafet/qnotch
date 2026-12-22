@@ -155,7 +155,7 @@ public sealed partial class DevicesModule
         var menu = new ContextMenu();
         var check = new MenuItem { Header = L.T("devices.check"), IsEnabled = Active };
         AutomationProperties.SetAutomationId(check, "devices-check");
-        check.Click += (_, _) => Check(peer);
+        check.Click += (_, _) => Check(peer, reread: true);
         var remove = new MenuItem { Header = L.T("devices.remove") };
         AutomationProperties.SetAutomationId(remove, "devices-remove");
         remove.Click += (_, _) =>

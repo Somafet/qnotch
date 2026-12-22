@@ -5,6 +5,8 @@ using System.Security.Cryptography;
 
 namespace QNotch.Modules.Devices;
 
+/// <summary>The network works, but one of the two computers has no key for the other: only pairing again helps.</summary>
+public sealed class PairAgainException(Exception? inner = null) : IOException("Pair these computers again.", inner);
 public enum PairResult { Paired, Cancelled, RemoteCancelled, SaveFailed, Unreachable, Stopped }
 
 /// <summary>One native peer's transport. No UI dependencies, polling, disk settings or global state.</summary>
@@ -28,6 +30,7 @@ public sealed class DeviceNode(string id, string name, string inbox, Queue<long>
     public Action<string, string, long, long>? IncomingProgress { get; set; }
     public Action<string, string>? IncomingFailed { get; set; }
     public Func<string, byte[], Task<byte[]>>? Exchange { get; set; }
+    public bool Knows(string peerId) => peers.ContainsKey(peerId);
     public void Restore(DevicePeer peer, byte[] key) { if (key.Length == 32) peers[peer.Id] = (peer, key); }
     public void Remove(string peerId)
     {
@@ -429,7 +432,10 @@ public sealed class DeviceNode(string id, string name, string inbox, Queue<long>
             await client.ConnectAsync(peer.Host, peer.Port, linked.Token);
             var stream = client.GetStream(); var hello = DeviceProtocol.Encode(new DeviceHello(1, id, false, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
             await DeviceProtocol.WritePacket(stream, hello, linked.Token);
-            var challenge = new byte[32]; await stream.ReadExactlyAsync(challenge, linked.Token);
+            var challenge = new byte[32];
+            // It read the hello and hung up: it does not know this computer.
+            try { await stream.ReadExactlyAsync(challenge, linked.Token); }
+            catch (IOException ex) when (ex is EndOfStreamException || ex.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset }) { throw new PairAgainException(ex); }
             linked.CancelAfter(Idle);
             await action(new DeviceChannel(stream, DeviceProtocol.ConnectionKey(key, challenge, hello), challenge, true, linked.Token, () => linked.CancelAfter(Idle)));
         }
@@ -437,7 +443,7 @@ public sealed class DeviceNode(string id, string name, string inbox, Queue<long>
     }
     public async Task Send(string peerId, string? text = null, string? path = null, Action<long, long>? progress = null, CancellationToken ct = default)
     {
-        if (!peers.TryGetValue(peerId, out var p)) throw new IOException("Device is no longer paired.");
+        if (!peers.TryGetValue(peerId, out var p)) throw new PairAgainException();
         await Use(p.Peer, p.Key, async channel =>
         {
             if (path is null)

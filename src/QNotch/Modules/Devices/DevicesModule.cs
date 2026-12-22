@@ -251,17 +251,28 @@ public sealed partial class DevicesModule : INotchModule, ICadenceAware
         foreach (var peer in Devices) Check(peer);
     }
 
-    async void Check(DevicePeer peer)
+    /// <param name="reread">The user asked: a key that could not be read at the start is read again.</param>
+    async void Check(DevicePeer peer, bool reread = false)
     {
         if (!Active || node is not { } active) return;
         reachability[peer.Id] = L.T("devices.status.checking");
         refresh?.Invoke();
-        bool ok;
+        string status;
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        try { await Task.Run(() => active.Send(peer.Id, ct: limit.Token)); ok = true; }
-        catch (Exception) { ok = false; }
+        try
+        {
+            if (reread && !active.Knows(peer.Id) && await Task.Run(() => DeviceCredentials.Read(peer.Credential)) is { } key
+                && node == active && settings.Peers.FirstOrDefault(p => p.Id == peer.Id) is { } saved && saved.Credential == peer.Credential)
+            {
+                active.Restore(saved, Convert.FromBase64String(key));
+                sync.Configure();
+            }
+            await Task.Run(() => active.Send(peer.Id, ct: limit.Token));
+            status = L.T("devices.status.reachable");
+        }
+        catch (Exception ex) { status = ex is PairAgainException or FormatException ? L.T("devices.status.pair-again") : L.T("devices.status.unreachable"); }
         if (node != active || !settings.Peers.Any(p => p.Id == peer.Id)) return;
-        reachability[peer.Id] = ok ? L.T("devices.status.reachable") : L.T("devices.status.unreachable");
+        reachability[peer.Id] = status;
         if (!adding) refresh?.Invoke();
     }
 
