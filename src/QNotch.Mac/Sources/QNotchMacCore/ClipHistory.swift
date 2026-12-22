@@ -121,6 +121,7 @@ public struct ClipHistory: Equatable {
         if let index = entries.firstIndex(where: { $0.key == entry.key && $0.kind == entry.kind }) {
             var existing = entries.remove(at: index)
             existing.created = entry.created
+            existing.meta = entry.meta
             insert(existing)
         } else {
             insert(entry)

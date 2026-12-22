@@ -766,6 +766,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         if screen == nil {
             clearSegmentDetail()
             state.close()
+        if registries.transfers.current?.progress == nil { registries.transfers.current = nil }
             panel.orderOut(nil)
             updatePictureVisibility()
             updateVisibility()
@@ -1150,6 +1151,7 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         setEditing(false)
         clearSegmentDetail()
         state.close()
+        if registries.transfers.current?.progress == nil { registries.transfers.current = nil }
         panel.keyboardAllowed = false
         panel.resignKey()
         searchView?.clear()
@@ -1220,6 +1222,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         guard state.expanded, let layout else { return }
         notch.moveParts(layout)
     }
+
+    func tabVisible(_ id: String) -> Bool { general.isTabVisible(id) && registries.tabs.items.contains { $0.id == id } }
 
     func selectTab(_ id: String) { Analytics.record("shell", "select_tab", target: Analytics.canonical(id));
         let hadDetail = transientDetail != nil

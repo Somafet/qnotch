@@ -232,6 +232,11 @@ enum SnapshotViews {
         for tab in shell.registries.tabs.items {
             shell.selectTab(tab.id)
             run.notch("tab-" + tab.id)
+            if tab.id == "files" {
+                shell.registries.transfers.current = FileTransfer(message: L.t("devices.sending-of", "holiday-photos.zip", "Studio PC", 2, 3), progress: 0.45, cancel: {})
+                run.notch("files-transfer")
+                shell.registries.transfers.current = nil
+            }
             if tab.id == "search" {
                 if (shell.currentBody as? SearchView)?.field.accessibilityLabel() != L.t("search.search-qnotch") {
                     run.fail("tab-headers", "Search must retain its labeled field landmark")
@@ -278,8 +283,17 @@ enum SnapshotViews {
 
         // Settings and the welcome tour, without showing their windows.
         let settings = shell.makeSettings()
-        if run.wants(settings.snapshotNames) {
-            settings.snapshotPages({ run.write($0, $1, background: .windowBackgroundColor) }, problem: run.fail)
+        if run.wants(settings.snapshotNames + ["devices-add", "devices-code"]) {
+            settings.snapshotPages({ name, view in
+                run.write(name, view, background: .windowBackgroundColor)
+                if name == "settings-devices", let devices = shell.module(DevicesModule.self) {
+                    devices.demo(code: false)
+                    run.write("devices-add", view, background: .windowBackgroundColor)
+                    devices.demo(code: true)
+                    run.write("devices-code", view, background: .windowBackgroundColor)
+                    devices.done()
+                }
+            }, problem: run.fail)
         }
         if run.wants(Onboarding.Step.allCases.map { "onboarding-" + $0.rawValue }) {
             let tour = OnboardingController(shell: shell, firstRun: false, isolated: true)

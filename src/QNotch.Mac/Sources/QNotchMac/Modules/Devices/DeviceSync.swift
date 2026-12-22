@@ -99,7 +99,6 @@ final class DeviceSync {
         journal.activeClock = journal.notes[0].clock; return journal.notes[0].text
     }
     func copyText(_ text: String) throws {
-        guard !text.contains("qnotch-device:") else { return }
         guard text.utf16.count <= 16000, journal.clipboardCounter < 9007199254740990 else { throw DeviceError.invalid }
         journal.clipboardCounter += 1; journal.clipboardAuthor = deviceID
         clipboard = ClipboardRevision(counter: journal.clipboardCounter, author: deviceID, text: text)

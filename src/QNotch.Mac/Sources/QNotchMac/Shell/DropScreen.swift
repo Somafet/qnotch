@@ -123,7 +123,6 @@ final class DropTile: NSControl, OutlineRoleProviding {
 /// where they go", then a group per drop source with its target tiles. Rebuilt only when the
 /// model changes, so a drag resting on a tile keeps its highlight.
 final class DropScreenView: NSView {
-    static let columns = 3
     private(set) var model: DropScreenModel?
     private var actions: [String: ([URL]) -> Void] = [:]
     private(set) var tiles: [DropTile] = []
@@ -191,6 +190,7 @@ final class DropScreenView: NSView {
             return true
         }
         for group in model.groups {
+            let columns = model.groups.count >= 3 && group.tiles.count == 4 ? 4 : 3
             let heading = row([symbol(group.glyph, size: 11, weight: .semibold, color: Palette.textSecondary),
                                line(group.title, size: 11, weight: .semibold, color: Palette.textSecondary)], spacing: 6)
             let grid = column([], spacing: 8)
@@ -203,9 +203,9 @@ final class DropScreenView: NSView {
                 return view
             }
             tiles += made
-            for start in stride(from: 0, to: made.count, by: Self.columns) {
-                var cells: [NSView] = Array(made[start..<min(start + Self.columns, made.count)])
-                while cells.count < Self.columns { cells.append(NSView()) }
+            for start in stride(from: 0, to: made.count, by: columns) {
+                var cells: [NSView] = Array(made[start..<min(start + columns, made.count)])
+                while cells.count < columns { cells.append(NSView()) }
                 let cellRow = row(cells, spacing: 8)
                 cellRow.distribution = .fillEqually
                 grid.addArrangedSubview(cellRow)

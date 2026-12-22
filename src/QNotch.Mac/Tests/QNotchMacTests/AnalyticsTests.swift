@@ -17,6 +17,116 @@ private final class AnalyticsURLProtocol: URLProtocol {
 }
 
 final class AnalyticsTests: XCTestCase {
+    @MainActor func testDeviceActionsAndSilentInboxes() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let registries = ModuleRegistries()
+        let context = ModuleContext(settings: .init(directory: root), registries: registries, shell: nil)
+        let tray = FileTrayModule(), clipboard = ClipboardModule()
+        let previous = Runtime.diagnostics, previousClient = Analytics.client
+        Runtime.diagnostics = true
+        tray.initialize(context); clipboard.initialize(context); clipboard.stop()
+        Runtime.diagnostics = false
+        let discovery = DeviceDiscoveryTests.Fake()
+        let module = DevicesModule(discovery: discovery, inbox: root)
+        let peer = DevicePeer(id: UUID().uuidString.lowercased(), name: "Synthetic peer", host: "127.0.0.1", port: 43210)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [AnalyticsURLProtocol.self]
+        let sent = expectation(description: "Local command batch")
+        var captured: [String: Any]?
+        AnalyticsURLProtocol.status = 200
+        AnalyticsURLProtocol.received = { captured = Self.body(of: $0); sent.fulfill() }
+        let client = ProductAnalytics(configuration: .init(key: "synthetic"), enabled: true, version: "test", session: URLSession(configuration: config)) {
+            AnalyticsIdentity(distinctID: String(repeating: "a", count: 64), installID: String(repeating: "b", count: 64), source: "anonymous")
+        }
+        Analytics.client = client
+        let oldKeys = Keychain.inMemory
+        Keychain.inMemory = [:]
+        defer {
+            module.stop(); tray.stop(); clipboard.stop()
+            Analytics.client = previousClient; client.setEnabled(false); AnalyticsURLProtocol.received = nil
+            Runtime.diagnostics = previous; Keychain.inMemory = oldKeys
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let file = root.appendingPathComponent("private.bin")
+        let inbox = try XCTUnwrap(registries.fileInboxes.items.first)
+        let texts = try XCTUnwrap(registries.textInboxes.items.first)
+        var forwarded = false
+        registries.sharedText.items.first?.changed = { _ in forwarded = true }
+        XCTAssertFalse(texts.receive("   ", peer.name))
+        XCTAssertTrue(texts.receive("private text", peer.name))
+        XCTAssertTrue(clipboard.history.entries.first?.meta.hasPrefix("From Synthetic peer") == true)
+        XCTAssertFalse(forwarded)
+        for index in 0..<FileTrayList.limit { inbox.receive(root.appendingPathComponent(String(index)), peer.name) }
+        let before = tray.items
+        XCTAssertEqual(before.count, FileTrayList.limit)
+        XCTAssertEqual(before.first?.sender, peer.name)
+        inbox.receive(file, peer.name)
+        XCTAssertEqual(tray.items, before)
+        XCTAssertEqual(client.bufferedCount, 0)
+
+        var settings = DevicesSettings()
+        settings.port = 0
+        XCTAssertTrue(context.settings.save("devices", settings))
+        module.initialize(context)
+        module.add()
+        for _ in 0..<100 where !module.active { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertTrue(discovery.running)
+        module.done()
+        XCTAssertFalse(module.active)
+        XCTAssertEqual(client.bufferedCount, 1)
+        module.stop()
+
+        settings.peers = [peer]
+        XCTAssertTrue(context.settings.save("devices", settings))
+        let actions = DevicesModule(discovery: discovery, inbox: root)
+        actions.initialize(context)
+        defer { actions.stop() }
+        actions.add()
+        for _ in 0..<100 where !actions.active { try await Task.sleep(nanoseconds: 10_000_000) }
+        let port = try XCTUnwrap(actions.node?.port)
+        let beforePair = client.bufferedCount
+        actions.pair(DeviceWire.address("mistyped"))
+        XCTAssertEqual(client.bufferedCount, beforePair)
+        let again = DevicePeer(id: peer.id, name: peer.name, host: peer.host, port: port)
+        let nearby = DevicePeer(id: UUID().uuidString.lowercased(), name: peer.name, host: peer.host, port: port)
+        let address = try XCTUnwrap(DeviceWire.address(peer.host + ":\(port)"))
+        for target in [nearby, address, again] {
+            actions.pair(target)
+            let accepted = client.bufferedCount
+            actions.pair(target)
+            XCTAssertEqual(client.bufferedCount, accepted)
+            for _ in 0..<100 where actions.connecting != nil { try await Task.sleep(nanoseconds: 10_000_000) }
+            XCTAssertNil(actions.connecting)
+        }
+        actions.confirm(); actions.cancel()
+        actions.sendFiles(peer, [file, file])
+        actions.sendText(peer, "private text") { _ in }
+        actions.cancelSend()
+        actions.sharing(false)
+        actions.change(peer, key: \.receive, to: true)
+        actions.change(peer, key: \.syncNotes, to: false)
+        actions.change(peer, key: \.syncClipboard, to: true)
+        actions.remove(peer)
+        client.flush()
+        await fulfillment(of: [sent], timeout: 3)
+        let events = try XCTUnwrap(captured?["batch"] as? [[String: Any]]).compactMap { $0["properties"] as? [String: Any] }
+        let allowed: Set<String> = ["install_id", "identity_source", "schema_version", "platform", "app_version", "$process_person_profile",
+                                    "module", "action", "surface", "outcome", "target", "enabled"]
+        for event in events {
+            XCTAssertTrue(Set(event.keys).isSubset(of: allowed))
+            XCTAssertEqual(event["module"] as? String, "devices")
+            XCTAssertEqual(event["surface"] as? String, "ui")
+        }
+        XCTAssertEqual(events.map { event in
+            [event["action"] as? String ?? "-", event["target"] as? String ?? "-", (event["enabled"] as? Bool).map(String.init) ?? "-"]
+        }, [["add", "-", "-"], ["add", "-", "-"], ["pair", "devices_nearby", "-"], ["pair", "devices_address", "-"], ["pair", "devices_again", "-"],
+            ["confirm", "-", "-"], ["cancel_pair", "-", "-"], ["send_files", "-", "-"], ["send_text", "-", "-"], ["cancel_send", "-", "-"],
+            ["change", "devices_sharing", "false"], ["change", "devices_receive", "true"], ["change", "devices_notes", "false"],
+            ["change", "devices_clipboard", "true"], ["remove", "-", "-"]])
+    }
+
     private var root: URL {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

@@ -64,7 +64,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         }
         for section in shell.registries.settingsSections.items {
             pages.append(Page(id: "module." + section.id, title: section.title, symbol: section.symbol, tint: section.tint) {
-                [unowned self] in self.page(section.title, [section.makeView()])
+                [unowned self] in section.suppliesHeading ? section.makeView() : self.page(section.title, [section.makeView()])
             })
         }
         pages.append(Page(id: "about", title: L.t("settings.about.title"), symbol: "info.circle.fill", tint: .systemGray) { [unowned self] in self.aboutPage() })

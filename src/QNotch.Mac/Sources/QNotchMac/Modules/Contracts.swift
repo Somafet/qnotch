@@ -3,11 +3,46 @@ import QNotchMacCore
 
 protocol Contribution { var id: String { get }; var order: Int { get } }
 
-/// Native sharing composer supplied by an enabled module. Preparing never sends data.
 struct ShareRoute: Contribution {
     let id: String
     let order: Int
-    let prepare: (String) -> Void
+    let targets: () -> [ShareTarget]
+}
+
+struct ShareTarget {
+    let name: String
+    let busy: Bool
+    let sendFile: (URL) -> Void
+    let sendText: (String, @escaping (String) -> Void) -> Void
+}
+
+struct FileInbox: Contribution {
+    let id: String
+    let order = 0
+    let receive: (URL, String) -> Void
+}
+
+struct TextInbox: Contribution {
+    let id: String
+    let order = 0
+    let receive: (String, String) -> Bool
+}
+
+struct FileTransfer {
+    let message: String
+    var progress: Double?
+    var cancel: (() -> Void)?
+}
+
+final class TransferStatus {
+    private let views = NSHashTable<TransferStrip>.weakObjects()
+    var current: FileTransfer? {
+        didSet {
+            let progressOnly = oldValue?.message == current?.message && oldValue?.progress != nil && current?.progress != nil
+            for strip in views.allObjects where !progressOnly || strip.window?.isVisible == true { strip.refresh() }
+        }
+    }
+    func observe(_ strip: TransferStrip) { views.add(strip) }
 }
 
 /// Main-thread text owned by a feature; nil Read means not available/loaded yet.
@@ -33,6 +68,7 @@ struct ViewContribution: Contribution {
     var tint = NSColor.systemGray
     /// Home cards only: default width. Two-column cards also provide a Small layout.
     var span = 1
+    var suppliesHeading = false
     let makeView: () -> NSView
 
     var supportedCardSizes: [HomeCardSize] { HomeCardSize.supported(defaultSpan: span) }
@@ -145,6 +181,9 @@ final class ModuleRegistries {
     let menuActions = Registry<MenuActionContribution>()
     let dropSources = Registry<DropSource>()
     let consumers = ConsumerRegistry()
+    let fileInboxes = Registry<FileInbox>()
+    let textInboxes = Registry<TextInbox>()
+    let transfers = TransferStatus()
     let shareRoutes = Registry<ShareRoute>()
     let sharedText = Registry<SharedTextSource>()
     /// What a picture theme can show in the pill by itself (spec/picture-themes.md, States).
@@ -157,6 +196,7 @@ final class ModuleRegistries {
             searchSources.owner = owner; settingsSections.owner = owner; menuActions.owner = owner
             dropSources.owner = owner
             shareRoutes.owner = owner
+            fileInboxes.owner = owner; textInboxes.owner = owner
             sharedText.owner = owner
             states.owner = owner
         }
@@ -166,6 +206,7 @@ final class ModuleRegistries {
         searchSources.removeAll(owner: owner); settingsSections.removeAll(owner: owner); menuActions.removeAll(owner: owner)
         dropSources.removeAll(owner: owner)
         shareRoutes.removeAll(owner: owner)
+        fileInboxes.removeAll(owner: owner); textInboxes.removeAll(owner: owner)
         sharedText.removeAll(owner: owner)
         states.removeAll(owner: owner)
     }
@@ -174,6 +215,7 @@ final class ModuleRegistries {
         searchSources.removeAll(); settingsSections.removeAll(); menuActions.removeAll()
         dropSources.removeAll()
         shareRoutes.removeAll()
+        fileInboxes.removeAll(); textInboxes.removeAll()
         sharedText.removeAll()
         states.removeAll()
     }
@@ -276,6 +318,7 @@ protocol ModuleShell: AnyObject {
     func updatePeek(_ handle: PeekHandle, leading: String, trailing: String, gauge: PeekGauge?)
     /// Game mode is on: the notch steps aside. `Notification.Name.qnotchGameModeChanged` follows changes.
     var gameActive: Bool { get }
+    func tabVisible(_ id: String) -> Bool
     func selectTab(_ id: String)
     /// Opens Search with the keyboard when its feature is enabled.
     func summonSearch()
@@ -304,6 +347,7 @@ protocol ModuleShell: AnyObject {
 }
 
 extension ModuleShell {
+    func tabVisible(_ id: String) -> Bool { false }
     func updatePeek(_ handle: PeekHandle, leading: String, trailing: String) {}
     @discardableResult
     func peek(symbol: String, tint: NSColor, leading: String, trailing: String, gauge: PeekGauge?, seconds: TimeInterval?) -> PeekHandle? {

@@ -57,11 +57,13 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
     private let status = line("", size: 11, color: Palette.textTertiary)
     private let count = line("", size: 11, color: Palette.textTertiary)
     private var emptyView: NSView!
+    private let transfer: TransferStrip
     private var buttons: [HoverButton] = []
     private var selected: URL?
 
     init(module: FileTrayModule) {
         self.module = module
+        transfer = TransferStrip(module.transfers)
         super.init(frame: .zero)
         let add = HoverButton(L.t("filetray.add"), symbol: "plus", style: .plain, symbolSize: 12) { [weak module] in module?.addWithPanel() }
         let share = HoverButton(L.t("filetray.share"), symbol: "square.and.arrow.up", style: .plain, symbolSize: 12) { [weak self] in
@@ -88,7 +90,8 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
         grid.translatesAutoresizingMaskIntoConstraints = false
-        let stack = column([header, scroll], spacing: 10)
+        let stack = column([header, transfer, scroll], spacing: 10)
+        transfer.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         embed(stack, in: self, inset: 0, fill: true)
         header.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         scroll.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
@@ -99,7 +102,8 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
         ])
         emptyView = placeholder(symbol: "tray.and.arrow.down", title: L.t("filetray.drop-files-on-the-notch"), detail: L.t("filetray.they-stay-where-they-are-the"),
                                 action: (L.t("filetray.add-files"), { [weak module] in module?.addWithPanel() }))
-        embed(emptyView, in: self, inset: NSEdgeInsets(top: 24, left: 0, bottom: 0, right: 0), fill: true)
+        stack.addArrangedSubview(emptyView)
+        emptyView.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
@@ -113,6 +117,7 @@ final class FileTrayTabView: NSView, FileTrayDisplay, TabHeaderProviding {
     func reload() {
         guard let module else { return }
         let items = module.items
+        transfer.refresh()
         count.stringValue = items.isEmpty ? "" : FileTrayList.countText(items.count, missing: items.filter(\.missing).count)
         status.stringValue = module.status ?? ""
         emptyView.isHidden = !items.isEmpty
@@ -234,6 +239,11 @@ private final class FileTile: FillView, NSDraggingSource {
         name.preferredMaxLayoutWidth = 140
         let stack = column([thumb, name], spacing: 6, alignment: .centerX)
         if item.missing { stack.addArrangedSubview(line(L.t("filetray.missing"), size: 10, weight: .semibold, color: .systemOrange)) }
+        if let sender = item.sender, !item.missing {
+            let from = line(L.t("devices.from", sender), size: 10, color: Palette.textSecondary)
+            from.widthAnchor.constraint(lessThanOrEqualToConstant: 140).isActive = true
+            stack.addArrangedSubview(from)
+        }
         embed(stack, in: self, inset: NSEdgeInsets(top: 8, left: 6, bottom: 8, right: 6), fill: true)
         size(self, width: 154)
         name.widthAnchor.constraint(lessThanOrEqualToConstant: 140).isActive = true
@@ -260,6 +270,10 @@ private final class FileTile: FillView, NSDraggingSource {
         add(L.t("filetray.show-in-folder"), exists) { [weak self] in guard let self else { return }; self.module?.reveal([self.item.url]) }
         menu.addItem(.separator())
         add(L.t("filetray.share-menu"), exists) { [weak self] in guard let self else { return }; self.module?.share([self.item.url], from: self) }
+        var directory: ObjCBool = false
+        if exists, FileManager.default.fileExists(atPath: item.url.path, isDirectory: &directory), !directory.boolValue {
+            module?.routes.addTargets(to: menu) { [url = item.url] in $0.sendFile(url) }
+        }
         add(L.t("filetray.export-to-folder-menu"), exists) { [weak self] in guard let self else { return }; self.module?.export([self.item.url]) }
         add(L.t("filetray.copy-path")) { [weak self] in guard let self else { return }; self.module?.copyPath(self.item.url) }
         if let module { menu.addItem(pasteMenuItem(module, id: "filetray-paste-item")) }
@@ -271,9 +285,7 @@ private final class FileTile: FillView, NSDraggingSource {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         menuHold = module?.contextShell?.holdOpen()
-        // Paste checks the pasteboard's types when the menu opens; nothing watches it.
-        if let module, let paste = menu?.items.first(where: { $0.identifier?.rawValue == "filetray-paste-item" }) { paste.isEnabled = module.canPaste }
-        return super.menu(for: event)
+        return makeMenu()
     }
     private var menuHold: AnyObject?
     override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
