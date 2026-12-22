@@ -43,19 +43,21 @@ enum Analytics {
     private static var runState: URL?
     private static var dayTimer: Timer?
     private static var modules: () -> [String] = { [] }
+    private static var style: () -> String = { NotchTheme.defaultStyle }
     /// Release builds carry QNotchReleaseBuild in Info.plist (scripts/macos/build.sh); everything else is a source build.
     static var channel: String { Bundle.main.object(forInfoDictionaryKey: "QNotchReleaseBuild") as? Bool == true ? "direct" : "source" }
 
     /// Called when the modules start (after the first-run tour, if any). Later calls do nothing.
-    static func launched(directory: URL, modules: @escaping () -> [String]) {
+    static func launched(directory: URL, modules: @escaping () -> [String], style: @escaping () -> String) {
         guard !Runtime.diagnostics, !launchedOnce, let client else { return }
         launchedOnce = true
         self.modules = modules
+        self.style = style
         if client.enabled {
             let file = directory.appendingPathComponent("analytics-run-state")
             let previous = AnalyticsRunState.previousExit(at: file)
             if AnalyticsRunState.mark(file, "running") { runState = file }
-            client.lifecycle(reason: "launch", channel: channel, modules: modules(), previousExit: previous)
+            client.lifecycle(reason: "launch", channel: channel, modules: modules(), style: style(), previousExit: previous)
         }
         scheduleDay()
     }
@@ -74,7 +76,7 @@ enum Analytics {
         dayTimer?.invalidate()
         dayTimer = Timer.scheduledTimer(withTimeInterval: max(60, midnight.timeIntervalSinceNow + 5), repeats: false) { _ in
             Analytics.dayTimer = nil
-            Analytics.client?.lifecycle(reason: "day", channel: Analytics.channel, modules: Analytics.modules())
+            Analytics.client?.lifecycle(reason: "day", channel: Analytics.channel, modules: Analytics.modules(), style: Analytics.style())
             Analytics.scheduleDay()
         }
         dayTimer?.tolerance = 60

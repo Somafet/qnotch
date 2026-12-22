@@ -354,6 +354,18 @@
       "unclean",
       "none"
     ],
+    "styles": [
+      "default",
+      "midnight",
+      "lagoon",
+      "ember",
+      "orchid",
+      "graphite",
+      "frost",
+      "liquid-glass",
+      "custom",
+      "collection"
+    ],
     "channels": {
       "windows": [
         "store",

@@ -37,7 +37,7 @@ Native diagnostic runs (`--snapshot`, `--smoke-test`, `--measure`) and debug-con
 
 The queue is memory-only (lost on exit), bounded to 1000 staged/buffered entries with up to 20 in flight, batches of 20, a 10-second partial-batch timer, and a 10-second request timeout. Successful full backlogs drain immediately. Transient failures retry with the same event UUID, a two-second exponentially increasing cap up to five minutes, and random delay between half and full cap. Retention is 30 minutes; 400/401/413 responses drop their batch. No idle repeating timer is installed.
 
-`qnotch_active` ([shared contract](../../spec/analytics.md#lifecycle-event)) is recorded from `ShellController.start()` once modules run, then by one one-shot timer armed for just after the next UTC midnight, which re-arms itself. `modules` is read from the live enabled set at each event. `applicationWillTerminate` writes `exited` to `analytics-run-state` before the final flush. `channel` is `direct` when `scripts/macos/build.sh` ran with `QNOTCH_VERSION` (it adds `QNotchReleaseBuild` to Info.plist), otherwise `source`.
+`qnotch_active` ([shared contract](../../spec/analytics.md#lifecycle-event)) is recorded from `ShellController.start()` once modules run, then by one one-shot timer armed for just after the next UTC midnight, which re-arms itself. `modules` is read from the live enabled set and `style` from the style that shows, at each event. `applicationWillTerminate` writes `exited` to `analytics-run-state` before the final flush. `channel` is `direct` when `scripts/macos/build.sh` ran with `QNOTCH_VERSION` (it adds `QNotchReleaseBuild` to Info.plist), otherwise `source`.
 
 ## Verification
 

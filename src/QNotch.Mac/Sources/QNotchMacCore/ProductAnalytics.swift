@@ -34,6 +34,11 @@ public enum AnalyticsCatalog {
     public static let lifecycleReasons: Set<String> = ["launch", "day"]
     public static let previousExits: Set<String> = ["clean", "unclean", "none"]
     public static let channels: Set<String> = ["direct", "source"]
+    public static let styles: Set<String> = Set([NotchTheme.defaultStyle, LiquidGlass.style, NotchTheme.customStyle, "collection"] + NotchTheme.builtInStyles)
+    /// A style as qnotch_active names it: every place of a collection is `collection`. Nil for anything else, which is never sent.
+    public static func style(_ id: String) -> String? {
+        NotchTheme.collectionIndex(id) != nil ? "collection" : styles.contains(id) ? id : nil
+    }
     /// Native module ids as catalog targets, sorted; unknown ids are dropped.
     public static func moduleTargets(_ ids: [String]) -> [String] {
         let canonical = ["timer": "pomodoro", "filetray": "files", "note": "notes", "colorpicker": "color_picker"]
@@ -132,7 +137,7 @@ public final class ProductAnalytics {
     private var resolving = false
     private enum Staged {
         case action(module: String, action: String, surface: String, target: String?, enabled: Bool?)
-        case lifecycle(reason: String, channel: String, modules: [String], previousExit: String?)
+        case lifecycle(reason: String, channel: String, modules: [String], style: String?, previousExit: String?)
     }
     private var waiting: [Staged] = []
     private var flushRequested = false
@@ -163,10 +168,11 @@ public final class ProductAnalytics {
         stage(.action(module: module, action: action, surface: surface, target: target, enabled: enabled))
     }
     /// One qnotch_active event: a launch (with previousExit) or a new UTC day while running.
-    public func lifecycle(reason: String, channel: String, modules: [String], previousExit: String? = nil) {
+    public func lifecycle(reason: String, channel: String, modules: [String], style: String, previousExit: String? = nil) {
         guard enabled, configuration.endpoint != nil, AnalyticsCatalog.lifecycleReasons.contains(reason),
               AnalyticsCatalog.channels.contains(channel), previousExit.map(AnalyticsCatalog.previousExits.contains) ?? true else { return }
-        stage(.lifecycle(reason: reason, channel: channel, modules: AnalyticsCatalog.moduleTargets(modules), previousExit: previousExit))
+        stage(.lifecycle(reason: reason, channel: channel, modules: AnalyticsCatalog.moduleTargets(modules),
+                         style: AnalyticsCatalog.style(style), previousExit: previousExit))
     }
     private func stage(_ staged: Staged) {
         guard let identity else {
@@ -201,9 +207,10 @@ public final class ProductAnalytics {
             properties["module"] = module; properties["action"] = action; properties["surface"] = surface; properties["outcome"] = "requested"
             if let target { properties["target"] = target }
             if let enabled { properties["enabled"] = enabled }
-        case let .lifecycle(reason, channel, modules, previousExit):
+        case let .lifecycle(reason, channel, modules, style, previousExit):
             name = "qnotch_active"
             properties["reason"] = reason; properties["channel"] = channel; properties["modules"] = modules
+            if let style { properties["style"] = style }
             if let previousExit { properties["previous_exit"] = previousExit }
         }
         let event: [String: Any] = ["event": name, "uuid": UUID().uuidString.lowercased(),

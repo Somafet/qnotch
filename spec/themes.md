@@ -545,8 +545,9 @@ Only the built-in styles, Frost included, ship with QNotch and live in this repo
 ## Privacy
 
 - Setup codes never carry the selection, the Custom style or the collection. A setup code that has a Theme or an Accent color changes those settings while a style is selected, and they show when Default is selected again.
-- Nothing about a theme goes to the network.
-- Analytics: `settings`/`change` with target `style`, once when the selection changes, by a tile or by an import. An import over a selected Custom style, or of a collection while a collection theme is selected, counts as a change. An import that succeeds also records `settings`/`import_style` just before its change, with target `theme_file` for a theme file and `theme_collection` for a collection. No style, name, color, error or `enabled` value is sent. The dialogs, a cancel, a failure and an export record nothing. The Windows Theme row keeps its own target, `theme`, so a style and the Theme row are counted apart. The action and targets are in the [catalog](../tests/fixtures/analytics/catalog-v1.json) and in each app's own list. There is no other event for glass, collections or pictures.
+- Nothing about a theme goes to the network, except the fixed `style` value below.
+- Analytics: `settings`/`change` with target `style`, once when the selection changes, by a tile or by an import. An import over a selected Custom style, or of a collection while a collection theme is selected, counts as a change. An import that succeeds also records `settings`/`import_style` just before its change, with target `theme_file` for a theme file and `theme_collection` for a collection. These events carry no style, name, color, error or `enabled` value. The dialogs, a cancel, a failure and an export record nothing. The Windows Theme row keeps its own target, `theme`, so a style and the Theme row are counted apart. The action and targets are in the [catalog](../tests/fixtures/analytics/catalog-v1.json) and in each app's own list. There is no other event for glass, collections or pictures.
+- The daily [`qnotch_active`](analytics.md#lifecycle-event) event says which style shows, in its `style` property: a built-in style by its saved value, `custom` for any imported theme file and `collection` for any collection theme. The name and content of an imported theme, and which theme of a collection it is, are never sent.
 - Logs: at most the error code, never a name, a value or a path.
 
 ## Platform differences
@@ -584,7 +585,7 @@ Each app's own tests cover:
 | Load | An unknown value, a missing or damaged Custom file, a missing or damaged collection and a `pack-N` beyond the collection all start as Default |
 | Export | A collection theme exports as a canonical version 2 theme file that imports again as Custom |
 | Setup codes | An exported code has no style, and applying a code leaves the selection, the Custom file and the collection alone |
-| Analytics | One `settings`/`change` with target `style` per change, one `settings`/`import_style` with `theme_file` or `theme_collection` just before an import's change, and nothing else |
+| Analytics | One `settings`/`change` with target `style` per change, one `settings`/`import_style` with `theme_file` or `theme_collection` just before an import's change, and nothing else. `qnotch_active` has the fixed `style` of every saved value, `collection` for each `pack-N`, and none for an unknown one |
 | Settings page | The identifiers, their order, which rows hide, and the selected state in the outline |
 | Diagnostics | With a Custom file and a collection in the data directory, a diagnostics run has no Custom or collection tile and none of their names; on Windows `--style custom` shows Custom, `--style pack-N` shows the collection |
 | Surfaces | With a style on, the `{surface}`, an open panel, a Home card and an All displays satellite use its colors; with Frost, the reflection, rim, catchlights, lower bevel, inset cards, glass secondary text and raised menus too, and the glass fallbacks with reduced motion, reduced transparency and increased contrast |

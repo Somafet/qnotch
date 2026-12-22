@@ -468,6 +468,11 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertEqual(Set(lifecycle["reasons"] as? [String] ?? []), AnalyticsCatalog.lifecycleReasons)
         XCTAssertEqual(Set(lifecycle["previous_exit"] as? [String] ?? []), AnalyticsCatalog.previousExits)
         XCTAssertEqual(Set((lifecycle["channels"] as? [String: [String]])?["macos"] ?? []), AnalyticsCatalog.channels)
+        XCTAssertEqual(Set(lifecycle["styles"] as? [String] ?? []), AnalyticsCatalog.styles)
+        // A collection never says which of its themes shows, and a style without a fixed value is not sent.
+        for id in NotchTheme.collectionStyles { XCTAssertEqual(AnalyticsCatalog.style(id), "collection") }
+        for id in [NotchTheme.defaultStyle, LiquidGlass.style, NotchTheme.customStyle] + NotchTheme.builtInStyles { XCTAssertEqual(AnalyticsCatalog.style(id), id) }
+        XCTAssertNil(AnalyticsCatalog.style("My own theme")); XCTAssertNil(AnalyticsCatalog.style("pack-9"))
         XCTAssertEqual(AnalyticsCatalog.moduleTargets(["timer", "stats", "note", "private window title", "stats"]), ["notes", "pomodoro", "stats"])
 
         let sent = expectation(description: "lifecycle batch")
@@ -491,24 +496,25 @@ final class AnalyticsTests: XCTestCase {
         let client = ProductAnalytics(configuration: .init(key: "synthetic"), enabled: true, version: "test", session: URLSession(configuration: config)) {
             AnalyticsIdentity(distinctID: String(repeating: "a", count: 64), installID: String(repeating: "b", count: 64), source: "anonymous")
         }
-        client.lifecycle(reason: "launch", channel: "direct", modules: ["timer", "stats"], previousExit: "unclean")
-        client.lifecycle(reason: "launch", channel: "unlisted channel", modules: [])
-        client.lifecycle(reason: "reboot", channel: "direct", modules: [])
-        client.lifecycle(reason: "day", channel: "direct", modules: [], previousExit: "crashed")
+        client.lifecycle(reason: "launch", channel: "direct", modules: ["timer", "stats"], style: "pack-3", previousExit: "unclean")
+        client.lifecycle(reason: "launch", channel: "unlisted channel", modules: [], style: "default")
+        client.lifecycle(reason: "reboot", channel: "direct", modules: [], style: "default")
+        client.lifecycle(reason: "day", channel: "direct", modules: [], style: "default", previousExit: "crashed")
         XCTAssertEqual(client.bufferedCount, 1)
         client.flush()
         wait(for: [sent], timeout: 2)
         let event = try XCTUnwrap((captured?["batch"] as? [[String: Any]])?.first)
         XCTAssertEqual(event["event"] as? String, "qnotch_active")
         let properties = try XCTUnwrap(event["properties"] as? [String: Any])
-        XCTAssertEqual(Set(properties.keys), ["install_id", "identity_source", "schema_version", "platform", "app_version", "$process_person_profile", "reason", "channel", "modules", "previous_exit"])
+        XCTAssertEqual(Set(properties.keys), ["install_id", "identity_source", "schema_version", "platform", "app_version", "$process_person_profile", "reason", "channel", "modules", "style", "previous_exit"])
         XCTAssertEqual(properties["reason"] as? String, "launch")
         XCTAssertEqual(properties["channel"] as? String, "direct")
         XCTAssertEqual(properties["modules"] as? [String], ["pomodoro", "stats"])
+        XCTAssertEqual(properties["style"] as? String, "collection")
         XCTAssertEqual(properties["previous_exit"] as? String, "unclean")
         XCTAssertEqual(properties["$process_person_profile"] as? Bool, false)
         client.setEnabled(false)
-        client.lifecycle(reason: "day", channel: "direct", modules: [])
+        client.lifecycle(reason: "day", channel: "direct", modules: [], style: "default")
         XCTAssertEqual(client.bufferedCount, 0)
     }
 

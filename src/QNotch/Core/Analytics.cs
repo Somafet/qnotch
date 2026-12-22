@@ -190,17 +190,19 @@ internal sealed class Analytics : IDisposable
     // ---------- lifecycle: qnotch_active, once per launch and once per UTC day while running (spec/analytics.md) ----------
 
     string[]? _modules;
+    Func<string>? _style;
     string _channel = "source";
     DateOnly _activeDay;
     string? _runState;
 
     /// <summary>Called once per normal start, off the UI thread, with the module ids this start runs.</summary>
-    internal void Launched(IEnumerable<string> moduleIds, string channel, string runStatePath)
+    /// <param name="style">The style that shows, read at each event, on whatever thread records it.</param>
+    internal void Launched(IEnumerable<string> moduleIds, string channel, string runStatePath, Func<string> style)
     {
         lock (_gate)
         {
             _modules = moduleIds.Select(Canonical).OfType<string>().Where(AnalyticsCatalog.Targets.Contains).Distinct().Order(StringComparer.Ordinal).ToArray();
-            _channel = channel;
+            (_channel, _style) = (channel, style);
             if (_disposed || !_enabled()) return;
             string previous;
             try { previous = File.ReadAllText(runStatePath).Trim() switch { "running" => "unclean", "exited" => "clean", _ => "none" }; }
@@ -233,6 +235,7 @@ internal sealed class Analytics : IDisposable
         if (_modules is null || Identity() is not { } ids) return;
         var properties = Common(ids);
         properties["reason"] = reason; properties["channel"] = _channel; properties["modules"] = _modules;
+        if (_style is not null && AnalyticsCatalog.Style(_style()) is { } style) properties["style"] = style;
         if (previousExit is not null) properties["previous_exit"] = previousExit;
         _activeDay = DateOnly.FromDateTime(_clock().UtcDateTime);
         Enqueue("qnotch_active", ids.Distinct, properties);
