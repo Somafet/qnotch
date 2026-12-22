@@ -75,6 +75,7 @@ final class DevicePairing {
     var confirmationTimeout: TimeInterval = 120
     enum Event { case confirm, cancel, expired, message(String), disconnected }
     let events = AsyncStream<Event>.makeStream()
+    private(set) var reader: Task<Void, Error>?
 
     init(_ socket: DeviceSocket, target: DevicePeer, client: Bool) {
         self.socket = socket; self.target = target; self.client = client
@@ -114,7 +115,7 @@ final class DevicePairing {
             try await Task.sleep(for: .seconds(confirmationTimeout))
             stream.yield(.expired)
         }
-        let reader = Task {
+        reader = Task {
             defer { stream.yield(.disconnected) }
             for _ in 0..<2 {
                 let message = try JSONDecoder().decode(DeviceMessage.self, from: await channel.read())
@@ -122,35 +123,46 @@ final class DevicePairing {
                 if message.op != "confirm" { return }
             }
         }
-        defer { expiry.cancel(); reader.cancel(); stream.finish() }
-        var local = false, remote = false, saved = false
+        defer { expiry.cancel(); reader?.cancel(); reader = nil; stream.finish() }
+
+        func reject(_ op: String) async {
+            // Closing with unread data can reset the peer before it sees our reason.
+            socket.setDeadline(after: 1)
+            try? await channel.send(DeviceMessage(op: op))
+            if case .success = await reader?.result { _ = try? await socket.read(1) }
+        }
+
+        var local = false, remote = false, saved = false, sendFailed = false
         for await event in events.stream {
             if cancelled {
-                if !saved { try? await channel.send(DeviceMessage(op: "cancel")) }
+                if !saved { await reject("cancel") }
                 throw PairFailure.cancelled
             }
             switch event {
             case .expired:
-                if !saved { try? await channel.send(DeviceMessage(op: "cancel")) }
+                if !saved { await reject("cancel") }
                 throw PairFailure.stopped
-            case .confirm where !local:
-                try await channel.send(DeviceMessage(op: "confirm"))
-                local = true
-            case .message("confirm") where !remote: remote = true
             case .message("cancel"): throw PairFailure.remoteCancel
             case .message("failed"): throw PairFailure.save
+            case .disconnected: throw PairFailure.stopped
+            // A write can fail while the peer's reason is still in flight.
+            case _ where sendFailed: continue
+            case .confirm where !local:
+                do { try await channel.send(DeviceMessage(op: "confirm")); local = true }
+                catch { sendFailed = true; continue }
+            case .message("confirm") where !remote: remote = true
             case .message("saved") where saved: return
             default: throw PairFailure.stopped
             }
             if local && remote {
                 guard !cancelled else { continue }
                 guard await save() else {
-                    try? await channel.send(DeviceMessage(op: "failed"))
+                    await reject("failed")
                     throw PairFailure.save
                 }
                 guard !cancelled else { continue }
-                try await channel.send(DeviceMessage(op: "saved"))
-                saved = true
+                do { try await channel.send(DeviceMessage(op: "saved")); saved = true }
+                catch { sendFailed = true }
             }
         }
         throw PairFailure.stopped

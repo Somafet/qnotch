@@ -134,6 +134,51 @@ final class DevicesTests: XCTestCase {
         XCTAssertTrue(a.devices.isEmpty && b.devices.isEmpty)
     }
 
+    @MainActor func testPeerFailureWhileSavingSurvivesFailedReply() async throws {
+        for (op, expected) in [("failed", PairFailure.save), ("cancel", .remoteCancel), ("saved", .stopped)] {
+            let (a, b) = try await nodes(repository)
+            defer { a.stop(); b.stop() }
+            let saving = expectation(description: "Saving")
+            let reset = expectation(description: "Connection reset")
+            let gate = AsyncStream<Void>.makeStream()
+            defer { gate.continuation.finish() }
+            var result: PairFailure?, commits: [Bool] = [], saves = 0
+            b.showingCode = { [weak b] _, _ in b?.confirm() }
+            b.pairFailed = { failure, _ in result = failure }
+            b.finishSave = { commits.append($0); return true }
+            b.persist = { _, _ in
+                saves += 1
+                saving.fulfill()
+                for await _ in gate.stream { break }
+                return true
+            }
+            let socket = DeviceSocket(NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: UInt16(b.port))!, using: .tcp), timeout: 5)
+            defer { socket.close() }
+            let pairing = DevicePairing(socket, target: target(b), client: true)
+            let keys = try await pairing.exchange(id: a.id, name: a.name, port: a.port, request: nil)
+            let channel = DeviceChannel(socket: socket, key: keys.channel, challenge: keys.transcript, client: true, idleTimeout: nil)
+            try await channel.send(DeviceMessage(op: "confirm"))
+            let reply = try JSONDecoder().decode(DeviceMessage.self, from: await channel.read())
+            XCTAssertEqual(reply.op, "confirm")
+            await fulfillment(of: [saving], timeout: 2)
+            let attempt = try XCTUnwrap(b.pairing)
+            let reader = try XCTUnwrap(attempt.reader)
+            attempt.socket.connection.stateUpdateHandler = { state in
+                if case .failed = state { reset.fulfill() }
+            }
+            try await channel.send(DeviceMessage(op: op))
+            try await reader.value
+            socket.connection.forceCancel()
+            await fulfillment(of: [reset], timeout: 2)
+            gate.continuation.finish()
+            try await settle(b)
+            XCTAssertEqual(result, expected, op)
+            XCTAssertEqual(saves, 1)
+            XCTAssertEqual(commits, [false])
+            XCTAssertTrue(b.devices.isEmpty)
+        }
+    }
+
     @MainActor func testFailedStorageBothSidesAndRepair() async throws {
         for failClient in [true, false] {
             let (a, b) = try await nodes(repository)
