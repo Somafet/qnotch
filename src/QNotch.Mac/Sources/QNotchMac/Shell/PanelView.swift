@@ -73,6 +73,7 @@ final class PanelView: NSView {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
+        tabBar.setContentCompressionResistancePriority(.defaultHigh + 1, for: .horizontal) // a long name is cut before a tab is
         NSLayoutConstraint.activate([
             profile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.left),
             profile.centerYAnchor.constraint(equalTo: tabBar.centerYAnchor),
@@ -101,16 +102,13 @@ final class PanelView: NSView {
         fitTabs()
     }
 
-    /// A frame makes the edges of the strip and the buttons visible, so the strip stops short of the edit button
-    /// (spec/picture-themes.md, Frames). It counts that button also where it is hidden, so it stands in one place on every
-    /// tab, and leaves the date whole at the other end. A long name is cut before a tab is.
+    /// The strip leaves the date whole on one side and stops short of the edit button on the other (spec/panel-tabs.md, Room in
+    /// the header). It counts that button also where it is hidden, so it stands in one place on every tab.
     private func fitTabs() {
         guard let actions, let profile, let date else { return } // not built yet
-        let framed = Palette.frame("tabs") != nil || Palette.frame("control") != nil
         let buttons = actions.arrangedSubviews.reduce(-actions.spacing) { $0 + $1.intrinsicContentSize.width + actions.spacing }
         let text = profile.arrangedSubviews[0].fittingSize.width + profile.spacing + date.intrinsicContentSize.width
-        tabBar.room = framed ? bounds.width - 2 * (max(Self.left + text, Self.right + buttons) + Self.clear) : nil
-        tabBar.setContentCompressionResistancePriority(framed ? .defaultHigh + 1 : .defaultHigh, for: .horizontal)
+        tabBar.room = bounds.width - 2 * (max(Self.left + text, Self.right + buttons) + Self.clear)
     }
 
     /// The top of the tab content, in this view's coordinates: the header is the strip above it.

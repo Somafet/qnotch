@@ -1,6 +1,20 @@
 # Panel tabs
 
-This file defines switching tabs with a sideways swipe, requested in [#202](https://github.com/Somafet/qnotch/issues/202). The rest of the tab strip (its order, hidden tabs, edit mode) is not written down here yet. Until it is, each app's source is the reference. Both platforms implement the swipe.
+This file defines the room the tab strip takes in the open panel's header, and switching tabs with a sideways swipe, requested in [#202](https://github.com/Somafet/qnotch/issues/202). The rest of the tab strip (its order, hidden tabs, edit mode) is not written down here yet. Until it is, each app's source is the reference. Both platforms implement the swipe. macOS implements the room in the header; Windows has not been checked against it yet ([Known gaps](#known-gaps)).
+
+## Room in the header
+
+The header has the profile name over the [date](ui-conventions.md#shared-patterns) on the left, the tab strip in the middle, and the edit, pin and settings buttons on the right. These rules hold in every [style](themes.md), with any number of tabs and with any name.
+
+- **Place:** the strip is centered in the panel. It has the same place and width on every tab and in edit mode, also where the edit button is hidden.
+- **Edit button:** the strip never touches that button or runs under it. The space between them is at least the space between the edit, pin and settings buttons.
+- **Tabs:** a tab is 40 wide where there is room. Where there isn't, all tabs get narrower together and stay equally wide, but at least 28, so that the icons stay readable. No tab is cut off or leaves the strip.
+- **Date:** the whole date shows, also in a language with longer dates. It ends with an ellipsis only if it doesn't fit beside tabs of 28.
+- **Name:** a name that is too long ends with an ellipsis. No tab gets narrower for it.
+- **Changes:** when a tab comes or goes (a feature turned on or off, a tab hidden or shown, a hidden tab that a shortcut opened), the strip takes its new place and width in one step, without sliding.
+- **Pointer:** clicks, hover, the indicator behind the selected tab and a drag in edit mode follow the tabs at the width they have.
+
+**Check:** with 1 to 13 tabs, in Default, a color style, a glass style and picture themes with and without frames, with a short, a 9-letter and a long name, and with the longest date of each language: all of the above, the same on Home, on another tab and in edit mode, and right after a tab comes or goes.
 
 ## Swipe between tabs
 
@@ -56,4 +70,5 @@ With the pointer over the open panel, a sideways two-finger swipe on a touchpad 
 
 ## Known gaps
 
+- Windows hasn't been checked against [Room in the header](#room-in-the-header) yet.
 - Both thresholds are still the starting values. No check uses a real touchpad.
