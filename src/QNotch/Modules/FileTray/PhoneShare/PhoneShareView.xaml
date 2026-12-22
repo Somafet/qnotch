@@ -117,19 +117,20 @@
         <!-- Sharing: code, link, time, transfers -->
         <Grid Grid.Column="2" Visibility="{Binding IsActive, Converter={StaticResource BoolToVis}}">
             <Grid.ColumnDefinitions><ColumnDefinition Width="164"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <StackPanel>
-                <Border Width="164" Height="164" CornerRadius="12" Background="White" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource StrokeBrush}">
+            <Grid>
+                <Grid.RowDefinitions><RowDefinition MaxHeight="164"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Border Width="{Binding ActualHeight, RelativeSource={RelativeSource Self}}" CornerRadius="12" Background="White" Padding="2" BorderThickness="1" BorderBrush="{DynamicResource StrokeBrush}">
                     <Image Source="{Binding Qr}" Stretch="Uniform" RenderOptions.EdgeMode="Aliased" RenderOptions.BitmapScalingMode="NearestNeighbor"
                            AutomationProperties.Name="{core:T filetray.phone.qr-code-with-the-sharing-link}"/>
                 </Border>
-                <TextBlock Text="{Binding Url}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,8,0,0" FontSize="10"/>
-                <Button Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="0,6,0,0" Click="OnCopy" ToolTip="{core:T filetray.phone.copy-the-sharing-link.tip}">
+                <TextBlock Grid.Row="1" Text="{Binding Url}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="2,8,0,0" FontSize="10"/>
+                <Button Grid.Row="2" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="0,6,0,0" Click="OnCopy" ToolTip="{core:T filetray.phone.copy-the-sharing-link.tip}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8C8;" Style="{StaticResource Glyph}" FontSize="11" VerticalAlignment="Center"/>
                         <TextBlock Text="{core:T filetray.phone.copy-link}" Margin="5,0,0,0"/>
                     </StackPanel>
                 </Button>
-            </StackPanel>
+            </Grid>
 
             <DockPanel Grid.Column="2">
                 <DockPanel DockPanel.Dock="Top" MinHeight="24">

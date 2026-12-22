@@ -23,7 +23,7 @@
 
     <!-- The tray, its drop zones and phone sharing fill the tab, so they sit in the panel's corners (PanelMetrics); the header and tiles keep the text inset. -->
     <Grid Background="Transparent" Margin="{x:Static theme:PanelMetrics.Page}">
-        <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="46"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- Header -->
         <DockPanel VerticalAlignment="Center" Margin="{x:Static theme:PanelMetrics.Caption}">
@@ -109,7 +109,8 @@
         </DockPanel>
 
         <!-- Tray background (outside the tiles, empty state included): its menu pastes copied files. -->
-        <Grid x:Name="TrayArea" Grid.Row="1" Background="Transparent">
+        <Border x:Name="TransferHost" Grid.Row="1"/>
+        <Grid x:Name="TrayArea" Grid.Row="2" Background="Transparent">
             <Grid.ContextMenu>
                 <ContextMenu Opened="OnMenuOpened" Closed="OnMenuClosed">
                     <MenuItem Header="{core:T filetray.paste}" InputGestureText="Ctrl+V" Click="OnPaste" AutomationProperties.AutomationId="filetray-paste"/>
@@ -223,10 +224,10 @@
         </Grid>
 
         <!-- Phone sharing, built on first use -->
-        <Border x:Name="ShareHost" Grid.Row="1" Visibility="{Binding Share.IsOpen, Converter={StaticResource BoolToVis}}"/>
+        <Border x:Name="ShareHost" Grid.Row="2" Visibility="{Binding Share.IsOpen, Converter={StaticResource BoolToVis}}"/>
 
         <!-- Drop target, shown while files are dragged over the panel -->
-        <Grid x:Name="DropOverlay" Grid.Row="1" Visibility="Collapsed" IsHitTestVisible="False">
+        <Grid x:Name="DropOverlay" Grid.Row="2" Visibility="Collapsed" IsHitTestVisible="False">
             <Rectangle RadiusX="{x:Static theme:PanelMetrics.CardRadius}" RadiusY="{x:Static theme:PanelMetrics.CardRadius}" StrokeThickness="1.5" StrokeDashArray="4 3" Stroke="{DynamicResource AccentBrush}" Fill="{DynamicResource AccentSoftBrush}"/>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="&#xE896;" Style="{StaticResource Glyph}" FontSize="26" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>

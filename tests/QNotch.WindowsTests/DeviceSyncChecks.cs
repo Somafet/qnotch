@@ -88,6 +88,8 @@ internal static class DeviceSyncChecks
         Require(!DevicesModule.DropTargets(peers, true, paths, Send).Single().Enabled, "busy peer");
         Require(!DevicesModule.DropTargets(peers, false, ["first", folder], Send).Single().Enabled, "mixed folders and files");
         Require(DevicesModule.DropTargets([], false, paths, Send).Length == 0, "no paired computers");
+        Require(DeviceDiscovery.Label("a\rb\nc") == "abc" && DeviceDiscovery.Label(new string('x', 90)).Length == 80, "single-line discovery names");
+        Require(System.Text.Encoding.UTF8.GetByteCount(DeviceDiscovery.Label(new string('界', 80))) == 198, "TXT names stop on a character boundary");
         var demoStore = new SettingsStore { ReadOnly = true };
         demoStore.Save("devices", new DevicesSettings { Enabled = true, Peers = [new(DeviceProtocol.Id(), "PRIVATE-DEVICE-MUST-NOT-APPEAR", "192.168.9.99", 45874)] });
         var demo = DevicesModule.ReadSettings(demoStore);

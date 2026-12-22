@@ -97,7 +97,6 @@ public sealed class DeviceSync(string deviceId, SyncJournal journal)
     }
     public void CopyText(string text)
     {
-        if (text.Contains("qnotch-device:", StringComparison.Ordinal)) return;
         if (text.Length > 16000 || journal.ClipboardCounter >= 9007199254740990) throw new IOException("Clipboard text or revision exceeds the sync limit.");
         journal.ClipboardCounter = checked(journal.ClipboardCounter + 1); journal.ClipboardAuthor = deviceId;
         clipboard = new(journal.ClipboardCounter, deviceId, text);

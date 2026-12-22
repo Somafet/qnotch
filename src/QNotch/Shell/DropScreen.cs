@@ -102,7 +102,7 @@ internal sealed class DropScreen : Grid
         if (key == _shown && _groups.Children.Count + (_empty.Content is null ? 0 : 1) > 0) return;
         _shown = key;
         _groups.Children.Clear();
-        foreach (var (source, targets) in lists) _groups.Children.Add(Group(source, targets));
+        foreach (var (source, targets) in lists) _groups.Children.Add(Group(source, targets, lists.Count >= 3));
         _empty.Content = lists.Count == 0 ? Placeholder.Create("", "", L.T("shell.nothing-can-take-these-files-right")) : null;
         _empty.Visibility = lists.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -123,7 +123,7 @@ internal sealed class DropScreen : Grid
         return n.Length > 0 ? n : path;
     }
 
-    FrameworkElement Group(DropSourceDescriptor source, IReadOnlyList<DropTarget> targets)
+    FrameworkElement Group(DropSourceDescriptor source, IReadOnlyList<DropTarget> targets, bool compact)
     {
         var glyph = UiKit.Glyph(source.Glyph, 12, "TextSecondaryBrush");
         glyph.VerticalAlignment = VerticalAlignment.Center;
@@ -133,22 +133,30 @@ internal sealed class DropScreen : Grid
         heading.Children.Add(glyph);
         heading.Children.Add(title);
         var tiles = new WrapPanel();
-        foreach (var t in targets) tiles.Children.Add(Tile(source, t));
+        foreach (var t in targets) tiles.Children.Add(Tile(source, t, compact));
         var group = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
         group.Children.Add(heading);
         group.Children.Add(tiles);
         return group;
     }
 
-    FrameworkElement Tile(DropSourceDescriptor source, DropTarget target)
+    FrameworkElement Tile(DropSourceDescriptor source, DropTarget target, bool compact)
     {
-        var glyph = UiKit.Glyph(target.Glyph, 20, target.Enabled ? "TextPrimaryBrush" : "TextTertiaryBrush");
+        var glyph = UiKit.Glyph(target.Glyph, compact ? 16 : 20, target.Enabled ? "TextPrimaryBrush" : "TextTertiaryBrush");
         glyph.HorizontalAlignment = HorizontalAlignment.Left;
         var name = new TextBlock { Text = target.Title, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
         name.SetResourceReference(TextBlock.ForegroundProperty, target.Enabled ? "TextPrimaryBrush" : "TextSecondaryBrush");
-        var content = new StackPanel { Width = TileWidth - 27 };
-        content.Children.Add(glyph);
-        content.Children.Add(name);
+        var content = new StackPanel { Width = TileWidth - 27, MinHeight = compact ? 34 : 0 };
+        if (compact)
+        {
+            name.Margin = new Thickness(8, 0, 0, 0);
+            content.Children.Add(new DockPanel { Children = { glyph, name } });
+        }
+        else
+        {
+            content.Children.Add(glyph);
+            content.Children.Add(name);
+        }
         if (target.Subtitle is { Length: > 0 } sub)
         {
             var subtitle = new TextBlock { Text = sub, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };

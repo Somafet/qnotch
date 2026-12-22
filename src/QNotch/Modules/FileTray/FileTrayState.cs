@@ -15,6 +15,7 @@ public sealed partial class TrayItem : ObservableObject
         Name = n.Length > 0 ? n : path;
     }
 
+    internal string? From { get; set; }
     public string Path { get; }
     public string Name { get; }
 

@@ -24,8 +24,27 @@ public sealed partial class FileTrayModule : INotchModule, ICadenceAware
         var share = _share = new PhoneShareService(ctx, state, svc);
         var shell = _shell = ctx.Shell;
 
+        if (ctx.Settings.ReadOnly)
+            ctx.Demos.Register(new("files-transfer", "files-transfer", 10, () =>
+            {
+                var open = state.Share.IsOpen;
+                state.Share.IsOpen = false;
+                foreach (var choice in state.Share.Choices) state.Items.Add(choice.Item);
+                state.IsEmpty = false;
+                state.CountText = L.P("filetray.files", state.Items.Count);
+                ctx.Transfer.Show(L.T("devices.sending-of", state.Items[0].Name, "Studio Mac", 1, 2), 0.62, () => { });
+                return () =>
+                {
+                    ctx.Transfer.Show("");
+                    state.Items.Clear();
+                    state.IsEmpty = true;
+                    state.CountText = L.T("filetray.no-files");
+                    state.Share.IsOpen = open;
+                };
+            }, "files-transfer", Tab: "files"));
+        ctx.FileInboxes.Register(new("files", 10, svc.Receive));
         // A running phone session keeps the tab openable even with an empty tray (receive only).
-        ctx.Tabs.Register(new TabDescriptor("files", L.T("filetray.files"), Glyphs.Folder, 40, () => _view = new FileTrayView(svc, state, shell, share), () => state.IsEmpty && !state.Share.IsActive));
+        ctx.Tabs.Register(new TabDescriptor("files", L.T("filetray.files"), Glyphs.Folder, 40, () => _view = new FileTrayView(svc, state, shell, share), () => state.IsEmpty && !state.Share.IsActive && ctx.Transfer.Progress == null));
         ctx.Cards.Register(new CardDescriptor("files", L.T("filetray.file-tray"), 80, () => new FileTrayCard(shell) { DataContext = state }));
 
         ctx.Search.Register(new SearchSource("files", L.T("filetray.file-tray"), Glyphs.Folder, 20, q => state.Items

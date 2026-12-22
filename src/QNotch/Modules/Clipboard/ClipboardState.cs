@@ -13,6 +13,8 @@ public enum ClipFilter { All, Text, Code, Images }
 /// <summary>One clipboard history entry. Content is immutable; only pin, copy feedback and the subtitle change.</summary>
 public sealed partial class ClipEntry : ObservableObject
 {
+    internal string? From, Feedback;
+    internal int SendVersion;
     public ClipKind Kind { get; init; }
     /// <summary>Dedupe key: the text itself, or a content hash for images.</summary>
     public string Key { get; init; } = "";

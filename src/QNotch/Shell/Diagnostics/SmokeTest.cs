@@ -404,6 +404,8 @@ internal sealed partial class SmokeTest
         Log($"drop screen tiles: {string.Join(", ", tiles.Select(b => $"{System.Windows.Automation.AutomationProperties.GetAutomationId(b)}{(b.IsEnabled ? "" : " (off)")}"))}");
         if (tiles.Count == 0) return "the drop screen shows no tiles";
         if (unnamed.Count > 0) return "a drop tile has no name";
+        if (tiles.Any(b => b.TranslatePoint(new Point(0, b.ActualHeight), screen).Y > screen.ActualHeight))
+            return "a demo drop tile extends below the panel";
         foreach (var source in S.Drops.Items)
             if (source.Targets([demo]).Count > 0 && !tiles.Any(b => System.Windows.Automation.AutomationProperties.GetAutomationId(b).StartsWith($"drop-{source.Id}-", StringComparison.Ordinal)))
                 return $"the {source.Id} source has targets but no tile";

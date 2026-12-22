@@ -31,6 +31,14 @@ public sealed class FileTrayService
         Summarize();
     }
 
+    internal ModuleContext Context => _ctx;
+
+    internal void Receive(string path, string name)
+    {
+        if (_s.Items.Count >= MaxItems) return;
+        Insert([path], L.T("devices.from", name));
+    }
+
     // ---------- list ----------
 
     /// <summary>Adds references (newest first). Existing entries move to the front.</summary>
@@ -41,7 +49,7 @@ public sealed class FileTrayService
     }
 
     /// <summary>Puts the paths at the front (existing entries move there), saves and shows the add text. No analytics of its own.</summary>
-    void Insert(IEnumerable<string> paths)
+    void Insert(IEnumerable<string> paths, string? from = null)
     {
         var added = new List<TrayItem>();
         var seen = 0;
@@ -57,8 +65,10 @@ public sealed class FileTrayService
         if (added.Count == 0) return;
         for (var i = 0; i < added.Count; i++) _s.Items.Insert(i, added[i]);
         while (_s.Items.Count > MaxItems) _s.Items.RemoveAt(_s.Items.Count - 1);
+        if (from != null) added[0].From = added[0].SizeText = from;
         Commit();
         Enqueue(added);
+        if (from != null) return;
         SetStatus(added.Count == 1 ? L.T("filetray.added", added[0].Name) : L.P("filetray.added-items", added.Count));
     }
 
@@ -159,7 +169,7 @@ public sealed class FileTrayService
         {
             while (_queue.TryDequeue(out var it))
             {
-                try { Inspect(it); } catch (Exception ex) { Log.Warn($"FileTray inspect failed for {it.Path}", ex); }
+                try { Inspect(it); } catch (Exception) { Log.Warn("FileTray inspection failed"); }
             }
         }
         finally
@@ -185,7 +195,7 @@ public sealed class FileTrayService
         {
             it.IsFolder = isDir;
             it.IsMissing = !exists;
-            it.SizeText = size;
+            it.SizeText = it.From ?? size;
             if (!exists) it.Thumbnail = null;
             else if (thumb is not null) it.Thumbnail = thumb;
             Summarize();

@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using QNotch.Core;
 using QNotch.Shell;
+using QNotch.Theme;
 
 namespace QNotch.Modules.FileTray;
 
@@ -27,6 +28,7 @@ public partial class FileTrayView : UserControl
         _share = share;
         DataContext = state;
         InitializeComponent();
+        TransferHost.Child = ShareControls.Strip(svc.Context.Transfer);
         // The sharing view is built the first time it opens, keeping the tab factory cheap.
         if (state.Share.IsOpen) EnsureShareView();
         else state.Share.PropertyChanged += OnShareChanged;
@@ -114,7 +116,17 @@ public partial class FileTrayView : UserControl
     void OnMenuOpened(object sender, RoutedEventArgs e)
     {
         _menuHold ??= _shell.HoldOpen();
-        if (sender is ContextMenu menu) PreparePaste(menu);
+        if (sender is not ContextMenu menu) return;
+        PreparePaste(menu);
+        if (menu.Tag is MenuItem previous) menu.Items.Remove(previous);
+        menu.Tag = null;
+        if (menu.DataContext is not TrayItem { IsMissing: false, IsFolder: false } item || !File.Exists(item.Path)) return;
+        var targets = _svc.Context.ShareRoutes.Items.SelectMany(r => r.File(item.Path)).ToArray();
+        if (ShareControls.Menu(targets) is { } send)
+        {
+            menu.Tag = send;
+            menu.Items.Insert(4, send);
+        }
     }
 
     // ---------- paste (spec/file-tray.md) ----------

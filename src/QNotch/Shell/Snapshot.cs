@@ -94,7 +94,8 @@ internal static partial class Snapshot
 
         // The collapsed pill: idle, then each module state on top of idle (pill-running, pill-capture, ...).
         var states = scene.Demos.Items.Where(d => d.View is null).Select(d => d.State).Where(s => s != "idle").Distinct().ToList();
-        var views = scene.Demos.Items.Where(d => d.View is not null).ToList();
+        var views = scene.Demos.Items.Where(d => d.View is not null && d.Tab == null && d.Section == null).ToList();
+        var tabViews = scene.Demos.Items.Where(d => d.Tab != null && Wants(d.View!)).ToList();
         if (states.Select(s => "pill-" + s).Concat(views.Select(d => d.View!)).Concat(["pill", "pill-peek"]).Any(Wants))
         {
             var idle = Demo(scene.Demos, "idle");
@@ -133,7 +134,7 @@ internal static partial class Snapshot
         // The open panel: every tab, Home in edit mode, then each Home card on its own.
         var tabs = scene.Tabs.Items.Select(t => (t.Id, Name: Name("tab-", t.Id))).ToList();
         var cards = scene.Cards.Ordered.Select(c => (c.Id, Name: Name("card-", c.Id))).ToList();
-        if (tabs.Select(t => t.Name).Concat(cards.Select(c => c.Name)).Append("tab-home-edit").Append("panel-drop").Any(Wants))
+        if (tabViews.Count > 0 || tabs.Select(t => t.Name).Concat(cards.Select(c => c.Name)).Append("tab-home-edit").Append("panel-drop").Any(Wants))
         {
             // No pointer is over the off-screen panel, so anything that asks whether it left (Home leaving edit mode) would close it under the next view.
             using var hold = shell.HoldOpen();
@@ -146,6 +147,13 @@ internal static partial class Snapshot
                     await Task.Delay(350);
                     if (shell.ActiveTab != id) throw new InvalidOperationException($"the panel did not show the {id} tab");
                     Panel(p);
+                });
+            foreach (var d in tabViews)
+                await View(d.View!, async p =>
+                {
+                    var undo = d.Show();
+                    try { shell.SelectTab(d.Tab!); await Task.Delay(350); Panel(p); }
+                    finally { undo(); }
                 });
             await View("tab-home-edit", async p =>
             {
@@ -229,6 +237,13 @@ internal static partial class Snapshot
                 Shot(Name("settings-", id), p => Render.Save(el, p)));
         }
         catch (Exception ex) { Fail("settings", Reason(ex)); Log.Warn("Settings snapshot failed", ex); }
+
+        foreach (var d in scene.Demos.Items.Where(d => d.Section != null && Wants(d.View!)))
+        {
+            var undo = d.Show();
+            try { SettingsWindow.Snapshot(scene.Sections, id => id == d.Section, (el, _) => Shot(d.View!, p => Render.Save(el, p))); }
+            finally { undo(); }
+        }
 
         // Welcome tour: every step with demo rows (a connected GitHub account, a chosen place), as onboarding-<step>.png.
         if (Onboarding.TourChoices.StepIds.Select(s => "onboarding-" + s).Append("onboarding-features-ondemand").Any(Wants))
