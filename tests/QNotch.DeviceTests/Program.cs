@@ -229,6 +229,38 @@ try
         await Connect(left, right, PairResult.SaveFailed);
         Check(records == 0 && left.Peers.Length + right.Peers.Length == 0, "failed save rolls back both stores");
     }
+    // The other side leaves while this one still saves. Its reason must survive the send that then fails.
+    foreach (var (reason, expected) in new[] { ("failed", PairResult.SaveFailed), ("cancel", PairResult.RemoteCancelled) })
+    {
+        using var node = Start("held");
+        var saving = new TaskCompletionSource(); var release = new TaskCompletionSource(); var undone = false;
+        node.Store = async (_, _) => { saving.SetResult(); await release.Task; return ok => undone = !ok; };
+        _ = Code(node, true);
+        var result = Result(node);
+        using var ecdh = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        using var client = new TcpClient();
+        await client.ConnectAsync(host, node.Port);
+        var stream = client.GetStream();
+        var (point, nonce) = (PairProtocol.Point(ecdh), RandomNumberGenerator.GetBytes(32));
+        var one = DeviceProtocol.Encode(new PairHello(1, DeviceProtocol.Id(), true, "Leaving", 45874, PairProtocol.Commit(point, nonce)));
+        await DeviceProtocol.WritePacket(stream, one, default);
+        var two = await DeviceProtocol.ReadPacket(stream, 1024, default);
+        var three = DeviceProtocol.Encode(new PairReveal(point, nonce));
+        await DeviceProtocol.WritePacket(stream, three, default);
+        var reply = DeviceProtocol.Decode<PairReply>(two);
+        var packets = PairProtocol.Transcript(one, two, three);
+        var channel = new DeviceChannel(stream, PairProtocol.Keys(PairProtocol.Agreement(ecdh, reply.Key, reply.Nonce), packets)[..32], packets, true, default);
+        await channel.Send(DeviceProtocol.Encode(new { op = "confirm" }));
+        await channel.Read();
+        await saving.Task.WaitAsync(bound);
+        await channel.Send(DeviceProtocol.Encode(new { op = reason }));
+        await Task.Delay(100);
+        client.LingerState = new LingerOption(true, 0);
+        client.Close();
+        await Task.Delay(100);
+        release.SetResult();
+        Check(await result.Task.WaitAsync(bound) == expected && undone && node.Peers.Length == 0, "the other side's reason survives: " + reason);
+    }
     using var a = Start("a");
     using var b = Start("b");
     var persisted = new Dictionary<string, (DevicePeer, byte[])>();

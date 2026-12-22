@@ -124,6 +124,10 @@ A side stores the pairing only after its own user confirmed **and** it received 
 pairing only after it also received `saved`. On `cancel`, `failed`, any other message, a lost connection or
 a timeout before that, it undoes its own record and puts back the pairing it replaced, if there was one.
 
+The last message must arrive. The side that ends the pairing with `cancel` or `failed` waits up to a second for the
+other to close before it closes. When sending `confirm` or `saved` fails, read on: a `cancel` or `failed` that is
+already there is the result. A pairing with a failed send never succeeds.
+
 Each side stores the other's id, name, listening port and address: the address it dialled (I) or the remote
 address of the connection (R). No network request accepts a filesystem path.
 

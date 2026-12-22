@@ -185,15 +185,13 @@ public sealed class DeviceNode(string id, string name, string inbox, Queue<long>
                 attempt.Name = peer.Name;
             }
             result = PairResult.Stopped;
-            timeout.CancelAfter(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(1));
+            timeout.CancelAfter(TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(2)); // Leaves time to say goodbye.
             using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(2));
             using var decision = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, attempt.Cancel.Token);
             ShowCode?.Invoke(peer.Name, PairProtocol.Code(keys));
             var permanent = keys[32..64];
             CryptographicOperations.ZeroMemory(keys);
-            try { result = await ConfirmPair(attempt, channel, peer, permanent, decision.Token); }
-            catch (OperationCanceledException) when (decision.IsCancellationRequested)
-            { await channel.Send(DeviceProtocol.Encode(new { op = "cancel" })); }
+            result = await ConfirmPair(attempt, channel, peer, permanent, decision.Token);
         }
         catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or CryptographicException
             or System.Text.Json.JsonException or FormatException or ArgumentException or ObjectDisposedException) { }
@@ -214,51 +212,72 @@ public sealed class DeviceNode(string id, string name, string inbox, Queue<long>
         }
     }
 
+    static async Task<bool> Say(DeviceChannel channel, string op)
+    {
+        try { await channel.Send(DeviceProtocol.Encode(new { op })); return true; }
+        catch (IOException) { return false; }
+    }
+
     async Task<PairResult> ConfirmPair(Attempt attempt, DeviceChannel channel, DevicePeer peer, byte[] key, CancellationToken ct)
     {
         var read = channel.Read();
-        bool sent = false, received = false;
-        while (!sent || !received)
+        try { return await Decide(); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { await Leave("cancel"); return PairResult.Stopped; }
+
+        // Closing with unread data resets the connection, which can destroy the last message on its way.
+        async Task Leave(string op)
         {
-            if (!sent && await Task.WhenAny(attempt.Confirm.Task, read).WaitAsync(ct) == attempt.Confirm.Task)
+            if (!await Say(channel, op)) return;
+            try { await read.WaitAsync(TimeSpan.FromSeconds(1)); }
+            catch (Exception ex) when (ex is IOException or TimeoutException or CryptographicException or OperationCanceledException or ObjectDisposedException) { }
+        }
+
+        async Task<PairResult> Decide()
+        {
+            // A send can fail because the other side just said why it left. Then its message is the result, never success.
+            bool sent = false, received = false, reached = true;
+            while (!sent || !received)
             {
-                await channel.Send(DeviceProtocol.Encode(new { op = "confirm" }));
-                sent = true;
+                if (!sent && await Task.WhenAny(attempt.Confirm.Task, read).WaitAsync(ct) == attempt.Confirm.Task)
+                {
+                    reached = await Say(channel, "confirm");
+                    sent = true;
+                }
+                else
+                {
+                    var op = DeviceProtocol.Decode<DeviceMessage>(await read.WaitAsync(ct)).Op;
+                    if (op == "cancel") return PairResult.RemoteCancelled;
+                    if (received || op != "confirm") return PairResult.Stopped;
+                    received = true;
+                    read = channel.Read();
+                }
             }
-            else
+            ct.ThrowIfCancellationRequested();
+            var finish = !reached || Store == null ? null : await Store(peer, key);
+            if (finish == null && reached)
             {
+                await Leave("failed");
+                return PairResult.SaveFailed;
+            }
+            var finalized = false;
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                reached = reached && await Say(channel, "saved");
                 var op = DeviceProtocol.Decode<DeviceMessage>(await read.WaitAsync(ct)).Op;
+                if (op == "failed") return PairResult.SaveFailed;
                 if (op == "cancel") return PairResult.RemoteCancelled;
-                if (received || op != "confirm") return PairResult.Stopped;
-                received = true;
-                read = channel.Read();
+                if (op != "saved" || !reached) return PairResult.Stopped;
+                ct.ThrowIfCancellationRequested();
+                try { finish!(true); }
+                catch (IOException) { return PairResult.SaveFailed; }
+                finalized = true;
+                Disconnect(peer.Id);
+                peers[peer.Id] = (peer, key);
+                return PairResult.Paired;
             }
+            finally { if (!finalized) finish?.Invoke(false); }
         }
-        ct.ThrowIfCancellationRequested();
-        var finish = Store == null ? null : await Store(peer, key);
-        if (finish == null)
-        {
-            await channel.Send(DeviceProtocol.Encode(new { op = "failed" }));
-            return PairResult.SaveFailed;
-        }
-        var finalized = false;
-        try
-        {
-            ct.ThrowIfCancellationRequested();
-            await channel.Send(DeviceProtocol.Encode(new { op = "saved" }));
-            var op = DeviceProtocol.Decode<DeviceMessage>(await read.WaitAsync(ct)).Op;
-            if (op == "failed") return PairResult.SaveFailed;
-            if (op == "cancel") return PairResult.RemoteCancelled;
-            if (op != "saved") return PairResult.Stopped;
-            ct.ThrowIfCancellationRequested();
-            try { finish(true); }
-            catch (IOException) { return PairResult.SaveFailed; }
-            finalized = true;
-            Disconnect(peer.Id);
-            peers[peer.Id] = (peer, key);
-            return PairResult.Paired;
-        }
-        finally { if (!finalized) finish(false); }
     }
 
     bool AllowPairAttempt()
