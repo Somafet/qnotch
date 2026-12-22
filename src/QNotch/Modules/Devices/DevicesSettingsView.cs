@@ -74,6 +74,7 @@ public sealed partial class DevicesModule
             Normal(page);
             var expander = new Expander { Header = L.T("devices.advanced"), Content = PortRow(), IsExpanded = advanced,
                 Margin = new Thickness(0, 20, 0, 0) };
+            AutomationProperties.SetAutomationId(expander, "devices-advanced");
             expander.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
             expander.Expanded += (_, _) => advanced = true;
             expander.Collapsed += (_, _) => advanced = false;

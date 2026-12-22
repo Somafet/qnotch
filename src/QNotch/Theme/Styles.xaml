@@ -497,10 +497,15 @@
                                    Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="False">
+                        <!-- A viewer with a Tag keeps its scroll bar (the drop screen). -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="False"/>
+                                <Condition Property="Tag" Value="{x:Null}"/>
+                            </MultiTrigger.Conditions>
                             <Setter TargetName="PART_VerticalScrollBar" Property="Opacity" Value="0"/>
                             <Setter TargetName="PART_HorizontalScrollBar" Property="Opacity" Value="0"/>
-                        </Trigger>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
