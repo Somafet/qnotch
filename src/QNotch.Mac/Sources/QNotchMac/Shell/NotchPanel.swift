@@ -572,7 +572,7 @@ final class NotchSurfaceView: NSView {
         /// Response (seconds) and damping ratio; `momentum` when a gesture handed over velocity.
         func spring(momentum: Bool) -> (response: CGFloat, dampingRatio: CGFloat) {
             switch self {
-            case .open: return (0.38, 0.8)
+            case .open: return Motion.openingSpring
             case .close: return (0.3, 1)
             case .hover: return (0.2, 1)
             case .release: return (0.35, momentum ? 0.8 : 1)

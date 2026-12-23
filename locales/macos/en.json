@@ -374,6 +374,8 @@
     "settings.hotkeys.tab-hidden-in-features-the-key": "Tab hidden in Features. The key is free until it is shown.",
     "settings.hotkeys.taken-by-another-app-pick-another": "Taken by another app. Pick another shortcut.",
     "settings.hotkeys.used-by": "Used by {0}.",
+    "settings.navigation.back": "Back",
+    "settings.navigation.forward": "Forward",
     "settings.sounds.choose-a-sound-file": "Choose a sound",
     "settings.sounds.choose-file": "Choose File…",
     "settings.sounds.no-sounds": "No sounds",

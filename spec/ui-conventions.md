@@ -23,7 +23,7 @@ Button labels follow each platform's capitalization: sentence case on Windows ("
 
 ## Shared patterns
 
-- **Caption strip.** A tab can start with one muted line. State or hints go on the left ("4 devices · Updates automatically"), and the strip's actions go on the right. When a notice or empty state takes the place of the tab's content, the text goes empty and the actions stay. Terminal and Taildrop use it.
+- **Caption strip.** A tab can start with one muted line. State or hints go on the left ("4 devices · Updates automatically"), and the strip's actions go on the right. When a notice or empty state takes the place of the tab's content, the text goes empty and the actions stay. Terminal and Taildrop use it. On macOS their captions share a 20 pt row with an 8 pt gap before the body, even when only Refresh remains.
 - **Link buttons.** These are small text actions with no fill at rest, in the accent color, with a lighter accent on hover. They are implemented as `LinkButton` on Windows and `HoverButton` with style `.link` on macOS. Do not make a grey link.
 - **Settings follow the system's light or dark look on macOS.** The panel is always dark, so its accent and text colors can be unreadable on a light Settings window. In Settings, use system colors: link buttons take the system link color, and a primary button the system accent. Text needs a contrast of at least 4.5:1 in both looks. Where a system link color misses that on the window background, as on macOS 15 in the light look (4.45:1), mix in just enough of the label color.
 - **Disclosure rows (macOS; Windows uses `Expander`).** The whole row, triangle and title, is one button with one accessibility element that reports expanded or collapsed. Opening and closing changes only that section: the triangle turns and the section grows or shrinks together in about 180 ms, and a click midway reverses from where it is. With reduced motion the section fades in 120 ms and the triangle changes at once.
@@ -40,7 +40,7 @@ The shell's motion follows these rules on both platforms, each with its own anim
 
 - **The keyboard is instant.** A keyboard shortcut (the toggle, a tab's shortcut, a feature's shortcut such as Search) and `{escape}` open, close and switch tabs with no animation. The pointer (hover, a click, a [swipe between tabs](panel-tabs.md), the tray or menu-bar item), an automatic open and the welcome tour's hand-off still animate, because the motion shows where the panel comes from.
 - **Open and close.** The `{surface}` morphs into the panel and back: Windows opens in 240 ms with a slight overshoot and closes in 180 ms, macOS uses springs. A reversal midway continues from where the surface is. The surface changes its real size instead of scaling, so its corners keep their radius; this is the one shell animation that is not opacity or a transform. It is the same for every [style](themes.md). On Windows it follows the display's own refresh rate and does not jump when the first frame is late.
-- **Tab switch.** The new tab fades in with a small move in about 150 ms, with no delay: up 6 on Windows, 14 toward the chosen side on macOS, where the old tab also fades out in 120 ms.
+- **Tab switch.** The new tab fades in with a small move in about 150 ms, with no delay: up 6 on Windows, 14 toward the chosen side on macOS, where the previous body leaves immediately so the two never overlap. The Mac tab indicator follows the opening spring (0.38 s response, 0.8 damping ratio) and carries its motion through rapid selections. With reduced motion it lands immediately.
 - **Press feedback.** Buttons scale to 0.97 while pressed: plain, accent and icon buttons, icon toggles and tab buttons. Text links, switches and full-width rows stay still.
 - **Easing.** Entrances ease out. Exits that leave the screen may ease in, as on macOS; nothing the user waits for does.
 - **Reduced motion** (the system setting, or QNotch's **Reduce motion**). No slides, scales, overshoots, loops or press scale. Changes are 120 ms crossfades: on open and close the shape changes at once and the arriving content fades in, and a new tab fades in without moving. Keyboard actions stay instant. The setting's description is "Replaces movement with quick fades. Always on when Windows animation effects are off." on Windows and "Replaces movement with quick fades. Always on when the macOS Reduce Motion setting is on." on macOS.
@@ -51,7 +51,7 @@ The website follows the same reduced-motion rule (colour and opacity changes sta
 
 | Area | Windows | macOS | Kind |
 | --- | --- | --- | --- |
-| Settings layout | Flat rows, no dividers | Grouped rounded boxes with dividers, like System Settings | Look |
+| Settings layout | Flat rows, no dividers | Grouped rounded boxes with dividers and [toolbar navigation](settings.md#section-navigation-on-macos), like System Settings | Look |
 | Settings, General | Notch position (one spot or one per app, and Reset) | Show menu-bar icon | Capability |
 | Where a moved notch stays ([Notch position](notch-position.md)) | One spot, or a spot per app | One spot per display | Capability |
 | Moving the notch | Every display | Only displays without a camera housing | Capability |

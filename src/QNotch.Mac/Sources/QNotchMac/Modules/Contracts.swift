@@ -68,7 +68,6 @@ struct ViewContribution: Contribution {
     var tint = NSColor.systemGray
     /// Home cards only: default width. Two-column cards also provide a Small layout.
     var span = 1
-    var suppliesHeading = false
     let makeView: () -> NSView
 
     var supportedCardSizes: [HomeCardSize] { HomeCardSize.supported(defaultSpan: span) }

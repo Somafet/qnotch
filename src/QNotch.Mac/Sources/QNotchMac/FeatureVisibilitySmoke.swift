@@ -16,7 +16,7 @@ extension NativeSmokeTest {
             return view.subviews.lazy.compactMap { find(id, in: $0) }.first
         }
         let page = shell.makeSettings()
-        page.select("features", animated: false)
+        page.select("features")
         func flip(_ id: String, _ on: Bool) throws {
             guard let toggle = find(id, in: page.window.contentView) as? ActionSwitch else {
                 throw Failure("feature-visibility", "Missing Settings control \(id)")
@@ -139,7 +139,7 @@ extension NativeSmokeTest {
         try require(shell.module("media") != nil && !shell.general.isCardVisible("media") && !shell.general.isTabVisible("media")
                     && !shell.general.isNotchVisible("media"), "Feature enablement forgot visibility choices")
         shell.updateGeneral { $0 = original }
-        page.select("features", animated: false)
+        page.select("features")
         shell.selectTab("home")
         timer.reset()
         // A new shell reads hidden contributions without constructing disabled features.

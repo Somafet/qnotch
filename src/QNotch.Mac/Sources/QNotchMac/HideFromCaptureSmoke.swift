@@ -19,7 +19,7 @@ enum HideFromCaptureSmoke {
         let original = shell.general
         defer { shell.updateGeneral { $0 = original } }
         let settings = shell.makeSettings()
-        settings.select("general", animated: false)
+        settings.select("general")
         guard let toggle = find("hide-from-capture", in: settings.window.contentView) as? ActionSwitch else {
             throw NativeSmokeTest.Failure("hide-from-capture", "Missing Settings control hide-from-capture")
         }

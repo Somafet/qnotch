@@ -62,7 +62,7 @@ final class DevicesModule: NotchModule {
         }
         sync = DeviceSyncRuntime(context: context, deviceID: settings.id, peers: { [weak self] in self?.peers ?? [] }, node: { [weak self] in self?.node })
         sync.changed = { [weak self] in if self?.adding == false { self?.view?.reload() } }
-        context.registries.settingsSections.register(ViewContribution(id: "devices", title: L.t("devices.module.title"), order: 35, symbol: "desktopcomputer", tint: .systemBlue, suppliesHeading: true) { [weak self] in
+        context.registries.settingsSections.register(ViewContribution(id: "devices", title: L.t("devices.module.title"), order: 35, symbol: "desktopcomputer", tint: .systemBlue) { [weak self] in
             guard let self else { return NSView() }
             return DevicesSettingsView(module: self)
         })

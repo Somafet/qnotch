@@ -40,7 +40,7 @@ With the pointer over the open panel, a sideways two-finger swipe on a touchpad 
 
 - **Order:** the tab strip as shown, left to right. Hidden tabs are skipped. Empty tabs are not: a swipe selects one as a click does. On macOS, a hidden tab that a shortcut opened stays in the strip while it is selected. A swipe moves from it to its neighbour, and it leaves the strip as it does after a click.
 - **Ends:** no wrap-around. A swipe past the first or last tab does nothing, with no bounce.
-- **Motion:** a swipe is a pointer action, so the tab switch animates as it does after a click ([Motion](ui-conventions.md#motion)), and uses the reduced-motion crossfade when that is on. A switch that starts while the previous one is still animating takes over from it.
+- **Motion:** a swipe is a pointer action, so the tab switch animates as it does after a click ([Motion](ui-conventions.md#motion)), and fades in only the arriving page with reduced motion. A switch that starts while the previous one is still animating takes over from it.
 - **Focus:** a swipe never gives the panel the keyboard. A panel opened by hover stays without it, even when the swipe lands on Terminal or Calculator. On Windows a click on those two tabs does take the keyboard, so the swipe is stricter than a click there. When the panel already has the keyboard, the new tab takes focus as it does after a click.
 - **Closing:** the swipe does not change when the panel closes. The usual hover and close delay rules apply.
 

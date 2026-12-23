@@ -6,6 +6,12 @@ This file defines the settings rows both platforms share. The layout follows eac
 
 The settings sidebar lists the app pages first, in this order: General, Appearance, Features, Hotkeys, Sounds, Game mode. The feature pages follow, then About last.
 
+## Section navigation on macOS
+
+The unified toolbar places the standard window controls above the sidebar. Above the page, **Back** (`settings-back`, ⌘[) and **Forward** (`settings-forward`, ⌘]) precede the current section title. The two scroll areas start just below the toolbar. Show the title once. Selection and page changes are immediate, including with Reduce Motion.
+
+Each window starts with its first displayed section. A sidebar choice or a link to a different section records the previous one and clears Forward. Back and Forward retrace visits, skipping unavailable sections. Disable each direction at its end. Refreshing a section or selecting it again preserves history. Keep the selected sidebar row in view.
+
 ## General: language
 
 The Language row is defined in [Interface language](localization.md#settings-language). Both apps have it.

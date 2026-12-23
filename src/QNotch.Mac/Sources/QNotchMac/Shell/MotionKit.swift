@@ -140,6 +140,9 @@ extension Motion {
         layer.add(animation, forKey: "change." + keyPath)
     }
 
+    /// One response for opening the notch and moving its tab indicator.
+    static let openingSpring: (response: CGFloat, dampingRatio: CGFloat) = (0.38, 0.8)
+
     /// A spring set by Apple's design parameters (`Fluid.spring`): `response` in seconds and
     /// `dampingRatio` (1 settles without overshoot). `velocity` is in Core Animation's units
     /// (`Fluid.relativeVelocity`).
@@ -197,7 +200,8 @@ extension Motion {
     /// to its new place) home on a spring that starts at the pointer's `velocity` (points per
     /// second), X and Y on their own springs. Each settle adds to any still running, so redirecting
     /// a moving view keeps its momentum. A lifted view shrinks back at the same time.
-    static func settle(_ view: NSView, from offset: CGPoint, velocity: CGVector = .zero) {
+    static func settle(_ view: NSView, from offset: CGPoint, velocity: CGVector = .zero,
+                       spring parameters: (response: CGFloat, dampingRatio: CGFloat)? = nil) {
         guard let layer = view.layer else { return }
         var lifted: CGFloat = 1
         if layer.animation(forKey: "lift") != nil {
@@ -207,7 +211,8 @@ extension Motion {
         guard moves else { return }
         settleCount += 1
         func add(_ from: CATransform3D, velocity: CGFloat, key: String) {
-            let spring = spring("transform", response: 0.35, dampingRatio: velocity == 0 ? 1 : 0.8, velocity: velocity)
+            let (response, damping) = parameters ?? (0.35, velocity == 0 ? 1 : 0.8)
+            let spring = spring("transform", response: response, dampingRatio: damping, velocity: velocity)
             spring.isAdditive = true
             spring.fromValue = NSValue(caTransform3D: from)
             spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)

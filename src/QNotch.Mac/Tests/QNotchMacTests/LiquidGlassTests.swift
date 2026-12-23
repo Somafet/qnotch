@@ -129,7 +129,7 @@ final class LiquidGlassTests: XCTestCase {
         try XCTSkipUnless(LiquidBackdrop.isAvailable, "macOS 26 or later")
         let shell = makeShell { $0.style = "midnight" }
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let page = settings.window.contentView
         let order = views(in: page).compactMap { ($0 as? StyleTile)?.style }
         let frost = try XCTUnwrap(order.firstIndex(of: "frost"))
@@ -168,7 +168,7 @@ final class LiquidGlassTests: XCTestCase {
         let shell = makeShell { $0.style = "liquid-glass" }
         // The shell's own Settings, which it tells when a display option changes.
         let settings = shell.makeSettings()
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let page = settings.window.contentView
         func line() -> String? {
             find("liquid-glass-reason", in: page).flatMap { $0.isHiddenOrHasHiddenAncestor ? nil : ($0 as? NSTextField)?.stringValue }

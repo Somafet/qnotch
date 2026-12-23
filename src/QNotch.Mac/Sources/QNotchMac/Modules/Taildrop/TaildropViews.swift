@@ -182,7 +182,6 @@ final class TaildropTabView: NSView, TaildropDisplay {
     /// A small grey caption strip like Terminal's: the device count and a quiet Refresh link.
     /// The list refreshes on its own while visible, so the manual refresh stays unobtrusive.
     private let caption = line("", size: 10, color: Palette.textTertiary)
-    private let captionStrip: NSStackView
     private let banner = FillView(fill: Palette.accentSoft, radius: 10)
     private let bannerText = line("", size: 12, weight: .medium, color: Palette.textPrimary)
     private let saveButton: HoverButton
@@ -203,8 +202,8 @@ final class TaildropTabView: NSView, TaildropDisplay {
         let refresh = HoverButton(L.t("taildrop.refresh"), symbol: "arrow.clockwise", style: .link, symbolSize: 9, label: L.t("taildrop.refresh-devices")) { [weak module] in module?.refresh() }
         refresh.identifier = NSUserInterfaceItemIdentifier("taildrop-refresh")
         refresh.toolTip = L.t("taildrop.refresh-devices.tip")
-        caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        captionStrip = row([caption, spacer(), refresh], spacing: 6)
+        let captionStrip = TabPageView.captionStrip(caption, action: refresh)
+        size(captionStrip, height: TabPageView.captionHeight)
         super.init(frame: .zero)
 
         bannerText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -229,6 +228,7 @@ final class TaildropTabView: NSView, TaildropDisplay {
         ])
 
         let stack = column([captionStrip, banner, message, scroll, noticeHost, footer], spacing: 10)
+        stack.setCustomSpacing(TabPageView.bodyGap, after: captionStrip)
         for view in [scroll, noticeHost] {
             view.setContentHuggingPriority(.init(1), for: .vertical)
             view.setContentCompressionResistancePriority(.init(1), for: .vertical)

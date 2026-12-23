@@ -68,6 +68,42 @@ final class TabPageViewTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testTerminalAndTaildropShareCaptionBaselineAndBodyEdges() async throws {
+        let previous = Runtime.diagnostics
+        Runtime.diagnostics = true
+        defer { Runtime.diagnostics = previous }
+        let session = TerminalModule()
+        let terminal = TerminalTabView(module: session)
+        let module = TaildropModule()
+        module.showDemo(TaildropState(availability: .ready, targets: TaildropState.demo.targets))
+        let taildrop = TaildropTabView(module: module)
+        taildrop.reload()
+        for tab in [terminal, taildrop] as [NSView] {
+            tab.frame = NSRect(x: 0, y: 0, width: 664, height: 308)
+            tab.layoutSubtreeIfNeeded()
+        }
+        let viewport = try XCTUnwrap(terminal.terminal.enclosingScrollView)
+        let card = try XCTUnwrap(viewport.superview)
+        XCTAssertEqual(viewport.frame, card.bounds.insetBy(dx: 6, dy: 6))
+        XCTAssertEqual(session.screen.rows, Int((viewport.contentSize.height - 8) / TerminalCanvas.cellHeight))
+        XCTAssertEqual(session.screen.columns, Int((viewport.contentSize.width - 12) / TerminalCanvas.cellWidth))
+        let tile = try XCTUnwrap(allViews(taildrop).first { $0 is TaildropTile })
+        let grid = try XCTUnwrap(tile.enclosingScrollView)
+        let cardFrame = card.convert(card.bounds, to: terminal)
+        let gridFrame = grid.convert(grid.bounds, to: taildrop)
+        XCTAssertEqual(terminal.bounds.maxY - cardFrame.maxY, 28, accuracy: 0.5)
+        XCTAssertEqual(cardFrame.maxY, gridFrame.maxY, accuracy: 0.5)
+        XCTAssertEqual(cardFrame.minX, gridFrame.minX)
+        XCTAssertEqual(cardFrame.maxX, gridFrame.maxX)
+        func captionY(_ tab: NSView) throws -> CGFloat {
+            let fields = allViews(tab).compactMap { $0 as? NSTextField }.filter { !$0.isHiddenOrHasHiddenAncestor }
+            let top = try XCTUnwrap(fields.map { $0.convert($0.bounds, to: tab).midY }.max())
+            return tab.bounds.maxY - top
+        }
+        XCTAssertEqual(try captionY(terminal), try captionY(taildrop), accuracy: 0.5)
+    }
+
     private func allViews(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(allViews) }
 
     @MainActor

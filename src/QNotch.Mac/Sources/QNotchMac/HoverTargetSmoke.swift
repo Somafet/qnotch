@@ -24,7 +24,7 @@ enum HoverTargetSmoke {
         }
         shell.endPeek()
         let settings = shell.makeSettings()
-        settings.select("general", animated: false)
+        settings.select("general")
         guard let page = settings.window.contentView,
               let toggle = descendants(page).first(where: { $0.identifier?.rawValue == "hover-opens-segment" }) as? ActionSwitch else {
             throw NativeSmokeTest.Failure("hover-targets", "Missing General hover option")

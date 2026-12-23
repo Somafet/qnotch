@@ -15,6 +15,14 @@ protocol TabHeaderProviding: NSView {
 final class TabPageView: NSView, PanelKeyboardContent {
     static let actionRowHeight: CGFloat = 28
     static let bodyGap: CGFloat = 8
+    static let captionHeight: CGFloat = 20
+
+    /// Hints and status lines share a baseline and body edge, with or without a trailing link.
+    static func captionStrip(_ caption: NSTextField, action: NSView? = nil) -> NSStackView {
+        caption.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        if let action { return row([caption, spacer(), action], spacing: 6) }
+        return row([caption, spacer()], spacing: 0)
+    }
 
     let header = NSView()
     let content: NSView

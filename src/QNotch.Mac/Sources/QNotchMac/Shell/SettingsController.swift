@@ -1,13 +1,35 @@
 import AppKit
+import Carbon.HIToolbox
 import QNotchMacCore
 import ServiceManagement
 import UniformTypeIdentifiers
 
-final class SettingsWindow: NSWindow {}
+final class SettingsWindow: NSWindow {
+    weak var navigation: SettingsController?
+
+    // Toolbar controls are outside the content view that the debug channel walks.
+    var navigationItems: [NSToolbarItem] { toolbar?.visibleItems?.filter(\.isNavigational) ?? [] }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if event.type == .keyDown, modifiers == .command,
+           (firstResponder as? ShortcutRecorder)?.isRecording != true, let navigation {
+            switch event.charactersIgnoringModifiers {
+            case "[": navigation.goBack(); return true
+            case "]": navigation.goForward(); return true
+            // Layouts without unmodified brackets can still use the same physical keys.
+            case _ where Int(event.keyCode) == kVK_ANSI_LeftBracket: navigation.goBack(); return true
+            case _ where Int(event.keyCode) == kVK_ANSI_RightBracket: navigation.goForward(); return true
+            default: break
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
 
 /// Sidebar settings window, laid out like the Windows one (navigation left, titled pages of
 /// label/detail/control rows right) and styled like System Settings. Follows the system appearance.
-final class SettingsController: NSObject, NSTextFieldDelegate {
+final class SettingsController: NSObject, NSTextFieldDelegate, NSToolbarDelegate {
     static let contentWidth: CGFloat = 460
     private static let sidebarWidth: CGFloat = 210
     private static let pagePadding: CGFloat = 30
@@ -21,8 +43,12 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     }
 
     private unowned let shell: ShellController
-    private(set) var window: NSWindow
+    let window: SettingsWindow
     private(set) var selected = "general"
+    private let back = NSToolbarItem(itemIdentifier: .init("settings-back"))
+    private let forward = NSToolbarItem(itemIdentifier: .init("settings-forward"))
+    private var past: [String] = []
+    private var future: [String] = []
     private let navigation = NSStackView()
     private let scroll = NSScrollView()
     /// The page list scrolls on its own: with many features on it is taller than the window.
@@ -34,18 +60,26 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
     init(shell: ShellController, selected: String? = nil) {
         self.shell = shell
         if let selected { self.selected = selected }
-        let size = NSSize(width: Self.sidebarWidth + Self.contentWidth + Self.pagePadding * 2, height: 540)
+        let size = NSSize(width: Self.sidebarWidth + 1 + Self.contentWidth + Self.pagePadding * 2, height: 540)
         window = SettingsWindow(contentRect: NSRect(origin: .zero, size: size),
                                 styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
         window.title = L.t("shell.qnotch-settings")
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
+        window.navigation = self
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        let root = makeRoot()
-        window.contentView = root
-        NSLayoutConstraint.activate([root.widthAnchor.constraint(equalToConstant: size.width), root.heightAnchor.constraint(equalToConstant: size.height)])
+        let split = makeRoot()
+        window.contentViewController = split
+        window.toolbarStyle = .unified
+        let toolbar = NSToolbar(identifier: .init("settings-toolbar"))
+        toolbar.displayMode = .iconOnly
+        toolbar.delegate = self
+        window.toolbar = toolbar
+        // Both panes start below the same system toolbar, whatever its height on this macOS.
+        let top = (window.contentLayoutGuide as? NSLayoutGuide ?? split.view.safeAreaLayoutGuide).topAnchor
+        for viewport in [navigationScroll, scroll] {
+            viewport.topAnchor.constraint(equalTo: top, constant: 8).isActive = true
+        }
         window.setContentSize(size)
         window.center()
     }
@@ -65,29 +99,32 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             Page(id: info.id, title: info.title, symbol: info.symbol, tint: info.tint) { [unowned self] in self.appPage(info.id) }
         }
         for section in shell.registries.settingsSections.items {
-            pages.append(Page(id: "module." + section.id, title: section.title, symbol: section.symbol, tint: section.tint) {
-                [unowned self] in section.suppliesHeading ? section.makeView() : self.page(section.title, [section.makeView()])
-            })
+            pages.append(Page(id: "module." + section.id, title: section.title, symbol: section.symbol, tint: section.tint, make: section.makeView))
         }
         pages.append(Page(id: "about", title: L.t("settings.about.title"), symbol: "info.circle.fill", tint: .systemGray) { [unowned self] in self.aboutPage() })
         return pages
     }
 
     func show(page: String? = nil) {
-        rebuildNavigation()
-        select(page.flatMap { id in pages.contains { $0.id == id } ? id : nil } ?? selected, animated: false)
+        prepare(page: page)
         NSApp.activate(ignoringOtherApps: true)
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
     }
 
+    /// Resolve a link before the first display so it doesn't create a visit to General.
+    func prepare(page: String?) {
+        rebuildNavigation()
+        select(page.flatMap { rows[$0] == nil ? nil : $0 } ?? selected)
+    }
+
     /// A shortcut changed (recorded, taken by another app, or a module was turned off).
-    func refreshShortcuts() { if window.isVisible, selected == "hotkeys", !recording { select("hotkeys", animated: false) } }
+    func refreshShortcuts() { if window.isVisible, selected == "hotkeys", !recording { select("hotkeys") } }
     private var recording: Bool { window.firstResponder is ShortcutRecorder }
 
     func refreshDisplays() {
         refreshIssue()
-        if window.isVisible, selected == "general" { select("general", animated: false) }
+        if window.isVisible, selected == "general" { select("general") }
     }
 
     func refreshIssue() {
@@ -98,26 +135,55 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
 
     // MARK: Structure
 
-    private func makeRoot() -> NSView {
-        let root = NSView()
-        let sidebar = NSVisualEffectView()
-        sidebar.material = .sidebar
-        sidebar.blendingMode = .behindWindow
-        sidebar.state = .followsWindowActiveState
-        let divider = NSBox()
-        divider.boxType = .separator
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.sidebarTrackingSeparator, back.itemIdentifier, forward.itemIdentifier, .flexibleSpace]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard id == back.itemIdentifier || id == forward.itemIdentifier else { return nil }
+        let previous = id == back.itemIdentifier
+        let item = previous ? back : forward
+        item.label = previous ? L.t("settings.navigation.back") : L.t("settings.navigation.forward")
+        item.toolTip = item.label
+        item.image = NSImage(systemSymbolName: previous ? "chevron.backward" : "chevron.forward", accessibilityDescription: item.label)
+        item.isNavigational = true
+        item.autovalidates = false
+        item.target = self
+        item.action = previous ? #selector(goBack) : #selector(goForward)
+        return item
+    }
+
+    private func makeRoot() -> NSSplitViewController {
+        let split = NSSplitViewController()
+        split.splitView.isVertical = true
+        split.splitView.dividerStyle = .thin
+        let sidebarController = NSViewController()
+        let sidebar = NSView()
+        sidebarController.view = sidebar
+        let item = NSSplitViewItem(sidebarWithViewController: sidebarController)
+        item.canCollapse = false
+        item.minimumThickness = Self.sidebarWidth
+        item.maximumThickness = Self.sidebarWidth
+        split.addSplitViewItem(item)
         navigation.orientation = .vertical
         navigation.alignment = .leading
         navigation.spacing = 2
         let content = NSView()
         content.wantsLayer = true
-        for view in [sidebar, divider, content] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            root.addSubview(view)
-        }
+        let detail = NSViewController()
+        detail.view = content
+        split.addSplitViewItem(NSSplitViewItem(viewController: detail))
         let list = FlippedView()
         list.translatesAutoresizingMaskIntoConstraints = false
         embed(navigation, in: list, inset: NSEdgeInsets(top: 0, left: 10, bottom: 14, right: 10), fill: true)
+        // Use the window's safe area once. AppKit otherwise adds title-bar insets to the documents too.
+        navigationScroll.automaticallyAdjustsContentInsets = false
+        scroll.automaticallyAdjustsContentInsets = false
         navigationScroll.drawsBackground = false
         navigationScroll.hasVerticalScroller = true
         navigationScroll.autohidesScrollers = true
@@ -130,33 +196,32 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         scroll.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(scroll)
         NSLayoutConstraint.activate([
-            sidebar.leadingAnchor.constraint(equalTo: root.leadingAnchor), sidebar.topAnchor.constraint(equalTo: root.topAnchor),
-            sidebar.bottomAnchor.constraint(equalTo: root.bottomAnchor), sidebar.widthAnchor.constraint(equalToConstant: Self.sidebarWidth),
-            divider.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor), divider.topAnchor.constraint(equalTo: root.topAnchor),
-            divider.bottomAnchor.constraint(equalTo: root.bottomAnchor), divider.widthAnchor.constraint(equalToConstant: 1),
-            content.leadingAnchor.constraint(equalTo: divider.trailingAnchor), content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            content.topAnchor.constraint(equalTo: root.topAnchor), content.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            // Below the window controls, so rows never scroll under them.
             navigationScroll.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             navigationScroll.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            navigationScroll.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 52),
             navigationScroll.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
             list.leadingAnchor.constraint(equalTo: navigationScroll.contentView.leadingAnchor),
             list.trailingAnchor.constraint(equalTo: navigationScroll.contentView.trailingAnchor),
             list.topAnchor.constraint(equalTo: navigationScroll.contentView.topAnchor),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: content.topAnchor), scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor)
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor)
         ])
-        return root
+        return split
     }
 
     private func rebuildNavigation() {
         navigation.arrangedSubviews.forEach { $0.removeFromSuperview() }
         rows.removeAll()
         let pages = pages
-        if !pages.contains(where: { $0.id == selected }) { selected = "general" }
+        let available = Set(pages.map(\.id))
+        past.removeAll { !available.contains($0) }
+        future.removeAll { !available.contains($0) }
+        if !available.contains(selected) { selected = "general" }
         for (index, page) in pages.enumerated() {
-            let item = NavRow(title: page.title, symbol: page.symbol, tint: page.tint) { [weak self] in self?.select(page.id, animated: true) }
+            let id = page.id
+            let item = NavRow(title: page.title, symbol: page.symbol, tint: page.tint) { [weak self] in
+                guard let self, self.selected != id else { return }
+                self.select(id)
+            }
             item.identifier = NSUserInterfaceItemIdentifier("settings-nav-" + page.id.replacingOccurrences(of: "module.", with: ""))
             navigation.addArrangedSubview(item)
             item.widthAnchor.constraint(equalTo: navigation.widthAnchor).isActive = true
@@ -167,9 +232,49 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         }
     }
 
-    func select(_ id: String, animated: Bool) {
+    func select(_ id: String) {
         guard let page = pages.first(where: { $0.id == id }) else { return }
+        if scroll.documentView != nil, id != selected {
+            past.append(selected)
+            future.removeAll()
+        }
+        display(page)
+    }
+
+    @objc fileprivate func goBack() {
+        while let id = past.popLast() {
+            if let page = pages.first(where: { $0.id == id }) {
+                future.append(selected)
+                display(page)
+                return
+            }
+        }
+        back.isEnabled = false
+    }
+
+    @objc fileprivate func goForward() {
+        while let id = future.popLast() {
+            if let page = pages.first(where: { $0.id == id }) {
+                past.append(selected)
+                display(page)
+                return
+            }
+        }
+        forward.isEnabled = false
+    }
+
+    private func display(_ page: Page, snapshot: Bool = false) {
+        let id = page.id
+        let changed = selected != id
         selected = id
+        if !snapshot {
+            // Disabling a feature can bring two visits to the same section together.
+            while past.last == id { past.removeLast() }
+            while future.last == id { future.removeLast() }
+            back.isEnabled = !past.isEmpty
+            forward.isEnabled = !future.isEmpty
+        }
+        window.title = page.title
         for (key, row) in rows { row.isSelected = key == id }
         if let row = rows[id] {
             navigationScroll.layoutSubtreeIfNeeded()
@@ -180,31 +285,36 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let content = Palette.plain(page.make) // a style does not color Settings (spec/themes.md)
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
-        embed(content, in: document, inset: NSEdgeInsets(top: 44, left: Self.pagePadding, bottom: 30, right: Self.pagePadding))
+        content.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(content)
         scroll.documentView = document
         NSLayoutConstraint.activate([
+            // Keep the form centered even when the system reserves width for a scroll bar.
+            content.centerXAnchor.constraint(equalTo: document.centerXAnchor),
+            content.widthAnchor.constraint(equalToConstant: Self.contentWidth),
+            content.topAnchor.constraint(equalTo: document.topAnchor),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: document.bottomAnchor, constant: -30),
             document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             document.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
             document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor)
         ])
         refreshIssue()
-        if animated { document.wantsLayer = true; Motion.enter(document, duration: 0.2, up: 6) }
+        if changed {
+            scroll.contentView.scroll(to: .zero)
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
     }
 
     // MARK: Pages
 
-    private func page(_ title: String, subtitle: String? = nil, _ groups: [NSView]) -> NSView {
-        let heading = label(title, size: 22, weight: .bold)
-        var views: [NSView] = [heading]
+    private func page(subtitle: String? = nil, _ groups: [NSView]) -> NSView {
+        var views: [NSView] = []
         if let subtitle {
             let note = label(subtitle, size: 12, color: .secondaryLabelColor)
             note.preferredMaxLayoutWidth = Self.contentWidth
             views.append(note)
         }
-        let stack = column(views + groups, spacing: 22)
-        if subtitle != nil { stack.setCustomSpacing(6, after: heading) }
-        stack.widthAnchor.constraint(equalToConstant: Self.contentWidth).isActive = true
-        return stack
+        return column(views + groups, spacing: 22)
     }
 
     private static func displayDetail(all: Bool) -> String {
@@ -279,7 +389,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let leaveRow = settingsRow(L.t("settings.general.close-delay"), detail: L.t("settings.general.close-delay.hint"), control: leave, width: width)
         hoverOnly = [segmentRow, leaveRow]
         hoverOnly.forEach { $0.isHidden = shell.general.openOnClick }
-        return page(L.t("settings.general.title"), [
+        return page([
             banner(),
             settingsGroup([
                 languageRow(width: width),
@@ -439,7 +549,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 alert.informativeText = L.t("settings.general.you-can-manage-login-items-in")
                 if let window = self?.window { alert.beginSheetModal(for: window) }
             }
-            self?.select("general", animated: false)
+            self?.select("general")
         }
         var detail = L.t("settings.general.start-with-windows.hint")
         var control: NSView = toggle
@@ -523,7 +633,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             // Clicking the selected color changes nothing and records nothing (spec/analytics.md).
             guard let self, value != self.shell.general.accent else { return }
             Analytics.setting("accent"); self.shell.updateGeneral { $0.accent = value }
-            self.select("appearance", animated: false)
+            self.select("appearance")
         }
         let motion = ActionSwitch(L.t("settings.appearance.reduce-motion"), value: shell.general.reduceMotion) { [weak self] value in
             Analytics.setting("reduce_motion", enabled: value); self?.shell.updateGeneral { $0.reduceMotion = value }
@@ -560,7 +670,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         stylePicker = style
         self.accentRow = accentRow
         refreshStyle()
-        return page(L.t("settings.appearance.title"), [
+        return page([
             settingsGroup([
                 style,
                 accentRow,
@@ -594,13 +704,13 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 alert.informativeText = L.t("settings.appearance.choose-a-png-jpeg-heic-or")
                 alert.beginSheetModal(for: self.window)
             }
-            self.select("appearance", animated: false)
+            self.select("appearance")
         }
     }
 
     @objc private func removeProfileImage() { Analytics.record("settings", "remove_photo");
         _ = shell.setProfileImage(from: nil)
-        select("appearance", animated: false)
+        select("appearance")
     }
 
     private func appPage(_ id: String) -> NSView {
@@ -623,7 +733,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 if value { info.turnedOn?() }
                 self.rebuildNavigation()
                 let origin = self.scroll.contentView.bounds.origin
-                self.select("features", animated: false)
+                self.select("features")
                 self.scroll.contentView.scroll(to: origin)
                 self.scroll.reflectScrolledClipView(self.scroll.contentView)
             }
@@ -659,18 +769,18 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             }
             return settingsGroup(rows, footer: shell.general.isEnabled(info.id) ? nil : L.t("settings.features.enable-this-feature-to-choose-where"), width: width)
         }
-        return page(L.t("settings.features.title"), subtitle: L.t("settings.features.enable-a-feature-then-choose-where"), groups)
+        return page(subtitle: L.t("settings.features.enable-a-feature-then-choose-where"), groups)
     }
 
     private func hotkeysPage() -> NSView {
         let width = Self.contentWidth
         func rows(_ shortcuts: [ShortcutRegistry.Shortcut]) -> [NSView] { shortcuts.map { shortcut -> NSView in
             let recorder = ShortcutRecorder(registry: shell.shortcuts, id: shortcut.id)
-            recorder.finished = { [weak self] in self?.select("hotkeys", animated: false) }
+            recorder.finished = { [weak self] in self?.select("hotkeys") }
             let resetLabel = shortcut.defaultCombo.map { L.t("settings.hotkeys.reset-shortcut-to", shortcut.title, $0.display) } ?? L.t("settings.hotkeys.reset-shortcut-to-off", shortcut.title)
             let reset = HoverButton(symbol: "arrow.uturn.backward", style: .icon, symbolSize: 12, label: resetLabel) { [weak self] in
                 self?.shell.shortcuts.reset(shortcut.id)
-                self?.select("hotkeys", animated: false)
+                self?.select("hotkeys")
             }
             reset.tint = .secondaryLabelColor
             reset.isHidden = shortcut.combo == shortcut.defaultCombo
@@ -685,14 +795,14 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         if !tabs.isEmpty {
             groups.append(settingsGroup(rows(tabs), header: L.t("shell.tabs"), footer: L.t("shell.opens-the-panel-on-that-tab"), width: width))
         }
-        return page(L.t("settings.hotkeys.title"), subtitle: L.t("settings.hotkeys.click-a-shortcut-then-press-the"), groups)
+        return page(subtitle: L.t("settings.hotkeys.click-a-shortcut-then-press-the"), groups)
     }
 
     private func soundsPage() -> NSView {
         let width = Self.contentWidth
         let sounds = shell.sounds.items
         guard !sounds.isEmpty else {
-            return page(L.t("settings.sounds.title"), [settingsGroup([settingsRow(L.t("settings.sounds.no-sounds"), detail: L.t("settings.sounds.no-sounds.hint"), width: width)], width: width)])
+            return page([settingsGroup([settingsRow(L.t("settings.sounds.no-sounds"), detail: L.t("settings.sounds.no-sounds.hint"), width: width)], width: width)])
         }
         let names = SoundRegistry.systemNames
         let rows = sounds.map { sound -> NSView in
@@ -707,24 +817,24 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                     Analytics.setting("sound"); self.shell.sounds.choose(sound.id, values[index])
                     self.shell.sounds.play(sound.id)
                 } else { self.chooseSoundFile(sound.id) }
-                self.select("sounds", animated: false)
+                self.select("sounds")
             }
             let play = HoverButton(symbol: "play.fill", style: .icon, symbolSize: 11, label: L.t("settings.sounds.play", sound.title)) { [weak self] in Analytics.record("settings", "preview_sound"); self?.shell.sounds.play(sound.id) }
             play.tint = .secondaryLabelColor
             let reset = HoverButton(symbol: "arrow.uturn.backward", style: .icon, symbolSize: 12, label: L.t("settings.sounds.reset-to", sound.title, sound.defaultName)) { [weak self] in
                 Analytics.setting("sound"); self?.shell.sounds.choose(sound.id, nil)
-                self?.select("sounds", animated: false)
+                self?.select("sounds")
             }
             reset.tint = .secondaryLabelColor
             reset.isHidden = shell.sounds.isDefault(sound.id)
             return settingsRow(sound.title, detail: sound.hint, control: row([reset, play, popUp], spacing: 2), width: width)
         }
-        return page(L.t("settings.sounds.title"), subtitle: L.t("settings.sounds.pick-a-system-sound-or-your"), [
+        return page(subtitle: L.t("settings.sounds.pick-a-system-sound-or-your"), [
             settingsGroup(rows, footer: L.t("settings.sounds.sounds-follow-the-alert-volume-in"), width: width)
         ])
     }
 
-    func refreshGameMode() { if window.isVisible, selected == "gamemode" { select("gamemode", animated: false) } }
+    func refreshGameMode() { if window.isVisible, selected == "gamemode" { select("gamemode") } }
 
     /// Saves when the drag ends, like `SettingsSlider`.
     static func opacitySlider(_ value: Int, changed: @escaping (Int) -> Void) -> NSSlider {
@@ -776,7 +886,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                     settings.always.removeAll { $0 == id }; settings.never.removeAll { $0 == id }
                     settings[keyPath: key].append(id)
                 }
-                self?.select("gamemode", animated: false)
+                self?.select("gamemode")
             }
             var rows: [NSView] = [settingsRow(title, detail: detail, control: add, width: width)]
             for id in game.settings[keyPath: key] {
@@ -784,13 +894,13 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 let remove = ActionSwitch(name, value: true) { [weak self] _ in
                     Analytics.setting(key == \.always ? "game_always" : "game_never", enabled: false)
                     game.set { $0[keyPath: key].removeAll { $0 == id } }
-                    self?.select("gamemode", animated: false)
+                    self?.select("gamemode")
                 }
                 rows.append(settingsRow(name, detail: id, control: remove, width: width))
             }
             return settingsGroup(rows, width: width)
         }
-        return page(L.t("settings.gamemode.title"), subtitle: L.t("settings.gamemode.while-a-game-or-full-screen"), [
+        return page(subtitle: L.t("settings.gamemode.while-a-game-or-full-screen"), [
             settingsGroup([
                 settingsRow(L.t("settings.gamemode.mode"), detail: L.t("settings.gamemode.mode.hint", game.status), control: mode, width: width),
                 settingsRow(L.t("settings.gamemode.automatic-detection"), detail: L.t("settings.gamemode.automatic-detection.hint"), control: auto, width: width),
@@ -812,7 +922,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             guard response == .OK, let url = panel.url, let self else { return }
             self.shell.sounds.choose(id, url.path)
             self.shell.sounds.play(id)
-            self.select("sounds", animated: false)
+            self.select("sounds")
         }
     }
 
@@ -831,7 +941,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let tour = actionButton(L.t("settings.about.show-welcome-tour")) { [weak self] in _ = self?.shell.showOnboarding() }
         let quit = actionButton(L.t("settings.about.quit-qnotch")) { Analytics.record("shell", "quit"); NSApp.terminate(nil) }
         quit.identifier = NSUserInterfaceItemIdentifier("quit-qnotch")
-        let stack = column([
+        return column([
             identity,
             banner(),
             updatesGroup(width: width),
@@ -846,8 +956,6 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
                 settingsRow(L.t("settings.about.reopen-qnotch"), detail: L.t("settings.about.reopen-qnotch.hint"), width: width)
             ], header: L.t("settings.about.using-qnotch"), width: width)
         ], spacing: 22)
-        stack.widthAnchor.constraint(equalToConstant: width).isActive = true
-        return stack
     }
 
     private func updatesGroup(width: CGFloat) -> NSView {
@@ -863,7 +971,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let last = sparkle.lastUpdateCheckDate.map { L.t("settings.updates.last-checked", $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L.dateLocale))) } ?? L.t("settings.updates.not-checked-yet")
         let automatic = ActionSwitch(L.t("settings.updates.check-for-updates-automatically"), value: sparkle.automaticallyChecksForUpdates) { [weak self] value in
             Analytics.setting("automatic_updates", enabled: value); sparkle.automaticallyChecksForUpdates = value
-            self?.select("about", animated: false)
+            self?.select("about")
         }
         let install = ActionSwitch(L.t("settings.updates.download-and-install-automatically"), value: sparkle.automaticallyDownloadsUpdates) { value in
             Analytics.setting("automatic_install", enabled: value); sparkle.automaticallyDownloadsUpdates = value
@@ -919,7 +1027,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
         let original = selected
         rebuildNavigation()
         for (page, name) in zip(pages, snapshotNames) {
-            select(page.id, animated: false)
+            display(page, snapshot: true)
             window.contentView?.layoutSubtreeIfNeeded()
             // With every feature on, the page list is taller than the sidebar: each row must scroll into view.
             if let row = rows[page.id] {
@@ -928,7 +1036,7 @@ final class SettingsController: NSObject, NSTextFieldDelegate {
             }
             write(name, scroll.documentView)
         }
-        select(original, animated: false)
+        if let page = pages.first(where: { $0.id == original }) { display(page) }
     }
 }
 
@@ -944,7 +1052,7 @@ func iconTile(_ name: String, tint: NSColor, size side: CGFloat = 22) -> NSView 
 
 /// Sidebar item: tinted icon tile and title; accent fill when selected.
 private final class NavRow: NSButton, OutlineRoleProviding {
-    var isSelected = false { didSet { refresh(animated: oldValue != isSelected) } }
+    var isSelected = false { didSet { refresh() } }
     private let background = FillView(radius: 7)
     private let text: NSTextField
     private let handler: () -> Void
@@ -973,7 +1081,7 @@ private final class NavRow: NSButton, OutlineRoleProviding {
             content.centerYAnchor.constraint(equalTo: centerYAnchor),
             heightAnchor.constraint(equalToConstant: 32)
         ])
-        refresh(animated: false)
+        refresh()
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     @objc private func invoke() { handler() }
@@ -981,17 +1089,21 @@ private final class NavRow: NSButton, OutlineRoleProviding {
     override func isAccessibilitySelected() -> Bool { isSelected }
 
     override func updateTrackingAreas() {
+        super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
         tracking = area
         addTrackingArea(area)
-        super.updateTrackingAreas()
+        // Scrolling can replace the tracking area without sending an exit to the old row.
+        let inside = window.map { $0.isKeyWindow && visibleRect.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false
+        if hovering != inside { hovering = inside; refresh() }
     }
-    override func mouseEntered(with event: NSEvent) { hovering = true; refresh(animated: true) }
-    override func mouseExited(with event: NSEvent) { hovering = false; refresh(animated: true) }
 
-    private func refresh(animated: Bool) {
-        background.setFill(isSelected ? .controlAccentColor : hovering ? NSColor.labelColor.withAlphaComponent(0.06) : nil, animated: animated)
+    override func mouseEntered(with event: NSEvent) { hovering = true; refresh() }
+    override func mouseExited(with event: NSEvent) { hovering = false; refresh() }
+
+    private func refresh() {
+        background.setFill(isSelected ? .controlAccentColor : hovering ? NSColor.labelColor.withAlphaComponent(0.06) : nil, animated: false)
         text.textColor = isSelected ? .white : .labelColor
         text.font = .systemFont(ofSize: 13, weight: isSelected ? .medium : .regular)
         setAccessibilityValue(isSelected ? L.t("shell.selected") : nil)

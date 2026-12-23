@@ -320,7 +320,7 @@ final class AnalyticsTests: XCTestCase {
         XCTAssertTrue(store.save("general", settings))
         let shell = ShellController(store: store, renderOnly: true)
         let page = SettingsController(shell: shell, selected: "appearance")
-        page.select("appearance", animated: false)
+        page.select("appearance")
         defer { shell.stop(); Palette.style = nil; Palette.accentOverride = nil; try? FileManager.default.removeItem(at: directory) }
 
         let sent = expectation(description: "batch")

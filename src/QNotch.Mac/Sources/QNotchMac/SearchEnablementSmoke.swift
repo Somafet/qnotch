@@ -59,7 +59,7 @@ extension NativeSmokeTest {
         }
         shell.summonSearch()
         let page = shell.makeSettings()
-        page.select("features", animated: false)
+        page.select("features")
         guard let toggle = find("feature-search", in: page.window.contentView) as? ActionSwitch else {
             throw Failure("search-enablement", "Settings has no Search feature switch")
         }
