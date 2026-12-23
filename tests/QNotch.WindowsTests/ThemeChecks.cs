@@ -137,7 +137,7 @@ internal static partial class ThemeChecks
             int changes = 0, saved = 0, imports = 0;
             void Expect(string selected, ThemeFile? look, string what)
             {
-                Require(styles.Selected == selected && general.Style == selected && styles.Current == look && applied[^1] == look, $"{what}: {styles.Selected} shows");
+                Require(styles.Selected == selected && styles.Shown == selected && general.Style == selected && styles.Current == look && applied[^1] == look, $"{what}: {styles.Selected} shows");
                 Require(applied.Count == changes + 1 && saves == saved && analytics.Buffered == changes + imports, $"{what}: applied {applied.Count - 1}, recorded {analytics.Buffered} of {changes + imports}, saved {saves} of {saved}");
             }
 
@@ -198,7 +198,12 @@ internal static partial class ThemeChecks
             Require(!transport.Bodies.Any(b => b.Contains('#') || BuiltIns.Append("custom").Any(id => b.Contains(id, StringComparison.OrdinalIgnoreCase))), "analytics name the style");
 
             // The next start. An unknown value and a missing or damaged file show Default, and nothing is deleted.
-            string Start(string style) => new SurfaceStyles(new GeneralSettings { Style = style }, applied.Add, dir).Selected;
+            string Start(string style)
+            {
+                var started = new SurfaceStyles(new GeneralSettings { Style = style }, applied.Add, dir);
+                Require(started.Shown == started.Selected, $"a start with {style} reports {started.Shown} and shows {started.Selected}");
+                return started.Selected;
+            }
             Require(Start("custom") == "custom" && applied[^1] == SurfaceStyles.BuiltIn("lagoon") && Start("ember") == "ember" && applied[^1] == SurfaceStyles.BuiltIn("ember"), "the saved style is not there after a restart");
             foreach (var unknown in new[] { "neon", "", "Lagoon" }) Require(Start(unknown) == "default" && applied[^1] is null, $"\"{unknown}\" does not show Default");
             File.Copy(Fixture("invalid/truncated.qnotchtheme"), custom, overwrite: true);
@@ -241,7 +246,7 @@ internal static partial class ThemeChecks
             var eight = ThemeCollection.Load(Fixture("packs/valid/eight.qnotchpack"), out _)!.Themes;
             var recorded = analytics.Buffered;
             Require(styles.Import(Fixture("packs/valid/eight.qnotchpack")) is null, "a valid collection was refused");
-            Require(styles.Selected == "pack-1" && general.Style == "pack-1" && styles.Current == eight[0] && applied[^1] == eight[0] && styles.Collection!.SequenceEqual(eight), "a collection import does not select its first theme");
+            Require(styles.Selected == "pack-1" && styles.Shown == "pack-1" && general.Style == "pack-1" && styles.Current == eight[0] && applied[^1] == eight[0] && styles.Collection!.SequenceEqual(eight), "a collection import does not select its first theme");
             Require(styles.Custom is not null && File.ReadAllBytes(custom).SequenceEqual(customBytes), "a collection import changed the Custom style");
             Require(File.ReadAllText(pack) == ThemeCollection.Write(eight) && !File.ReadAllBytes(pack).AsSpan().StartsWith(Encoding.UTF8.Preamble), "the installed collection is not in its canonical form");
             Require(analytics.Buffered == recorded + 2 && changed.Contains(nameof(SurfaceStyles.Collection)), "a collection import is not one import and one change");

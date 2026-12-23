@@ -156,6 +156,10 @@ internal static class AnalyticsChecks
         Check(lifecycle.GetProperty("event").GetString() == "qnotch_active");
         Check(new[] { "launch", "day" }.SequenceEqual(lifecycle.GetProperty("reasons").EnumerateArray().Select(r => r.GetString())));
         Check(new[] { "clean", "unclean", "none" }.SequenceEqual(lifecycle.GetProperty("previous_exit").EnumerateArray().Select(r => r.GetString())));
+        Check(AnalyticsCatalog.Styles.SequenceEqual(lifecycle.GetProperty("styles").EnumerateArray().Select(s => s.GetString())));
+        // Every saved style has a fixed value, and a collection never says which of its themes shows.
+        foreach (var id in SurfaceStyles.Ids) Check(AnalyticsCatalog.Style(id) == (id.StartsWith(SurfaceStyles.PackPrefix) ? "collection" : id));
+        Check(AnalyticsCatalog.Style("My own theme") is null && AnalyticsCatalog.Style("pack-9") is null);
 
         // Channels: fixed values only, and every Windows value is reachable.
         var channels = new[] {
@@ -268,6 +272,7 @@ internal static class AnalyticsChecks
         var state = Path.Combine(root, "analytics-run-state");
         var now = new DateTimeOffset(2026, 11, 16, 23, 59, 0, TimeSpan.Zero);
         var enabled = true;
+        var style = "midnight";
         Analytics Create(Transport transport) => new("phc_test", new Uri("https://example.invalid/batch/"), () => enabled,
             () => (Analytics.Hash("synthetic-account"), Analytics.Hash("synthetic-install"), "anonymous"), new HttpClient(transport), false, () => now);
         static JsonElement[] Events(Transport transport) => transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).ToArray();
@@ -278,11 +283,12 @@ internal static class AnalyticsChecks
             {
                 life.Heartbeat();
                 Check(life.Buffered == 0); // no day event before the launch
-                life.Launched(["timer", "stats", "note", "not-a-module", "stats"], "zip", state);
+                life.Launched(["timer", "stats", "note", "not-a-module", "stats"], "zip", state, () => style);
                 Check(File.ReadAllText(state) == "running");
                 life.Heartbeat();
                 Check(life.Buffered == 1); // same UTC day as the launch
                 now = now.AddMinutes(2);
+                style = "pack-3"; // the day event reads it again
                 life.Heartbeat(); life.Heartbeat();
                 Check(life.Buffered == 2); // one day event per new UTC day
                 await life.FlushAsync();
@@ -292,17 +298,18 @@ internal static class AnalyticsChecks
             Check(events.Length == 2 && events.All(e => e.GetProperty("event").GetString() == "qnotch_active"));
             var launch = events[0].GetProperty("properties");
             Check(launch.EnumerateObject().Select(p => p.Name).Order().SequenceEqual(new[] {
-                "$process_person_profile", "app_version", "channel", "identity_source", "install_id", "modules", "platform", "previous_exit", "reason", "schema_version" }.Order()));
+                "$process_person_profile", "app_version", "channel", "identity_source", "install_id", "modules", "platform", "previous_exit", "reason", "schema_version", "style" }.Order()));
+            Check(launch.GetProperty("style").GetString() == "midnight");
             Check(launch.GetProperty("reason").GetString() == "launch" && launch.GetProperty("previous_exit").GetString() == "none" && launch.GetProperty("channel").GetString() == "zip");
             Check(launch.GetProperty("modules").EnumerateArray().Select(m => m.GetString()).SequenceEqual(new[] { "notes", "pomodoro", "stats" }));
             Check(!launch.GetProperty("$process_person_profile").GetBoolean());
             var day = events[1].GetProperty("properties");
-            Check(day.GetProperty("reason").GetString() == "day" && !day.TryGetProperty("previous_exit", out _));
+            Check(day.GetProperty("reason").GetString() == "day" && !day.TryGetProperty("previous_exit", out _) && day.GetProperty("style").GetString() == "collection");
 
             string PreviousExit()
             {
                 var transport = new Transport();
-                using (var life = Create(transport)) { life.Launched(["stats"], "exe", state); life.FlushAsync().GetAwaiter().GetResult(); }
+                using (var life = Create(transport)) { life.Launched(["stats"], "exe", state, () => style); life.FlushAsync().GetAwaiter().GetResult(); }
                 return Events(transport).Single().GetProperty("properties").GetProperty("previous_exit").GetString()!;
             }
             Check(PreviousExit() == "clean");
@@ -312,7 +319,7 @@ internal static class AnalyticsChecks
             enabled = false;
             File.Delete(state);
             var off = new Transport();
-            using (var life = Create(off)) { life.Launched(["stats"], "exe", state); life.Heartbeat(); Check(life.Buffered == 0); }
+            using (var life = Create(off)) { life.Launched(["stats"], "exe", state, () => style); life.Heartbeat(); Check(life.Buffered == 0); }
             Check(!File.Exists(state) && off.Bodies.Count == 0); // opted out: no marker, nothing sent
         }
         finally { if (Directory.Exists(root)) Directory.Delete(root, true); }

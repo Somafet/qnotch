@@ -257,12 +257,12 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
     }
 
     func start() {
-        // One qnotch_active per launch once the modules run (after the first-run tour, if any); the day event reads them live.
+        // One qnotch_active per launch once the modules run (after the first-run tour, if any); the day event reads them and the style live.
         if !modulesDeferred {
-            Analytics.launched(directory: store.directory) { [weak self] in
+            Analytics.launched(directory: store.directory, modules: { [weak self] in
                 guard let self else { return [] }
                 return ModuleList.all.map(\.id).filter { self.general.isEnabled($0) }
-            }
+            }, style: { [weak self] in self?.style ?? NotchTheme.defaultStyle })
         }
         guard screen != nil else { return }
         panel.orderFrontRegardless()

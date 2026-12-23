@@ -51,6 +51,7 @@ public sealed class SurfaceStyles : ObservableObject
         _packRead = readOnly && !IsPack(settings.Style);
         _apply(Current);
         _shown = Current?.Pictures;
+        _shownId = Selected;
     }
 
     /// <summary>The imported style, if there is a valid one.</summary>
@@ -79,6 +80,10 @@ public sealed class SurfaceStyles : ObservableObject
     /// <summary>What shows now. A saved value this version does not know, an imported style that is gone, a collection place without a theme, or a
     /// theme with a damaged picture, shows Default and stays saved.</summary>
     public string Selected => Of(_settings.Style) is { } theme && theme.Pictures?.Prepare() != false ? _settings.Style : Default;
+
+    volatile string _shownId = Default;
+    /// <summary><see cref="Selected"/> as of the last change, for any thread: it reads no file and decodes no picture.</summary>
+    public string Shown => _shownId;
 
     /// <summary>The colors the notch wears now; null with Default.</summary>
     public ThemeFile? Current => _frostStandsIn && Selected == LiquidId ? BuiltIn("frost") : Of(Selected);
@@ -178,6 +183,7 @@ public sealed class SurfaceStyles : ObservableObject
         _apply(shown);
         if (_shown != shown?.Pictures) _shown?.Release(); // only the pictures that show stay decoded
         _shown = shown?.Pictures;
+        _shownId = Selected;
         OnPropertyChanged(nameof(Selected));
         Analytics.Track("settings", "change", target: "style");
     }
