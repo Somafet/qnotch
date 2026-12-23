@@ -2039,7 +2039,8 @@ final class ShellController: NSObject, ModuleShell, NSWindowDelegate {
         settingsCloseObserver = nil
         settingsController = nil
         // AppKit can keep a closed window for a while; its pages need not stay with it.
-        controller.window.contentView = nil
+        controller.window.toolbar = nil
+        controller.window.contentViewController = nil
     }
 
     /// Writes `view` as a PNG at `url` and its outline beside it (same name, `.txt`).

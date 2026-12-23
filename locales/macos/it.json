@@ -360,6 +360,8 @@
     "settings.hotkeys.tab-hidden-in-features-the-key": "Scheda nascosta in Funzionalità. Il tasto resta libero finché non viene mostrata.",
     "settings.hotkeys.taken-by-another-app-pick-another": "Già usata da un'altra app. Scegli un'altra scorciatoia.",
     "settings.hotkeys.used-by": "Usata da {0}.",
+    "settings.navigation.back": "Indietro",
+    "settings.navigation.forward": "Avanti",
     "settings.sounds.choose-a-sound-file": "Scegli un suono",
     "settings.sounds.choose-file": "Scegli file…",
     "settings.sounds.no-sounds": "Nessun suono",

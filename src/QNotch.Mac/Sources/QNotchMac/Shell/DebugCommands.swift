@@ -341,6 +341,13 @@ final class DebugCommands {
             satellite.press()
             return
         }
+        if let window = shell.settings?.window, window.isVisible,
+           let item = window.navigationItems.first(where: { $0.itemIdentifier.rawValue == id }) {
+            guard item.isEnabled, let action = item.action, NSApp.sendAction(action, to: item.target, from: item) else {
+                throw Failure("the control with id \(id) is disabled")
+            }
+            return
+        }
         let view = try find(id)
         if let control = view as? NSControl, !control.isEnabled { throw Failure("the control with id \(id) is disabled") }
         switch view {

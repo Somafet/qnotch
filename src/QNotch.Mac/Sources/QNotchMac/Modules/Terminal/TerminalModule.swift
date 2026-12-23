@@ -71,7 +71,7 @@ final class TerminalTabView: NSView, PanelKeyboardContent {
     private let scroll = PanelScrollView()
     let terminal: TerminalCanvas
     private let footer = line("", size: 10, color: Palette.textTertiary)
-    private let help = line(L.t("terminal.quick-commands-paste-copy-selection-search"), size: 10, color: Palette.textTertiary)
+    private let strip = TabPageView.captionStrip(line(L.t("terminal.quick-commands-paste-copy-selection-search"), size: 10, color: Palette.textTertiary))
     /// The terminal's container: the same card surface (fill, border, radius) other pages use,
     /// spanning the page's content edges. Hint and footer sit just outside it on those edges.
     private let card = FillView.panelCard()
@@ -87,7 +87,7 @@ final class TerminalTabView: NSView, PanelKeyboardContent {
         scroll.drawsBackground = false
         scroll.scrollerStyle = .overlay
         card.addSubview(scroll)
-        for view in [help, card, footer] {
+        for view in [strip, card, footer] {
             view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(view)
         }
@@ -97,10 +97,13 @@ final class TerminalTabView: NSView, PanelKeyboardContent {
 
     override func layout() {
         super.layout()
-        let width = bounds.width
-        help.frame = NSRect(x: 0, y: bounds.height - 14, width: width, height: 14)
-        footer.frame = NSRect(x: 0, y: 0, width: width, height: 14)
-        card.frame = NSRect(x: 0, y: 22, width: width, height: max(0, bounds.height - 44))
+        // Set the viewport before sizing the PTY, including on the very first layout pass.
+        let caption = TabPageView.captionHeight, gap = TabPageView.bodyGap
+        strip.frame = NSRect(x: 0, y: bounds.height - caption, width: bounds.width, height: caption)
+        footer.frame = NSRect(x: 0, y: 0, width: bounds.width, height: 14)
+        let bottom = footer.frame.maxY + gap
+        card.frame = NSRect(x: 0, y: bottom, width: bounds.width, height: max(0, strip.frame.minY - gap - bottom))
+        guard card.bounds.width > Self.cardPadding * 2, card.bounds.height > Self.cardPadding * 2 else { return }
         scroll.frame = card.bounds.insetBy(dx: Self.cardPadding, dy: Self.cardPadding)
         scroll.tile()
         let size = scroll.contentSize

@@ -23,6 +23,12 @@ enum Outline {
     static func text(for root: NSView) -> String {
         root.layoutSubtreeIfNeeded()
         var lines: [String] = []
+        if let window = root.window as? SettingsWindow, root === window.contentView {
+            for item in window.navigationItems {
+                lines.append("[Button] " + quote(item.label) + " #" + item.itemIdentifier.rawValue + (item.isEnabled ? "" : " disabled"))
+            }
+            lines.append(quote(window.title))
+        }
         walk(root, root: root, depth: 0, clip: root.bounds, titles: [], into: &lines)
         return lines.map { $0 + "\n" }.joined()
     }

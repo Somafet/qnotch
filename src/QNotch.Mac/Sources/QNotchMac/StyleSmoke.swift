@@ -38,7 +38,7 @@ enum StyleSmoke {
         shell.endPeek()
         if NSScreen.screens.count > 1 { shell.updateGeneral { $0.allDisplays = true } }
         let settings = shell.makeSettings()
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let page = settings.window.contentView
         try require(shell.customTheme == nil && !views(in: page).contains { $0.identifier?.rawValue == "style-custom" }, "The run shows the imported style")
         try require(shell.collection == nil && !views(in: page).contains { $0.identifier?.rawValue.hasPrefix("style-pack-") == true }, "The run shows the installed collection")

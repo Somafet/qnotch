@@ -249,7 +249,7 @@ enum SnapshotViews {
             media.clearForSmoke()
             shell.selectTab("media")
             run.notch("media-empty")
-            headerFrames += TabHeaderDiagnostics.check(run, id: "media-empty", title: "Media")
+            headerFrames += TabHeaderDiagnostics.check(run, id: "media-empty", title: L.t("media.name"))
             shell.selectTab("home")
             run.write("media-empty-card", cardViews(shell)["media"], missing: "the card is not on Home")
         }

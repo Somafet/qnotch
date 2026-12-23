@@ -20,8 +20,9 @@ REPO = Path(__file__).resolve().parents[4]
 OUTPUT = REPO / "dist/macos/recovery-smoke"
 BUNDLE = OUTPUT / "QNotchRecovery.app"
 SOURCE = REPO / "dist/macos/QNotch.app"
-MODULES = ["media", "stats", "timer", "volume", "search", "note", "colorpicker", "capture",
-           "filetray", "clipboard", "notifications", "agents", "weather", "github", "ai", "terminal", "scheduled", "taildrop"]
+MODULES = ["media", "stats", "timer", "volume", "headphones", "search", "calculator", "note",
+           "colorpicker", "capture", "filetray", "devices", "taildrop", "clipboard", "notifications",
+           "agents", "weather", "github", "ai", "terminal", "scheduled"]
 
 
 def until(check, message, timeout=10):
@@ -136,6 +137,11 @@ def main():
         ask(a, "settings", section="about")
         outline = ask(a, "outline", window="settings")["text"]
         assert "Quit QNotch" in outline and "Unavailable" in outline
+        assert "#settings-back" in outline and "#settings-forward disabled" in outline
+        ask(a, "press", id="settings-back")
+        assert "#show-menu-bar-icon" in ask(a, "outline", window="settings")["text"]
+        ask(a, "press", id="settings-forward")
+        assert "#quit-qnotch" in ask(a, "outline", window="settings")["text"]
         try:
             ask(a, "press", id="quit-qnotch")
         except AssertionError as error:

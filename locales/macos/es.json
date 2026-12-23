@@ -360,6 +360,8 @@
     "settings.hotkeys.tab-hidden-in-features-the-key": "Pestaña oculta en Funciones. La tecla queda libre hasta que se muestre.",
     "settings.hotkeys.taken-by-another-app-pick-another": "En uso por otra app. Elige otro atajo.",
     "settings.hotkeys.used-by": "Usado por {0}.",
+    "settings.navigation.back": "Atrás",
+    "settings.navigation.forward": "Adelante",
     "settings.sounds.choose-a-sound-file": "Elige un sonido",
     "settings.sounds.choose-file": "Elegir archivo…",
     "settings.sounds.no-sounds": "No hay sonidos",

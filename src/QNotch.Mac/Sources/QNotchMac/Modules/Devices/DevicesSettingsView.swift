@@ -68,10 +68,12 @@ final class DevicesSettingsView: NSView {
         guard let module else { return }
         let editing = address.currentEditor() != nil
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let title = module.comparison.map { L.t("devices.pair-with", $0.name) } ?? (module.adding ? L.t("devices.add") : L.t("devices.module.title"))
-        let heading = label(title, size: 22, weight: .bold)
-        heading.preferredMaxLayoutWidth = width
-        list.addArrangedSubview(heading)
+        if module.adding || module.comparison != nil {
+            let title = module.comparison.map { L.t("devices.pair-with", $0.name) } ?? L.t("devices.add")
+            let heading = label(title, size: 17, weight: .semibold)
+            heading.preferredMaxLayoutWidth = width
+            list.addArrangedSubview(heading)
+        }
         if let comparison = module.comparison {
             showCode(module, name: comparison.name, code: comparison.code)
             return

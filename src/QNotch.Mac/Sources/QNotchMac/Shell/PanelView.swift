@@ -146,38 +146,20 @@ final class PanelView: NSView {
         tabBar.select(tabs.firstIndex { $0.id == id } ?? 0, animated: animated)
     }
 
-    /// Shows `content` in the body, sliding in from the side of the newly selected tab. Content
-    /// still on its way out turns around from where it is.
+    /// Only the arriving tab animates. Cached pages must never draw or accept input over each other.
     func show(_ content: NSView, direction: Int, animated: Bool) {
         guard content !== current else { return }
-        let previous = current
+        let animate = current != nil && animated && Motion.fades
+        current?.layer?.removeAnimation(forKey: "enter.opacity")
+        current?.layer?.removeAnimation(forKey: "enter.transform")
+        current?.removeFromSuperview()
         current = content
-        let leaving = content.superview === host
-        if leaving, animated {
-            Motion.resume(content, duration: 0.2)
-        } else {
-            content.layer?.removeAllAnimations()
-            if !leaving {
-                content.removeFromSuperview()
-                embed(content, in: host, inset: 0, fill: true)
-            }
-        }
-        guard let previous else { return }
-        if animated, Motion.fades {
-            let offset = CGFloat(direction) * 14
-            // About 150 ms with no delay: tab switches are frequent (spec/ui-conventions.md, Motion).
-            if !leaving { Motion.enter(content, duration: 0.15, dx: offset) }
-            Motion.leave(previous, duration: 0.12, dx: -offset) { [weak self, weak previous] in
-                guard let previous, previous !== self?.current else { return }
-                previous.removeFromSuperview()
-                previous.layer?.removeAllAnimations()
-            }
-        } else {
-            // Instant: every other tab view goes now, including one still leaving from an earlier switch.
-            for view in host.subviews where view !== content {
-                view.layer?.removeAllAnimations()
-                view.removeFromSuperview()
-            }
+        content.removeFromSuperview()
+        // AppKit can defer the inherited layer until after a new page's first frame.
+        if animate { content.wantsLayer = true }
+        embed(content, in: host, inset: 0, fill: true)
+        if animate {
+            Motion.enter(content, duration: 0.15, dx: CGFloat(direction) * 14)
         }
     }
 }

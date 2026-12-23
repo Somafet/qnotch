@@ -351,7 +351,7 @@ final class ThemeTests: XCTestCase {
                 XCTAssertNil(shell.collection, choice)
                 XCTAssertNil(Palette.style, choice)
                 let settings = SettingsController(shell: shell, selected: "appearance")
-                settings.select("appearance", animated: false)
+                settings.select("appearance")
                 let page = try XCTUnwrap(settings.window.contentView)
                 XCTAssertNotNil(find("style-default", in: page), choice)
                 XCTAssertNotNil(find("style-frost", in: page), choice)
@@ -375,7 +375,7 @@ final class ThemeTests: XCTestCase {
             XCTAssertEqual(shell.collection, pack, choice)
             XCTAssertEqual(Palette.style, want, choice)
             let settings = SettingsController(shell: shell, selected: "appearance")
-            settings.select("appearance", animated: false)
+            settings.select("appearance")
             let page = settings.window.contentView
             XCTAssertEqual((find("style-custom", in: page) as? StyleTile)?.name, theme.name, choice)
             XCTAssertEqual((find("style-pack-1", in: page) as? StyleTile)?.name, pack.themes[0].name, choice)
@@ -410,7 +410,7 @@ final class ThemeTests: XCTestCase {
     func testImportReplacesCustomAndAFailureChangesNothing() throws {
         let shell = makeShell { $0.accent = GeneralSettings.accents[0] }
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let page = settings.window.contentView
         func problem() -> String? {
             find("style-error", in: page).flatMap { $0.isHiddenOrHasHiddenAncestor ? nil : ($0 as? NSTextField)?.stringValue }
@@ -483,7 +483,7 @@ final class ThemeTests: XCTestCase {
     func testExportWritesTheStyleOnScreen() throws {
         let shell = makeShell { $0.style = "orchid" }
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let file = directory.appendingPathComponent("QNotch Orchid.qnotchtheme")
         settings.exportTheme(to: nil)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
@@ -498,7 +498,7 @@ final class ThemeTests: XCTestCase {
     func testACollectionInstallsSelectsItsFirstThemeAndLeavesCustom() throws {
         let shell = makeShell()
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let page = settings.window.contentView
         func problem() -> String? {
             find("style-error", in: page).flatMap { $0.isHiddenOrHasHiddenAncestor ? nil : ($0 as? NSTextField)?.stringValue }
@@ -565,7 +565,7 @@ final class ThemeTests: XCTestCase {
         try shell.importTheme(from: pack("valid/eight.qnotchpack"))
         shell.chooseStyle("pack-2")
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let theme = try XCTUnwrap(shell.theme("pack-2"))
         let file = directory.appendingPathComponent("QNotch \(theme.name).qnotchtheme")
         settings.exportTheme(to: file)
@@ -583,7 +583,7 @@ final class ThemeTests: XCTestCase {
     func testTilesApplySaveAndGoBackToDefault() throws {
         let shell = makeShell { $0.accent = GeneralSettings.accents[3] }
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let page = settings.window.contentView
         let accentLabel = try XCTUnwrap(views(in: page).first { ($0 as? NSTextField)?.stringValue == "Accent color" })
         func colors() -> [NSColor] { [Palette.surface, Palette.card, Palette.raised, Palette.stroke, Palette.strokeStrong, Palette.outline, Palette.accent, Palette.accentHover, Palette.accentSoft] }
@@ -615,7 +615,7 @@ final class ThemeTests: XCTestCase {
         try shell.importTheme(from: pack("valid/one.qnotchpack"))
         shell.chooseStyle("midnight")
         let settings = SettingsController(shell: shell, selected: "appearance")
-        settings.select("appearance", animated: false)
+        settings.select("appearance")
         let lines = Outline.text(for: try XCTUnwrap(settings.window.contentView)).split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
         let ids = ["style-export", "style-import", "style-default", "style-midnight", "style-lagoon", "style-ember", "style-orchid", "style-graphite", "style-frost",
                    "style-pack-1", "style-custom"]

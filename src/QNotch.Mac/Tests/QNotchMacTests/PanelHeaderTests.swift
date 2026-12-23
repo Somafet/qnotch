@@ -197,6 +197,56 @@ final class PanelHeaderTests: XCTestCase {
         try check(view, "a new order")
     }
 
+    func testSwitchesLeaveJustOneBodyEvenWhenReversedBeforeTheNextFrame() throws {
+        let (view, window) = panel(nil, tabs: 3)
+        defer { window.close() }
+        let first = NSView()
+        let second = TabPageView(id: "second", title: "Second", content: NSView())
+        let third = TabPageView(id: "third", title: "Third", content: NSView())
+        view.show(first, direction: 0, animated: false)
+        let host = try XCTUnwrap(first.superview)
+        for body in [second, third, second, first] {
+            view.show(body, direction: 1, animated: true)
+            XCTAssertEqual(host.subviews, [body])
+            let fade = try XCTUnwrap(body.layer?.animation(forKey: "enter.opacity"))
+            XCTAssertEqual(fade.duration, Motion.moves ? 0.15 : Motion.crossfadeDuration)
+            XCTAssertEqual(body.layer?.animation(forKey: "enter.transform") != nil, Motion.moves)
+        }
+        view.show(second, direction: -1, animated: false)
+        XCTAssertEqual(host.subviews, [second])
+        XCTAssertNil(second.layer?.animation(forKey: "enter.opacity"))
+        XCTAssertNil(second.layer?.animation(forKey: "enter.transform"))
+    }
+
+    func testIndicatorUsesTheOpeningSpringAndStopsForInstantSelections() throws {
+        let (view, window) = panel(nil, tabs: 3)
+        defer { window.close() }
+        let layer = try XCTUnwrap(indicator(view).layer)
+        func springs() -> [CASpringAnimation] {
+            (layer.animationKeys() ?? []).compactMap { layer.animation(forKey: $0) as? CASpringAnimation }
+        }
+        view.select("search", animated: true)
+        view.select("home", animated: true)
+        if Motion.moves {
+            let opening = NotchSurfaceView.Morph.open.spring(momentum: false)
+            let expected = Fluid.spring(response: opening.response, dampingRatio: opening.dampingRatio)
+            XCTAssertLessThan(opening.dampingRatio, 1)
+            XCTAssertEqual(springs().count, 2)
+            for spring in springs() {
+                XCTAssertTrue(spring.isAdditive)
+                XCTAssertEqual(spring.stiffness, expected.stiffness, accuracy: 0.001)
+                XCTAssertEqual(spring.damping, expected.damping, accuracy: 0.001)
+            }
+        }
+        view.select("tab-2", animated: false)
+        XCTAssertTrue(springs().isEmpty)
+        view.select("home", animated: true)
+        Motion.userReduced = true
+        view.select("search", animated: true)
+        XCTAssertTrue(springs().isEmpty)
+        XCTAssertEqual(try indicator(view).frame, tabs(view)[1].frame)
+    }
+
     /// A tab comes or goes: the strip is in its new place at once, and nothing in it slides there or moves again.
     func testTheTabStripSettlesInOneStep() throws {
         let store = SettingsStore(directory: directory)
