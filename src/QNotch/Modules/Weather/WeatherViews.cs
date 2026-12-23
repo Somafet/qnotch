@@ -113,7 +113,7 @@ internal sealed class WeatherCard : Grid
 
         var open = new Button { Style = (Style)Application.Current.FindResource("IconButton"), Content = Glyphs.Link, Width = 24, Height = 24, ToolTip = L.T("weather.open-on-yr-no.tip"),
             VerticalAlignment = VerticalAlignment.Top };
-        Overhang.Set(open, new(4, -2, -4, 0));
+        Overhang.Set(open, Dock.Right, new(4, -2, 0, 0));
         open.Click += (_, _) => { svc.OpenYr(); shell.ClosePanel(); };
         Grid.SetColumn(open, 2);
         root.Children.Add(open);
@@ -234,7 +234,7 @@ internal static class WeatherSegments
         icon.Margin = new Thickness(0, 0, 4, 0);
         var text = new TextBlock { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         UiKit.Bind(text, TextBlock.TextProperty, s, nameof(WeatherState.TempText));
-        var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var p = new BaselineRow { VerticalAlignment = VerticalAlignment.Center };
         if (gap) p.Margin = new Thickness(0, 0, 12, 0); // same gap the stats pill puts between its parts
         p.Children.Add(icon);
         p.Children.Add(text);

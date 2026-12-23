@@ -267,10 +267,10 @@ Each frame is an object:
 - `thumb` is drawn at its own size, at most 24 wide and high, centered on the app's grip and not in place of its size. It has no `slice`, `across` or `down`.
 - Under the pointer the picture is mixed toward `#FFFFFF` by 0.08, a card by 0.04. While pressed it is mixed toward `#000000` by 0.10. Transparency stays.
 - Text and icons on an `accent` frame are `#0B0B0D`, as on the accent.
-- Text on a `control` or `accent` frame is centred vertically on the whole face, with the same space above and below its line.
+- The words and icons on a `control` or `accent` frame are centred vertically on its face: the middle of the capitals, and of the icon's square, is halfway between the upper and the lower slice ([Alignment](ui-conventions.md#alignment)). With equal slices that is the middle of the picture. With slices of 6 and 9 it is 1.5 above it, on the top of a raised key. Where the slices shrink to fit, so does this distance.
 - A row is as tall as the framed buttons in it, so none of them is cut or stands off the middle of the row.
 - Preset chips in a row that is too short for them all get narrower together and stay equally wide. Every number shows in full.
-- An icon button without a fill hangs over the edge of a card's content, so that its glyph lines up with the text there (mute, the weather link, GitHub's refresh). With a `control` frame it does not hang: the frame ends at that edge.
+- An icon button without a fill hangs over the edge of a card's content, so that its icon ends where the text there does (mute, the weather link, GitHub's refresh, the timer's reset). With a `control` frame it does not hang: the frame ends at that edge.
 - The usage bars on the AI tab and the AI usage card are progress bars too. From 75% used the done part is in the warning color and from 90% in the danger color. It keeps that color, with round ends, over the `track` frame, and does not use the `fill` frame there.
 - In a version 4 entry, a card's content (title and body) stands at least the `card` frame's left and right slices from the card's sides when that is more than the usual inset. The space above and below it stays.
 - No line shows between the pieces, also on cards and tabs that wobble in edit mode.
@@ -332,7 +332,7 @@ The pool is still, with its bubbles at the heights in the table, with reduced mo
 
 `keys` shows the usual segments with everything they show and do, each on a `control` frame of its own. The Agents segment is on the `accent` frame while an agent waits. Where the pill has too little room, the frames give way before the content does.
 
-What stands in a cell or on a key sits a little above the middle of its frame, so that it clears a lower bevel.
+What stands in a cell or on a key is centred on the face of its [frame](#frames), like a button's label. A picture with a lower bevel says so with a larger lower slice.
 
 ### Extended parts
 
@@ -406,6 +406,7 @@ The app never says what is wrong with a collection. On Windows, run the test exe
 | Open panel width | 720 | 700. Parts count from the specified edge and may step aside for content sooner | Look |
 | Thin line | No parts | No thin line | Capability |
 | Frames | All listed slots | Some native fields, menus, toggles, badges and focus outlines keep their system appearance | Known gap |
+| [Alignment](ui-conventions.md#alignment) on a frame, on one line and at the side of a column | As written | Not checked against these rules yet | Known gap |
 | Status colors on dark themes | Contrast adjusted for the surface | Outside the state line some modules keep system colors | Known gap |
 | Satellites | No parts on the game bar | Parts can remain on game wings. Hanging parts on satellites do not open the panel | Known gap |
 | [Pointer](#pointer), [Following](#following) and [Events](#events) other than `song` | As described | Validated on import. Parts respond to states and song changes, with no pointer actions, following or other event moves | Known gap |
@@ -433,5 +434,6 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
 | Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast. Usage bars below 75%, from 75% and from 90% |
 | Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. A row fits its framed buttons, and a framed icon button ends at the content's edge. Preset chips in a short row are equally wide, with no number cut. The framed tab strip is drawn apart from the framed edit button ([Room in the header](panel-tabs.md#room-in-the-header)). The cards of the AI tab wear the `card` frame, clear its sides and let a level through as Home cards do, and a short one keeps its own height beside a taller one. Framed segments keep their live content, native actions and order within the available width |
+| Alignment | The drawn glyphs, at 1×, 1.5× and 2×: every icon and the words on icon buttons, toggles, buttons, the media buttons and preset chips are within half a pixel of the middle of the face, with equal slices and with a taller lower one. The words in the pill, the timer and the GitHub card stand on one line, with frames and without. A hanging button's icon, and its frame, end at the content's edge |
 | Changing readings | Initial, intermediate, interrupted and final positions, unchanged readings, movement and release, reduced motion and cleanup when hidden |
 | Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |

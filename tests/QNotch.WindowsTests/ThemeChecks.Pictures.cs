@@ -224,6 +224,7 @@ internal static partial class ThemeChecks
         try
         {
             FramePixels();
+            Alignment();
             using (var stage = new PictureStage())
             {
                 PictureValues();

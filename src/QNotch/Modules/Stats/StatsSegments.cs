@@ -12,7 +12,7 @@ internal static class StatsSegments
 
     public static FrameworkElement Pill(StatsState st, Action<bool> gpuWanted)
     {
-        var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var p = new BaselineRow { VerticalAlignment = VerticalAlignment.Center };
         p.Children.Add(Pair("CPU", st, nameof(StatsState.CpuText), 50, small: true, gap: true));
         p.Children.Add(Gpu(st, gpuWanted, 50, small: true, gap: true));
         p.Children.Add(Pair("RAM", st, nameof(StatsState.RamText), 98, small: true, gap: true));

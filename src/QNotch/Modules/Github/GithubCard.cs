@@ -77,17 +77,18 @@ internal sealed class GithubCard : Grid
 
         // Header: totals left, refresh right. The 24 px button overhangs the row so the text stays aligned with other cards.
         var head = new DockPanel { Height = 20 };
-        Overhang.Set(_refresh, new(0, -2, -4, -2));
+        Overhang.Set(_refresh, Dock.Right, new(0, -2, 0, -2));
         DockPanel.SetDock(_refresh, Dock.Right);
         head.Children.Add(_refresh);
-        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        var line = new BaselineRow();
         var dot = UiKit.Text("·", "Muted");
         dot.Margin = new Thickness(8, 0, 8, 0);
         dot.VerticalAlignment = VerticalAlignment.Center;
         line.Children.Add(_total);
         line.Children.Add(dot);
         line.Children.Add(_streak);
-        head.Children.Add(line);
+        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { line } }; // the streak goes under the total where there is no room beside it
+        head.Children.Add(lines);
         g.Children.Add(head);
 
         _graph.Margin = new Thickness(0, 4, 0, 4);
@@ -112,7 +113,12 @@ internal sealed class GithubCard : Grid
         SizeChanged += (_, _) =>
         {
             var small = ActualWidth < 300;
-            line.Orientation = small ? Orientation.Vertical : Orientation.Horizontal;
+            if (small == line.Children.Contains(_streak))
+            {
+                var (from, to) = small ? ((Panel)line, (Panel)lines) : (lines, line);
+                from.Children.Remove(_streak);
+                to.Children.Add(_streak);
+            }
             head.Height = small ? 44 : 20;
             dot.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
             _graph.Visibility = legend.Visibility = small ? Visibility.Collapsed : Visibility.Visible;

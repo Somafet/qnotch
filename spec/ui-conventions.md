@@ -34,6 +34,18 @@ Button labels follow each platform's capitalization: sentence case on Windows ("
 - **Concentric corners.** A rounded card that sits in a corner of a rounded container keeps the same gap to both edges of that corner, and its radius is the container's radius minus the gap. Its content clip is the card's radius minus its border. In the open panel, a surface that fills a tab (the Home card grid, the Calculator sheet, the Files tray, its drop zones and phone-sharing list, the Terminal) sits 12 from the panel's sides and bottom, Home cards are 12 apart, the panel's bottom corners have radius 26, and those cards have radius 14. Captions and headers above such a surface keep the tab's text inset. List rows and tiles that scroll or sit away from the bottom corners keep the text inset too. Windows defines these numbers once in `PanelMetrics`.
 - **Identifiers.** When both platforms give a control an accessibility identifier that checks or the debug channel use, it is the same string on both (for example `open-on`). [Diagnostics](diagnostics.md) lists the identifiers that checks rely on.
 
+## Alignment
+
+What the user sees is aligned: the drawn icon and the drawn capitals, not the box of a font or a control. These rules hold in every [style](themes.md), and "aligned" means the nearest whole pixel of the display, so at most half a pixel off. No style, theme or control has a correction of its own.
+
+- **What counts.** For words it is the capitals: the middle between the baseline and the top of the capitals, or the baseline. A font's line box keeps room for descenders, so the capitals of a line that is centred by its box sit up to 1.5 low. For an icon it is the square it is drawn in, not the ink of that one glyph, so an icon that changes (play and pause) does not jump.
+- **On a picture** (a [frame](picture-themes.md#frames) under a button, a key or a badge). Every icon and the words are centred between the picture's upper and lower slice, which is the face the user sees. Words in one frame all move by the same distance, so they keep their common line. Sides are not corrected.
+- **In a row where only the selected item has a picture** (the tabs, the timer's presets), all items stand where the selected one does. Selecting one moves nothing.
+- **On one line.** Words beside each other stand on one baseline whatever their sizes: "18:42" and "Paused", the contributions and the streak, a provider and "Updated 17:15", a count and the words on the button beside it, and everything in the collapsed `{surface}`. An icon beside words is centred on their line's height. A larger or taller thing in the row does not move the rest.
+- **At the side of a column.** A frame, a fill or an outline that shows ends at the column's edge. A button that shows nothing but its icon ends with the icon there: it hangs over by the space beside the icon, which is half of the button's width less the icon's. That holds for mute, the weather link, GitHub's refresh and the timer's reset. Room kept for something that does not show now, such as a drop outline or a scroll bar, is outside the column.
+
+Without a frame, the words on a button, in a tab or in a Settings row are still centred by their line box on both platforms.
+
 ## Motion
 
 The shell's motion follows these rules on both platforms, each with its own animation system. The welcome tour has its own, richer contract in [Onboarding, Motion](onboarding.md#motion).

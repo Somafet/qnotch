@@ -70,7 +70,8 @@ internal static class AiSettingsSection
         var status = new TextBlock { Style = (Style)Application.Current.FindResource("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         var rescan = new Button { Content = L.T("ai.settings.scan-again"), Padding = new Thickness(14, 6, 14, 6) };
         rescan.Click += (_, _) => {  st.RescanCommand?.Execute(null); };
-        var scanRow = new StackPanel { Orientation = Orientation.Horizontal };
+        BaselineRow.SetLead(rescan, true);
+        var scanRow = new BaselineRow();
         scanRow.Children.Add(status);
         scanRow.Children.Add(rescan);
         page.Children.Add(UiKit.Row(L.T("ai.settings.ai-apps"), L.T("ai.settings.ai-apps.hint"), scanRow));

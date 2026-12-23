@@ -51,7 +51,7 @@ internal static partial class ThemeChecks
                     $"{id}: incomplete button frame");
                 var glyph = Descendants(icon).OfType<TextBlock>().Single();
                 var top = glyph.TransformToAncestor(icon).Transform(new Point()).Y;
-                Require(top >= 2 && icon.ActualHeight - top - glyph.ActualHeight >= top + 0.5, $"{id}: glyph sits on the lower bevel");
+                Require(top >= 2 && Math.Abs(icon.ActualHeight - top - glyph.ActualHeight - top) <= 1, $"{id}: the icon is not centred in its frame");
             }
         }
 
@@ -139,43 +139,52 @@ internal static partial class ThemeChecks
         root.Children.Remove(share);
     }
 
-    // An icon button that hangs over the edge of a card's content ends there when it has a frame.
+    /// <summary>The card of a module that needs nothing but the shell.</summary>
+    static FrameworkElement Card(string id, INotchModule module, IShell? shell = null)
+    {
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var store = new SettingsStore { ReadOnly = true };
+        var ctx = new ModuleContext
+        {
+            Bus = new EventBus(dispatcher), Dispatcher = dispatcher, Settings = store, Cards = new(), Tabs = new(),
+            SettingsSections = new(), Segments = new(), Search = new(), Shell = shell!, Hotkeys = null!, Shortcuts = null!, Sounds = new(store),
+        };
+        module.Initialize(ctx);
+        return ctx.Cards.Find(id)!.Factory();
+    }
+
+    // An icon button that hangs over the edge of a card's content: its icon ends at that edge, and its frame when it has one.
     static void HangingButtons(PictureStage stage)
     {
         var buttons = ThemeCollection.Load(Fixture("pictures/valid/round.qnotchpack"), out _)!.Themes.Single();
         var root = (Grid)stage.Window.RootElement;
-        var dispatcher = Dispatcher.CurrentDispatcher;
-        var ctx = new ModuleContext
-        {
-            Bus = new EventBus(dispatcher), Dispatcher = dispatcher, Settings = new SettingsStore { ReadOnly = true }, Cards = new(), Tabs = new(),
-            SettingsSections = new(), Segments = new(), Search = new(), Shell = stage.Shell, Hotkeys = null!, Shortcuts = null!, Sounds = null!,
-        };
-        new VolumeModule().Initialize(ctx);
         var weather = new WeatherState { Status = WeatherStatus.Ready };
         foreach (var (id, body) in new (string, FrameworkElement)[]
         {
-            ("mute", ctx.Cards.Find("volume")!.Factory()),
+            ("mute", Card("volume", new VolumeModule(), stage.Shell)),
+            ("the timer's reset", Card("timer", new QNotch.Modules.Pomodoro.PomodoroModule(), stage.Shell)),
             ("the weather link", new WeatherCard(weather, new WeatherService(null!, weather, new()), stage.Shell)),
             ("GitHub's refresh", new GithubCard(new GithubState { GithubStatus = GithubStatus.Ready }, null!, stage.Shell)),
         })
         {
             var host = new CardHost(new CardDescriptor("check", "Check", 1, () => body), stage.Cards) { Content = body, Width = 460, Height = 148 };
             root.Children.Add(host);
-            // How far the button stands over the sides of the card's content.
-            double Over()
+            // How far the button, or its icon, stands over the side of the card's content.
+            double Over(bool icon)
             {
                 Settle();
-                var button = Descendants(body).OfType<Button>().Single(b => b.IsVisible);
-                var at = button.TransformToAncestor(body).TransformBounds(new Rect(button.RenderSize));
+                var button = Descendants(body).OfType<Button>().Last(b => b.IsVisible);
+                var part = icon ? (FrameworkElement)Descendants(button).OfType<TextBlock>().Single() : button;
+                var at = part.TransformToAncestor(body).TransformBounds(new Rect(part.RenderSize));
                 return Math.Max(-at.Left, at.Right - body.ActualWidth);
             }
             stage.Wear(null);
-            var plain = Over();
-            Require(plain is >= 4 and <= 6, $"{id} does not hang over the edge without a frame: {plain}");
+            Require(Math.Abs(Over(icon: true)) <= 0.5, $"without a frame the icon of {id} ends {Over(icon: true)} outside the card's content");
+            var plain = Over(icon: false);
             stage.Wear(buttons);
-            Require(Math.Abs(Over()) <= 0.5, $"the frame of {id} ends {Over()} outside the card's content");
+            Require(Math.Abs(Over(icon: false)) <= 0.5, $"the frame of {id} ends {Over(icon: false)} outside the card's content");
             stage.Wear(null);
-            Require(Over() == plain, $"{id} did not go back after the style changed");
+            Require(Over(icon: false) == plain, $"{id} did not go back after the style changed");
             root.Children.Remove(host);
         }
     }

@@ -57,7 +57,7 @@ public sealed class CachedText : FrameworkElement
         FontWeight Weight, FontStyle Style, FontStretch Stretch, Brush? Foreground, FontNumeralAlignment Numerals, TextFormattingMode Mode,
         double PixelsPerDip, bool Rounding);
 
-    sealed record Line(Drawing? Drawing, Size Size);
+    sealed record Line(Drawing? Drawing, Size Size, double Baseline);
 
     /// <summary>Lines shown recently, shared by every instance (UI thread only). The oldest goes first once full: a few hundred small
     /// frozen drawings at most, whatever the uptime.</summary>
@@ -74,6 +74,9 @@ public sealed class CachedText : FrameworkElement
         _line = null;
         base.OnPropertyChanged(e);
     }
+
+    /// <summary>How far under its top the words stand on, as TextBlock.BaselineOffset.</summary>
+    public double BaselineOffset => (_line ??= Find()).Baseline;
 
     protected override Size MeasureOverride(Size availableSize) => (_line = Find()).Size;
 
@@ -120,7 +123,7 @@ public sealed class CachedText : FrameworkElement
         tb.Arrange(new Rect(tb.DesiredSize)); // renders it: Arrange calls OnRender
         var drawing = VisualTreeHelper.GetDrawing(tb);
         drawing?.Freeze();
-        return new Line(drawing, tb.DesiredSize);
+        return new Line(drawing, tb.DesiredSize, tb.BaselineOffset);
     }
 
     static TextFormatter? _formatter;
@@ -150,7 +153,7 @@ public sealed class CachedText : FrameworkElement
         using (var dc = drawing.Open()) line.Draw(dc, new Point(0, 0), InvertAxes.None);
         drawing.Freeze();
         double Round(double v) => Math.Round(v * key.PixelsPerDip) / key.PixelsPerDip;
-        return new Line(drawing, new Size(Round(line.WidthIncludingTrailingWhitespace), Round(line.Height)));
+        return new Line(drawing, new Size(Round(line.WidthIncludingTrailingWhitespace), Round(line.Height)), line.Baseline);
     }
 
     sealed class RunProps(Typeface typeface, double size, Brush? foreground) : TextRunProperties
