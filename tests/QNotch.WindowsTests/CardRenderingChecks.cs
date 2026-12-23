@@ -94,7 +94,9 @@ internal static class CardRenderingChecks
             if (element is not TextBlock and not Button) continue;
             checkedElements++;
             var at = element.TranslatePoint(new Point(), body);
-            if (at.X < -4 || at.Y < -3 || at.X + element.ActualWidth > width + 4 || at.Y + element.ActualHeight > 99)
+            // An icon button hangs over by the space beside its icon, so that the icon ends at the edge (spec/ui-conventions.md, Alignment).
+            var over = element is Button icon && icon.Style == Application.Current.FindResource("IconButton") ? Math.Max(4, (icon.ActualWidth - 14) / 2) : 4;
+            if (at.X < -over || at.Y < -3 || at.X + element.ActualWidth > width + over || at.Y + element.ActualHeight > 99)
                 throw new InvalidOperationException($"{name}, width {width}: {element.GetType().Name} exceeds the body at {at}, size {element.RenderSize}");
         }
         if (checkedElements == 0) throw new InvalidOperationException($"{name} rendered no content");

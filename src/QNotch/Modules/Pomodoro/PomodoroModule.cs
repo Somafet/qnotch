@@ -174,21 +174,20 @@ public sealed partial class PomodoroModule : INotchModule, ICadenceAware
         var time = new TextBlock { FontSize = 28, FontWeight = FontWeights.SemiBold, ToolTip = L.T("timer.scroll-to-change-the-length.tip") };
         UiKit.Bind(time, TextBlock.TextProperty, _st, nameof(TimerState.Text));
         var status = UiKit.Text("", "Muted");
-        status.VerticalAlignment = VerticalAlignment.Bottom;
-        status.Margin = new Thickness(8, 0, 0, 6);
+        status.Margin = new Thickness(8, 0, 0, 0);
         UiKit.Bind(status, TextBlock.TextProperty, _st, nameof(TimerState.Status));
 
         var play = Icon(L.T("timer.start-or-pause"), Toggle);
         var reset = Icon(L.T("timer.reset"), () => SetMinutes(_st.Minutes));
         reset.Content = Reset;
+        Overhang.Set(reset, Dock.Right);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         buttons.Children.Add(play);
         buttons.Children.Add(reset);
         DockPanel.SetDock(buttons, Dock.Right);
         var top = new DockPanel();
         top.Children.Add(buttons);
-        top.Children.Add(time);
-        top.Children.Add(status);
+        top.Children.Add(new BaselineRow { Children = { time, status } });
 
         var presets = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-2, 8, -2, 0) };
         var radios = new Dictionary<int, RadioButton>();

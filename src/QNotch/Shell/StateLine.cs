@@ -53,7 +53,7 @@ internal sealed class StateLine : StackPanel, IDisposable
         var cell = new FramedBorder
         {
             Child = content, Slot = waiting ? "accent" : "control",
-            Height = 30, MinWidth = 58, Padding = new Thickness(10, 2, 10, 6), CornerRadius = new CornerRadius(6),
+            Height = 30, MinWidth = 58, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(6),
         };
         cell.SetResourceReference(Border.BackgroundProperty, waiting ? "AccentBrush" : "ControlBrush");
         return cell;

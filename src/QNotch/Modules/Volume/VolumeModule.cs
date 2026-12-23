@@ -96,7 +96,7 @@ public sealed class VolumeModule : INotchModule, ICadenceAware
     FrameworkElement Card()
     {
         var mute = new Button { Style = (Style)Application.Current.FindResource("IconButton"), ToolTip = L.T("volume.mute-or-unmute.tip") };
-        Overhang.Set(mute, new(-6, 0, 4, 0));
+        Overhang.Set(mute, Dock.Left, new(0, 0, 4, 0));
         mute.Click += (_, _) => { QNotch.Core.Analytics.Track("volume", "toggle_mute", "ui"); SetMute(!_st.Muted); };
         var text = new TextBlock { FontSize = 22, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         UiKit.Bind(text, TextBlock.TextProperty, _st, nameof(VolumeState.Text));

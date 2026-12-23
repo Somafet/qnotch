@@ -91,7 +91,7 @@ internal sealed class SegmentStrips : IDisposable
                     continue;
                 }
                 key.Height = _keys ? 32 : double.NaN;
-                key.Padding = _keys ? new Thickness(8, 2, 8, 5) : default;
+                key.Padding = _keys ? new Thickness(8, 0, 8, 0) : default;
                 key.CornerRadius = _keys ? new CornerRadius(6) : default;
                 key.Slot = _keys ? "control" : "";
                 if (_keys) key.SetResourceReference(Border.BackgroundProperty, "ControlBrush");

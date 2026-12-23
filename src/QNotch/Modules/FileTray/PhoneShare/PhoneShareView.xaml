@@ -142,7 +142,8 @@
                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Help}" Margin="0,6,0,0"
                            Text="{core:T filetray.phone.not-connecting-use-the-same-network}"/>
                 <Grid Margin="0,10,0,0">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                    <!-- The room beside a row, for the scroll bar, is outside the column. -->
+                    <ScrollViewer Margin="0,0,-4,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                   Visibility="{Binding HasTransfers, Converter={StaticResource BoolToVis}}">
                         <ItemsControl ItemsSource="{Binding Transfers}">
                             <ItemsControl.ItemTemplate>

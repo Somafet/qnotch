@@ -149,7 +149,7 @@ internal sealed class TaildropTab : Grid
         Children.Add(_waiting);
 
         // Devices, or why there are none
-        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _tiles };
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _tiles, Margin = new Thickness(-1.5, 0, 0, 0) }; // a tile's outline for a drop stands outside the column
         SetRow(_scroll, 2);
         SetRow(_empty, 2);
         Children.Add(_scroll);

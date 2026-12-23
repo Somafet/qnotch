@@ -46,7 +46,7 @@
                         <ContentPresenter x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Label" Property="Margin" Value="3,3.5,3,3.5"/></Trigger>
+                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Label" Property="Margin" Value="3"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/><Setter TargetName="Bd" Property="Face" Value="Hover"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlPressedBrush}"/><Setter TargetName="Bd" Property="Face" Value="Pressed"/><Setter TargetName="Bd" Property="RenderTransform" Value="{DynamicResource PressScale}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
@@ -66,7 +66,7 @@
                         <ContentPresenter x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Label" Property="Margin" Value="3,3.5,3,3.5"/></Trigger>
+                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Label" Property="Margin" Value="3"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHoverBrush}"/><Setter TargetName="Bd" Property="Face" Value="Hover"/></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.85"/><Setter TargetName="Bd" Property="Face" Value="Pressed"/><Setter TargetName="Bd" Property="RenderTransform" Value="{DynamicResource PressScale}"/></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
@@ -113,7 +113,6 @@
                                    Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Bd" Property="Padding" Value="0,0,0,2"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                             <Setter TargetName="Bd" Property="Face" Value="Hover"/>
@@ -142,7 +141,6 @@
                                    Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
-                        <Trigger SourceName="Bd" Property="IsFramed" Value="True"><Setter TargetName="Bd" Property="Padding" Value="0,0,0,2"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}"/>
                             <Setter TargetName="Bd" Property="Face" Value="Hover"/>
@@ -172,10 +170,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" RenderTransformOrigin="0.5,0.5" Background="Transparent" CornerRadius="9">
+                    <theme:FramedBorder x:Name="Bd" CentreOn="accent" RenderTransformOrigin="0.5,0.5" Background="Transparent" CornerRadius="9">
                         <TextBlock Text="{TemplateBinding Content}" Style="{StaticResource Glyph}" FontSize="15"
                                    Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    </theme:FramedBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlBrush}"/>
@@ -226,7 +224,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <theme:FramedBorder x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="14,5" Margin="2">
+                    <theme:FramedBorder x:Name="Bd" CentreOn="accent" Background="Transparent" CornerRadius="6" Padding="14,5" Margin="2">
                         <ContentPresenter HorizontalAlignment="Center"/>
                     </theme:FramedBorder>
                     <ControlTemplate.Triggers>
