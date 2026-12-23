@@ -47,7 +47,7 @@ public sealed partial class NotificationsModule : INotchModule, ICadenceAware
         ctx.QuickActions.Register(new QuickActionDescriptor("notifications.mute", 10,
             () => NotificationMuteViews.Button(this, _st, compact: true), () => NotificationMuteViews.Tray(this, _st)));
 
-        ctx.Tabs.Register(new TabDescriptor(TabId, L.T("notifications.name"), NotifyIcons.Bell, 50, () => new NotificationsTab(this, _st), () => _st.IsEmpty));
+        ctx.Tabs.Register(new TabDescriptor(TabId, L.T("notifications.name"), NotifyIcons.Bell, 50, () => new NotificationsTab(this, _st), () => _st.IsEmpty, TextAtTop: true));
         ctx.Cards.Register(new CardDescriptor("notifications", L.T("notifications.name"), 60, () => new NotificationsCard(_st, ctx.Shell)));
         ctx.SettingsSections.Register(new SettingsSectionDescriptor("notifications", L.T("notifications.name"), NotifyIcons.Bell, 60, () => NotificationsSettingsSection.Create(this, _st)));
         _sound = ctx.Sounds.Add("notifications.toast", L.T("notifications.new-notification"), L.T("notifications.a-notification-shows-a-toast-turn"), "Notification.Default", 10);

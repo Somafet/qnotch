@@ -38,8 +38,8 @@ internal sealed class Satellite : Window
     static readonly DependencyProperty TuckProperty = DependencyProperty.Register("Tuck", typeof(double), typeof(Satellite), new(0.0, (d, _) => ((Satellite)d).ApplyTuck()));
 
     readonly NotchWindow _main;
-    readonly ThemeParts _parts;
-    readonly PartsLayer _partsLayer;
+    readonly PetState _pet;
+    readonly PetLayer _petLayer;
     readonly Grid _root = new();
     readonly SegmentStrips _strips;
     readonly StackPanel _pill = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 18, 1), VerticalAlignment = VerticalAlignment.Center };
@@ -55,7 +55,6 @@ internal sealed class Satellite : Window
     readonly TranslateTransform _surfaceShift = new(), _glanceShift = new();
     readonly Fling _fling = new();
     nint _hwnd;
-    PillPlan _plan = PillPlan.Usual;
     bool _dirty, _exact, _pressed, _armed, _dragging;
     DoubleAnimation? _slide, _tucking;
     double _width, _grabPx, _grabX, _velocity;
@@ -63,10 +62,10 @@ internal sealed class Satellite : Window
     Border? _peek;
     PeekLine? _peekLine;
 
-    public Satellite(NotchWindow main, MonitorInfo display, Registry<SegmentDescriptor> segments, WindowsPresentationSettings presentation, ThemeParts parts)
+    public Satellite(NotchWindow main, MonitorInfo display, Registry<SegmentDescriptor> segments, WindowsPresentationSettings presentation, PetState pet)
     {
         _main = main;
-        _parts = parts;
+        _pet = pet;
         Display = display;
         CaptureExclusion.Cover(this);
         ThemeManager.Cover(this);
@@ -98,8 +97,8 @@ internal sealed class Satellite : Window
             part.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
             part.SetResourceReference(Border.BorderBrushProperty, "RimBrush"); // a glass style's rim
         }
-        _partsLayer = new PartsLayer(parts, Place);
-        foreach (var part in new UIElement[] { Surface, _glance, _partsLayer })
+        _petLayer = new PetLayer(pet, Place);
+        foreach (var part in new UIElement[] { Surface, _glance, _petLayer })
         {
             part.MouseEnter += (_, _) => { if (_slide is null) Hovered?.Invoke(this, true); }; // the pill sliding under a resting pointer is not a hover
             part.MouseLeave += (_, _) => { _pressed = false; Hovered?.Invoke(this, false); };
@@ -115,8 +114,8 @@ internal sealed class Satellite : Window
             if (!dragged) Clicked?.Invoke(this);
         };
         Surface.LostMouseCapture += (_, _) => Release();
-        // The glance strip, and what a picture theme hangs out of the pill, open on a click too: a press and its release on it.
-        foreach (var part in new UIElement[] { _glance, _partsLayer })
+        // The glance strip, and what of a pet hangs out of the pill, open on a click too: a press and its release on it.
+        foreach (var part in new UIElement[] { _glance, _petLayer })
         {
             part.MouseLeftButtonDown += (_, e) => _pressed = !e.Handled;
             part.MouseLeftButtonUp += (_, e) =>
@@ -127,10 +126,10 @@ internal sealed class Satellite : Window
                 Clicked?.Invoke(this);
             };
         }
-        foreach (var part in new UIElement[] { Surface, _partsLayer, _glance }) _root.Children.Add(part);
+        foreach (var part in new UIElement[] { Surface, _petLayer, _glance }) _root.Children.Add(part);
         Content = _root;
-        Surface.SizeChanged += (_, _) => SyncParts();
-        _root.SizeChanged += (_, _) => SyncParts();
+        Surface.SizeChanged += (_, _) => SyncPet();
+        _root.SizeChanged += (_, _) => SyncPet();
 
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         HwndSource.FromHwnd(_hwnd)!.AddHook(WndProc);
@@ -192,7 +191,7 @@ internal sealed class Satellite : Window
         if (on == Parked) return;
         Parked = on;
         _sheen.Park(on);
-        _partsLayer.SetParked(on);
+        _petLayer.SetParked(on);
         Native.Cloak(_hwnd, on);
         UIElementAutomationPeer.FromElement(this)?.ResetChildrenCache();
     }
@@ -205,9 +204,8 @@ internal sealed class Satellite : Window
         if (_hwnd == 0) return;
         var (b, s) = (Display.Bounds, Display.Scale);
         var glance = _glance.Visibility == Visibility.Visible ? _glance.ActualWidth : 0;
-        var hang = _parts.Hang; // as much room on both sides, so the pill stays in the middle
-        var width = Math.Ceiling(Math.Max(Math.Max(_width, Surface.ActualWidth) + 2 * Math.Max(hang.Left, hang.Right), glance) / Step) * Step;
-        int w = (int)Math.Round(width * s), h = (int)Math.Round(Math.Max(glance > 0 ? GlanceY + GlanceH : 0, NotchWindow.PillH + hang.Below) * s);
+        var width = Math.Ceiling(Math.Max(Math.Max(_width, Surface.ActualWidth), glance) / Step) * Step;
+        int w = (int)Math.Round(width * s), h = (int)Math.Round(Math.Max(glance > 0 ? GlanceY + GlanceH : 0, NotchWindow.PillH + _pet.Below) * s);
         var center = b.Left + b.Width / 2.0 + X * s;
         var x = Math.Clamp((int)Math.Round(center - w / 2.0), b.Left, Math.Max(b.Left, b.Right - w));
         var shift = (center - (x + w / 2.0)) / s;
@@ -215,29 +213,28 @@ internal sealed class Satellite : Window
         _surfaceShift.X = Fit(_width);
         _glanceShift.X = Fit(glance);
         Native.SetWindowPos(_hwnd, _main.Hwnd, _main.Offscreen ? -20000 : x, b.Top, w, h, Native.SWP_NOACTIVATE);
-        SyncParts();
+        SyncPet();
     }
 
-    /// <summary>The picture theme's line and room, like the notch window's (spec/picture-themes.md). The parts come by themselves.</summary>
+    /// <summary>What the style shows in the pill and the pet's room, like the notch window's. The pet comes by itself.</summary>
     public void ApplyStyle(PillPlan plan, PillStates states)
     {
-        _plan = plan;
-        _strips.SetPlan(plan, states);
+        _strips.SetPlan(plan, states, NotchWindow.PillMargin(_pet.Pet));
         _sheen.Level = _main.GlassSheen.Level;
-        _pill.Margin = NotchWindow.PillMargin(plan);
-        if (_peek is not null) _peek.Margin = NotchWindow.PeekMargin(plan);
+        _pill.Margin = NotchWindow.PillMargin(_pet.Pet);
+        if (_peek is not null) _peek.Margin = NotchWindow.PeekMargin(_pet.Pet);
         Invalidate(exact: true);
     }
 
-    void SyncParts()
+    void SyncPet()
     {
-        if (_partsLayer.Count == 0 || _root.ActualWidth == 0) return;
+        if (_root.ActualWidth == 0) return;
         var w = Surface.ActualWidth;
-        _partsLayer.Place(new Rect((_root.ActualWidth - w) / 2 + _surfaceShift.X, 0, w, Surface.ActualHeight), 0, 1 - (double)GetValue(TuckProperty), []);
+        _petLayer.Place(new Rect((_root.ActualWidth - w) / 2 + _surfaceShift.X, 0, w, Surface.ActualHeight), 0, 1 - (double)GetValue(TuckProperty), false);
     }
 
-    /// <summary>What draws the parts (for checks).</summary>
-    internal PartsLayer PartsView => _partsLayer;
+    /// <summary>What draws the pet (for checks).</summary>
+    internal PetLayer PetView => _petLayer;
 
     /// <summary>The content changed: re-measure once (coalesced), with the notch window's hysteresis.</summary>
     void Invalidate(bool exact = false)
@@ -278,7 +275,7 @@ internal sealed class Satellite : Window
         {
             _peekLine = new PeekLine();
             Typography.SetNumeralAlignment(_peekLine, FontNumeralAlignment.Tabular);
-            _peek = new Border { Margin = NotchWindow.PeekMargin(_plan), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = _peekLine };
+            _peek = new Border { Margin = NotchWindow.PeekMargin(_pet.Pet), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Child = _peekLine };
             _pillLayer.Children.Add(_peek);
         }
         if (content is not null)
@@ -348,7 +345,7 @@ internal sealed class Satellite : Window
         _pillLayer.Opacity = 1 - tuck;
         _glance.Opacity = 1 - tuck; // transparent pixels let clicks through
         _glance.IsHitTestVisible = tuck < 0.01;
-        SyncParts();
+        SyncPet();
     }
 
     /// <summary>Applies the presentation settings again (Settings, Features).</summary>
@@ -411,7 +408,7 @@ internal sealed class Satellite : Window
     {
         _hwnd = 0;
         _strips.Dispose();
-        _partsLayer.Detach();
+        _petLayer.Detach();
         base.OnClosed(e);
     }
 

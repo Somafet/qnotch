@@ -52,8 +52,11 @@ public sealed class MediaModule : INotchModule, ICadenceAware
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.HasTimeline)) UpdateTicker();
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Title) or nameof(MediaState.Artist) or nameof(MediaState.AppName)) SetStates();
             if (e.PropertyName is nameof(MediaState.HasSession) or nameof(MediaState.IsPlaying) or nameof(MediaState.Artwork)) RefreshProgress();
-            if (e.PropertyName is nameof(MediaState.IsPlaying) or nameof(MediaState.ThemedArtwork)) _provider.SetPill(_m.IsPlaying && _m.ThemedArtwork is not null);
+            if (e.PropertyName is nameof(MediaState.IsPlaying)) FollowProgress();
         };
+        // A pet that plays the song needs its position with the panel closed too.
+        void FollowProgress() => _provider.SetPill(_m.IsPlaying && _playing.Watched);
+        _playing.WatchedChanged += FollowProgress;
         ctx.States.Register(_playing);
         ctx.States.Register(_paused);
         ctx.Shell.TabChanged += _ => UpdateTicker();

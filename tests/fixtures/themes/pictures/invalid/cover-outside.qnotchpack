@@ -3,8 +3,8 @@
   "name": "Examples",
   "themes": [
     {
-      "version": 4,
-      "name": "Shapes",
+      "version": 3,
+      "name": "A",
       "top": "#101010",
       "bottom": "#101010",
       "card": "#202020",
@@ -13,40 +13,40 @@
       "opacity": 100,
       "text": "#FFFFFF",
       "textSecondary": "#D0D0D0",
-      "textTertiary": "#C0C0C0",
+      "textTertiary": "#C0C0C0"
+    }
+  ],
+  "pets": [
+    {
+      "version": 1,
+      "name": "Dial",
+      "width": 12,
+      "height": 12,
+      "feet": 12,
       "pictures": {
         "square": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
         "dot": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
       },
-      "parts": [
-        {
-          "from": "end",
-          "x": -14,
-          "y": 0,
-          "width": 12,
-          "height": 12,
-          "pictures": {
-            "rest": "square"
-          },
-          "media": {
-            "arm": "dot",
-            "cover": [
-              5,
-              6,
-              6
-            ],
-            "pivot": [
-              0,
-              12
-            ],
-            "angles": [
-              -180,
-              0,
-              180
-            ]
-          }
-        }
-      ]
+      "states": {
+        "rest": "square"
+      },
+      "media": {
+        "arm": "dot",
+        "cover": [
+          5,
+          6,
+          6
+        ],
+        "pivot": [
+          0,
+          12
+        ],
+        "angles": [
+          -180,
+          0,
+          180
+        ]
+      }
     }
   ]
 }

@@ -28,9 +28,9 @@ The Windows suite also checks the [consumer CLI](cli.md), synthetic quota/transc
 
 Every style moves the notch through the same code and is drawn by the graphics card where there is one ([Performance rules](../../ARCHITECTURE.md#performance-rules-hard)). `--notch-motion` checks that alone (it is part of the default suite): the frame clock at 30 to 240 Hz, and a real notch window far outside every display in each bundled style, an imported one and Frost's fallbacks, opening, turning around, closing and tucking, with nothing left running and no capture. To measure it, see [`--liquid-motion --style`](#measure-motion).
 
-### Picture themes
+### Picture themes and pets
 
-The default Windows suite checks [picture themes](../../spec/picture-themes.md) against the shared files in `tests/fixtures/themes/pictures/`. Two commands run on their own:
+The default Windows suite checks [picture themes](../../spec/picture-themes.md) and [pets](../../spec/pets.md) against the shared files in `tests/fixtures/themes/pictures/`. Two commands run on their own:
 
 ```powershell
 $tests = "tests/QNotch.WindowsTests/bin/Release/net10.0-windows10.0.22621.0/win-x64/QNotch.WindowsTests.exe"
@@ -38,7 +38,7 @@ $tests = "tests/QNotch.WindowsTests/bin/Release/net10.0-windows10.0.22621.0/win-
 & $tests --check-theme My.qnotchpack     # OK, or the first problem of a file and its place
 ```
 
-`node scripts/theme-pack.mjs` makes a collection from folders ([Making one](../../spec/picture-themes.md#making-one)). To see it in every view, put it as `collection.qnotchpack` in an empty folder and take snapshots with `--style pack-1 --data-dir` and that folder.
+`node scripts/theme-pack.mjs` makes a collection from folders ([Making one](../../spec/picture-themes.md#making-one)). To see it in every view, put it as `collection.qnotchpack` in an empty folder and take snapshots with `--style pack-1 --pet pack-1 --data-dir` and that folder. `--pet notch-cat` shows the built-in pet, with any style.
 
 ### Liquid Glass
 

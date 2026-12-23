@@ -68,7 +68,7 @@ public sealed class TaildropModule : INotchModule, ICadenceAware
     public void Initialize(ModuleContext ctx)
     {
         _ctx = ctx;
-        ctx.Tabs.Register(new TabDescriptor(TabId, L.T("taildrop.name"), Icon, 45, () => new TaildropTab(this, _st, ctx.Shell)));
+        ctx.Tabs.Register(new TabDescriptor(TabId, L.T("taildrop.name"), Icon, 45, () => new TaildropTab(this, _st, ctx.Shell), TextAtTop: true));
         ctx.Cards.Register(new CardDescriptor(TabId, L.T("taildrop.name"), 85, () => new TaildropCard(this, _st, ctx.Shell)));
         ctx.Drops.Register(new DropSourceDescriptor(TabId, L.T("taildrop.name"), Icon, 20, files => DropTargets(_st, files, Directory.Exists, (d, paths) =>
         {

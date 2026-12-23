@@ -391,6 +391,8 @@
     "settings.appearance.accent-color": "Color de énfasis",
     "settings.appearance.display-name": "Nombre visible",
     "settings.appearance.home-cards": "Tarjetas de Inicio",
+    "settings.appearance.pet.label": "Mascota",
+    "settings.appearance.pet.none": "Ninguna",
     "settings.appearance.reduce-motion": "Reducir movimiento",
     "settings.appearance.remove": "Quitar",
     "settings.appearance.style": "Estilo",

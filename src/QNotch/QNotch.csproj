@@ -51,6 +51,8 @@
     <EmbeddedResource Include="../../locales/windows/*.json" LogicalName="QNotch.Locales.windows.%(Filename).json" Link="Locales/windows/%(Filename).json" />
     <!-- The built-in styles (spec/themes.md), read with the same code as an imported theme. -->
     <EmbeddedResource Include="../../themes/*.json" LogicalName="QNotch.Themes.%(Filename).json" Link="Themes/%(Filename).json" />
+    <!-- The built-in pet (spec/pets.md), read with the same code as one of a collection. -->
+    <EmbeddedResource Include="../../pets/*.json" LogicalName="QNotch.Pets.%(Filename).json" Link="Pets/%(Filename).json" />
     <!-- The shared AirPods broadcast fixtures, for the Headphones module's debug command and smoke check. -->
     <EmbeddedResource Include="../../tests/fixtures/headphones/proximity-pairing.json" LogicalName="QNotch.Fixtures.headphones.json" Link="Modules/Headphones/proximity-pairing.json" />
     <Resource Include="Modules/Weather/Icons/*.png" />

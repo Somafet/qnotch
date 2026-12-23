@@ -10,11 +10,12 @@ The header has the profile name over the [date](ui-conventions.md#shared-pattern
 - **Edit button:** the strip never touches that button or runs under it. The space between them is at least the space between the edit, pin and settings buttons.
 - **Tabs:** a tab is 40 wide where there is room. Where there isn't, all tabs get narrower together and stay equally wide, but at least 28, so that the icons stay readable. No tab is cut off or leaves the strip.
 - **Date:** the whole date shows, also in a language with longer dates. It ends with an ellipsis only if it doesn't fit beside tabs of 28.
+- **Pet:** a [pet](pets.md#in-the-panel) stands in place of the name and the date. The strip keeps at least 10 from the pet's box, and tabs get narrower for it as they do for the date.
 - **Name:** a name that is too long ends with an ellipsis. No tab gets narrower for it.
 - **Changes:** when a tab comes or goes (a feature turned on or off, a tab hidden or shown, a hidden tab that a shortcut opened), the strip takes its new place and width in one step, without sliding.
 - **Pointer:** clicks, hover, the indicator behind the selected tab and a drag in edit mode follow the tabs at the width they have.
 
-**Check:** with 1 to 13 tabs, in Default, a color style, a glass style and picture themes with and without frames, with a short, a 9-letter and a long name, and with the longest date of each language: all of the above, the same on Home, on another tab and in edit mode, and right after a tab comes or goes.
+**Check:** with 1 to 13 tabs, in Default, a color style, a glass style and picture themes with and without frames, with a short, a 9-letter and a long name, and with the longest date of each language, and with the widest pet: all of the above, the same on Home, on another tab and in edit mode, and right after a tab comes or goes.
 
 ## Swipe between tabs
 

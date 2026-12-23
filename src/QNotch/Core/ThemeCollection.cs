@@ -5,16 +5,17 @@ namespace QNotch.Core;
 
 /// <summary>
 /// A theme collection (spec/themes.md, Theme collection): one to eight styles that install together. Version 1 holds glass styles, version 2 also
-/// picture themes (spec/picture-themes.md). Data only. The whole file passes or nothing does, and the error the user sees never says which entry or
+/// picture themes (spec/picture-themes.md) and up to eight pets (spec/pets.md). Data only. The whole file passes or nothing does, and the error the user sees never says which entry or
 /// check failed.
 /// </summary>
 /// <param name="Themes">In file order.</param>
+/// <param name="Pets">In file order; none without the list.</param>
 /// <param name="Installed">The bytes of the installed copy: a version 2 file as it was picked, version 1 in its canonical form.</param>
-public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMemory<byte> Installed)
+public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, IReadOnlyList<Pet> Pets, ReadOnlyMemory<byte> Installed)
 {
     public const string Extension = ".qnotchpack";
     /// <summary>The most a collection may have, and the most one of version 1 may have.</summary>
-    public const int MaxBytes = 8 * 1024 * 1024, MaxBytes1 = 65536, MaxThemes = 8;
+    public const int MaxBytes = 8 * 1024 * 1024, MaxBytes1 = 65536, MaxThemes = 8, MaxPets = 8;
 
     /// <summary>Whether a picked file is read as a collection: its extension, ignoring ASCII case only.</summary>
     public static bool IsCollection(string path) => Ascii.EqualsIgnoreCase(Path.GetExtension(path), Extension);
@@ -37,10 +38,12 @@ public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMe
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var v) || ThemeFile.Whole(v) is not { } version || version < 1) return null;
             if (version > 2) { error = new(ThemeErrorCode.NewerVersion); return null; }
             if (version == 1 && bytes.Length > MaxBytes1) { error = new(ThemeErrorCode.TooLarge); return null; }
-            if (root.GetPropertyCount() != version + 1 || !root.TryGetProperty("themes", out var themes) || themes.ValueKind != JsonValueKind.Array) return null;
+            var hasPets = root.TryGetProperty("pets", out var pets);
+            if (root.GetPropertyCount() != version + (version == 2 && hasPets ? 2 : 1) || !root.TryGetProperty("themes", out var themes) || themes.ValueKind != JsonValueKind.Array) return null;
             if (version == 2)
             {
                 if (themes.EnumerateArray().Any(t => Version(t) > PictureTheme.LatestVersion)) { error = new(ThemeErrorCode.NewerVersion); return null; }
+                if (hasPets && pets.ValueKind == JsonValueKind.Array && pets.EnumerateArray().Any(p => Version(p) > Pet.LatestVersion)) { error = new(ThemeErrorCode.NewerVersion); return null; }
                 if (!root.TryGetProperty("name", out var name) || ThemeFile.Text(name) is not { } n || !ThemeFile.IsName(n)) { error = error with { At = "name" }; return null; }
             }
             if (themes.GetArrayLength() is < 1 or > MaxThemes) return null;
@@ -56,16 +59,30 @@ public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMe
                 if (theme is null || read.Any(t => Ascii.EqualsIgnoreCase(t.Name, theme.Name))) return null;
                 read.Add(theme);
             }
+            var animals = new List<Pet>();
+            if (hasPets)
+            {
+                error = error with { At = "pets" };
+                if (pets.ValueKind != JsonValueKind.Array || pets.GetArrayLength() is < 1 or > MaxPets) return null;
+                foreach (var entry in pets.EnumerateArray())
+                {
+                    var at = $"pets[{animals.Count}]";
+                    error = error with { At = at };
+                    var pet = Pet.Read(entry, at);
+                    if (animals.Any(p => Ascii.EqualsIgnoreCase(p.Name, pet.Name))) return null;
+                    animals.Add(pet);
+                }
+            }
             error = null;
-            return new(read, version == 2 ? bytes : ThemeFile.Utf8.GetBytes(Write(read)));
+            return new(read, animals, version == 2 ? bytes : ThemeFile.Utf8.GetBytes(Write(read)));
         }
-        catch (PictureTheme.Broken broken) { error = error! with { At = broken.At }; return null; }
+        catch (PackReader.Broken broken) { error = error! with { At = broken.At }; return null; }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return null; }
     }
 
-    static double? Version(JsonElement theme) => theme.ValueKind == JsonValueKind.Object && theme.TryGetProperty("version", out var v) ? ThemeFile.Whole(v) : null;
+    static double? Version(JsonElement entry) => entry.ValueKind == JsonValueKind.Object && entry.TryGetProperty("version", out var v) ? ThemeFile.Whole(v) : null;
 
-    /// <summary>Decodes and checks every picture of every theme, as an import does. False: the collection cannot be used.</summary>
+    /// <summary>Decodes and checks every picture of every theme and pet, as an import does. False: the collection cannot be used.</summary>
     public bool Prepare(out ThemeError? error)
     {
         error = null;
@@ -74,6 +91,11 @@ public sealed record ThemeCollection(IReadOnlyList<ThemeFile> Themes, ReadOnlyMe
             if (Themes[i].Pictures is not { } pictures) continue;
             if (!pictures.Prepare(out var at)) error = new(ThemeErrorCode.Collection, At: $"themes[{i}].{at}");
             pictures.Release(); // only the one that shows stays decoded
+        }
+        for (var i = 0; i < Pets.Count && error is null; i++)
+        {
+            if (!Pets[i].Prepare(out var at)) error = new(ThemeErrorCode.Collection, At: $"pets[{i}].{at}");
+            Pets[i].Release();
         }
         return error is null;
     }

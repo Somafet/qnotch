@@ -20,7 +20,7 @@ public sealed partial class TerminalModule : INotchModule, IDisposable
     {
         _ctx = ctx;
         _general = ctx.Settings.Get<GeneralSettings>("general");
-        ctx.Tabs.Register(new TabDescriptor(Id, L.T("terminal.name"), "", 70, () => _view ??= new TerminalView(this, Buffer)));
+        ctx.Tabs.Register(new TabDescriptor(Id, L.T("terminal.name"), "", 70, () => _view ??= new TerminalView(this, Buffer), TextAtTop: true));
         if (Demo)
         {
             Buffer.Feed("\u001b[32mPS C:\\Users\\Alex>\u001b[0m Get-Date\r\nThursday, October 22, 2026 09:41:00\r\n\r\n\u001b[32mPS C:\\Users\\Alex>\u001b[0m ");

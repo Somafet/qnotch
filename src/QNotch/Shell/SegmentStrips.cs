@@ -22,7 +22,7 @@ internal sealed class SegmentStrips : IDisposable
     StateLine? _line;
     IDisposable? _agentKey;
     bool _keys;
-    double _available;
+    double _available = double.PositiveInfinity;
 
     /// <summary>What shows next to the line: things that must not go unseen (spec/picture-themes.md, The pill).</summary>
     static readonly string[] BesideLine = ["capture.pill", "updates.pill"];
@@ -34,6 +34,7 @@ internal sealed class SegmentStrips : IDisposable
         foreach (var slot in new[] { SegmentSlot.PillLeft, SegmentSlot.PillRight, SegmentSlot.Glance })
             foreach (var d in segments.Items)
                 if (d.Slot == slot && SegmentHost.Build(d) is { } view) Add(d, view);
+        _pill.SizeChanged += OnSize;
         Sync();
     }
 
@@ -59,22 +60,15 @@ internal sealed class SegmentStrips : IDisposable
     void OnVisible(object? sender, EventArgs e) => Sync();
 
     /// <summary>Keep the original views and their bindings when a style frames the live segments.</summary>
-    public void SetPlan(PillPlan plan, PillStates states)
+    /// <param name="room">What the pill keeps free around them.</param>
+    public void SetPlan(PillPlan plan, PillStates states, Thickness room)
     {
         _agentKey?.Dispose();
         _agentKey = null;
+        _available = NotchWindow.WinW - 4 - room.Left - room.Right;
         if (_keys || plan.Keys)
         {
-            if (_keys) _pill.SizeChanged -= OnKeysChanged;
             _keys = plan.Keys;
-            if (_keys)
-            {
-                var room = NotchWindow.PillMargin(plan);
-                _available = NotchWindow.WinW - 4 - room.Left - room.Right;
-                _pill.SizeChanged += OnKeysChanged;
-                FitKeys();
-            }
-            else _pill.ClearValue(FrameworkElement.LayoutTransformProperty);
             foreach (var (d, view, host) in _segments)
             {
                 if (host is not FramedBorder key) continue;
@@ -116,13 +110,14 @@ internal sealed class SegmentStrips : IDisposable
         }
         if (plan.Line) _pill.Children.Insert(0, _line = new StateLine(states, plan.Agents));
         Sync();
+        Fit();
     }
 
-    void OnKeysChanged(object sender, SizeChangedEventArgs e) => FitKeys();
+    void OnSize(object sender, SizeChangedEventArgs e) => Fit();
 
     // The segment views measure at their natural size. Only a row wider than the largest
-    // surface needs scaling. The left and right reserves for artwork stay full size.
-    void FitKeys()
+    // surface needs scaling. The room for a pet stays full size.
+    void Fit()
     {
         if (_pill.ActualWidth <= _available) _pill.ClearValue(FrameworkElement.LayoutTransformProperty);
         else
@@ -167,7 +162,7 @@ internal sealed class SegmentStrips : IDisposable
 
     public void Dispose()
     {
-        if (_keys) _pill.SizeChanged -= OnKeysChanged;
+        _pill.SizeChanged -= OnSize;
         _agentKey?.Dispose();
         foreach (var (_, view, _) in _segments) Visible.RemoveValueChanged(view, OnVisible);
         _segments.Clear();

@@ -19,8 +19,9 @@ if (args is ["--picture-themes"])
     ThemeChecks.PictureFiles();
     ThemeChecks.PictureImport();
     ThemeChecks.PictureStates();
+    ThemeChecks.BuiltInPet();
     LiquidEvidence.OnThread(ThemeChecks.PicturesAlone);
-    Console.WriteLine("PASS picture themes: the shared files, importing, the states, the line, the parts, the panel and the frames");
+    Console.WriteLine("PASS picture themes: the shared files, importing, the states, the line, the frames and the pet");
     return 0;
 }
 if (args is ["--drop-screen"])
@@ -65,6 +66,7 @@ var tests = new List<(string Name, Action Run)>
     ("Themes: a collection installs and selects its first theme, leaves Custom, refuses as a whole, exports one theme, and the next start", ThemeChecks.Collections),
     ("Picture themes: every shared fixture with its error and its place, and the size limits", ThemeChecks.PictureFiles),
     ("Picture themes: an import installs the picked bytes or changes nothing, what a start reads, and a damaged picture", ThemeChecks.PictureImport),
+    ("Pets: the built-in pet's file and pictures, and how pets are counted", ThemeChecks.BuiltInPet),
     ("Picture themes: when the battery is low and the processor busy", ThemeChecks.PictureStates),
     ("Motion: the notch's frame clock at 30 to 240 Hz, after a slow first layout and turned around", NotchMotionChecks.Clock),
     ("Liquid glass: the lens, the glass's shapes, readable colors, never on by default, by an import or a setup code, the old switch, what Settings says, and no way to keep a picture of the screen", LiquidChecks.Rules),

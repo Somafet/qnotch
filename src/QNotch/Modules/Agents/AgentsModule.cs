@@ -175,7 +175,7 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         _cfg = ctx.Settings.Get<AgentsConfig>(TabId);
         _consumerIdentity = new Core.Consumers.ConsumerIdentity(ctx.Settings);
         ctx.Consumers.Register("agents", CaptureAgents);
-        ctx.Tabs.Register(new TabDescriptor(TabId, L.T("agents.name"), Icon, 35, () => new AgentsTab(this, _st), () => _st.Sessions.Count == 0 && !_st.Groups.Any(g => g.LeftRunning)));
+        ctx.Tabs.Register(new TabDescriptor(TabId, L.T("agents.name"), Icon, 35, () => new AgentsTab(this, _st), () => _st.Sessions.Count == 0 && !_st.Groups.Any(g => g.LeftRunning), TextAtTop: true));
         ctx.SettingsSections.Register(new SettingsSectionDescriptor(TabId, L.T("agents.name"), Icon, 45, () => AgentsSettings.Create(this, _cfg, ctx.Settings.ReadOnly)));
         ctx.Segments.Register(new SegmentDescriptor("agents.pill", SegmentSlot.PillRight, 6, () => AgentsViews.Segment(_st)));
         ctx.Segments.Register(new SegmentDescriptor("agents.game", SegmentSlot.GameBar, 13, () => AgentsViews.Segment(_st), L.T("agents.name"), L.T("agents.working-agents-and-which-one-needs")));

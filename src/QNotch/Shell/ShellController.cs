@@ -42,7 +42,7 @@ public sealed class ShellController : IShell
 
     public ShellController(NotchWindow window, GeneralSettings settings, SettingsStore store, Shortcuts shortcuts, ForegroundWatcher foreground,
         CardLayout layout, Registry<TabDescriptor> tabs, Registry<SettingsSectionDescriptor> sections, Registry<SegmentDescriptor> segments,
-        Registry<QuickActionDescriptor>? quickActions = null, Registry<DropSourceDescriptor>? drops = null, Registry<PillState>? states = null, Moments? moments = null)
+        Registry<QuickActionDescriptor>? quickActions = null, Registry<DropSourceDescriptor>? drops = null, Registry<PillState>? states = null, Moments? moments = null, PetChoice? pets = null)
     {
         _w = window; _general = settings; _store = store; _shortcuts = shortcuts; _foreground = foreground;
         _layout = layout; _tabs = tabs; _sections = sections; _segments = segments;
@@ -51,12 +51,13 @@ public sealed class ShellController : IShell
         Presentation = store.Get<WindowsPresentationSettings>("windows-presentation");
         Presentation.Changed += ApplyPresentation;
         States = new PillStates(states ?? new(), Presentation, window.Dispatcher);
-        Parts = new ThemeParts(States, moments);
+        Pet = new PetState(States, moments);
+        _pets = pets;
         _vm = new ShellViewModel(settings, () => OpenSettings());
         _w.DataContext = _vm;
         GameMode = new GameModeController(this, store, foreground, segments);
         _editMode = new EditModeController(this, layout);
-        Follower = new PartFollower(this, window, Parts, _editMode);
+        Follower = new PetFollower(this, window, Pet, _editMode);
         _tabReorder = new TabReorderController(this, window);
         Swipe = new TabSwipe(window, this);
         TabsTakeKeyboard = !store.ReadOnly;
@@ -77,10 +78,11 @@ public sealed class ShellController : IShell
     public WindowsPresentationSettings Presentation { get; }
     /// <summary>The state the pill is in, while the style uses states.</summary>
     internal PillStates States { get; }
-    /// <summary>What a picture theme puts on the notch.</summary>
-    internal ThemeParts Parts { get; }
-    /// <summary>Moves the parts onto a slider or with a card (spec/picture-themes.md, Following).</summary>
-    internal PartFollower Follower { get; }
+    /// <summary>The pet on the notch (spec/pets.md).</summary>
+    internal PetState Pet { get; }
+    readonly PetChoice? _pets;
+    /// <summary>Moves the pet onto a slider or with a card (spec/pets.md, Following).</summary>
+    internal PetFollower Follower { get; }
     /// <summary>Home, once the panel was built.</summary>
     internal HomeView? HomeView => _tabViews.TryGetValue("home", out var home) && home.Child is HomeView view ? view : null;
     internal Registry<QuickActionDescriptor> QuickActions { get; }
@@ -160,8 +162,13 @@ public sealed class ShellController : IShell
     {
         _strips = new SegmentStrips(_segments, Presentation, _w.PillStrip, _w.GlanceStrip, any => { _anyGlance = any; UpdateGlance(); });
         _w.PillStrip.SizeChanged += (_, _) => _w.InvalidatePill(); // content changed (segment data): re-measure once, coalesced
-        _w.FindCards = () => _activeTab == "home" && !IsEditMode && _tabViews.TryGetValue("home", out var home) && home.Child is HomeView view ? view.FirstRow(_w.PanelLayer) : [];
-        _w.ShowParts(Parts);
+        _w.CardUnderPet = () => _activeTab == "home" && HomeView is { HasCardAtTop: true };
+        if (_pets is not null)
+        {
+            Pet.Wear(_pets.Current);
+            _pets.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PetChoice.Current)) WearPet(_pets.Current); };
+        }
+        _w.ShowPet(Pet);
         ApplyStyle();
         ThemeManager.StyleChanged += ApplyStyle;
         _w.InitPill();
@@ -174,8 +181,8 @@ public sealed class ShellController : IShell
         _w.HoverLeft += OnHoverLeave;
         _w.EscPressed += () => Motion.FromKeyboard(ClosePanel);
         _w.KeyboardFocusLost += KeyboardFocusLost;
-        // The glance strip, and what a picture theme hangs out of the pill, open on a click too: a press and its release on it.
-        foreach (var part in new UIElement[] { _w.Glance, _w.PartsView! })
+        // The glance strip, and what of a pet hangs out of the pill, open on a click too: a press and its release on it.
+        foreach (var part in new UIElement[] { _w.Glance, _w.PetView! })
         {
             part.MouseLeftButtonDown += (_, e) => _glancePressed = !e.Handled;
             part.MouseLeftButtonUp += (_, e) =>
@@ -187,9 +194,9 @@ public sealed class ShellController : IShell
             };
             part.MouseLeave += (_, _) => _glancePressed = false;
         }
-        // In the open panel a part is in it: the pointer on the part is on the panel.
-        _w.PartsView!.MouseEnter += (_, _) => { if (!_w.PartsView.Opened) OnHoverEnter(); };
-        _w.PartsView.MouseLeave += (_, _) => { if (!_w.PartsView.Opened) OnHoverLeave(); };
+        // In the open panel the pet is in it: the pointer on the pet is on the panel.
+        _w.PetView!.MouseEnter += (_, _) => { if (!_w.PetView.Opened) OnHoverEnter(); };
+        _w.PetView.MouseLeave += (_, _) => { if (!_w.PetView.Opened) OnHoverLeave(); };
         _w.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, e) =>
             _shortcuts.InputCaptured = _w.HasKeyboard && e.NewFocus is IExclusiveKeyboardInput));
         _w.FileDragOver += OnFileDragOver;
@@ -207,8 +214,8 @@ public sealed class ShellController : IShell
         {
             if (e.PropertyName != nameof(ShellViewModel.IsEditMode)) return;
             EditModeChanged?.Invoke();
-            Parts.Play(_vm.IsEditMode ? "edit-started" : "edit-ended");
-            PanelContentMoved();
+            _w.PetView!.Editing = _vm.IsEditMode;
+            Pet.Play(_vm.IsEditMode ? "edit-started" : "edit-ended");
             if (!_vm.IsEditMode && !_hovering) StartLeave();
         };
         Motion.Changed += () => { _vm.MotionEnabled = Motion.Enabled; if (!Motion.Enabled) IsEditMode = false; };
@@ -251,8 +258,9 @@ public sealed class ShellController : IShell
         if (_mode == m) return;
         var (game, was) = (_mode == ShellMode.GameBar, _mode);
         _mode = m;
-        if (m == ShellMode.Expanded) Parts.Play("panel-opened");
-        else if (was == ShellMode.Expanded) Parts.Play("panel-closed");
+        if (_record is not null) _record.Running = m == ShellMode.Expanded;
+        if (m == ShellMode.Expanded) Pet.Play("panel-opened");
+        else if (was == ShellMode.Expanded) Pet.Play("panel-closed");
         if (m != ShellMode.Expanded) _shortcuts.InputCaptured = false;
         _peek?.Dispose(); // the panel or the game bar takes over the pill: a peek never comes back afterwards
         UpdateGlance();
@@ -282,11 +290,13 @@ public sealed class ShellController : IShell
         if (!IsTabVisible(_general.LastTab)) _general.LastTab = "home";
     }
 
+    PictureTheme? _pictures;
+    RecordPlayer? _record;
     bool _styled;
     ThemeLevel? _level;
     IDisposable? _reading;
 
-    /// <summary>The style is another one: what the pill shows, the room it keeps and the parts on it (spec/picture-themes.md). Nothing of it without a picture theme.</summary>
+    /// <summary>The style is another one: what the pill shows and what plays the song in Now playing (spec/picture-themes.md). Nothing of it without a picture theme.</summary>
     void ApplyStyle()
     {
         var pictures = ThemeManager.Style?.Pictures;
@@ -299,15 +309,37 @@ public sealed class ShellController : IShell
             _reading = level is null ? null : States.Watch<PillLevel?>("level", ShowLevel);
             if (level is null) ShowLevel(null);
         }
-        if (_styled && ReferenceEquals(pictures, Parts.Theme)) return;
-        _styled = true;
-        var plan = pictures?.Pill ?? PillPlan.Usual;
-        States.Follow(plan.Line || pictures is { Parts.Count: > 0 });
-        Parts.Wear(pictures);
-        _strips!.SetPlan(plan, States);
-        _w.SetPillRoom(plan);
+        if (_styled && ReferenceEquals(pictures, _pictures)) return;
+        (_styled, _pictures) = (true, pictures);
+        _record?.Dispose();
+        _record = pictures?.Record is not { } r ? null
+            : new(States, r.Plan, r.Width, r.Height, pictures.Pictures[r.Picture].Image, pictures.Pictures[r.Plan.Arm].Image, () => Environment.TickCount64, inNowPlaying: true) { Running = _mode == ShellMode.Expanded };
+        FillPill();
+    }
+
+    /// <summary>Another pet, or none (spec/pets.md).</summary>
+    internal void WearPet(Pet? pet)
+    {
+        if (ReferenceEquals(pet, Pet.Pet)) return;
+        if (pet is not null) States.Follow(true); // so it begins with the state now
+        Pet.Wear(pet);
+        FillPill();
+    }
+
+    /// <summary>What the pill shows and its room, on every display, for the style and the pet there are now.</summary>
+    void FillPill()
+    {
+        var plan = _pictures?.Pill ?? PillPlan.Usual;
+        States.Follow(plan.Line || Pet.Pet is not null);
+        _strips!.SetPlan(plan, States, NotchWindow.PillMargin(Pet.Pet));
+        _w.SetPetRoom(Pet.Pet);
+        foreach (var (id, slot) in _tabViews)
+            if (_tabs.Find(id) is { } tab) slot.Padding = RoomAbove(tab);
         Displays.ApplyStyle(plan);
     }
+
+    /// <summary>What plays the song in Now playing, for a style that brings it (for checks).</summary>
+    internal RecordPlayer? Record => _record;
 
     void ShowLevel(PillLevel? reading)
     {
@@ -316,8 +348,8 @@ public sealed class ShellController : IShell
         Displays.SyncLevel();
     }
 
-    /// <summary>The cards or what is around them changed place: a part may stand on one.</summary>
-    internal void PanelContentMoved() => _w.MovePartSpots();
+    /// <summary>Another tab shows, or the cards changed: there may be a card under the pet now, or no longer.</summary>
+    internal void PanelContentMoved() => _w.SyncPet();
 
     void UpdateGlance() => _vm.ShowGlance = _mode == ShellMode.Collapsed && _anyGlance;
 
@@ -750,11 +782,14 @@ public sealed class ShellController : IShell
             v = Placeholder.Create(Glyphs.Warning, t.Title, L.T("shell.this-tab-failed-to-load-see"));
         }
         // Shell-owned slot: the fade/slide transition never touches the module's own element.
-        slot = new Border { Child = v, Visibility = Visibility.Hidden, RenderTransform = new TranslateTransform() };
+        slot = new Border { Child = v, Visibility = Visibility.Hidden, RenderTransform = new TranslateTransform(), Padding = RoomAbove(t) };
         _tabViews[t.Id] = slot;
         _w.TabHost.Children.Add(slot);
         return slot;
     }
+
+    /// <summary>A tab whose text begins at its very top begins lower with a pet, so what hangs below its feet covers none of it.</summary>
+    Thickness RoomAbove(TabDescriptor t) => new(0, t.TextAtTop && Pet.Pet is not null ? PetLayer.TextRoom : 0, 0, 0);
 
     public void SelectTab(string id)
     {
@@ -898,7 +933,7 @@ public sealed class ShellController : IShell
         if (msg == WM_TIMECHANGE || (msg == WM_POWERBROADCAST && (int)wParam == PBT_APMRESUMEAUTOMATIC))
         {
             if (msg == WM_TIMECHANGE) TimeZoneInfo.ClearCachedData();
-            Parts.RefreshHour();
+            Pet.RefreshHour();
         }
         if (msg == Native.WM_SETTINGCHANGE)
         {

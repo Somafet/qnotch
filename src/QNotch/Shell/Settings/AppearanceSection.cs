@@ -12,7 +12,7 @@ public static class AppearanceSection
 {
     static readonly string[] Accents = ["#5B9DFF", "#7C83FF", "#B07CFF", "#FF7CB0", "#FF7A6B", "#FFB54D", "#4CD98C", "#3CC8D9"];
 
-    public static FrameworkElement Create(GeneralSettings gs, CardLayout layout, SurfaceStyles styles)
+    public static FrameworkElement Create(GeneralSettings gs, CardLayout layout, SurfaceStyles styles, PetChoice pets)
     {
         var page = UiKit.Page(L.T("settings.appearance.title"));
 
@@ -57,6 +57,8 @@ public static class AppearanceSection
         page.Children.Add(accentRow);
         // Only Default uses them (spec/themes.md): they keep their values while a style hides them.
         UiKit.Watch(page, styles, () => themeRow.Visibility = accentRow.Visibility = styles.Selected == SurfaceStyles.Default ? Visibility.Visible : Visibility.Collapsed, nameof(SurfaceStyles.Selected));
+
+        page.Children.Add(new PetPicker(pets, styles));
 
         page.Children.Add(UiKit.Row(L.T("settings.appearance.reduce-motion"), L.T("settings.appearance.reduce-motion.hint"), UiKit.Toggle(gs.ReduceMotion, v => { QNotch.Core.Analytics.Track("settings", "change", target: "reduce_motion", enabled: v); gs.ReduceMotion = v; })));
 

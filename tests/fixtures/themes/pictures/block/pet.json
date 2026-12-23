@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "Block",
+  "width": 44,
+  "height": 44,
+  "feet": 40,
+  "pictures": {
+    "block": "block.png",
+    "block-up": "block-up.png"
+  },
+  "states": {
+    "rest": "block",
+    "timer-ended": "block-up"
+  },
+  "moves": {
+    "song": [
+      [
+        "block-up",
+        120
+      ],
+      [
+        "block",
+        90
+      ]
+    ]
+  },
+  "pointer": {
+    "over": "block-up"
+  },
+  "follow": {
+    "slider": "block-up"
+  }
+}

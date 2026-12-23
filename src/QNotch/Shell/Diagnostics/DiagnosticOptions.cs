@@ -14,13 +14,16 @@ public sealed record DiagnosticOptions(DiagnosticMode Mode, string? Dir, string?
     /// <summary><c>--style &lt;saved value&gt;</c>: the style of the notch for the run (spec/themes.md); <c>custom</c> reads the data folder's file. Without it, Default.</summary>
     public string? Style { get; init; }
 
+    /// <summary><c>--pet &lt;saved value&gt;</c>: the pet for the run (spec/pets.md). Without it, none.</summary>
+    public string? Pet { get; init; }
+
     /// <summary>True for the modes that render and exit: no mutex, demo data, nothing saved.</summary>
     public bool RunsOnce => Mode is DiagnosticMode.Snapshot or DiagnosticMode.SmokeTest or DiagnosticMode.Measure;
 
     public static DiagnosticOptions Parse(IReadOnlyList<string> args)
     {
         var mode = DiagnosticMode.None;
-        string? dir = null, dataDir = null, appearance = null, language = null, style = null;
+        string? dir = null, dataDir = null, appearance = null, language = null, style = null, pet = null;
         var only = new List<string>();
         for (var i = 0; i < args.Count; i++)
         {
@@ -36,10 +39,11 @@ public sealed record DiagnosticOptions(DiagnosticMode Mode, string? Dir, string?
                 case "--appearance": appearance = Next()?.ToLowerInvariant() is { } a && a is "light" or "dark" ? a : null; break;
                 case "--language": language = Next(); break;
                 case "--style": style = Next(); break;
+                case "--pet": pet = Next(); break;
                 case "light": appearance ??= "light"; break;
             }
         }
-        return new(mode, dir, dataDir, only, appearance) { Language = language, Style = style };
+        return new(mode, dir, dataDir, only, appearance) { Language = language, Style = style, Pet = pet };
     }
 
     /// <summary>Whether a view's file name without <c>.png</c> passes <c>--only</c> (<c>*</c> matches any run of characters).</summary>

@@ -31,6 +31,8 @@ public sealed partial class GeneralSettings : ObservableObject
     [ObservableProperty] ThemeChoice _theme = ThemeChoice.System;
     /// <summary>Appearance, Style (spec/themes.md): one of <see cref="SurfaceStyles.Ids"/>, and Default for anything else. A local preference: never in setup codes.</summary>
     [ObservableProperty] [property: JsonConverter(typeof(StyleValueConverter))] string _style = SurfaceStyles.Default;
+    /// <summary>Appearance, Pet (spec/pets.md): one of <see cref="PetChoice.Ids"/>, and none for anything else. A local preference: never in setup codes.</summary>
+    [ObservableProperty] [property: JsonConverter(typeof(StyleValueConverter))] string _pet = PetChoice.None;
     /// <summary>Only read, never written: a switch on top of Frost that became the style <see cref="SurfaceStyles.LiquidId"/>. See <see cref="MoveLiquidGlass"/>.</summary>
     [JsonPropertyName("LiquidGlass")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public JsonElement? OldLiquidGlass { get; set; }
     [ObservableProperty] bool _reduceMotion;

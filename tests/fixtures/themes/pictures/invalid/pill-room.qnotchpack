@@ -14,30 +14,9 @@
       "text": "#FFFFFF",
       "textSecondary": "#D0D0D0",
       "textTertiary": "#C0C0C0",
-      "pictures": {
-        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
-        "b": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
-      },
       "pill": {
-        "end": 121
-      },
-      "parts": [
-        {
-          "from": "end",
-          "x": -40,
-          "y": 4,
-          "width": 30,
-          "height": 30,
-          "pictures": {
-            "rest": "a"
-          }
-        }
-      ],
-      "frames": {
-        "card": {
-          "picture": "a",
-          "scale": 1
-        }
+        "content": "line",
+        "end": 40
       }
     }
   ]

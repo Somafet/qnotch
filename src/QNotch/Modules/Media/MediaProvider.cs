@@ -59,7 +59,7 @@ internal sealed class MediaProvider(EventBus bus)
         if (fast && _mgr is not null) Mark(Timeline);
     }
 
-    /// <summary>A visible part uses progress even with the panel closed. Only listen for events; no sampling timer.</summary>
+    /// <summary>A visible pet uses progress even with the panel closed. Only listen for events; no sampling timer.</summary>
     public void SetPill(bool pill)
     {
         if (_pill == pill) return;
@@ -251,7 +251,7 @@ internal sealed class MediaProvider(EventBus bus)
         var t = s.GetTimelineProperties();
         if (t is null)
         {
-            // Only a progress part must discard its previous deadline when the timeline disappears.
+            // Only something that shows progress must discard its previous deadline when the timeline disappears.
             if (_pill) bus.Post(new MediaTimeline(TimeSpan.Zero, TimeSpan.Zero, DateTimeOffset.Now));
             return;
         }

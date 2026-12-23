@@ -37,20 +37,8 @@ public sealed class HomeView : ScrollViewer
     /// <summary>The cards that show, in their order.</summary>
     internal IEnumerable<CardHost> Hosts => _panel.Children.OfType<CardHost>();
 
-    /// <summary>The cards of the first row inside <paramref name="panel"/>; none while the grid is scrolled or not laid out.</summary>
-    internal IReadOnlyList<CardEdge> FirstRow(System.Windows.Media.Visual panel)
-    {
-        var row = new List<CardEdge>();
-        if (VerticalOffset > 0) return row;
-        foreach (CardHost h in _panel.Children)
-        {
-            if (h.ActualWidth == 0) return [];
-            var at = NotchWindow.LayoutPoint(h, panel);
-            if (row.Count > 0 && at.Y > row[0].Top) break; // the second row begins
-            row.Add(new(at.X, at.X + h.ActualWidth, at.Y, h.TitleIn(panel), at.Y + h.ActualHeight, new(() => h.ShowsIn(panel))));
-        }
-        return row;
-    }
+    /// <summary>A card stands at the top left, where a pet sits on it.</summary>
+    internal bool HasCardAtTop => VerticalOffset == 0 && _panel.Children.Count > 0;
 
     void Rebuild()
     {

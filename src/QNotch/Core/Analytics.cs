@@ -190,19 +190,20 @@ internal sealed class Analytics : IDisposable
     // ---------- lifecycle: qnotch_active, once per launch and once per UTC day while running (spec/analytics.md) ----------
 
     string[]? _modules;
-    Func<string>? _style;
+    Func<string>? _style, _pet;
     string _channel = "source";
     DateOnly _activeDay;
     string? _runState;
 
     /// <summary>Called once per normal start, off the UI thread, with the module ids this start runs.</summary>
     /// <param name="style">The style that shows, read at each event, on whatever thread records it.</param>
-    internal void Launched(IEnumerable<string> moduleIds, string channel, string runStatePath, Func<string> style)
+    /// <param name="pet">The pet that shows, read the same way.</param>
+    internal void Launched(IEnumerable<string> moduleIds, string channel, string runStatePath, Func<string> style, Func<string> pet)
     {
         lock (_gate)
         {
             _modules = moduleIds.Select(Canonical).OfType<string>().Where(AnalyticsCatalog.Targets.Contains).Distinct().Order(StringComparer.Ordinal).ToArray();
-            (_channel, _style) = (channel, style);
+            (_channel, _style, _pet) = (channel, style, pet);
             if (_disposed || !_enabled()) return;
             string previous;
             try { previous = File.ReadAllText(runStatePath).Trim() switch { "running" => "unclean", "exited" => "clean", _ => "none" }; }
@@ -236,6 +237,7 @@ internal sealed class Analytics : IDisposable
         var properties = Common(ids);
         properties["reason"] = reason; properties["channel"] = _channel; properties["modules"] = _modules;
         if (_style is not null && AnalyticsCatalog.Style(_style()) is { } style) properties["style"] = style;
+        if (_pet is not null && AnalyticsCatalog.Pet(_pet()) is { } pet) properties["pet"] = pet;
         if (previousExit is not null) properties["previous_exit"] = previousExit;
         _activeDay = DateOnly.FromDateTime(_clock().UtcDateTime);
         Enqueue("qnotch_active", ids.Distinct, properties);

@@ -1,8 +1,10 @@
 # Picture themes
 
-A picture theme is a [style](themes.md) that brings pictures as well as colors: something that sits on the `{surface}` and changes with what happens, and pictures for cards, buttons and bars in place of flat fills. It is data only. The file holds colors, numbers and PNG pictures, and QNotch decides everything else: what the states are, when something changes, how it moves and where it never goes. A file cannot run anything, reach anything or make text unreadable.
+A picture theme is a [style](themes.md) that brings pictures as well as colors, for cards, buttons and bars in place of flat fills. It is data only. The file holds colors, numbers and PNG pictures, and QNotch decides everything else. A file cannot run anything, reach anything or make text unreadable.
 
 A picture theme is a version 3 or 4 entry. It comes only inside a version 2 [theme collection](themes.md#theme-collection), because a theme file is too small for pictures. Everything in [Themes](themes.md) applies unless this page says otherwise.
+
+A picture theme never has a figure of its own on the `{surface}`. That is a [pet](pets.md), which the user chooses apart from the style.
 
 Windows and macOS read the same collections. See [Platform differences](#platform-differences) for differences in how they draw them.
 
@@ -27,25 +29,8 @@ Version 4 is version 3 with the additional keys and values under [Version 4](#ve
       "text": "#F6F7FA",
       "textSecondary": "#C9CED9",
       "textTertiary": "#AEB5C4",
-      "pictures": {
-        "block": "iVBORw0KGgo…",
-        "block-up": "iVBORw0KGgo…",
-        "card": "iVBORw0KGgo…"
-      },
-      "pill": { "content": "line", "end": 48 },
-      "parts": [
-        {
-          "from": "end", "x": -60, "y": 6, "width": 44, "height": 44,
-          "pictures": { "rest": "block", "timer-ended": "block-up" },
-          "moves": {
-            "song": [["block-up", 120], ["block", 60], ["block-up", 120]],
-            "click": [["block-up", 150], ["block", 150]]
-          },
-          "panel": { "x": -180, "y": -34 },
-          "pointer": { "over": "block-up" },
-          "follow": { "slider": "block-up" }
-        }
-      ],
+      "pictures": { "card": "iVBORw0KGgo…" },
+      "pill": { "content": "line" },
       "frames": {
         "card": { "picture": "card", "scale": 2, "slice": [16, 16, 16, 16], "across": "repeat" }
       }
@@ -62,9 +47,9 @@ Version 4 is version 3 with the additional keys and values under [Version 4](#ve
 | `text`, `textSecondary`, `textTertiary` | Yes | The three text colors, in place of the app's ([Readable](#readable)) |
 | `pictures` | No | An object with 1 to 32 [pictures](#pictures) |
 | `pill` | No | [The pill](#the-pill) |
-| `parts` | No | A list of 1 to 4 [parts](#parts) |
 | `frames` | No | An object with 1 or more [frames](#frames) |
 | `appearance`, `typeface`, `level` | No | Version 4 only: [The whole theme](#the-whole-theme) |
+| `record` | No | Version 4 only: [Record](#record) |
 
 - A key outside the allowed set for that version, at any level, or a missing required key invalidates the entire file.
 - Every number is a whole number, as in [Theme file](themes.md#theme-file). Lengths are device-independent units (DIPs on Windows, points on macOS), which are the same size on every display. Times are milliseconds.
@@ -93,7 +78,7 @@ These rules are for dark themes. A light theme reverses them ([The whole theme](
 
 ## States
 
-QNotch knows these states. The first one in this order that is true is the state now, for [the line](#the-pill) and for every [part](#parts). Both apps use the same names, order and limits.
+QNotch knows these states. The first one in this order that is true is the state now, for [the line](#the-pill) and for the [pet](pets.md). Both apps use the same names, order and limits.
 
 | Order | State | True while | Icon and text in the line |
 | --- | --- | --- | --- |
@@ -113,129 +98,11 @@ QNotch knows these states. The first one in this order that is true is the state
 
 ## The pill
 
-`pill` says what the collapsed `{surface}` shows and where it keeps room for parts. Without it, the pill is as always.
-
-| Key | Needed | Rule |
-| --- | --- | --- |
-| `content` | No | `segments` (as always) or `line`. Default `segments`. Version 4 adds `agents` and `keys` ([Pill content](#pill-content)) |
-| `start`, `end` | No | 0 to 120. Room left free at the left and at the right end, besides the usual margin. Default 0 |
+`pill` says what the collapsed `{surface}` shows. Without it, the pill is as always. It is an object with one key, `content`: `segments` (as always, the default) or `line`. Version 4 adds `agents` and `keys` ([Pill content](#pill-content)).
 
 `line` shows one thing at a time in place of the segments: the clock, then the icon and the text of the [state](#states) now. The text is at most 150 wide and then cut with an ellipsis. The icon is in the accent; for `agent-waiting` the icon and the text are in the warning color. The clock comes from System, so there is none while that or its segment is off. The icons for the microphone, the camera and a waiting update stay behind it, because they must not go unseen. Weather, processor, memory and unread messages are in the panel only. The strip under the pill leaves out the song, which the line shows already.
 
-The pill keeps its height, its corners, its way of growing and everything a click, a hover or a drag does. A [peek](battery-peeks.md) has the same room at the ends.
-
-## Parts
-
-A part is one picture on the `{surface}`. Which picture depends on the state. It lies in the room that [the pill](#the-pill) keeps free and may hang out of it a little.
-
-| Key | Needed | Rule |
-| --- | --- | --- |
-| `from` | Yes | `start` or `end`: the end of the pill that `x` counts from |
-| `x` | Yes | From that end to the part's left side. From `end` it is negative inside the pill |
-| `y` | Yes | From the top edge of the display to the part's top. 0 or more |
-| `width`, `height` | Yes | 1 to 160. The picture fills this box; nothing is cut or kept in proportion |
-| `pictures` | Yes | State to picture name, at least one. A state that is not listed shows `rest`; without `rest` it shows nothing |
-| `moves` | No | [Moves](#moves) |
-| `panel` | No | Its place in the open panel ([In the panel](#in-the-panel)) |
-| `pointer` | No | Pictures for where the pointer is in the open panel ([Pointer](#pointer)) |
-| `follow` | No | Pictures for following a slider or a card in the open panel ([Following](#following)). Only with `panel` |
-| `hours`, `media`, `pill` | No | Version 4 only: [Extended parts](#extended-parts) |
-
-- **It never covers the pill's content.** From `start`, `x + width` is at most `start + 16`; from `end`, `x` is at least `-(end + 18)`. 16 and 18 are the pill's own margins.
-- **It hangs out at most 24**: past the end it belongs to and below the pill (`y + height` is at most 62). Nothing can be above, because the display ends there.
-- A part that hangs out still belongs to the pill: over it, a hover and a click do what they do on the pill. Its transparent pixels let everything through.
-- Parts are drawn over the pill's background in the order of the list, and under the strip below the pill.
-- It is decoration. It is not in the accessibility tree; what it says is in the line or the segments, as text.
-
-### In the panel
-
-While the panel opens, a part with a `panel` moves from its place on the pill to its place in the panel with the panel's own movement, and back when it closes. A part without one fades with the pill's content.
-
-In the panel a part stands on the top edge of a Home card. `x` counts from the panel's side (`from` says which) to the part's left side, and `y` from the card's top edge to the part's top: `y` is 0 or less, and the part reaches at most 24 below the edge. `x` stays within the panel. `inside`, 0 to 48 and optional, lets it stand [inside a card](#inside-a-card) when the edge has no room.
-
-It shows only while Home is the tab, at its top and not in edit mode (a part that follows a card also shows in edit mode, [Following](#following)). `x` is a wish, because the tabs, the buttons and the cards are the user's. The part stands there if it fits, and otherwise at the nearest place to the left or right where it does (to the left when both are as near). It fits where all of this is true, and if no place does, it is hidden:
-
-- it is within the panel's width;
-- a card of the first row is under the middle of the part;
-- it covers no tab, no button or text of the header, not the card's title and none of the card's controls (buttons, sliders, the song's position, text boxes and drop-downs). Only the visible pixels of its pictures count, so a thin piece may hang next to a title. All its pictures count together, so the part never steps aside for a state;
-- it does not reach above the panel's top edge.
-
-#### Inside a card
-
-A part with `inside` that finds no place on the edge stands inside a card of the first row instead, its top `inside` below the card's top edge. It looks for that place the same way, from `x` to the nearest place to the left or right, and it fits inside where all of this is true:
-
-- all that shows of it is within one card, at least 8 from the card's sides and bottom;
-- it covers nothing the card shows: its title, text, pictures, controls and whatever else is drawn in it, but not the card's own background and frame. Only the visible pixels of its pictures count, all of them together.
-
-Once it stands inside a card it keeps that place while it fits, also the next times the panel opens. It moves at once when something the card shows would be covered, and goes back to the edge when a place there fits when the panel opens. With no place inside either, it is hidden.
-
-In the panel a part takes the pointer only when it has a use for it: `over` or `pressed` in [`pointer`](#pointer), or a [pointer event](#events) in `moves`. Then it takes it on the visible pixels of its pictures (all of them together, as above), and a click there does nothing else. It never takes the pointer while it [follows](#following) or in edit mode. A part with no use for it lets the pointer through, as before.
-
-### Pointer
-
-`pointer` is an object with 1 or more of these keys, each a picture name. Its pictures show only while the panel is open and the part stands in it.
-
-| Key | Shows while the pointer is |
-| --- | --- |
-| `pressed` | On the part, with the left button held down since it was pressed there |
-| `over` | On the part |
-| `left`, `right`, `above`, `below`, `above-left`, `above-right`, `below-left`, `below-right` | On the panel but not on the part, in that direction from the part's middle |
-
-- Of the directions it lists, the part shows the one nearest to the pointer's direction by angle. On a tie it takes the one closer to horizontal, and then the one higher in this table. So with only `left` and `right` it shows the side the pointer is on, and with all eight each covers 45°.
-- "On the part" means on the visible pixels where it [takes the pointer](#in-the-panel). A part with only directions never takes the pointer, so for it the pointer is never on it.
-- When the pointer leaves the panel, the part shows its picture as if `pointer` were not there.
-
-### Following
-
-`follow` is an object with one or both of these keys, each a picture name. A part with `follow` needs `panel`.
-
-| Key | While you | The part |
-| --- | --- | --- |
-| `slider` | Move a slider or the song's position on Home, with the pointer, the keyboard or the wheel | Stands on it with its middle over the grip, `panel.y` from the middle of the track to its top. It goes there in 150, stays over the grip while it moves and goes back to its place in 250, 800 after the last change. Without a place of its own it appears there and is gone again 800 after the last change |
-| `card` | Drag a card in edit mode | Jumps onto that card, its middle over the card's middle and `panel.y` from its top edge, and is moved, lifted and tilted with it |
-
-- While it follows, the part shows the picture of that key, unless a [sequence](#moves) plays. It may cover anything in the panel then, stays within the panel's width and never takes the pointer.
-- **Slider**: only while Home shows and the grip is in view, also when the part has no place of its own there (Home is scrolled, or no place fits). A change counts while the pointer is on the slider or the slider has the keyboard, and when the wheel turns anywhere on a card that moves its slider for it, as Volume does. Other changes, such as the song's position moving while it plays, are not followed.
-- **Card**: in edit mode a part with `card` does not hide. If it showed, it stays on the card it stood on and is moved, lifted and tilted with it. When you drag another card it jumps onto that one; after the drop it stays there. When edit mode ends it goes back to its place in 250, or is gone without one. It hides while the top edge of its card is not in view.
-- With reduced motion nothing is followed (and there is no edit mode).
-
-### Moves
-
-`moves` lists short picture sequences: an object whose keys are [states](#states), played when that state begins, and [events](#events), played when that happens. When the state `playing` begins with another song than before, `song` is played if it is listed, and otherwise `playing`.
-
-The value is a list of 1 to 16 steps, each `[picture, time]`, with a time of 30 to 1000 and at most 3000 together. After the last step the part shows [what it would without the sequence](#which-picture). A new state, and a sequence that starts, end the one that plays at once. `pointer-move` starts only while none plays.
-
-That is all that ever moves, besides [following](#following) and what [version 4](#version-4) adds. Nothing loops, and nothing moves while nothing happens. With reduced motion there are no sequences: a state's picture and the pointer's pictures still change, and events show nothing.
-
-### Events
-
-| Event | When | Comes from |
-| --- | --- | --- |
-| `song` | Another song starts while the state is `playing` | Media |
-| `panel-opened`, `panel-closed` | The panel begins to open, to close | |
-| `edit-started`, `edit-ended` | Edit mode of Home turns on, off | |
-| `pointer-in`, `pointer-out` | The pointer comes onto the part, leaves it | |
-| `pointer-move` | The pointer moves on the part | |
-| `click` | A click on the part: a press and a release on it | |
-| `click-2` to `click-5` | The 2nd to the 5th click in a row, each within 500 of the one before. Later clicks in the row are `click-5` too | |
-| `charger-in`, `charger-out` | The computer is plugged in, unplugged, when the [battery peeks](battery-peeks.md#when-peeks-fire) would show it (also while those peeks are off). Not without a battery | System |
-| `agent-done` | An agent finishes its turn, when Agents would show its "Done" peek (also while that peek is off) | Agents |
-| `muted`, `unmuted` | The default output device is muted, unmuted, by QNotch or anything else | Volume |
-| `headphones-in`, `headphones-out` | Headphones connect, disconnect, as [Headphones](headphones.md) sees them. Not those connected when QNotch starts | Headphones |
-
-- An event whose module is off never comes. Its segment being hidden does not matter.
-- The pointer events and the clicks come only where the part [takes the pointer](#in-the-panel). On the pill a hover and a click do what they do on the pill.
-- A click in a row without a sequence of its own plays the one of the most clicks below it that is listed, down to `click`.
-- Events come from what QNotch already notices. A theme never makes QNotch read anything more often.
-
-### Which picture
-
-A part shows the first of these that it has:
-
-1. the step of the sequence that plays;
-2. while it [follows](#following), the picture for that;
-3. while the panel is open, the [`pointer`](#pointer) picture for where the pointer is;
-4. the picture of the state now, or `rest` (with [`hours`](#extended-parts), the picture of the hour in place of `rest`).
+The pill keeps its height, its corners, its way of growing and everything a click, a hover or a drag does. Room for a pet is the [pet's](pets.md#on-the-closed-surface), not the theme's.
 
 ## Frames
 
@@ -334,58 +201,33 @@ The pool is still, with its bubbles at the heights in the table, with reduced mo
 
 What stands in a cell or on a key sits a little above the middle of its frame, so that it clears a lower bevel.
 
-### Extended parts
+### Record
 
-| Key | Rule |
-| --- | --- |
-| `hours` | A list of exactly 24 picture names, for the local hours 0 to 23. The part shows the one of this hour in place of `rest`. A sequence, the pointer and the picture of any other listed state still come first |
-| `media` | [A record player](#media-parts). Needs `rest` in `pictures`. Not with `hours`, `panel` or `pointer` |
-| `pill` | `true` or `false`. With `false` the part is only in the open panel, so it needs `panel`. Default `true` |
+`record` puts something that plays the song, such as a record player, in place of the cover in Now playing. It is an object with exactly these keys: `picture`, a picture name; `width` and `height`, 1 to 160, the box the picture fills; and `arm`, `cover`, `pivot` and `angles`, which work as for a [media pet](pets.md#media).
 
-A part with `"pill": false` never shows on the pill, a satellite or the game bar and adds nothing to the pill's hover area. The rule that [it never covers the pill's content](#parts) is not checked for it; every other limit is. It does not travel with the panel: it stays invisible until the panel is 70% open and is fully there when the panel is, and the reverse on the way back.
-
-#### Media parts
-
-`media` is an object with exactly these keys. Its lengths count from the part's top left corner.
-
-| Key | Rule |
-| --- | --- |
-| `arm` | A picture name. It fills the part like the others and is turned about `pivot` |
-| `cover` | `[center x, center y, radius]`. The radius is 1 or more, and the circle lies within the part |
-| `pivot` | `[x, y]`, within the part |
-| `angles` | `[parked, start, end]`, each -180 to 180 degrees, clockwise |
-
-- The part draws its own picture, then the song's cover filling the circle, then the arm. Without a cover its own picture shows there.
-- The arm is parked while nothing plays and while the timer has ended. Otherwise it stands between `start` and `end` by how much of the song has played, and at `start` when the length is unknown. A pause keeps the song's position.
-- It turns to a new angle in 240 from where it is, and at once with reduced motion. Nothing else turns.
-- The same composition stands in place of the cover in Now playing, in its proportions. What a click there does stays.
+It is scaled to the cover's room in its own proportions. What a click there does stays. The pet does not matter: a theme can have a record with any pet or none.
 
 ## Everywhere else
 
-- **Thin line, game bar or wings, drop screen**: no parts. The colors stay.
-- **[All displays](all-displays.md)**: each pill has the same parts in the same state and plays the same sequences. The pointer's pictures and following are only in the panel.
-- **Reduced motion**: no sequences and no following. A part changes its place with the panel at once.
-- **Increased contrast** (macOS: Increase contrast; Windows: a contrast theme on): no frames, opacity 100, the outline of the `{surface}` in the strong border. Parts stay.
+- **Thin line, game bar or wings, drop screen**: the colors stay.
+- **Increased contrast** (macOS: Increase contrast; Windows: a contrast theme on): no frames, opacity 100, the outline of the `{surface}` in the strong border.
 - **Reduced transparency**: as for every style.
-- **Settings tile**: the [preview](themes.md#tiles) in the file's colors, with the `rest` picture of the first part (or its first picture) standing on the card's top edge, at the trailing side, scaled to fit 30 × 16, its lower end 2 below that edge. Its name and everything else are as for any collection theme.
+- **Settings tile**: the [preview](themes.md#tiles) in the file's colors. Its name and everything else are as for any collection theme.
 - **Export** is hidden while a picture theme is selected. A theme file cannot hold it.
-- **[Hide from screen sharing](screen-capture.md)** covers the parts with the pill.
 
 ## Reading and storing
 
 [Reading a collection](themes.md#reading-a-collection) says which error comes when. On import everything on this page is checked, every picture is decoded, and nothing is installed unless all of it passes. Pixel data that is incomplete or damaged, so that it does not unpack with its checksum to exactly the size the header says, makes a file invalid even where the system's decoder would still draw something.
 
-The installed copy is the picked file, byte for byte. At launch a collection is read only when one of its themes is selected, and otherwise when Settings shows the tiles. It is checked again except for the pixels; those are decoded and checked when the theme is shown. If that fails, Default shows and nothing is deleted.
+The installed copy is the picked file, byte for byte. At launch a collection is read only when one of its themes or [pets](pets.md#storage) is selected, and otherwise when Settings shows the tiles. It is checked again except for the pixels; those are decoded and checked when the theme is shown. If that fails, Default shows and nothing is deleted.
 
-Only the pictures of the theme that shows are kept decoded.
+Only the pictures of the theme and the pet that show are kept decoded.
 
 ## Cost
 
-- Idle stays within the [hard limits](../ARCHITECTURE.md#performance-rules-hard) and the advertised figures ([Measure](diagnostics.md#measure)): no polling and no drawing while nothing changes. A sequence has one timer that ends with it. Following has one movement and one timer that end with it. Where there is no clock, one timer a day changes the date of `rest`.
-- The pointer is read only from the panel's own pointer messages while the panel is open and the theme has `pointer` or pointer events. A part is drawn again only when its picture or the shape of the `{surface}` changes, a frame only when its size or state does.
-- A part that stands inside a card looks at what that card shows after each layout of the panel, only while the panel is open.
-- Events use what the modules already watch. One difference: Volume listens for the device's own change messages, no polling, from when such a theme shows, rather than from the first time the panel opens.
-- [Extended parts](#extended-parts) stay within the same limits. `hours` has one timer to the next hour. The arm of a media part wakes at most once for each degree it turns, and each turn ends after 240.
+- Idle stays within the [hard limits](../ARCHITECTURE.md#performance-rules-hard) and the advertised figures ([Measure](diagnostics.md#measure)): no polling and no drawing while nothing changes. Where there is no clock, one timer a day changes the date of `rest`.
+- A frame is drawn again only when its size or state changes.
+- The arm of a [record](#record) costs what a [media pet's](pets.md#cost) does.
 - A [level](#level) keeps moving slowly while its surface shows: at most 12 frames a second on the resting pill, and at most 30 in the panel and while a new reading or a wave settles. With reduced motion, the energy saver (Windows) or Low Power Mode (macOS) it is still and nothing runs. Hiding the surface or changing the style stops it. This movement is a cost the user chooses with the style, like [Liquid Glass](themes.md#liquid-glass-windows); every other style keeps the idle limits.
 
 ## Making one
@@ -396,28 +238,25 @@ Only the pictures of the theme that shows are kept decoded.
 node scripts/theme-pack.mjs --name "Examples" --out Examples.qnotchpack path/to/blocks
 ```
 
-The app never says what is wrong with a collection. On Windows, run the test executable with `--check-theme Examples.qnotchpack` to print the first problem and its location, such as `themes[0].parts[0].x`. On macOS, run `QNOTCH_CHECK_THEME=/path/to/Examples.qnotchpack swift test --filter PictureThemeTests/testCheckAFile` from the Mac package directory.
+A folder with a `pet.json` instead is a [pet](pets.md#the-file), in the same form. With one such folder and no `--name`, the script writes only that pet, which is what a built-in pet's file is: `node scripts/theme-pack.mjs --out pets/notch-cat.json path/to/notch-cat`.
+
+The app never says what is wrong with a collection. On Windows, run the test executable with `--check-theme Examples.qnotchpack` to print the first problem and its location, such as `themes[0].frames.card.slice` or `pets[0].feet`. On macOS, run `QNOTCH_CHECK_THEME=/path/to/Examples.qnotchpack swift test --filter PictureThemeTests/testCheckAFile` from the Mac package directory.
 
 ## Platform differences
 
 | Area | Windows | macOS | Kind |
 | --- | --- | --- | --- |
-| Display with a camera housing | None | The clock and state sit on black wings beside the camera. Room for parts widens both wings symmetrically. Parts count from the outer ends. Without a physical camera the content can use the whole width | Look |
-| Open panel width | 720 | 700. Parts count from the specified edge and may step aside for content sooner | Look |
-| Thin line | No parts | No thin line | Capability |
+| Display with a camera housing | None | The clock and state sit on black wings beside the camera. Without a physical camera the content can use the whole width | Look |
 | Frames | All listed slots | Some native fields, menus, toggles, badges and focus outlines keep their system appearance | Known gap |
 | Status colors on dark themes | Contrast adjusted for the surface | Outside the state line some modules keep system colors | Known gap |
-| Satellites | No parts on the game bar | Parts can remain on game wings. Hanging parts on satellites do not open the panel | Known gap |
-| [Pointer](#pointer), [Following](#following) and [Events](#events) other than `song` | As described | Validated on import. Parts respond to states and song changes, with no pointer actions, following or other event moves | Known gap |
 | [Level](#level) readings | One setting for the pill's battery, memory and processor | A setting for each | Capability |
 | Width of the state's text | At most 150 | At most 150, or 100 with `agents`, and less where the wing or the floating pill has less room | Look |
-| Placement [inside a card](#inside-a-card) | Checked after panel layout | Checked on the main run loop while the panel is open and the part stands inside the card | Capability |
 
 ## Checks
 
 The same collection may mix versions. Both readers must preserve the order, selection and original file bytes, reject extensions in version 3, and refuse the entire collection for a bad reference, invalid geometry or unreadable colors in any entry. Version 4 uses the same controls, strings, visibility and export rules as version 3. No entry starts a capture or loads external resources.
 
-Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collections the same way as the [other lists](themes.md#checks). `valid` gives each theme's name, version and how many pictures, parts and frames it has. `invalid` gives the `error` and, for authors' tools, the `at` of the first problem. A platform reads this list once it implements this page. `pictures/blocks/` is the theme from [The file](#the-file) as a folder, with plain shapes drawn for the checks; no picture theme ships with QNotch.
+Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collections the same way as the [other lists](themes.md#checks). `valid` gives each theme's name, version and how many pictures and frames it has. `invalid` gives the `error` and, for authors' tools, the `at` of the first problem. A platform reads this list once it implements this page. `pictures/blocks/` is the theme from [The file](#the-file) as a folder and `pictures/block/` the [pet](pets.md#the-file), with plain shapes drawn for the checks; no picture theme ships with QNotch.
 
 | Check | What it proves |
 | --- | --- |
@@ -427,11 +266,7 @@ Shared files: `tests/fixtures/themes/pictures/cases.json` lists version 2 collec
 | Readable | Text, status colors and accent on the fixture's surfaces; a frame with one bright pixel where text stands is refused, and with one at its edge it is not |
 | States | The order with several true at once, the limits for battery and processor, a module that is off and a hidden segment |
 | Line | Clock, icon and text per state, the cut text, what stays and what goes, and the segments back with another style |
-| Parts | The picture per state, the fallback to `rest`, the place on the pill, while opening and on the card, stepping aside for tabs, buttons and a title, a card's body (with its controls) beginning below what a part reaches, standing inside a card when the edge has no room, keeping that place and moving when something there would be covered, each reason to hide, moves and their end, reduced motion, the thin line, the game bar, the drop screen and a satellite |
-| Pointer | A hover and a click on a hanging part open the panel. In the panel a part with a use for the pointer takes it on its visible pixels only, and one without lets it through; `over`, `pressed` and the directions with their ties; the pointer events; clicks in a row and the fallback to fewer clicks |
-| Events | Each event plays its sequence; the charger's come through the module's own path in the `battery-peeks` [smoke check](diagnostics.md#smoke-checks), also with the power peek off; a theme wants only its own; reduced motion plays nothing |
-| Following | A slider followed while you move it and not while it moves by itself, the way back after 800, a part without a place of its own appearing on the grip and gone after, a card dragged in edit mode and the part staying on it, the way back when edit mode ends, reduced motion |
 | Frames | The nine pieces at several sizes and scales, whole repeats, small elements, under the pointer and pressed, no lines on a tilted card, and the plain look back with another style and with increased contrast. Usage bars below 75%, from 75% and from 90% |
 | Native controls | At 1× and 2× the complete outline and glyph fit inside the card. Text clears the bevel. A row fits its framed buttons, and a framed icon button ends at the content's edge. Preset chips in a short row are equally wide, with no number cut. The framed tab strip is drawn apart from the framed edit button ([Room in the header](panel-tabs.md#room-in-the-header)). The cards of the AI tab wear the `card` frame, clear its sides and let a level through as Home cards do, and a short one keeps its own height beside a taller one. Framed segments keep their live content, native actions and order within the available width |
 | Changing readings | Initial, intermediate, interrupted and final positions, unchanged readings, movement and release, reduced motion and cleanup when hidden |
-| Idle | No timer, movement or frame hook is left after a sequence, after following, or after the panel opened and closed |
+| Idle | No timer or movement is left after the record's arm turned |

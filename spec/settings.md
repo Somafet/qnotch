@@ -44,6 +44,10 @@ The Hide from screen sharing row is defined in [Hide from screen sharing](screen
 
 The Style row, the first row of the Appearance page, is defined in [Themes](themes.md#settings-style): the built-in styles (Frost is glass), an installed theme collection, one imported style, and when the Theme and Accent color rows show. On Windows 11 it also has [Liquid Glass](themes.md#liquid-glass-windows), whose tooltip says what it does with the screen.
 
+## Appearance: pet
+
+The Pet row, after Style and the rows that only Default uses, is defined in [Pets](pets.md#settings-pet): None, the built-in pet and the pets of an installed collection. It does not depend on the style.
+
 ## Known gaps
 
 These are places where the current apps don't follow this file yet. Fix them the next time you change the row.

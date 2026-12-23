@@ -327,6 +327,7 @@
     "settings.appearance.hidden-cards-keep-their-slot-and": "Hidden cards keep their slot and return to it when shown again.",
     "settings.appearance.images": "Images",
     "settings.appearance.light": "Light",
+    "settings.appearance.pet.description": "Sits on the pill and in the open panel, where it takes the place of your name and the date.",
     "settings.appearance.profile-image": "Profile image",
     "settings.appearance.profile-image.hint": "A square image works best.",
     "settings.appearance.reduce-motion.hint": "Replaces movement with quick fades. Always on when Windows animation effects are off.",

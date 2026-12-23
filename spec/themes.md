@@ -2,7 +2,7 @@
 
 A style recolors the `{surface}`, its panel and the Home cards as one picture: a background gradient, a card color, a border and an accent. A glass style adds light: a still reflection across the tint and light on its edges ([Glass](#glass)). QNotch has six built-in styles, one more on [Windows 11](#liquid-glass-windows) and [macOS 26](#liquid-glass-macos) (Liquid Glass), up to eight from an installed [theme collection](#theme-collection), and one slot for a style the user imports from a file. Default is no style: QNotch looks exactly as it did before this setting existed.
 
-A style in a collection can also bring pictures: something that sits on the `{surface}`, and pictures for cards and buttons. [Picture themes](picture-themes.md) defines those.
+A style in a collection can also bring pictures for cards and buttons. [Picture themes](picture-themes.md) defines those. A collection can bring [pets](pets.md) too: the user chooses a pet apart from the style, and any pet goes with any style.
 
 Both apps read the same built-in files ([`themes/`](../themes/midnight.json)), follow the same file rules and pass the same [fixtures](../tests/fixtures/themes/cases.json).
 
@@ -106,7 +106,7 @@ Flat styles keep the default primary text `#F4F4F7`, secondary `#A1A1AD`, tertia
 
 Where one flat color is needed (a mask or a cut-out ring), use the gradient's color at that position.
 
-A [picture theme](picture-themes.md) can also draw parts and frames, simplify the collapsed `{surface}` and select a local face for ordinary UI text. Spacing, sounds, keyboard controls and [motion preferences](ui-conventions.md#motion) stay the same.
+A [picture theme](picture-themes.md) can also draw frames, simplify the collapsed `{surface}` and select a local face for ordinary UI text. Spacing, sounds, keyboard controls and [motion preferences](ui-conventions.md#motion) stay the same.
 
 When the system asks for less transparency (Windows: Transparency effects off; macOS: Reduce transparency), the background is drawn at 100. There is no blur behind it.
 
@@ -436,7 +436,7 @@ A theme collection has the extension `.qnotchpack`. It holds one to eight styles
 
 Version 2 is for [picture themes](picture-themes.md). It differs in this:
 
-- It has exactly three keys: `version`, equal to 2, `name`, with the rule of a theme's `name`, and `themes`. The name says which collection this is, so that a later QNotch can keep more than one and replace the right one. It does not show anywhere yet.
+- It has the keys `version`, equal to 2, `name`, with the rule of a theme's `name`, `themes`, and optionally `pets`, an array of 1 to 8 [pets](pets.md#the-file). No two pets have the same `name`, ignoring ASCII case. A pet and a theme may. The name says which collection this is, so that a later QNotch can keep more than one and replace the right one. It does not show anywhere yet.
 - Each entry is a valid version 2 glass theme or a version 3 or 4 picture theme.
 - The file is at most 8388608 bytes (8 MiB).
 
@@ -446,8 +446,8 @@ Version 2 is for [picture themes](picture-themes.md). It differs in this:
 2. The encoding and JSON rules of a theme file, and a whole `version` of 1 or more. Otherwise: `collection`.
 3. `version` more than 2: `newer-version`, whatever else the file has.
 4. Version 1 with more than 65536 bytes: `too-large`.
-5. Version 2 with an entry whose `version` is a whole number more than 4: `newer-version`.
-6. Every other problem, in any order: `collection`. That covers the keys, the name, the number of entries, any entry that fails a theme check, a repeated name, and a picture that is damaged or makes text unreadable.
+5. Version 2 with an entry in `themes` whose `version` is a whole number more than 4, or one in `pets` with more than 1: `newer-version`.
+6. Every other problem, in any order: `collection`. That covers the keys, the name, the number of entries, any entry that fails a theme or [pet](pets.md#the-file) check, a repeated name, and a picture that is damaged or makes text unreadable.
 
 Both readers use the same limits and error codes. See [platform differences](picture-themes.md#platform-differences) for rendering.
 
@@ -461,7 +461,7 @@ The installed copy of a version 2 collection is the picked file, byte for byte. 
 
 **Import…** opens the system's open dialog for one `.qnotchtheme` or `.qnotchpack` file, titled "Choose a QNotch theme". A file whose extension is `.qnotchpack`, ignoring ASCII case, is read as a collection; any other file as a theme file.
 
-A theme file that passes every check replaces the Custom style and is selected at once. A collection that passes every check replaces the installed collection, its first theme (`pack-1`) is selected at once, and the Custom style stays. There is no question before an earlier Custom style or collection is replaced.
+A theme file that passes every check replaces the Custom style and is selected at once. A collection that passes every check replaces the installed collection, its first theme (`pack-1`) is selected at once, and the Custom style stays. It never turns a pet on ([Pets, Storage](pets.md#storage)). There is no question before an earlier Custom style or collection is replaced.
 
 - Cancel changes nothing.
 - A failure shows its error and changes nothing: the selected style, the Custom style and the installed collection stay as they were.
@@ -535,7 +535,7 @@ An error's identifier ends in its code. Code still names each identifier in full
 - The selection is a local preference: Windows saves `Style` in `general.json`, macOS saves `style` in its general settings. The value is one of the saved values in [Tiles](#tiles), lowercase on both. A missing or unknown value counts as `default`, and the rest of the file loads as before.
 - A built-in style is saved by its value only. Its colors come from the app, so a later version can refine them.
 - The Custom style is the file `custom.qnotchtheme` in the app's data directory, in the canonical form. The app reads it at launch and checks it like an import. When it is missing or fails, there is no Custom tile, and a saved `custom` shows Default. No error is shown and the file is not deleted.
-- The installed collection is the file `collection.qnotchpack` in the app's data directory, as [written](#writing-a-collection). It is read and checked the same way, but only when it is needed: at launch when one of its themes is selected, otherwise when Settings shows the tiles. When it is missing or fails, there are no collection tiles. A saved `pack-N` shows Default when there is no collection or it has fewer than N themes.
+- The installed collection is the file `collection.qnotchpack` in the app's data directory, as [written](#writing-a-collection). It is read and checked the same way, but only when it is needed: at launch when one of its themes or pets is selected, otherwise when Settings shows the tiles. When it is missing or fails, there are no collection tiles. A saved `pack-N` shows Default when there is no collection or it has fewer than N themes.
 - The Custom style and the collection stay when another style is selected. Importing again is the only way to change either, and there is no Remove in this version.
 
 ## Distribution

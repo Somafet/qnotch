@@ -180,35 +180,6 @@ internal static partial class ThemeChecks
         }
     }
 
-    // A part only in the open panel: never on the pill, where it neither shows nor takes the pointer, and in the panel at its place there
-    // without travelling, coming in over the last 30% of the opening.
-    static void PanelOnly(PictureStage stage)
-    {
-        var (w, shell) = (stage.Window, stage.Shell);
-        stage.WearPart(p => p with { OnPill = false });
-        var pill = stage.Surface;
-        Require(stage.Parts.At(0).Opacity == 0, "a part only in the panel shows on the pill");
-        // The example part hangs 12 below the pill; there it would take the pointer like the pill.
-        Require(w.RootElement.InputHitTest(new Point(pill.Right - 60 + 22, pill.Top + 46)) != stage.Parts, "a part only in the panel takes the pointer under the pill");
-        shell.SelectTab("home");
-        shell.OpenPanel();
-        Settle();
-        Settle();
-        var at = stage.Parts.At(0);
-        Require(at.Opacity == 1 && Math.Abs(at.Place.X - (stage.Surface.Right - 180)) < 0.6, $"a part only in the panel is not at its place there: {at.Place}, {at.Opacity}");
-        var spot = new Point?[] { new Point(-180, 40) };
-        foreach (var (open, want) in new[] { (0.5, 0.0), (0.7, 0.0), (0.85, 0.5), (1.0, 1.0) })
-        {
-            stage.Parts.Place(new Rect(0, 0, 720, 300), open, 1, spot);
-            Require(Math.Abs(stage.Parts.At(0).Opacity - want) < 0.01 && Math.Abs(stage.Parts.At(0).Place.X - 540) < 0.6,
-                $"at {open} open the part shows {stage.Parts.At(0).Opacity} at {stage.Parts.At(0).Place.X}, not {want} at its place");
-        }
-        shell.ClosePanel();
-        Settle();
-        Require(stage.Parts.At(0).Opacity == 0, "a part only in the panel stays on the pill after closing");
-        stage.Wear(stage.Theme);
-    }
-
     // A version 4 card keeps its content at least the frame's side slices in; version 3 and plain cards keep the usual inset.
     static void CardSlices(PictureStage stage)
     {

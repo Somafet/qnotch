@@ -328,6 +328,7 @@
     "settings.appearance.hidden-cards-keep-their-slot-and": "Las tarjetas ocultas conservan su posición y vuelven a ella cuando las muestras de nuevo.",
     "settings.appearance.images": "Imágenes",
     "settings.appearance.light": "Claro",
+    "settings.appearance.pet.description": "Se sienta en la píldora y en el panel abierto, donde ocupa el lugar de tu nombre y la fecha.",
     "settings.appearance.profile-image": "Imagen de perfil",
     "settings.appearance.profile-image.hint": "Una imagen cuadrada funciona mejor.",
     "settings.appearance.reduce-motion.hint": "Sustituye los desplazamientos por fundidos rápidos. Siempre activo cuando los efectos de animación de Windows están desactivados.",

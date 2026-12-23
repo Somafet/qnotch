@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -132,7 +131,7 @@ internal sealed class StylePicker : StackPanel
             var selected = id == _styles.Selected;
             if (id == SurfaceStyles.LiquidId) tile.Visibility = selected || ScreenCapture.OsSupported ? Visibility.Visible : Visibility.Collapsed;
             tile.IsChecked = selected;
-            if (id != SurfaceStyles.LiquidId) tile.ToolTip = tile.Tag is string shown && Trimmed(shown, selected, tile.Padding) ? shown : null;
+            if (id != SurfaceStyles.LiquidId) tile.ToolTip = tile.Tag is string shown && StyleTiles.Trimmed(shown, selected, tile.Padding) ? shown : null;
         }
         _tiles.Rove();
         _export.Visibility = _styles.CanExport ? Visibility.Visible : Visibility.Collapsed;
@@ -166,14 +165,6 @@ internal sealed class StylePicker : StackPanel
             _styles.Select(id);
         };
         return tile;
-    }
-
-    /// <summary>The name does not fit under the preview (the StyleTile template: 72 wide, 12 high, the padding free on each side) and ends in an ellipsis.</summary>
-    static bool Trimmed(string name, bool selected, Thickness padding)
-    {
-        var whole = new TextBlock { Text = name, FontFamily = (FontFamily)Application.Current.FindResource("UiFont"), FontSize = 12, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal };
-        whole.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        return whole.DesiredSize.Width > 72 - padding.Left - padding.Right;
     }
 
     void ShowError(ThemeError? error)
@@ -217,7 +208,7 @@ internal sealed class StylePicker : StackPanel
     /// <summary>A style in small, 72 x 44, from its own values. Default is drawn with the app's live brushes: it shows the current Theme and Accent color.
     /// Glass draws its outline as the rim with its catchlights, its reflection and lower bevel, and its card as set into it, with no glow or pointer light.
     /// Liquid Glass is drawn bent over a made-up background (<see cref="LiquidPreview"/>), with its clear card and its accent.
-    /// A picture theme has its own text color, and its first part stands on the card.</summary>
+    /// A picture theme has its own text color.</summary>
     sealed class Preview : Grid
     {
         /// <summary>The style drawn; null for Default.</summary>
@@ -230,116 +221,29 @@ internal sealed class StylePicker : StackPanel
             Width = 72;
             Height = 44;
             IsHitTestVisible = false; // the tile takes the pointer
-            void Fill(FrameworkElement e, DependencyProperty property, Brush? own, string live)
-            {
-                if (theme is null) e.SetResourceReference(property, live);
-                else e.SetValue(property, own);
-            }
-            static Brush Solid(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-            Brush? Own(Func<ThemeFile, Color> part) => theme is null ? null : Solid(part(theme));
+            void Fill(FrameworkElement e, DependencyProperty property, Brush? own, string live) => StyleTiles.Fill(e, property, theme is null ? null : own, live);
+            Brush? Own(Func<ThemeFile, Color> part) => theme is null ? null : StyleTiles.Solid(part(theme));
 
-            var surface = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1) };
-            Fill(surface, Border.BackgroundProperty, liquid is not null ? LiquidPreview.Brush : theme is null ? null : ThemeManager.Background(theme), "SurfaceBrush");
-            Fill(surface, Border.BorderBrushProperty, theme is { IsGlass: true } ? ThemeManager.Rim(theme) : Own(t => t.Border), "StrokeBrush");
-            // Glass: the panel's reflection, catchlights and lower bevel, at the preview's size.
-            if (liquid is null && theme?.Glass is { } glass) surface.Child = new GlassSheen { Finish = glass, Closed = true, TopRadius = 8, BottomRadius = 8, Collapsed = 0 };
             var inset = liquid is null ? 0 : 3; // its pane is a little smaller than the tile, so the bend shows
             var title = Bar(26, new Thickness(8 + inset, 8, 0, 0));
             title.Opacity = liquid is null ? 0.7 : 0.9;
-            Fill(title, Border.BackgroundProperty, liquid is null ? Own(TextOf) : (Brush)liquid["TextPrimaryBrush"], "TextPrimaryBrush");
+            Fill(title, Border.BackgroundProperty, liquid is null ? Own(StyleTiles.TextOf) : (Brush)liquid["TextPrimaryBrush"], "TextPrimaryBrush");
             var card = new Border { CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Margin = new Thickness(8 + inset, 18, 8 + inset, 8 + inset) };
             Fill(card, Border.BackgroundProperty, liquid is null ? Own(t => t.Card) : (Brush)liquid["CardBrush"], "CardBrush");
             Fill(card, Border.BorderBrushProperty, liquid is not null ? (Brush)liquid["StrokeBrush"] : theme is { IsGlass: true } ? ThemeManager.Inset(theme) : Own(t => t.Border), "StrokeBrush");
             var accent = Bar(22, new Thickness(14 + inset, 25 - inset / 2, 0, 0));
             Fill(accent, Border.BackgroundProperty, liquid is not null ? (Brush)liquid["AccentBrush"] : Own(t => t.IsGlass ? ThemeManager.GlassAccent(t.Accent) : t.Accent), "AccentBrush");
 
-            // Light on a dark preview, dark on a light one.
-            var disc = new Border { CornerRadius = new CornerRadius(7) };
-            Fill(disc, Border.BackgroundProperty, Own(TextOf), "TextPrimaryBrush");
-            var check = UiKit.Glyph(Glyphs.Accept, 8);
-            check.HorizontalAlignment = HorizontalAlignment.Center;
-            check.VerticalAlignment = VerticalAlignment.Center;
-            Fill(check, TextBlock.ForegroundProperty, Own(t => t.Pictures?.OnAccent ?? Ink), "SurfaceBrush");
-            var badge = new Grid { Width = 14, Height = 14, Margin = new Thickness(0, 0, 4, 4), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Children = { disc, check } };
-            badge.SetBinding(VisibilityProperty, new Binding(nameof(RadioButton.IsChecked)) { Source = tile, Converter = (IValueConverter)Application.Current.FindResource("BoolToVis") });
-
-            Children.Add(surface);
+            Children.Add(StyleTiles.Surface(theme));
             Children.Add(title);
             Children.Add(card);
             Children.Add(accent);
-            if (Part(theme) is { } part) Children.Add(part);
-            Children.Add(badge);
+            Children.Add(StyleTiles.Badge(theme, tile));
         }
-
-        /// <summary>The first part of a picture theme as it is at rest, on the card's top edge. Null: the theme has none.</summary>
-        static Image? Part(ThemeFile? theme)
-        {
-            if (theme?.Pictures is not { Parts: [var part, ..] } own) return null;
-            const double MaxWidth = 30, MaxHeight = 16, CardTop = 18, Below = 2;
-            var scale = Math.Min(MaxWidth / part.Width, MaxHeight / part.Height);
-            var (width, height) = (part.Width * scale, part.Height * scale);
-            var name = part.Pictures.TryGetValue(PictureTheme.States[^1], out var rest) ? rest : part.Pictures[PictureTheme.States.First(part.Pictures.ContainsKey)];
-            return new Image
-            {
-                Source = own.Pictures[name].Small((int)Math.Ceiling(width * 2)), Width = width, Height = height, Stretch = Stretch.Fill,
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, CardTop + Below - height, 12, 0),
-            };
-        }
-
-        static Color TextOf(ThemeFile theme) => theme.Pictures?.Text ?? Text;
-
-        /// <summary>The dark palette's primary text, and the text on an accent: a style changes neither.</summary>
-        static readonly Color Text = Color.FromRgb(0xF4, 0xF4, 0xF7), Ink = Color.FromRgb(0x0B, 0x0B, 0x0D);
 
         static Border Bar(double width, Thickness margin) => new()
         {
             Width = width, Height = 4, CornerRadius = new CornerRadius(2), Margin = margin, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
         };
-    }
-
-    /// <summary>The tiles as one radio group with one tab stop. The arrow keys move the focus; Space or Return selects.</summary>
-    sealed class TileGroup : WrapPanel
-    {
-        public TileGroup() => KeyboardNavigation.SetDirectionalNavigation(this, KeyboardNavigationMode.Contained);
-
-        public IEnumerable<RadioButton> Tiles => Children.OfType<RadioButton>();
-
-        /// <summary>The one tab stop: the tile with the focus, so Tab leaves the group from any tile, and otherwise the selected one, where Tab comes in.</summary>
-        public void Rove()
-        {
-            var stop = Tiles.FirstOrDefault(t => t.IsKeyboardFocused) ?? Tiles.FirstOrDefault(t => t.IsChecked == true);
-            foreach (var t in Tiles) t.IsTabStop = t == stop;
-        }
-
-        protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
-        {
-            base.OnGotKeyboardFocus(e);
-            Rove();
-        }
-
-        protected override void OnIsKeyboardFocusWithinChanged(DependencyPropertyChangedEventArgs e)
-        {
-            base.OnIsKeyboardFocusWithinChanged(e);
-            Rove();
-        }
-
-        /// <summary>Left and Right go through every tile in order, also past the end of a line; Up and Down go to the next line.</summary>
-        protected override void OnPreviewKeyDown(KeyEventArgs e)
-        {
-            base.OnPreviewKeyDown(e);
-            if (e.Key is not (Key.Left or Key.Right) || e.OriginalSource is not RadioButton at) return;
-            e.Handled = true;
-            var tiles = Tiles.Where(t => t.Visibility == Visibility.Visible).ToList();
-            var next = tiles.IndexOf(at) + (e.Key == Key.Left ? -1 : 1);
-            if (next >= 0 && next < tiles.Count) tiles[next].Focus();
-        }
-
-        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
-
-        sealed class Peer(TileGroup owner) : FrameworkElementAutomationPeer(owner)
-        {
-            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
-            protected override string GetClassNameCore() => nameof(StylePicker);
-        }
     }
 }

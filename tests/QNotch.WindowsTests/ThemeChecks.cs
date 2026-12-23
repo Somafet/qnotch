@@ -347,13 +347,13 @@ internal static partial class ThemeChecks
         var general = new GeneralSettings { Theme = ThemeChoice.Light, AccentColor = "#FF7CB0" };
         ThemeManager.Apply(general);
         var styles = new SurfaceStyles(general, ThemeManager.SetStyle, dir);
-        var page = AppearanceSection.Create(general, new CardLayout(new Registry<CardDescriptor>(), general), styles);
+        var page = AppearanceSection.Create(general, new CardLayout(new Registry<CardDescriptor>(), general), styles, new PetChoice(general, styles));
         var host = Show(page, 700);
-        string Rows() => string.Join(", ", Descendants(host).OfType<TextBlock>().Where(t => t.IsVisible && t.Text is "Style" or "Theme" or "Accent color" or "Reduce motion" or "Display name").Where(t => t.IsVisible).Select(t => t.Text));
-        Require(Rows() == "Style, Theme, Accent color, Reduce motion, Display name", "the rows with Default: " + Rows());
+        string Rows() => string.Join(", ", Descendants(host).OfType<TextBlock>().Where(t => t.IsVisible && t.Text is "Style" or "Theme" or "Accent color" or "Pet" or "Reduce motion" or "Display name").Where(t => t.IsVisible).Select(t => t.Text));
+        Require(Rows() == "Style, Theme, Accent color, Pet, Reduce motion, Display name", "the rows with Default: " + Rows());
         styles.Select("lagoon");
         Settle();
-        Require(Rows() == "Style, Reduce motion, Display name", "the rows with a style: " + Rows());
+        Require(Rows() == "Style, Pet, Reduce motion, Display name", "the rows with a style: " + Rows());
         var outline = Outline.Of(page);
         var at = ((string[])["\"Style\"", "#style-export", "#style-import", "#style-default", "#style-midnight", "#style-lagoon", "#style-ember", "#style-orchid", "#style-graphite", "#style-frost", .. LiquidTile.Select(id => "#style-" + id)]).Select(p => outline.IndexOf(p, StringComparison.Ordinal)).ToList();
         Require(at[0] >= 0 && at.SequenceEqual(at.Order()), "the outline has another order:\n" + outline);
@@ -361,7 +361,7 @@ internal static partial class ThemeChecks
         Require(Color((Brush)page.FindResource("AccentBrush")) == "#FF7CB0" && Color((Brush)page.FindResource("CardBrush")) == "#FFFFFF", "a style recolored the Settings window");
         styles.Select("default");
         Settle();
-        Require(Rows() == "Style, Theme, Accent color, Reduce motion, Display name", "the rows did not come back: " + Rows());
+        Require(Rows() == "Style, Theme, Accent color, Pet, Reduce motion, Display name", "the rows did not come back: " + Rows());
 
         // Theme and Accent color record a change only when the value changes: clicking the selected one records nothing.
         var transport = new Transport();
@@ -583,7 +583,7 @@ internal static partial class ThemeChecks
         main.PanelLayer.Visibility = Visibility.Visible;
         main.Root.Measure(new Size(800, 500));
         main.Root.Arrange(new Rect(0, 0, 800, 500));
-        var satellite = new Satellite(main, Monitors.Get(0), new Registry<SegmentDescriptor>(), new(), new ThemeParts(new PillStates(new(), new(), main.Dispatcher))) { Number = 2 };
+        var satellite = new Satellite(main, Monitors.Get(0), new Registry<SegmentDescriptor>(), new(), new PetState(new PillStates(new(), new(), main.Dispatcher))) { Number = 2 };
         var settings = Show(new Border(), 100);
 
         static Dictionary<string, string> Look(FrameworkElement e) => Keys.ToDictionary(k => k, k => e.FindResource(k) is SolidColorBrush b ? b.Color.ToString() : "gradient");

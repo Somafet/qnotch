@@ -286,6 +286,7 @@
     "notifications_sound",
     "notifications_toast_seconds",
     "open_on",
+    "pet",
     "pinned",
     "pomodoro",
     "profile_name",
@@ -364,6 +365,11 @@
       "frost",
       "liquid-glass",
       "custom",
+      "collection"
+    ],
+    "pets": [
+      "none",
+      "notch-cat",
       "collection"
     ],
     "channels": {

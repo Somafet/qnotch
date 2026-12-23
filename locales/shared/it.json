@@ -391,6 +391,8 @@
     "settings.appearance.accent-color": "Colore principale",
     "settings.appearance.display-name": "Nome visualizzato",
     "settings.appearance.home-cards": "Riquadri della Home",
+    "settings.appearance.pet.label": "Animaletto",
+    "settings.appearance.pet.none": "Nessuno",
     "settings.appearance.reduce-motion": "Riduci animazioni",
     "settings.appearance.remove": "Rimuovi",
     "settings.appearance.style": "Stile",

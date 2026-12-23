@@ -45,6 +45,7 @@ internal static partial class Snapshot
         if (options.Only.Count > 0) report.Add("only: " + string.Join(",", options.Only));
         if (options.Language is not null) report.Add("language: " + L.Code);
         if (options.Style is not null) report.Add("style: " + options.Style);
+        if (options.Pet is not null) report.Add("pet: " + options.Pet);
         return report;
     }
 

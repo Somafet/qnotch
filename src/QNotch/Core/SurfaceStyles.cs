@@ -36,8 +36,8 @@ public sealed class SurfaceStyles : ObservableObject
 
     /// <param name="apply">Recolors the notch (null: Default). Called for the saved style now, then once per change.</param>
     /// <param name="readOnly">A diagnostics run: the user's imported style and collection are private, so their files are read only when the run asks for
-    /// <see cref="CustomId"/> or a collection place, and a style or collection imported during the run is kept in memory only.</param>
-    /// <remarks>The collection can be large: it is read now only when one of its themes is selected, otherwise when something asks for it.</remarks>
+    /// <see cref="CustomId"/> or a collection place, for the style or the pet, and a style or collection imported during the run is kept in memory only.</param>
+    /// <remarks>The collection can be large: it is read now only when one of its themes or pets is selected, otherwise when something asks for it.</remarks>
     public SurfaceStyles(GeneralSettings settings, Action<ThemeFile?> apply, string dataDir, bool readOnly = false)
     {
         (_settings, _apply, _readOnly) = (settings, apply, readOnly);
@@ -48,7 +48,7 @@ public sealed class SurfaceStyles : ObservableObject
             Custom = ThemeFile.Load(_path, out var error);
             if (error is not null) Log.Warn($"The imported theme was not loaded ({error.Code})");
         }
-        _packRead = readOnly && !IsPack(settings.Style);
+        _packRead = readOnly && !IsPack(settings.Style) && !IsPack(settings.Pet);
         _apply(Current);
         _shown = Current?.Pictures;
         _shownId = Selected;
@@ -57,18 +57,23 @@ public sealed class SurfaceStyles : ObservableObject
     /// <summary>The imported style, if there is a valid one.</summary>
     public ThemeFile? Custom { get; private set; }
 
-    IReadOnlyList<ThemeFile>? _collection;
+    ThemeCollection? _collection;
     bool _packRead;
 
     /// <summary>The installed collection's styles, if there is a valid one. Read from its file the first time.</summary>
-    public IReadOnlyList<ThemeFile>? Collection
+    public IReadOnlyList<ThemeFile>? Collection => Pack?.Themes;
+
+    /// <summary>The installed collection's pets, for <see cref="PetChoice"/>. None when it has none.</summary>
+    public IReadOnlyList<Pet>? CollectionPets => Pack?.Pets;
+
+    ThemeCollection? Pack
     {
         get
         {
             if (_packRead) return _collection;
             _packRead = true;
             if (!File.Exists(_packPath)) return null;
-            _collection = ThemeCollection.Load(_packPath, out var error)?.Themes;
+            _collection = ThemeCollection.Load(_packPath, out var error);
             if (error is not null) Log.Warn($"The theme collection was not loaded ({error.Code})");
             return _collection;
         }
@@ -113,8 +118,8 @@ public sealed class SurfaceStyles : ObservableObject
         return BuiltIns.Contains(id) ? BuiltIn(id) : null;
     }
 
-    /// <summary>The place of a collection style (0 for <c>pack-1</c>), or -1.</summary>
-    static int PackIndex(string id)
+    /// <summary>The place in a collection (0 for <c>pack-1</c>), or -1.</summary>
+    internal static int PackIndex(string id)
     {
         for (var i = 0; i < PackIds.Count; i++)
             if (PackIds[i] == id) return i;
@@ -161,7 +166,7 @@ public sealed class SurfaceStyles : ObservableObject
     {
         if (ThemeCollection.Load(path, out var error) is not { } pack || !pack.Prepare(out error)) { Log.Info($"Theme collection import refused ({error!.Code})"); return error; }
         if (!_readOnly && !pack.TrySave(_packPath)) { Log.Warn("The theme collection could not be saved"); return new(ThemeErrorCode.Save); }
-        (_collection, _packRead) = (pack.Themes, true);
+        (_collection, _packRead) = (pack, true);
         OnPropertyChanged(nameof(Collection));
         Analytics.Track("settings", "import_style", target: "theme_collection");
         Use(PackIds[0]);

@@ -142,7 +142,7 @@ internal sealed class AllDisplays
 
     Satellite New(MonitorInfo m)
     {
-        var s = new Satellite(_w, m, _segments, _shell.Presentation, _shell.Parts) { X = Spot };
+        var s = new Satellite(_w, m, _segments, _shell.Presentation, _shell.Pet) { X = Spot };
         s.ApplyStyle(ThemeManager.Style?.Pictures?.Pill ?? PillPlan.Usual, _shell.States);
         s.SetTucked(_gs.ThinLine);
         s.Hovered += _shell.SatelliteHover;

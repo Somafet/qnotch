@@ -18,21 +18,8 @@
         "a": "iVBORw0KGgoAAAANSUhEUgAACAEAAAABCAYAAACl1iXMAAAAAElEQVQ1rwYeAAAAAElFTkSuQmCC"
       },
       "pill": {
-        "content": "line",
-        "end": 40
+        "content": "line"
       },
-      "parts": [
-        {
-          "from": "end",
-          "x": -40,
-          "y": 4,
-          "width": 30,
-          "height": 30,
-          "pictures": {
-            "rest": "a"
-          }
-        }
-      ],
       "frames": {
         "card": {
           "picture": "a",

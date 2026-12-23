@@ -390,6 +390,8 @@
     "settings.appearance.accent-color": "Accent color",
     "settings.appearance.display-name": "Display name",
     "settings.appearance.home-cards": "Home cards",
+    "settings.appearance.pet.label": "Pet",
+    "settings.appearance.pet.none": "None",
     "settings.appearance.reduce-motion": "Reduce motion",
     "settings.appearance.remove": "Remove",
     "settings.appearance.style": "Style",

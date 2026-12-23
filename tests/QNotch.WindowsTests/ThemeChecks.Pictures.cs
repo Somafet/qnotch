@@ -20,7 +20,7 @@ using QNotch.Shell.GameMode;
 using QNotch.Shell.Settings;
 using QNotch.Theme;
 
-/// <summary>Picture themes (spec/picture-themes.md, Checks).</summary>
+/// <summary>Picture themes (spec/picture-themes.md, Checks) and the files of pets.</summary>
 internal static partial class ThemeChecks
 {
     const string Blocks = "pictures/valid/blocks.qnotchpack";
@@ -47,9 +47,12 @@ internal static partial class ThemeChecks
             listed.Add(file);
             var pack = ThemeCollection.Load(Fixture("pictures/" + file), out var error);
             Require(pack is not null && pack.Prepare(out error) && error is null, $"pictures/{file}: {error}");
-            var want = c.GetProperty("themes").EnumerateArray().Select(t => (Version: t.GetProperty("version").GetInt32(), Name: t.GetProperty("name").GetString(), Pictures: t.GetProperty("pictures").GetInt32(), Parts: t.GetProperty("parts").GetInt32(), Frames: t.GetProperty("frames").GetInt32()));
-            var got = pack!.Themes.Select(t => (Version: t.Pictures?.Version ?? 2, (string?)t.Name, Pictures: t.Pictures?.Pictures.Count ?? 0, Parts: t.Pictures?.Parts.Count ?? 0, Frames: t.Pictures?.Frames.Count ?? 0));
+            var want = c.GetProperty("themes").EnumerateArray().Select(t => (Version: t.GetProperty("version").GetInt32(), Name: t.GetProperty("name").GetString(), Pictures: t.GetProperty("pictures").GetInt32(), Frames: t.GetProperty("frames").GetInt32()));
+            var got = pack!.Themes.Select(t => (Version: t.Pictures?.Version ?? 2, (string?)t.Name, Pictures: t.Pictures?.Pictures.Count ?? 0, Frames: t.Pictures?.Frames.Count ?? 0));
             Require(got.SequenceEqual(want), $"pictures/{file} is read as {string.Join(", ", got)}");
+            var pets = c.TryGetProperty("pets", out var listedPets) ? listedPets.EnumerateArray().Select(p => (p.GetProperty("name").GetString(), p.GetProperty("pictures").GetInt32())) : [];
+            Require(pack.Pets.Select(p => ((string?)p.Name, p.Pictures.Count)).SequenceEqual(pets), $"pictures/{file} has the pets {string.Join(", ", pack.Pets.Select(p => p.Name))}");
+            Require(pack.Pets.All(p => p.Pictures.Values.All(i => !i.IsDecoded)), $"pictures/{file}: a pet stays decoded without being shown");
             Require(pack.Themes.All(t => t.Pictures is { } p ? !t.IsGlass && p.Pictures.Values.All(i => !i.IsDecoded) : t.IsGlass), $"pictures/{file}: a theme is of another kind, or stays decoded without being shown");
             Require(pack.Installed.Span.SequenceEqual(File.ReadAllBytes(Fixture("pictures/" + file))), $"pictures/{file} would be installed as other bytes");
         }
@@ -82,19 +85,22 @@ internal static partial class ThemeChecks
     static void PictureExtensions()
     {
         var fixture = File.ReadAllBytes(Fixture(Mixed));
-        var entries = ThemeCollection.Read(fixture, out _)!.Themes;
+        var read = ThemeCollection.Read(fixture, out _)!;
+        var entries = read.Themes;
         Require(entries[1].Pictures is { Pill: { Agents: true, Line: true }, Level: not null } &&
             entries[2].Pictures is { Rounded: true, Light: true } &&
-            entries[3].Pictures!.Parts is [{ Media: { Start: 0, End: 180 } }, { Hours.Count: 24 }],
+            entries[3].Pictures!.Record is { Width: 12, Plan: { Start: 0, End: 180 } } && read.Pets is [{ Media: { Start: 0, End: 180 } }, { Hours.Count: 24 }],
             "an extended entry silently discarded its display settings");
 
-        void Reject(int index, Action<JsonNode> edit)
+        void Refused(string list, int index, Action<JsonNode> edit)
         {
             var pack = JsonNode.Parse(fixture)!;
-            edit(pack["themes"]![index]!);
+            edit(pack[list]![index]!);
             var result = ThemeCollection.Read(JsonSerializer.SerializeToUtf8Bytes(pack), out var error);
-            Require(result is null && error?.Code == ThemeErrorCode.Collection, $"an invalid change to entry {index} was accepted");
+            Require(result is null && error?.Code == ThemeErrorCode.Collection, $"an invalid change to {list}[{index}] was accepted");
         }
+        void Reject(int index, Action<JsonNode> edit) => Refused("themes", index, edit);
+        void RejectPet(int index, Action<JsonNode> edit) => Refused("pets", index, edit);
         Reject(1, t => t["opacity"] = 99);
         Reject(1, t => t["level"]!["extra"] = 1);
         Reject(1, t => t["level"]!["edge"] = "#000000FF");
@@ -104,16 +110,18 @@ internal static partial class ThemeChecks
         Reject(2, t => t["version"] = 3);
         Reject(2, t => t["level"] = new JsonObject { ["fill"] = "#FFFFFF", ["edge"] = "#FFFFFF" });
         Reject(3, t => t["version"] = 3);
-        Reject(3, t => t["parts"]![1]!["hours"]![23] = "unknown");
-        Reject(3, t => t["parts"]![1]!["media"] = t["parts"]![0]!["media"]!.DeepClone());
-        Reject(3, t => t["parts"]![0]!["media"]!["angles"]![0] = -181);
-        Reject(3, t => t["parts"]![0]!["media"]!["pivot"]![1] = 13);
-        Reject(3, t => t["parts"]![0]!["media"]!["cover"]![2] = 0);
-        Reject(3, t => t["parts"]![0]!["media"]!["arm"] = "unknown");
-        Reject(3, t => t["parts"]![0]!["media"]!.AsObject().Remove("pivot"));
-        Reject(3, t => t["parts"]![0]!["pictures"] = new JsonObject { ["playing"] = "dot" });
-        Reject(3, t => t["parts"]![0]!["panel"] = new JsonObject { ["x"] = -12, ["y"] = -4 });
-        Reject(3, t => t["parts"]![0]!["pointer"] = new JsonObject { ["over"] = "square" });
+        Reject(3, t => t["record"]!["height"] = 0);
+        Reject(3, t => t["record"]!["angles"]![0] = -181);
+        Reject(3, t => t["record"]!["pivot"]![1] = 13);
+        Reject(3, t => t["record"]!["cover"]![2] = 0);
+        Reject(3, t => t["record"]!["arm"] = "unknown");
+        Reject(3, t => t["record"]!["extra"] = 1);
+        RejectPet(1, p => p["hours"]![23] = "unknown");
+        RejectPet(1, p => p["hours"]!.AsArray().Add("dot"));
+        RejectPet(0, p => p["media"]!["cover"]![2] = 0);
+        RejectPet(0, p => p["media"]!["arm"] = "unknown");
+        RejectPet(0, p => p["media"]!.AsObject().Remove("pivot"));
+        RejectPet(0, p => p["pointer"] = new JsonObject { ["over"] = "square" });
     }
 
     /// <summary>Every kind of PNG is read, and one changed byte in its pixel data is found.</summary>
@@ -170,7 +178,7 @@ internal static partial class ThemeChecks
 
         // Only what shows is decoded.
         var pictures = styles.Current!.Pictures!;
-        _ = pictures.Pictures["block"].Image;
+        _ = pictures.Pictures["card"].Image;
         styles.Select("midnight");
         Require(pictures.Pictures.Values.All(p => !p.IsDecoded), "the pictures stay decoded after another style was chosen");
         styles.Select("pack-1");
@@ -212,7 +220,7 @@ internal static partial class ThemeChecks
     /// <summary>Only the picture themes (<c>--picture-themes</c>). Needs the app's styles.</summary>
     public static void PicturesAlone() => InFolder(Pictures);
 
-    /// <summary>The whole notch with a picture theme: the line, the parts and the frames. Runs on the STA thread of an app with the theme loaded.</summary>
+    /// <summary>The whole notch with a picture theme: the line, the frames and the pet. Runs on the STA thread of an app with the theme loaded.</summary>
     static void Pictures(string dir)
     {
         var (windows, transparency, contrast, still) = (Motion.WindowsOverride, ThemeManager.TransparencyOffOverride, ThemeManager.ContrastOverride, Stillness.Override);
@@ -229,10 +237,9 @@ internal static partial class ThemeChecks
                 PictureValues();
                 PictureLine(stage);
                 PictureIndicators(stage);
-                PictureParts(stage);
-                PicturePanel(stage);
-                PanelOnly(stage);
-                PictureReactions(stage);
+                PetOnPill(stage);
+                PetInPanel(stage);
+                PetReactions(stage);
                 PictureFrames(stage);
                 PictureControls(stage);
                 UsageBars(stage);
@@ -243,6 +250,7 @@ internal static partial class ThemeChecks
                 PicturePlayer(stage);
             }
             PictureTile(dir);
+            PetTiles(dir);
         }
         finally
         {
@@ -257,7 +265,7 @@ internal static partial class ThemeChecks
         var themes = ThemeCollection.Load(Fixture(Mixed), out _)!.Themes;
         Color BrushColor(string name) => ((SolidColorBrush)stage.Window.FindResource(name)).Color;
         var normal = stage.Window.FontFamily;
-        var satellite = new Satellite(stage.Window, Monitors.Get(0), stage.Segments, stage.Shell.Presentation, stage.Shell.Parts);
+        var satellite = new Satellite(stage.Window, Monitors.Get(0), stage.Segments, stage.Shell.Presentation, stage.Shell.Pet);
         stage.Wear(themes[2]);
         Require(!ThemeManager.IsNotchDark && BrushColor("OnAccentBrush") == Colors.White && stage.Window.FontFamily != normal &&
             satellite.FontFamily == stage.Window.FontFamily,
@@ -286,10 +294,15 @@ internal static partial class ThemeChecks
         public readonly QNotch.Modules.Agents.AgentsState Agents = new();
         public readonly CardLayout Cards;
         public readonly Dictionary<string, PillState> States;
-        public readonly ThemeFile Theme = ThemeCollection.Load(Fixture(Blocks), out _)!.Themes[0];
+        public readonly ThemeFile Theme;
+        /// <summary>The example pet, with the example theme's card as a third picture.</summary>
+        public readonly Pet Pet;
 
         public PictureStage()
         {
+            var blocks = ThemeCollection.Load(Fixture(Blocks), out _)!;
+            (Theme, Pet) = (blocks.Themes[0], blocks.Pets[0]);
+            Pet = Pet with { Pictures = new Dictionary<string, ThemePicture>(Pet.Pictures) { ["card"] = Theme.Pictures!.Pictures["card"] } };
             TextBlock Text(string t) => new() { Text = t, VerticalAlignment = VerticalAlignment.Center };
             Segments.Register(new("media.pill", SegmentSlot.PillLeft, 10, () => Text("song")));
             Segments.Register(new("updates.pill", SegmentSlot.PillRight, 1, () => new Button
@@ -321,6 +334,10 @@ internal static partial class ThemeChecks
             Shell = new ShellController(Window, general, store, new Shortcuts(new HotkeyService(Window.Source), store), new ForegroundWatcher(), Cards, tabs, new(), Segments, states: states);
             tabs.Register(new("home", "Home", "", 0, () => new HomeView(Cards, Shell)));
             tabs.Register(new("other", "Other", "", 1, () => new Border()));
+            tabs.Register(new("media", "Media", "", 2, () => new Slider { Maximum = 100, Value = 50, VerticalAlignment = VerticalAlignment.Center }));
+            tabs.Register(new("text", "Text", "", 3, () => new TextBlock { Text = "Words at the top" }, TextAtTop: true));
+            foreach (var i in Enumerable.Range(5, 9)) tabs.Register(new("tab" + i, "Tab", "", i, () => new Border()));
+            foreach (var id in ExtraTabs) Shell.Presentation.SetTab(id, false);
             Shell.Start();
             Window.Show();
             Settle();
@@ -330,14 +347,14 @@ internal static partial class ThemeChecks
 
         public void Wear(ThemeFile? theme) { ThemeManager.SetStyle(theme); Settle(); }
 
-        /// <summary>The example theme with another part.</summary>
-        public void WearPart(Func<ThemePart, ThemePart> change)
-        {
-            var p = Theme.Pictures!;
-            Wear(Theme with { Pictures = new PictureTheme { Text = p.Text, TextSecondary = p.TextSecondary, TextTertiary = p.TextTertiary, Pictures = p.Pictures, Pill = p.Pill, Parts = [.. p.Parts.Select(change)], Frames = p.Frames, Surfaces = p.Surfaces } });
-        }
+        /// <summary>The tabs a check shows to fill the header: 13 with the two that always show.</summary>
+        public static readonly string[] ExtraTabs = ["media", "text", .. Enumerable.Range(5, 9).Select(i => "tab" + i)];
 
-        public PartsLayer Parts => Window.PartsView!;
+        public void WearPet(Pet? pet) { Shell.WearPet(pet); Settle(); }
+        /// <summary>The example pet, changed.</summary>
+        public void WearPet(Func<Pet, Pet> change) => WearPet(change(Pet));
+
+        public PetLayer PetView => Window.PetView!;
         public StateLine? Line => Window.PillStrip.Children.OfType<StateLine>().SingleOrDefault();
         /// <summary>The line's clock, icon and text.</summary>
         public string[] Said => [.. Line!.Children.OfType<FrameworkElement>().Where(e => e.Visibility == Visibility.Visible).Select(e => e is CachedText c ? c.Text : ((TextBlock)e).Text)];
@@ -356,7 +373,7 @@ internal static partial class ThemeChecks
         Require(stage.Line is null && stage.Shown(w.PillStrip) == "media.pill updates.pill stats.pill capture.pill" && stage.Shown(w.GlanceStrip) == "media.glance note.glance", "the pill of Default is another: " + stage.Shown(w.PillStrip));
         stage.Wear(stage.Theme);
         Require(stage.Shown(w.PillStrip) == "updates.pill capture.pill" && stage.Shown(w.GlanceStrip) == "note.glance", "next to the line: " + stage.Shown(w.PillStrip) + ", below: " + stage.Shown(w.GlanceStrip));
-        Require(w.PillStrip.Children[0] == stage.Line && w.PillStrip.Margin == new Thickness(usual.Left, usual.Top, usual.Right + 48, usual.Bottom) && w.PeekStrip.Margin.Right == 22 + 48, "the pill does not keep the theme's room");
+        Require(w.PillStrip.Children[0] == stage.Line && w.PillStrip.Margin == usual, "the line is not first, or a theme changes the pill's room");
         var date = DateTime.Now.ToString(L.T("shell.date-format"), UiCulture.Dates);
         Require(stage.Said.SequenceEqual(["\uE787", date]), "at rest: " + string.Join(" | ", stage.Said));
 
@@ -386,293 +403,12 @@ internal static partial class ThemeChecks
         stage.Clear();
 
         stage.Wear(SurfaceStyles.BuiltIn("midnight"));
-        Require(stage.Line is null && w.PillStrip.Margin == usual && stage.Shown(w.PillStrip) == "media.pill updates.pill stats.pill capture.pill" && stage.Shown(w.GlanceStrip) == "media.glance note.glance" && stage.Parts.Count == 0,
+        Require(stage.Line is null && w.PillStrip.Margin == usual && stage.Shown(w.PillStrip) == "media.pill updates.pill stats.pill capture.pill" && stage.Shown(w.GlanceStrip) == "media.glance note.glance",
             "something of the picture theme stays with another style");
         stage.States["timer"].Set(true, "1m");
         Settle();
         Require(stage.Shell.States.State == PillStates.Rest, "the states are followed without a style that uses them");
         stage.Clear();
-    }
-
-    /// <summary>The parts on the pill: the place, the pictures, the moves and where they do not show.</summary>
-    static void PictureParts(PictureStage stage)
-    {
-        var (w, parts) = (stage.Window, stage.Shell.Parts);
-        stage.Wear(stage.Theme);
-        ImageSource Picture(string name) => stage.Theme.Pictures!.Pictures[name].Image;
-        void OnPill(string when)
-        {
-            var (pill, at) = (stage.Surface, stage.Parts.At(0));
-            Require(stage.Parts.Count == 1 && at.Opacity == 1 && Math.Abs(at.Place.X - (pill.Right - 60)) < 0.6 && Math.Abs(at.Place.Y - 6) < 0.6 && at.Place.Size == new Size(44, 44), $"{when}: the part is at {at.Place}, the pill at {pill}");
-            var content = w.PillStrip.TransformToAncestor(w.RootElement).TransformBounds(new Rect(w.PillStrip.RenderSize));
-            Require(content.Right <= at.Place.Left + 0.6, $"{when}: the part covers the content, which ends at {content.Right}");
-        }
-        OnPill("at rest");
-        Require(parts.Picture(0) == Picture("block") && UIElementAutomationPeer.CreatePeerForElement(stage.Parts) is null, "the part at rest has another picture, or a name");
-        stage.States["cpu-high"].Set(true, "CPU 92%");
-        Settle();
-        Require(parts.Picture(0) == Picture("block"), "a state without a picture does not show the one of rest");
-        stage.States["timer-ended"].Set(true, "Time is up");
-        Settle();
-        Require(parts.Picture(0) == Picture("block-up"), "a state does not show its picture");
-        OnPill("after the content changed");
-        stage.Clear();
-
-        // What hangs out takes the pointer; what is on the pill leaves it to the pill.
-        var hang = stage.Parts.At(0).Place;
-        bool Takes(double y) => w.RootElement.InputHitTest(new Point(hang.X + hang.Width / 2, y)) == stage.Parts;
-        Require(Takes(NotchWindow.PillH + 6) && !Takes(20), "the part takes the pointer on the pill, or not where it hangs out");
-
-        // A move: the steps, then the state's picture, and nothing left.
-        var seen = new List<string>();
-        void Note(int part, bool settled) => seen.Add((settled ? "= " : "") + stage.Theme.Pictures!.Pictures.First(p => p.Value.Image == parts.Picture(part)).Key);
-        void Until(Func<bool> done) { var until = Environment.TickCount64 + 5000; while (!done()) { Require(Environment.TickCount64 < until, "a move does not end: " + string.Join(", ", seen)); Settle(); Thread.Sleep(1); } }
-        parts.Repainted += Note;
-        Motion.Refresh(userReduce: false);
-        var playing = stage.States["playing"];
-        playing.Set(true, "A");
-        playing.Renew();
-        Settle();
-        Require(parts.IsMoving, "another song starts no move");
-        var began = Environment.TickCount64;
-        Until(() => !parts.IsMoving);
-        Require(seen.SequenceEqual(["block-up", "block", "block-up", "= block"]), "the move was " + string.Join(", ", seen));
-        Require(Environment.TickCount64 - began is >= 200 and < 1500, $"a move of 300 ms took {Environment.TickCount64 - began} ms");
-        seen.Clear();
-        playing.Set(true, "A, live"); // the same song: its text alone is no reason to move
-        Settle();
-        Require(!parts.IsMoving && seen.Count == 0, "a new text starts a move");
-        playing.Renew();
-        Settle();
-        stage.States["timer-ended"].Set(true, "Time is up");
-        Settle();
-        Require(!parts.IsMoving && seen[^1] == "= block-up", "a new state does not end the move: " + string.Join(", ", seen));
-        stage.Clear();
-        Motion.Refresh(userReduce: true);
-        seen.Clear();
-        playing.Set(true, "B");
-        playing.Renew();
-        Settle();
-        Require(!parts.IsMoving && seen.SequenceEqual(["= block"]), "with reduced motion: " + string.Join(", ", seen));
-        stage.Clear();
-        seen.Clear();
-        for (var until = Environment.TickCount64 + 300; Environment.TickCount64 < until; Thread.Sleep(5)) Settle();
-        Require(seen.Count == 0, "a part is drawn again while nothing happens");
-        parts.Repainted -= Note;
-
-        // Where there is no pill there are no parts.
-        w.SetTucked(true);
-        Settle();
-        Until(() => stage.Parts.At(0).Opacity == 0);
-        Require(!Takes(NotchWindow.PillH + 6), "a part of the thin line takes the pointer");
-        w.SetTucked(false);
-        Until(() => stage.Parts.At(0).Opacity == 1);
-        w.EnterGameBar();
-        Require(stage.Parts.Visibility == Visibility.Hidden, "the parts are on the game bar");
-        w.ExitGameBar();
-        Settle();
-        Require(stage.Parts.Visibility == Visibility.Visible, "the parts do not come back after the game bar");
-        OnPill("after the game bar");
-
-        // Another display: the same line, part and state, and room for what hangs out.
-        stage.States["timer-ended"].Set(true, "Time is up");
-        var satellite = new Satellite(w, Monitors.Get(0), stage.Segments, stage.Shell.Presentation, parts) { Number = 2 };
-        satellite.ApplyStyle(stage.Theme.Pictures!.Pill, stage.Shell.States);
-        satellite.Show();
-        Settle();
-        var surface = satellite.Surface.TransformToAncestor((Visual)satellite.Content).TransformBounds(new Rect(satellite.Surface.RenderSize));
-        var there = satellite.PartsView.At(0);
-        Require(Math.Abs(there.Place.X - (surface.Right - 60)) < 0.6 && Math.Abs(there.Place.Y - 6) < 0.6 && there.Opacity == 1 && satellite.ActualHeight >= 50, $"on another display the part is at {there.Place}, the pill at {surface}, the window {satellite.ActualHeight} high");
-        Require(Descendants(satellite).OfType<TextBlock>().Any(t => t.IsVisible && t.Text == "Time is up"), "another display shows another line");
-        satellite.Close();
-        stage.Clear();
-    }
-
-    /// <summary>The parts and the open panel: the way there, the card they stand on and each reason to hide.</summary>
-    static void PicturePanel(PictureStage stage)
-    {
-        var (w, shell) = (stage.Window, stage.Shell);
-        double Card() => Descendants(w.TabHost).OfType<CardHost>().Select(c => NotchWindow.LayoutPoint(c, w.PanelLayer).Y).Min();
-        bool Shows() => stage.Parts.At(0).Opacity > 0;
-        void Open(string tab = "home") { shell.SelectTab(tab); shell.OpenPanel(); Settle(); Settle(); Require(shell.Mode == ShellMode.Expanded && w.Surface.ActualWidth == 720, "the panel is not open"); }
-        void Close() { shell.ClosePanel(); Settle(); }
-
-        stage.Wear(stage.Theme);
-        Open();
-        var (panel, at) = (stage.Surface, stage.Parts.At(0));
-        Require(at.Opacity == 1 && Math.Abs(at.Place.X - (panel.Right - 180)) < 0.6 && Math.Abs(at.Place.Y - (Card() - 34)) < 0.6, $"in the panel the part is at {at.Place}, the card's edge at {Card()}");
-        Require(w.RootElement.InputHitTest(new Point(at.Place.X + 22, at.Place.Y + 22)) == stage.Parts, "a part with a picture for the pointer on it does not take the pointer in the panel");
-        // No part covers a card's controls: they are in its body, which shows nothing above its top, and that is further down than a part reaches.
-        foreach (var card in Descendants(w.TabHost).OfType<CardHost>().Where(c => c.IsVisible))
-        {
-            var body = VisualTreeHelper.GetParent(VisualTreeHelper.GetParent((Visual)card.Content)) as Border;
-            var below = body is null ? 0 : NotchWindow.LayoutPoint(body, w.PanelLayer).Y - NotchWindow.LayoutPoint(card, w.PanelLayer).Y;
-            Require(body is { ClipToBounds: true } && below >= PictureTheme.MaxHang, $"a card's body begins {below} below its edge, where a part that hangs {PictureTheme.MaxHang} may cover its controls");
-        }
-        shell.SelectTab("other");
-        Settle();
-        Require(!Shows(), "the part stays on another tab");
-        shell.SelectTab("home");
-        Settle();
-        Require(Shows(), "the part does not come back with Home");
-        shell.IsEditMode = true;
-        Settle();
-        var edited = shell.IsEditMode && Shows();
-        shell.IsEditMode = false;
-        Settle();
-        Require(!edited && Shows(), "the part stays while the cards are edited, or does not come back");
-        var home = Descendants(w.TabHost).OfType<HomeView>().Single();
-        home.ScrollToVerticalOffset(40);
-        Settle();
-        Require(home.VerticalOffset > 0 && !Shows(), "the part stays while Home is scrolled");
-        home.ScrollToVerticalOffset(0);
-        Settle();
-        Require(Shows(), "the part does not come back at the top of Home");
-        stage.Cards.SetVisible("two", false);
-        stage.Cards.SetVisible("row3", false);
-        for (var i = 4; i < 9; i++) stage.Cards.SetVisible("row" + i, false);
-        Settle();
-        var one = Descendants(w.TabHost).OfType<CardHost>().Single(c => c.IsVisible);
-        Require(Shows() && stage.Parts.At(0).Place.X - stage.Surface.Left + 22 < NotchWindow.LayoutPoint(one, w.PanelLayer).X + one.ActualWidth, $"the part is not on the only card, but at {stage.Parts.At(0)}");
-        stage.Cards.SetVisible("one", false);
-        Settle();
-        Require(!Shows(), "the part stands on no card");
-        stage.Cards.SetVisible("one", true);
-        stage.Cards.SetVisible("two", true);
-        Settle();
-        Require(Shows(), "the part does not come back with its card");
-        Close();
-        Require(Math.Abs(stage.Parts.At(0).Place.X - (stage.Surface.Right - 60)) < 0.6 && Shows(), "the part is not back on the pill");
-
-        // Where it would be in the way of something it steps aside to the nearest free place. Only visible pixels count: these pictures are clear at their sides.
-        var title = Descendants(w.TabHost).OfType<CardHost>().Single(c => c.Descriptor.Id == "two").TitleIn(w.PanelLayer);
-        var tabs = NotchWindow.LayoutPoint(w.TabsArea, w.PanelLayer);
-        var edge = Card();
-        var actions = NotchWindow.LayoutPoint(w.PanelActions, w.PanelLayer);
-        // Clear: 2 of 44 at each side, here with a width of 30.
-        const int Wide = 30, Clear = 1;
-        double? At(double x, int y, int width = Wide)
-        {
-            stage.WearPart(p => p with { Width = width, Panel = ((int)x - 720, y) });
-            Open();
-            double? got = Shows() ? stage.Parts.At(0).Place.X - stage.Surface.Left : null;
-            Close();
-            return got;
-        }
-        bool Near(double? got, double want) => got is { } x && Math.Abs(x - want) <= 1.6;
-        Require(At(540, -34) == 540, "a part that is in nothing's way moves");
-        var tabsRight = tabs.X + w.TabsArea.ActualWidth;
-        Require(Near(At(tabs.X + 10, -34), tabs.X - Wide + Clear), $"left over the tabs at {tabs.X} to {tabsRight}, the part is at {At(tabs.X + 10, -34)}");
-        Require(Near(At(tabsRight - 10, -34), tabsRight - Clear), $"right over the tabs, the part is at {At(tabsRight - 10, -34)}");
-        Require(Near(At(719 - Wide, -34), actions.X - Wide + Clear), $"over the buttons at {actions.X}, the part is at {At(719 - Wide, -34)}");
-        Require(Near(At(title.Right - 4, -20), title.Right - Clear) || title.Right > tabs.X - Wide, $"over the title that ends at {title.Right}, the part is at {At(title.Right - 4, -20)}");
-        Require(At(540, -(int)(edge + 1)) is null, "a part is above the panel");
-        Require(At(200, -34, 158) is { } wide && (wide + 158 - Clear * 5 <= tabs.X + 1.6 || wide >= tabsRight - Clear * 5 - 1.6), "a wide part is over the tabs");
-        stage.WearPart(p => p with { Panel = null });
-        Open();
-        Require(!Shows(), "a part without a place in the panel shows there");
-        Close();
-        Require(Shows(), "a part without a place in the panel does not come back");
-
-        // Inside a card: where the edge has no room, a part with `inside` stands inside a card of the first row on nothing the card shows,
-        // keeps that place while it fits, and moves at once when something there would be covered.
-        stage.Cards.SetVisible("row3", true);
-        stage.Cards.SetVisible("row4", true);
-        Settle();
-        CardHost Host(string id) => Descendants(w.TabHost).OfType<CardHost>().Single(c => c.Descriptor.Id == id);
-        Rect In(FrameworkElement e) => new(NotchWindow.LayoutPoint(e, w.PanelLayer), e.RenderSize);
-        var (two, press) = (Host("two"), Descendants(Host("two")).OfType<Button>().Single());
-        press.VerticalAlignment = VerticalAlignment.Top; // in the band where a part inside stands
-        Open();
-        var words = (TextBlock)Host("row3").Content;
-        Require(two.ShowsIn(w.PanelLayer) is [var shown] && shown == In(press) && Host("row3").ShowsIn(w.PanelLayer) is [var ink] && Rect.Inflate(In(words), 2, 2).Contains(ink)
-            && ink.Width > 20 && Host("row4").ShowsIn(w.PanelLayer).Count == 0, $"a card shows {string.Join(", ", two.ShowsIn(w.PanelLayer))}, not its button at {In(press)}, or its text or an empty body is wrong");
-        Close();
-        bool Overlap(Rect a, Rect b) => Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left) > 0.5 && Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top) > 0.5;
-        Rect Seen() { var p = stage.Parts.At(0).Place; return new(p.X - stage.Surface.Left + 2, p.Y + 2, p.Width - 4, p.Height - 4); } // these pictures are clear at their sides
-        stage.WearPart(p => p with { Panel = (540 - 720, -34), Inside = 6 });
-        Open();
-        Require(stage.Parts.At(0).Place.X - stage.Surface.Left == 540 && Math.Abs(stage.Parts.At(0).Place.Y - (edge - 34)) < 0.6, "a part with room on the edge stands inside a card");
-        Close();
-        var button = In(press);
-        var wish = button.X + button.Width / 2 - 22;
-        stage.WearPart(p => p with { Panel = ((int)wish - 720, -(int)(edge + 1)), Inside = 6 });
-        Open();
-        var inside = Seen();
-        var holder = In(Descendants(w.TabHost).OfType<CardHost>().Single(c => c.IsVisible && In(c).Contains(new Point(inside.X + inside.Width / 2, inside.Y + 10))));
-        Require(Shows() && Math.Abs(inside.Y - 2 - (holder.Top + 6)) < 0.6 && !Overlap(inside, button) && Math.Abs(inside.X - 2 - wish) <= button.Width / 2 + 22 + 1,
-            $"with no room on the edge the part is at {inside} inside {holder}, the button at {button}, the wish {wish}");
-        press.Visibility = Visibility.Collapsed;
-        Close();
-        Open();
-        Require(Seen() == inside, $"inside a card the part does not keep its place: {Seen()}, not {inside}");
-        press.Visibility = Visibility.Visible;
-        press.HorizontalAlignment = HorizontalAlignment.Left;
-        Settle();
-        press.Margin = new Thickness(inside.X + inside.Width / 2 - In(press).X - press.ActualWidth / 2, 0, 0, 0);
-        Settle();
-        Settle();
-        Require(Shows() && !Overlap(Seen(), In(press)) && Seen() != inside, $"the button came under the part inside a card at {In(press)} and it stays at {Seen()}");
-        Close();
-        press.ClearValue(FrameworkElement.MarginProperty);
-        press.ClearValue(FrameworkElement.HorizontalAlignmentProperty);
-        press.ClearValue(FrameworkElement.VerticalAlignmentProperty);
-        stage.Cards.SetVisible("row3", false);
-        stage.Cards.SetVisible("row4", false);
-        stage.Wear(stage.Theme);
-        Settle();
-
-        // With motion: there and back with the panel, and one that stays behind is gone early.
-        Motion.Refresh(userReduce: false);
-        foreach (var moves in new[] { true, false })
-        {
-            stage.WearPart(p => moves ? p : p with { Panel = null });
-            var (from, places) = (stage.Parts.At(0).Place, new List<(double Wide, Rect Place, double Opacity)>());
-            void Watch(Func<bool> done)
-            {
-                places.Clear();
-                var until = Environment.TickCount64 + 5000;
-                do { Settle(); places.Add((w.Surface.ActualWidth, stage.Parts.At(0).Place, stage.Parts.At(0).Opacity)); Thread.Sleep(2); }
-                while (!done() && Environment.TickCount64 < until);
-            }
-            shell.OpenPanel();
-            Watch(() => w.Surface.ActualWidth == 720 && places.Count > 3 && places[^1].Place == places[^3].Place && places[^1].Wide == places[^3].Wide);
-            var between = places.Where(p => p.Wide > stage.Surface.Width * 0.6 && p.Wide < 700).ToList();
-            if (moves)
-            {
-                Require(Math.Abs(places[^1].Place.Y - (Card() - 34)) < 0.6 && places.All(p => p.Opacity == 1), "the part does not arrive on the card");
-                Require(between.Count == 0 || between.All(p => p.Place.Y >= Math.Min(from.Y, places[^1].Place.Y) - 0.6 && p.Place.Y <= Math.Max(from.Y, places[^1].Place.Y) + 0.6), "the part leaves its way to the card");
-            }
-            else Require(places[^1].Opacity == 0 && between.All(p => p.Opacity < 0.5), "a part that stays behind does not fade with the pill's content");
-            shell.ClosePanel();
-            Watch(() => stage.Parts.At(0) == (from, 1.0));
-            Require(stage.Parts.At(0) == (from, 1.0), $"closed again, the part is at {stage.Parts.At(0)}, not at {from}");
-        }
-
-        // A hover and a click on what hangs out open the panel.
-        stage.Wear(stage.Theme);
-        Motion.Refresh(userReduce: true);
-        void Raise(RoutedEvent e) => stage.Parts.RaiseEvent(e == Mouse.MouseDownEvent || e == Mouse.MouseUpEvent
-            ? new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = e } : new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount) { RoutedEvent = e });
-        Raise(Mouse.MouseDownEvent);
-        Raise(Mouse.MouseUpEvent);
-        Settle();
-        Require(shell.Mode == ShellMode.Expanded, "a click on a hanging part does not open the panel");
-        Close();
-        Raise(Mouse.MouseEnterEvent);
-        var dwell = Environment.TickCount64 + 5000;
-        while (shell.Mode != ShellMode.Expanded && Environment.TickCount64 < dwell) { Settle(); Thread.Sleep(2); }
-        Require(shell.Mode == ShellMode.Expanded, "a hover on a hanging part does not open the panel");
-        Raise(Mouse.MouseLeaveEvent);
-        Close();
-
-        // The drop screen takes the panel: no parts on it.
-        Open();
-        w.CoverPanel(true);
-        Require(stage.Parts.Visibility == Visibility.Hidden, "the parts are on the drop screen");
-        w.CoverPanel(false);
-        Require(stage.Parts.Visibility == Visibility.Visible, "the parts do not come back after the drop screen");
-        Close();
     }
 
     /// <summary>What wears a frame, the readable colors, and the plain look back.</summary>
@@ -688,7 +424,7 @@ internal static partial class ThemeChecks
         ThemeManager.ContrastOverride = true;
         ThemeManager.RefreshTransparency();
         Settle();
-        Require(!Framed("card").IsFramed && stage.Parts.Count == 1 && Color((Brush)w.FindResource("RimBrush")) == Color((Brush)w.FindResource("StrokeStrongBrush")), "a contrast theme keeps the frames, or takes the parts");
+        Require(!Framed("card").IsFramed && Color((Brush)w.FindResource("RimBrush")) == Color((Brush)w.FindResource("StrokeStrongBrush")), "a contrast theme keeps the frames");
         ThemeManager.ContrastOverride = false;
         ThemeManager.RefreshTransparency();
         Settle();
@@ -834,9 +570,7 @@ internal static partial class ThemeChecks
         FrameworkElement? Part(string id) => Descendants(host).FirstOrDefault(e => AutomationProperties.GetAutomationId(e) == id && e.IsVisible);
         var tile = Part("style-pack-1") ?? throw new InvalidOperationException("the collection has no tile");
         Require(UIElementAutomationPeer.CreatePeerForElement(tile).GetName() == "Blocks, custom" && Part("style-export") is null, "the tile has another name, or a picture theme can be exported");
-        var image = Descendants(tile).OfType<Image>().Single();
-        Require(image.Source is BitmapSource { PixelWidth: 32, PixelHeight: 32 } && image.RenderSize == new Size(16, 16), $"the part in the tile is {image.RenderSize}");
-        Require(!Descendants(Part("style-midnight")!).OfType<Image>().Any(), "another tile has a part");
+        Require(!Descendants(tile).OfType<Image>().Any(), "a style's tile shows a picture");
         host.Close();
     }
 }

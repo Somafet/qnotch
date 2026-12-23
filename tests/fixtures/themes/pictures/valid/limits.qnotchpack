@@ -21,481 +21,8 @@
         "xxxxxxxxxxxxxxxxxxxxxxxx": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
       },
       "pill": {
-        "content": "segments",
-        "start": 120,
-        "end": 120
+        "content": "segments"
       },
-      "parts": [
-        {
-          "from": "end",
-          "x": -138,
-          "y": 0,
-          "width": 160,
-          "height": 62,
-          "pictures": {
-            "agent-waiting": "a",
-            "timer-ended": "a",
-            "battery-low": "a",
-            "timer": "a",
-            "cpu-high": "a",
-            "agent-working": "a",
-            "playing": "a",
-            "paused": "a",
-            "rest": "a"
-          },
-          "moves": {
-            "song": [
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "a",
-                30
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                610
-              ]
-            ],
-            "rest": [
-              [
-                "b",
-                300
-              ]
-            ],
-            "panel-opened": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "panel-closed": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "edit-started": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "edit-ended": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "pointer-in": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "pointer-out": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "pointer-move": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "click": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "click-2": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "click-3": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "click-4": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "click-5": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "charger-in": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "charger-out": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "agent-done": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "muted": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "unmuted": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "headphones-in": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "headphones-out": [
-              [
-                "a",
-                1000
-              ],
-              [
-                "b",
-                1000
-              ],
-              [
-                "a",
-                1000
-              ]
-            ],
-            "agent-waiting": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "timer-ended": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "battery-low": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "timer": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "cpu-high": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "agent-working": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "playing": [
-              [
-                "b",
-                30
-              ]
-            ],
-            "paused": [
-              [
-                "b",
-                30
-              ]
-            ]
-          },
-          "panel": {
-            "x": -160,
-            "y": -38,
-            "inside": 48
-          },
-          "pointer": {
-            "pressed": "a",
-            "over": "b",
-            "left": "a",
-            "right": "b",
-            "above": "a",
-            "below": "b",
-            "above-left": "a",
-            "above-right": "b",
-            "below-left": "a",
-            "below-right": "b"
-          },
-          "follow": {
-            "slider": "a",
-            "card": "b"
-          }
-        },
-        {
-          "from": "start",
-          "x": -24,
-          "y": 4,
-          "width": 160,
-          "height": 30,
-          "pictures": {
-            "rest": "a"
-          },
-          "panel": {
-            "x": 560,
-            "y": -720
-          }
-        },
-        {
-          "from": "end",
-          "x": -6,
-          "y": 4,
-          "width": 30,
-          "height": 30,
-          "pictures": {
-            "rest": "a"
-          },
-          "panel": {
-            "x": -720,
-            "y": -6
-          }
-        },
-        {
-          "from": "start",
-          "x": 106,
-          "y": 61,
-          "width": 1,
-          "height": 1,
-          "pictures": {
-            "rest": "a"
-          },
-          "panel": {
-            "x": 0,
-            "y": 0
-          }
-        }
-      ],
       "frames": {
         "card": {
           "picture": "a",
@@ -534,6 +61,574 @@
           "scale": 1
         }
       }
+    }
+  ],
+  "pets": [
+    {
+      "version": 1,
+      "name": "A",
+      "width": 112,
+      "height": 62,
+      "feet": 56,
+      "panelSize": 100,
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "b": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "agent-waiting": "a",
+        "timer-ended": "a",
+        "battery-low": "a",
+        "timer": "a",
+        "cpu-high": "a",
+        "agent-working": "a",
+        "playing": "a",
+        "paused": "a",
+        "rest": "a"
+      },
+      "moves": {
+        "song": [
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "a",
+            30
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            610
+          ]
+        ],
+        "rest": [
+          [
+            "b",
+            300
+          ]
+        ],
+        "panel-opened": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "panel-closed": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "edit-started": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "edit-ended": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "pointer-in": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "pointer-out": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "pointer-move": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "click": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "click-2": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "click-3": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "click-4": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "click-5": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "charger-in": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "charger-out": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "agent-done": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "muted": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "unmuted": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "headphones-in": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "headphones-out": [
+          [
+            "a",
+            1000
+          ],
+          [
+            "b",
+            1000
+          ],
+          [
+            "a",
+            1000
+          ]
+        ],
+        "agent-waiting": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "timer-ended": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "battery-low": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "timer": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "cpu-high": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "agent-working": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "playing": [
+          [
+            "b",
+            30
+          ]
+        ],
+        "paused": [
+          [
+            "b",
+            30
+          ]
+        ]
+      },
+      "pointer": {
+        "pressed": "a",
+        "over": "b",
+        "left": "a",
+        "right": "b",
+        "above": "a",
+        "below": "b",
+        "above-left": "a",
+        "above-right": "b",
+        "below-left": "a",
+        "below-right": "b"
+      },
+      "follow": {
+        "slider": "a",
+        "card": "b"
+      }
+    },
+    {
+      "version": 1,
+      "name": "Below",
+      "width": 30,
+      "height": 62,
+      "feet": 50,
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "rest": "a"
+      }
+    },
+    {
+      "version": 1,
+      "name": "Dot",
+      "width": 1,
+      "height": 1,
+      "feet": 1,
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "rest": "a"
+      },
+      "panelSize": 200
+    },
+    {
+      "version": 1,
+      "name": "Twice",
+      "width": 56,
+      "height": 31,
+      "feet": 28,
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "rest": "a"
+      },
+      "panelSize": 200
+    },
+    {
+      "version": 1,
+      "name": "Twice below",
+      "width": 56,
+      "height": 31,
+      "feet": 25,
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "rest": "a"
+      },
+      "panelSize": 200
+    },
+    {
+      "version": 1,
+      "name": "Low",
+      "width": 30,
+      "height": 12,
+      "feet": 1,
+      "pictures": {
+        "a": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "paused": "a"
+      }
+    },
+    {
+      "version": 1,
+      "name": "Dial",
+      "width": 112,
+      "height": 62,
+      "feet": 56,
+      "pictures": {
+        "square": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "dot": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "rest": "square"
+      },
+      "media": {
+        "arm": "dot",
+        "cover": [
+          31,
+          31,
+          31
+        ],
+        "pivot": [
+          112,
+          62
+        ],
+        "angles": [
+          180,
+          -180,
+          0
+        ]
+      }
+    },
+    {
+      "version": 1,
+      "name": "abcdefghijklmnopqrstuvwx",
+      "width": 12,
+      "height": 12,
+      "feet": 12,
+      "pictures": {
+        "square": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNQUFD4j4wZSBcAANVaFfHu29K3AAAAAElFTkSuQmCC",
+        "dot": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR42mNouPD/PzJmIF0AAPj+NOGoVJmdAAAAAElFTkSuQmCC"
+      },
+      "states": {
+        "rest": "square"
+      },
+      "hours": [
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "square",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot",
+        "dot"
+      ]
     }
   ]
 }

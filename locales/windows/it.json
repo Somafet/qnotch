@@ -328,6 +328,7 @@
     "settings.appearance.hidden-cards-keep-their-slot-and": "I riquadri nascosti mantengono la loro posizione e vi tornano quando li mostri di nuovo.",
     "settings.appearance.images": "Immagini",
     "settings.appearance.light": "Chiaro",
+    "settings.appearance.pet.description": "Sta sulla pillola e nel pannello aperto, dove prende il posto del tuo nome e della data.",
     "settings.appearance.profile-image": "Immagine del profilo",
     "settings.appearance.profile-image.hint": "Un'immagine quadrata è l'ideale.",
     "settings.appearance.reduce-motion.hint": "Sostituisce il movimento con rapide dissolvenze. Sempre attivo quando gli effetti di animazione di Windows sono disattivati.",

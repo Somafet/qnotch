@@ -39,8 +39,8 @@
                     <Grid.RenderTransform><TranslateTransform x:Name="PanelShift"/></Grid.RenderTransform>
                     <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <Grid Margin="23,10,17,0">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <!-- Profile -->
+                        <Grid.ColumnDefinitions><ColumnDefinition x:Name="ProfileColumn" Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <!-- Profile; a pet takes its place (NotchWindow.Pet.cs) -->
                         <Grid x:Name="ProfileArea" VerticalAlignment="Center" Margin="0,0,10,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Grid Width="32" Height="32">

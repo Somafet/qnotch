@@ -118,14 +118,23 @@ public class PillState(string id, string segment, string glyph) : IRegistryItem
 /// <summary>Extra data for styles that use it, independent of which state wins the line. Updated with the segment, on the UI thread.</summary>
 internal sealed class PillValue<T>(string id, string segment, string glyph) : PillState(id, segment, glyph)
 {
+    Action? _changed;
+
     public T Value { get; private set; } = default!;
-    public event Action? ValueChanged;
+    public event Action? ValueChanged
+    {
+        add { _changed += value; WatchedChanged?.Invoke(); }
+        remove { _changed -= value; WatchedChanged?.Invoke(); }
+    }
+    /// <summary>Something shows it, so it is worth keeping current.</summary>
+    public bool Watched => _changed is not null;
+    public event Action? WatchedChanged;
 
     public void SetValue(T value)
     {
         if (EqualityComparer<T>.Default.Equals(value, Value)) return;
         Value = value;
-        ValueChanged?.Invoke();
+        _changed?.Invoke();
     }
 }
 
@@ -135,7 +144,7 @@ internal readonly record struct PillCell(string Label, bool Waiting, bool Done);
 /// <summary>The filled fraction of the surface and its secondary indicator, in quarters.</summary>
 internal readonly record struct PillLevel(double Fraction, int Bubbles);
 
-/// <summary>Progress at a monotonic timestamp and the fraction per second. Show shares the composed image with the panel, or clears it.</summary>
+/// <summary>Progress at a monotonic timestamp and the fraction per second. Show puts a composed image in place of the cover in Now playing, or takes it away.</summary>
 internal readonly record struct PillPlayback(ImageSource? Cover, bool Playing, double Fraction, double PerSecond, long At, Action<ImageSource?>? Show);
 
 /// <summary>One entry of <see cref="ModuleList.All"/>. Create is called only when the module is enabled. Early: registers pill or glance segments, so it initializes before the first frame.
@@ -222,8 +231,9 @@ public sealed record SetupRow(string Title, string Glyph, TextBlock Status, Fram
 public sealed record SharedSettings(Type Type, params string[] Fields);
 
 /// <summary>A panel tab. Glyph is a Segoe Fluent Icons string (see Theme/Glyphs.cs). Factory is called once, lazily.
-/// IsEmpty: true while the tab has nothing to show; the panel then opens on Home instead of this tab.</summary>
-public sealed record TabDescriptor(string Id, string Title, string Glyph, int Order, Func<FrameworkElement> Factory, Func<bool>? IsEmpty = null) : IRegistryItem;
+/// IsEmpty: true while the tab has nothing to show; the panel then opens on Home instead of this tab. TextAtTop: its text begins at its
+/// very top, so the shell moves it down a little while a pet sits there (spec/pets.md, In the panel).</summary>
+public sealed record TabDescriptor(string Id, string Title, string Glyph, int Order, Func<FrameworkElement> Factory, Func<bool>? IsEmpty = null, bool TextAtTop = false) : IRegistryItem;
 
 /// <summary>A section in the Settings window left nav. Factory is called once, lazily.</summary>
 public sealed record SettingsSectionDescriptor(string Id, string Title, string Glyph, int Order, Func<FrameworkElement> Factory) : IRegistryItem;
@@ -329,7 +339,7 @@ public sealed class ModuleContext
     public required Registry<SegmentDescriptor> Segments { get; init; }
     /// <summary>What a style can show in the pill in place of the segments, see <see cref="PillState"/>.</summary>
     public Registry<PillState> States { get; init; } = new();
-    /// <summary>Moments a picture theme can play a sequence for (spec/picture-themes.md, Events): raise them where the module notices them.</summary>
+    /// <summary>Moments a pet can play a sequence for (spec/pets.md, Events): raise them where the module notices them.</summary>
     public Moments Moments { get; init; } = new();
     /// <summary>Content the Search tab can find, see <see cref="SearchSource"/>. Register in <c>Initialize</c>.</summary>
     public required Registry<SearchSource> Search { get; init; }
