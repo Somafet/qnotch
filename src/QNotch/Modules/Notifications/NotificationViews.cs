@@ -43,7 +43,7 @@ internal static class NotificationSegments
     /// <summary>Glance strip: icon and "App: Title" of the current toast. Resting the pointer on it opens the panel on the Notifications tab.</summary>
     public static FrameworkElement Glance(NotificationsState st)
     {
-        var image = new Image { Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
+        var image = new AppIconImage { Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         var glyph = UiKit.Glyph("", 11);
         glyph.VerticalAlignment = VerticalAlignment.Center;

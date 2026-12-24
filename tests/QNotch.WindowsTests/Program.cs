@@ -29,6 +29,12 @@ if (args is ["--drop-screen"])
     Console.WriteLine("PASS the drop screen scrolls at its edges");
     return 0;
 }
+if (args is ["--foreign-colors"])
+{
+    LiquidEvidence.OnThread(ForeignColorChecks.Run);
+    Console.WriteLine("PASS colors from elsewhere: Terminal text and plain app icons can be read on light and dark");
+    return 0;
+}
 if (args is ["--notch-motion"])
 {
     NotchMotionChecks.Clock();
@@ -70,7 +76,7 @@ var tests = new List<(string Name, Action Run)>
     ("Liquid glass: the lens, the glass's shapes, readable colors, never on by default, by an import or a setup code, the old switch, what Settings says, and no way to keep a picture of the screen", LiquidChecks.Rules),
     ("Themes: general.json without or with a wrong style, and setup codes leave the style alone", ThemeChecks.Storage),
     ("Render-and-exit runs: the imported style and collection stay private without --style custom or pack-N, the drop screen is in its picture, refused options leave nothing behind", DiagnosticsChecks.Run),
-    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors, picture themes and the glass light; the drop screen scrolls at its edges", CardRenderingChecks.Run),
+    ("Small and Medium bodies fit live, empty, loading and error states; pressed buttons shrink only with motion; segment views and satellites can be thrown away; settings sliders record one action per drag; the style picker, what a style recolors, picture themes and the glass light; the drop screen scrolls at its edges; Terminal colors and plain app icons can be read on light and dark", CardRenderingChecks.Run),
     ("Battery peeks: starting points, power source changes, thresholds once per discharge and the switches", () =>
     {
         // spec/battery-peeks.md, When peeks fire.
