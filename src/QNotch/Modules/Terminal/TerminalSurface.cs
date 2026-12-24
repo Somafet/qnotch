@@ -23,7 +23,8 @@ internal sealed class TerminalSurface : FrameworkElement, IExclusiveKeyboardInpu
     readonly Action<int, int> _resize;
     readonly Action _takeKeyboard;
     readonly Typeface _font = new(new FontFamily("Cascadia Mono, Consolas"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-    readonly Dictionary<uint, Brush> _brushes = new();
+    readonly Dictionary<Color, Brush> _brushes = new();
+    readonly Dictionary<(Color Text, Color Behind), Color> _readable = new();
     volatile bool _visible;
     int _queued, _scroll;
 
@@ -116,14 +117,23 @@ internal sealed class TerminalSurface : FrameworkElement, IExclusiveKeyboardInpu
         var background = LiquidPalette.SolidCard(this);
         drawing.DrawRectangle(background, null, new Rect(RenderSize));
         var frame = _buffer.Capture(_scroll);
-        var foreground = (Brush)FindResource("TextPrimaryBrush");
-        Brush Color(uint rgb, Brush fallback)
+        Color card = ((SolidColorBrush)background).Color, ink = ((SolidColorBrush)FindResource("TextPrimaryBrush")).Color;
+        // Programs pick for a dark screen. On a light card a color that meets one of the app's own is mixed until it can be read;
+        // a pair the program chose itself stays (spec/ui-conventions.md, Colors from elsewhere).
+        var light = Contrast.Luminance(card) > Contrast.Luminance(ink);
+        static Color Rgb(uint rgb, Color own) => rgb == TerminalBuffer.DefaultColor ? own : Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        Brush Paint(Color color)
         {
-            if (rgb == TerminalBuffer.DefaultColor) return fallback;
-            if (_brushes.TryGetValue(rgb, out var found)) return found;
+            if (_brushes.TryGetValue(color, out var found)) return found;
             if (_brushes.Count >= 256) _brushes.Clear();
-            var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-            brush.Freeze(); _brushes[rgb] = brush; return brush;
+            var brush = new SolidColorBrush(color);
+            brush.Freeze(); _brushes[color] = brush; return brush;
+        }
+        Color Readable(Color text, Color behind)
+        {
+            if (_readable.TryGetValue((text, behind), out var found)) return found;
+            if (_readable.Count >= 256) _readable.Clear();
+            return _readable[(text, behind)] = Contrast.Readable(text, behind);
         }
         for (var y = 0; y < frame.Lines.Length; y++)
         {
@@ -132,14 +142,15 @@ internal sealed class TerminalSurface : FrameworkElement, IExclusiveKeyboardInpu
             {
                 var cell = line[x];
                 var point = new Point(PadX + x * CellWidth, PadY + y * CellHeight);
-                var fg = Color(cell.Foreground, foreground);
-                var bg = Color(cell.Background, background);
+                var fg = Rgb(cell.Foreground, ink);
+                var bg = Rgb(cell.Background, card);
                 if (cell.Inverse) (fg, bg) = (bg, fg);
                 if (cell.Background != TerminalBuffer.DefaultColor || cell.Inverse)
-                    drawing.DrawRectangle(bg, null, new Rect(point, new Size(CellWidth, CellHeight)));
+                    drawing.DrawRectangle(Paint(bg), null, new Rect(point, new Size(CellWidth, CellHeight)));
                 if (cell.Text is " " or "" or null) continue;
                 var font = cell.Bold ? new Typeface(_font.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal) : _font;
-                var text = new FormattedText(cell.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, font, FontSize, fg, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                var ownPair = cell.Foreground != TerminalBuffer.DefaultColor && cell.Background != TerminalBuffer.DefaultColor;
+                var text = new FormattedText(cell.Text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, font, FontSize, Paint(light && !ownPair ? Readable(fg, bg) : fg), VisualTreeHelper.GetDpi(this).PixelsPerDip);
                 drawing.DrawText(text, point);
             }
         }
