@@ -318,7 +318,24 @@ final class AgentActivityTests: XCTestCase {
 
     // MARK: The tab
 
-    /// A tool event reaches the shown tab, and nothing of the notch while the panel is closed.
+    private final class Shell: ModuleShell {
+        var segmentChanges = 0
+        func peek(symbol: String, tint: NSColor, leading: String, trailing: String, seconds: TimeInterval?) -> PeekHandle? { nil }
+        func tryOpenPanel(tab: String, linger: TimeInterval) -> Bool { false }
+        func actionsChanged() {}
+        func segmentsChanged() { segmentChanges += 1 }
+        func searchResultsChanged() {}
+        func selectTab(_ id: String) {}
+        func summonSearch() {}
+        func openSettings() {}
+        func openSettings(section: String) {}
+        func holdOpen() -> AnyObject { NSObject() }
+        func closePanel() {}
+        func dismissPanel() {}
+    }
+
+    /// A tool event reaches the shown tab, and nothing of the notch while the panel is closed. This checks what the module does to its
+    /// views, not whether AppKit marks them for drawing: for views outside a window that depends on the macOS version.
     func testAToolEventRedrawsOnlyTheTabWhileItShows() throws {
         let diagnostics = Runtime.diagnostics
         Runtime.diagnostics = true
@@ -326,45 +343,49 @@ final class AgentActivityTests: XCTestCase {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("activity-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SettingsStore(directory: directory)
-        var settings = GeneralSettings()
-        settings.disabledModules = ModuleList.all.map(\.id).filter { $0 != "agents" }
-        XCTAssertTrue(store.save("general", settings))
-        let shell = ShellController(store: store, renderOnly: true)
-        defer { shell.stop() }
-        let module = try XCTUnwrap(shell.module(AgentsModule.self))
-        let tab = try XCTUnwrap(shell.registries.tabs.items.first { $0.id == "agents" }).makeView()
-        let pill = try XCTUnwrap(shell.registries.segments.items.first { $0.id == "agents.pill" }).makeView()
-        func labels(_ view: NSView) -> [String] {
-            (view.accessibilityRole() == .group ? [view.accessibilityLabel() ?? ""] : []) + view.subviews.flatMap(labels)
-        }
+        var settings = AgentsSettings()
+        (settings.soundNeedsYou, settings.soundDone) = (false, false) // No hardware listeners in the test.
+        XCTAssertTrue(store.save("agents", settings))
+        let shell = Shell(), registries = ModuleRegistries(), module = AgentsModule()
+        registries.owner = "agents"
+        module.initialize(ModuleContext(settings: store, registries: registries, shell: shell))
+        registries.owner = nil
+        defer { module.stop() }
+        let tab = try XCTUnwrap(registries.tabs.items.first { $0.id == "agents" }).makeView()
+        let pill = try XCTUnwrap(registries.segments.items.first { $0.id == "agents.pill" }).makeView()
+        let count = try XCTUnwrap(pill.subviews.compactMap { $0 as? NSTextField }.first)
         func views(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views) }
+        /// Building the tab again makes new rows.
+        func row() throws -> NSView { try XCTUnwrap(views(tab).first { $0.accessibilityLabel()?.hasPrefix("api. ") == true }) }
         func apply(_ event: String, _ tool: String?, _ input: [String: Any], at: Double) throws {
             var json: [String: Any] = ["hook_event_name": event, "session_id": "s", "cwd": "/code/api", "tool_input": input]
             json["tool_name"] = tool
             module.apply(try XCTUnwrap(AgentEvent.from(hookInput: try JSONSerialization.data(withJSONObject: json), codex: false, pid: nil, link: nil, at: at)))
         }
         try apply("UserPromptSubmit", nil, [:], at: 1)
+        XCTAssertEqual(count.stringValue, "1 working")
         module.setVisibility(panel: true, activeTab: "agents")
-        XCTAssertTrue(labels(tab).contains("api. Working"), "\(labels(tab))")
+        XCTAssertEqual(try row().accessibilityLabel(), "api. Working")
         try apply("PreToolUse", "Read", ["file_path": "/a/b.txt"], at: 2)
-        XCTAssertTrue(labels(tab).contains("api. Reading b.txt · Working"), "\(labels(tab))")
+        XCTAssertEqual(try row().accessibilityLabel(), "api. Reading b.txt · Working")
 
         module.setVisibility(panel: false, activeTab: "agents")
-        for view in [tab, pill] { view.frame.size = NSSize(width: 600, height: 300); view.layoutSubtreeIfNeeded() }
-        let shown = views(tab)
-        func pending() -> [String] { (views(tab) + views(pill)).filter { $0.needsDisplay || $0.needsLayout }.map { "\(type(of: $0))" } }
-        views(tab).forEach { $0.needsDisplay = false }
-        views(pill).forEach { $0.needsDisplay = false }
-        XCTAssertEqual(pending(), [])
+        let hidden = try row()
+        count.stringValue = "untouched" // An update of the pill writes its text, also the same one.
+        shell.segmentChanges = 0
         try apply("PreToolUse", "TodoWrite", plan("completed", "in_progress", "pending"), at: 3)
-        XCTAssertTrue(views(tab).elementsEqual(shown, by: ===), "The hidden tab is not rebuilt")
-        XCTAssertEqual(pending(), [], "Nothing is drawn or laid out")
         XCTAssertEqual(module.board.sessions.first?.doing, ["Step 2 of 3", "Changing the file"])
-        module.apply(AgentEvent(agent: "claude", event: "UserPromptSubmit", session: "other", cwd: "/code/web", at: 4))
-        XCTAssertNotEqual(pending(), [], "A new count does reach the notch, so the check above can fail")
+        XCTAssertTrue(try row() === hidden, "The hidden tab is not rebuilt")
+        XCTAssertEqual(count.stringValue, "untouched", "The pill is not updated")
+        XCTAssertEqual(shell.segmentChanges, 0, "The notch is not measured")
 
+        // The same three do change when there is something to show, so the checks above can fail.
+        module.apply(AgentEvent(agent: "claude", event: "UserPromptSubmit", session: "other", cwd: "/code/web", at: 4))
+        XCTAssertEqual(count.stringValue, "2 working")
+        XCTAssertEqual(shell.segmentChanges, 1)
         module.setVisibility(panel: true, activeTab: "agents")
-        XCTAssertTrue(labels(tab).contains("api. Step 2 of 3 · Changing the file · Working"), "\(labels(tab))")
+        XCTAssertFalse(try row() === hidden)
+        XCTAssertEqual(try row().accessibilityLabel(), "api. Step 2 of 3 · Changing the file · Working")
         module.setVisibility(panel: false, activeTab: "agents")
     }
 }
