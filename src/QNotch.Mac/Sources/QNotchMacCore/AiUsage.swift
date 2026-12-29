@@ -28,6 +28,34 @@ public struct UsageWindow: Equatable {
         let left = resetsAt.timeIntervalSince(now)
         return left <= 0 ? L.t("ai.reset-refresh-for-a-new-reading") : L.t("ai.resets", AiFormat.within(left))
     }
+
+    /// Whether the window lasts at its average pace since it began (spec/ai-usage.md, Pace); nil without a forecast.
+    /// It goes by the exact reading, not the rounded figure the row shows.
+    public func pace(now: Date = Date()) -> UsagePace? {
+        guard let durationSeconds, durationSeconds > 0, let resetsAt, usedPercent < 100 else { return nil }
+        let length = Double(durationSeconds), left = resetsAt.timeIntervalSince(now)
+        let passed = max(0, length - left)
+        // In the first tenth the average says too little.
+        guard left > 0, passed >= length / 10 else { return nil }
+        guard usedPercent > 0 else { return .lasts }
+        let full = (100 - usedPercent) * passed / usedPercent
+        return full < left ? .fills(in: full) : .lasts
+    }
+}
+
+public enum UsagePace: Equatable {
+    case lasts
+    /// Full this many seconds from now, before the reset.
+    case fills(in: TimeInterval)
+}
+
+/// What the usage views say about a provider's pace.
+public struct PaceLine: Equatable {
+    /// The line on the provider card.
+    public let text: String
+    /// The second line of the Usage card's row, only while a window fills.
+    public let short: String?
+    public var fills: Bool { short != nil }
 }
 
 public struct BankedResets: Equatable {
@@ -68,6 +96,27 @@ public enum AiFormat {
         case .unavailable(let reason)?: return (L.t("ai.unavailable"), nil, reason)
         default: return (L.t("ai.checking"), nil, "")
         }
+    }
+
+    /// The pace line of one provider: the window that is full first, otherwise that its windows last. nil while the
+    /// provider is unavailable or still checking, and when no window has a forecast.
+    public static func pace(_ result: UsageResult?, now: Date = Date()) -> PaceLine? {
+        guard case .ok(let windows, _, _, _)? = result else { return nil }
+        var first: (name: String, seconds: TimeInterval)?
+        var lasting: [String] = []
+        for window in windows {
+            switch window.pace(now: now) {
+            case .fills(let seconds)?: if seconds < first?.seconds ?? .infinity { first = (window.displayLabel, seconds) }
+            case .lasts?: lasting.append(window.displayLabel)
+            case nil: break
+            }
+        }
+        if let first {
+            let time = within(first.seconds)
+            return PaceLine(text: L.t("ai.pace.full", first.name, time), short: L.t("ai.pace.full-short", first.name, time))
+        }
+        if lasting.isEmpty { return nil }
+        return PaceLine(text: lasting.count == windows.count ? L.t("ai.pace.lasts") : L.t("ai.pace.lasts-named", lasting.joined(separator: ", ")), short: nil)
     }
 
     static func date(_ text: String?) -> Date? {

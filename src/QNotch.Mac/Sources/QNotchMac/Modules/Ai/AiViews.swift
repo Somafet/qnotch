@@ -176,7 +176,8 @@ final class AiUsageCardView: NSView, AiDisplay, NSGestureRecognizerDelegate {
         var views: [NSView] = [top]
         if let percent { views.append(UsageBar(percent: percent)) }
         if !subText.isEmpty {
-            let sub = line(subText, size: 11, color: Palette.textTertiary)
+            let full = AiFormat.pace(provider.result)?.short
+            let sub = line(full ?? subText, size: 11, color: full == nil ? Palette.textTertiary : usageColor(75))
             sub.lineBreakMode = .byTruncatingTail
             sub.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             views.append(sub)
@@ -384,6 +385,11 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
             header.append(spacer())
             if let plan, !plan.isEmpty { header.append(Self.chip(plan)) }
             for window in windows { rows.append(Self.window(window)) }
+            if let pace = AiFormat.pace(provider.result) {
+                let text = line(pace.text, size: 11, color: pace.fills ? usageColor(75) : Palette.textTertiary)
+                text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+                rows.append(text)
+            }
             if let banked {
                 let text = line(banked.text(), size: 11, color: Palette.textTertiary)
                 let expiry = banked.expiresAt.map { L.t("ai.expires", Self.expiry($0)) } ?? L.t("ai.does-not-expire")
