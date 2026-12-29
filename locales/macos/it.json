@@ -45,6 +45,7 @@
     "ai.claude-code-did-not-report-usage": "Claude Code non ha comunicato l'utilizzo.",
     "ai.claude-code-reported-no-usage-windows": "Claude Code non ha comunicato alcuna finestra di utilizzo.",
     "ai.claude-codes-command-line-tool-was": "Lo strumento da riga di comando di Claude Code non è stato trovato.",
+    "ai.in-use.tip": "In uso",
     "ai.launch-ai-app": "Avvia app AI {0}",
     "ai.module.description": "Da ⌃⌥1 a ⌃⌥6 aprono le tue app IA; utilizzo del piano per Claude Code e Codex.",
     "ai.no-ai-apps-found-add-your": "Nessuna app AI trovata. Aggiungine una in Impostazioni, AI.",

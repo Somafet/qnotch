@@ -187,6 +187,7 @@ final class ModuleRegistries {
     let sharedText = Registry<SharedTextSource>()
     /// What a picture theme can show in the pill by itself (spec/picture-themes.md, States).
     let states = Registry<PillState>()
+    let providersInUse = Registry<ProvidersInUse>()
     let covers = PictureCovers()
     /// Set by the shell around each module's `initialize`.
     var owner: String? {
@@ -198,6 +199,7 @@ final class ModuleRegistries {
             fileInboxes.owner = owner; textInboxes.owner = owner
             sharedText.owner = owner
             states.owner = owner
+            providersInUse.owner = owner
         }
     }
     func removeAll(owner: String) {
@@ -208,6 +210,7 @@ final class ModuleRegistries {
         fileInboxes.removeAll(owner: owner); textInboxes.removeAll(owner: owner)
         sharedText.removeAll(owner: owner)
         states.removeAll(owner: owner)
+        providersInUse.removeAll(owner: owner)
     }
     func removeAll() {
         cards.removeAll(); tabs.removeAll(); segments.removeAll()
@@ -217,6 +220,7 @@ final class ModuleRegistries {
         fileInboxes.removeAll(); textInboxes.removeAll()
         sharedText.removeAll()
         states.removeAll()
+        providersInUse.removeAll()
     }
 }
 
@@ -287,6 +291,23 @@ final class PillState: Contribution {
     }
 
     func renew() { renewed?() }
+}
+
+/// Which usage providers an agent works for right now, from the feature that follows the agents to the one that shows usage
+/// (spec/ai-usage.md, In use). It goes with its owner, so nothing is in use while that feature is off. Main thread only.
+final class ProvidersInUse: Contribution {
+    let id: String
+    let order = 0
+    private(set) var ids: Set<String> = []
+    var changed: (() -> Void)?
+
+    init(_ id: String) { self.id = id }
+
+    func set(_ ids: Set<String>) {
+        guard ids != self.ids else { return }
+        self.ids = ids
+        changed?()
+    }
 }
 
 /// A shown peek; `end()` removes it early (e.g. the agent was answered).

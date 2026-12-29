@@ -379,6 +379,11 @@ public struct AgentBoard: Equatable {
         return working > 0 ? L.p("agents.working-count", working) : nil
     }
     public var needsYou: Bool { sessions.contains { $0.status == .needsYou } }
+    /// The usage providers in use (spec/ai-usage.md, In use): those with a working session, by id, which is their agent's name.
+    /// T3 Code also runs agents that have no provider; those are left out.
+    public var providersInUse: Set<String> {
+        Set(sessions.compactMap { $0.status == .working ? AgentHookFile.Kind(rawValue: $0.agent)?.rawValue : nil })
+    }
 }
 
 /// Settings, Agents (agents.json).
