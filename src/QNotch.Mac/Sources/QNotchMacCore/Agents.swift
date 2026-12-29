@@ -143,13 +143,17 @@ public struct AgentEvent: Codable, Equatable {
     public var tool: String?
     public var pid: Int32?
     public var link: String?
+    /// What a `PreToolUse` works on and the plan a `TodoWrite` sets (spec/agents.md). Missing from other events and older hooks.
+    public var subject: String?
+    public var plan: AgentPlan?
     /// Hook time (seconds since 1970); async hooks can arrive out of order.
     public var at: Double
 
     public init(agent: String, event: String, session: String, cwd: String, transcript: String? = nil, message: String? = nil,
-                type: String? = nil, tool: String? = nil, pid: Int32? = nil, link: String? = nil, at: Double) {
+                type: String? = nil, tool: String? = nil, pid: Int32? = nil, link: String? = nil, subject: String? = nil, plan: AgentPlan? = nil, at: Double) {
         self.agent = agent; self.event = event; self.session = session; self.cwd = cwd; self.transcript = transcript
-        self.message = message; self.type = type; self.tool = tool; self.pid = pid; self.link = link; self.at = at
+        self.message = message; self.type = type; self.tool = tool; self.pid = pid; self.link = link
+        self.subject = subject; self.plan = plan; self.at = at
     }
 
     /// Builds the event from a hook's stdin JSON. Codex events are translated to Claude Code's words.
@@ -158,9 +162,10 @@ public struct AgentEvent: Codable, Equatable {
         func string(_ object: [String: Any]?, _ key: String) -> String? { object?[key] as? String }
         var event = string(input, "hook_event_name") ?? ""
         let tool = string(input, "tool_name")
+        let toolInput = input["tool_input"] as? [String: Any] ?? [:]
         var message = string(input, "message")
         // AskUserQuestion is how Claude asks you something mid-task: its first question is the best line to show.
-        if tool == "AskUserQuestion", let questions = (input["tool_input"] as? [String: Any])?["questions"] as? [[String: Any]], let first = questions.first {
+        if tool == "AskUserQuestion", let questions = toolInput["questions"] as? [[String: Any]], let first = questions.first {
             message = string(first, "question") ?? message
         }
         var type = string(input, "notification_type")
@@ -170,8 +175,11 @@ public struct AgentEvent: Codable, Equatable {
             (event, type) = ("Notification", "idle_prompt")
         }
         if let text = message, text.count > 200 { message = String(text.prefix(200)) + "…" }
+        let starting = event == "PreToolUse" ? tool : nil
         return AgentEvent(agent: codex ? "codex" : "claude", event: event, session: string(input, "session_id") ?? "", cwd: string(input, "cwd") ?? "",
-                          transcript: codex ? nil : string(input, "transcript_path"), message: message, type: type, tool: tool, pid: pid, link: link, at: at)
+                          transcript: codex ? nil : string(input, "transcript_path"), message: message, type: type, tool: tool, pid: pid, link: link,
+                          subject: starting.flatMap { AgentActivity.subject(tool: $0, input: toolInput) },
+                          plan: starting == "TodoWrite" ? AgentPlan(todos: toolInput["todos"]) : nil, at: at)
     }
 
     /// Only the kinds of link the hook itself makes are kept (any local process could write to the socket).
@@ -204,12 +212,30 @@ public struct AgentSession: Equatable, Identifiable {
     public var transcript: String?
     /// The tool a permission prompt or question waits on, so other tools' events leave "needs you" alone.
     public var waitingTool: String?
-    /// T3 Code owns this row's status; hooks may still add its transcript and process.
+    /// T3 Code owns this row's status; hooks may still add its transcript, process, activity and plan.
     public var t3Thread: String?
     public var t3Run: String?
     public var t3Session: String?
+    /// The last tool's activity and the plan; a row shows `doing`. On a T3 row they can come before T3 says that it works.
+    var toolActivity: String?
+    var plan: AgentPlan?
 
     public init(id: String, since: Date) { self.id = id; self.since = since }
+
+    /// While it works, the step of its plan and what it is doing now (spec/agents.md): the parts a row shows just before the status.
+    public var doing: [String] { status == .working ? [plan?.step, plan?.current ?? toolActivity].compactMap { $0 } : [] }
+
+    /// Keeps what a hook says about the work. A plan stays across turns, a tool's activity does not.
+    mutating func follow(_ event: AgentEvent) {
+        switch event.event {
+        case "PreToolUse":
+            if let plan = event.plan { self.plan = plan.total > 0 ? plan : nil }
+            if let tool = event.tool, let text = AgentActivity.text(tool: tool, subject: event.subject) { toolActivity = text }
+        case "UserPromptSubmit": toolActivity = nil
+        case "SessionStart", "SessionEnd": (toolActivity, plan) = (nil, nil)
+        default: break
+        }
+    }
 
     /// The project folder name; what the pill and untitled rows show.
     public var name: String {
@@ -238,6 +264,10 @@ public struct AgentBoard: Equatable {
             // T3 can keep a turn running across provider restarts; hook Stop/SessionEnd cannot end it.
             if let transcript = event.transcript, !transcript.isEmpty { sessions[found].transcript = transcript }
             if let pid = event.pid, pid > 0 { sessions[found].pid = pid }
+            if event.session == sessions[found].t3Session, event.at >= sessions[found].at {
+                sessions[found].at = event.at
+                sessions[found].follow(event)
+            }
             return nil
         }
         if event.event == "SessionEnd" {
@@ -280,12 +310,15 @@ public struct AgentBoard: Equatable {
         default: next = nil
         }
         let was = s.status
+        s.follow(event)
         if let next {
             if next != s.status { s.since = now }
             s.status = next
             s.message = next == .needsYou ? (event.message ?? L.t("agents.waiting-for-you")) : ""
             s.waitingTool = next != .needsYou ? nil : event.event == "PreToolUse" ? event.tool : Self.permissionTool(s.message)
         }
+        // Also a tool a subagent starts while the session waits for you: it is not kept for later.
+        if s.status != .working { s.toolActivity = nil }
         sessions[index!] = s
         sort()
         guard s.status != was else { return nil }
@@ -338,6 +371,12 @@ public struct AgentBoard: Equatable {
             let fresh = s.t3Thread == nil && s.t3Run == nil && s.at == 0
             let was = s.status
             if fresh || s.t3Run != t.run || s.status != t.status { s.since = t.status == .needsYou ? now : t.since }
+            // The thread went on in another session: what that one does is in its own hook row, if any.
+            if let last = s.t3Session, last != t.session {
+                let hooked = sessions.first { $0.id != s.id && $0.id == t.session }
+                (s.toolActivity, s.plan, s.at) = (hooked?.toolActivity, hooked?.plan, hooked?.at ?? s.at)
+            }
+            if was == .working, t.status != .working { s.toolActivity = nil }
             s.t3Thread = t.thread; s.t3Run = t.run; s.t3Session = t.session
             s.title = t.title; s.cwd = t.cwd; s.agent = t.agent; s.status = t.status; s.message = t.message
             s.link = t.link; s.waitingTool = nil

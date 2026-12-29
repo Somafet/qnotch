@@ -32,6 +32,8 @@ final class AgentsModule: NotchModule {
     private var clock: Timer?
     private let views = NSHashTable<AnyObject>.weakObjects()
     private let pills = NSHashTable<AgentPillView>.weakObjects()
+    /// What the pills say now.
+    private var pillText: String?
     var contextShell: ModuleShell? { context.shell }
     private var t3: T3Watch?
     var consumerT3Health: String { t3?.health ?? "initializing" }
@@ -414,21 +416,30 @@ final class AgentsModule: NotchModule {
 
     private func changed() {
         let text = board.pillDisplayText, needsYou = board.needsYou
-        pills.allObjects.forEach { $0.update(text: text, needsYou: needsYou) }
-        waitingState.set(needsYou, text ?? "")
+        // Most tool events leave the collapsed notch as it is: then none of it is measured or drawn.
+        if text != pillText || needsYou != waitingState.on {
+            pillText = text
+            pills.allObjects.forEach { $0.update(text: text, needsYou: needsYou) }
+            waitingState.set(needsYou, text ?? "")
+            workingState.set(!needsYou && text != nil, text ?? "")
+            context.shell?.segmentsChanged()
+        }
         waitingState.detailChanged?()
-        workingState.set(!needsYou && text != nil, text ?? "")
         inUse.set(board.providersInUse)
-        context.shell?.segmentsChanged()
         refresh()
     }
 
-    func refresh() { for case let view as AgentsTabView in views.allObjects { view.reload() } }
+    /// Only while the tab shows: a closed panel keeps its views for a while, and `setVisibility` refreshes them when they show again.
+    func refresh() {
+        guard tabVisible else { return }
+        for case let view as AgentsTabView in views.allObjects { view.reload() }
+    }
 
-    static func meta(_ session: AgentSession, now: Date = Date()) -> String {
+    /// The agent and the status; `doing` adds the session's step and activity between them, which only its row in the tab shows.
+    static func meta(_ session: AgentSession, doing: Bool = false, now: Date = Date()) -> String {
         let minutes = max(0, Int(now.timeIntervalSince(session.since) / 60))
         let age = minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m" // not shown in the first minute
-        let agent = session.agent == "codex" ? "Codex · " : ""
+        let agent = ((session.agent == "codex" ? ["Codex"] : []) + (doing ? session.doing : [])).map { $0 + " · " }.joined()
         switch session.status {
         case .needsYou: return agent + (session.message.isEmpty ? L.t("agents.status.needs-you") : session.message)
         case .working: return agent + (minutes == 0 ? L.t("agents.working") : L.t("agents.working-for", age))
@@ -508,6 +519,9 @@ final class AgentsModule: NotchModule {
     func seed() {
         let now = Date().timeIntervalSince1970
         apply(AgentEvent(agent: "claude", event: "UserPromptSubmit", session: "seed-1", cwd: "/Users/me/code/web", at: now - 400))
+        apply(AgentEvent(agent: "claude", event: "PreToolUse", session: "seed-1", cwd: "/Users/me/code/web", tool: "TodoWrite",
+                         plan: AgentPlan(total: 5, completed: 1, current: "Updating the parser"), at: now - 390))
+        apply(AgentEvent(agent: "claude", event: "PreToolUse", session: "seed-4", cwd: "/Users/me/code/docs", tool: "Edit", subject: "Parser.md", at: now - 200))
         apply(AgentEvent(agent: "claude", event: "UserPromptSubmit", session: "seed-2", cwd: "/Users/me/code/api", at: now - 60))
         apply(AgentEvent(agent: "claude", event: "Notification", session: "seed-2", cwd: "/Users/me/code/api", message: "Claude needs your permission to use Bash", type: "permission_prompt", at: now - 30))
         apply(AgentEvent(agent: "codex", event: "Stop", session: "seed-3", cwd: "/Users/me/code/infra", at: now - 700))
