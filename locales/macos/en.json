@@ -1,6 +1,13 @@
 {
   "code": "en",
   "strings": {
+    "agents.activity.command": "Running a command",
+    "agents.activity.editing": "Editing {0}",
+    "agents.activity.reading": "Reading {0}",
+    "agents.activity.searching": "Searching the project",
+    "agents.activity.subagent": "Running a subagent",
+    "agents.activity.tool": "Using {0}",
+    "agents.activity.web": "Browsing the web",
     "agents.adds-hooks-to-your-own-hooks": "Adds hooks to {0}. Your own hooks stay; a backup is kept.",
     "agents.agents-summary": "Agents: {0}",
     "agents.alerts": "Alerts",
@@ -28,6 +35,7 @@
     "agents.sound-when-an-agent-needs-you.hint": "Not during calls. Pick the sound in Settings, Sounds.",
     "agents.status.done": "Done",
     "agents.status.needs-you": "Needs you",
+    "agents.step-of": "Step {0} of {1}",
     "agents.the-file-is-not-a-json-object": "The file is not a JSON object.",
     "agents.today-tokens": "Today: {0} tokens",
     "agents.today-tokens-at-api-prices": "Today: {0} tokens · {1} at API prices",

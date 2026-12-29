@@ -167,7 +167,9 @@ private final class SessionRow: FillView {
         let dot = FillView(fill: color, radius: 4)
         size(dot, width: 8, height: 8)
         let title = line(session.displayTitle, size: 13, weight: .semibold, color: Palette.textPrimary)
-        let meta = line(AgentsModule.meta(session), size: 11, color: session.status == .needsYou ? Palette.status(.systemOrange) : Palette.textTertiary)
+        let detail = AgentsModule.meta(session, doing: true)
+        let meta = line(detail, size: 11, color: session.status == .needsYou ? Palette.status(.systemOrange) : Palette.textTertiary)
+        meta.setContentCompressionResistancePriority(.init(749), for: .horizontal) // a long line is cut at its end, not the project or the buttons
         var subtitle = [meta]
         if !session.title.isEmpty { subtitle.insert(line(session.name + " ·", size: 11, color: Palette.textTertiary), at: 0) }
         let text = column([title, row(subtitle, spacing: 4)], spacing: 2)
@@ -193,7 +195,7 @@ private final class SessionRow: FillView {
         embed(layout, in: self, inset: NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 8), fill: true)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("\(session.displayTitle). \(AgentsModule.meta(session))")
+        setAccessibilityLabel("\(session.displayTitle). \(session.title.isEmpty ? "" : session.name + " · ")\(detail)")
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 }
