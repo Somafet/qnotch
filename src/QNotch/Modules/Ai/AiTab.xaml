@@ -70,6 +70,15 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
+                                    <TextBlock Text="{Binding PaceText}" TextTrimming="CharacterEllipsis" Margin="0,-2,0,2" Visibility="{Binding HasPace, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PaceFills}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding BankedText}" ToolTip="{Binding BankedTip}" Style="{StaticResource Muted}" Margin="0,-2,0,2"
                                                Visibility="{Binding HasBanked, Converter={StaticResource BoolToVis}}"/>
                                 </StackPanel>
