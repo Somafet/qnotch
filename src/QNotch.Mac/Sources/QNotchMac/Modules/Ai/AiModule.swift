@@ -484,18 +484,20 @@ final class AiModule: NotchModule {
 
     var providers: [Provider] { (settings.claude ? [claude] : []) + (settings.codex ? [codex] : []) }
 
+    /// Sample readings for diagnostic runs. Claude Code's weekly window fills before its reset and Codex lasts, so both
+    /// kinds of pace line show.
     private func seedDemo() {
         let now = Date()
         let home = NSHomeDirectory()
         accounts = [ClaudeAccount(path: home + "/.claude", folderName: "Default", isDefault: true),
                     ClaudeAccount(path: home + "/.claude-work", folderName: "work", isDefault: false)]
         settings.claudeAccount = accounts[0].path
-        claude.result = .ok(windows: [UsageWindow(label: "5-hour", usedPercent: 38, resetsAt: now.addingTimeInterval(7500)),
-                                      UsageWindow(label: "Weekly", usedPercent: 61, resetsAt: now.addingTimeInterval(3 * 86400))],
+        claude.result = .ok(windows: [UsageWindow(label: "5-hour", usedPercent: 38, resetsAt: now.addingTimeInterval(7500), durationSeconds: 18000),
+                                      UsageWindow(label: "Weekly", usedPercent: 61, resetsAt: now.addingTimeInterval(3 * 86400), durationSeconds: 604800)],
                             plan: "Max 20x", asOf: now, banked: BankedResets(count: 2, expiresAt: now.addingTimeInterval(5 * 86400), label: nil))
         claudeResults = [accounts[0].path: claude.result!,
-                         accounts[1].path: .ok(windows: [UsageWindow(label: "5-hour", usedPercent: 81, resetsAt: now.addingTimeInterval(2400))], plan: "Pro", asOf: now, banked: nil)]
-        codex.result = .ok(windows: [UsageWindow(label: "5-hour", usedPercent: 12, resetsAt: now.addingTimeInterval(9000))], plan: "Pro", asOf: now, banked: nil)
+                         accounts[1].path: .ok(windows: [UsageWindow(label: "5-hour", usedPercent: 81, resetsAt: now.addingTimeInterval(2400), durationSeconds: 18000)], plan: "Pro", asOf: now, banked: nil)]
+        codex.result = .ok(windows: [UsageWindow(label: "5-hour", usedPercent: 12, resetsAt: now.addingTimeInterval(9000), durationSeconds: 18000)], plan: "Pro", asOf: now, banked: nil)
         checked = now
         refreshViews()
     }
