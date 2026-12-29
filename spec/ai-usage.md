@@ -17,7 +17,7 @@ A window has a forecast when all of these hold:
 - its length is known and above zero;
 - its reset time is known and in the future;
 - it is under 100% used;
-- at least a tenth of the window has passed. The time passed is the length minus the time left until the reset, and never below zero. Before that the average says too little.
+- at least a tenth of the window has passed. The time passed is the length minus the time left until the reset, and never below zero: a reset further away than the window is long counts as no time passed. Before that the average says too little.
 
 For such a window:
 
@@ -25,7 +25,7 @@ For such a window:
 - otherwise the time until it is full is `(100 − used) × passed ÷ used`. That is the average pace since the window began, not the pace of the last minutes;
 - it **fills** when that time is shorter than the time left until the reset. Otherwise it **lasts**.
 
-A window at 100% has no forecast: its row already says so.
+A window at 100% has no forecast: its row already says so. "Under 100%" and "at 0%" are judged on the reading itself, not on the rounded figure the row shows, so a window at 99.6% reads "100%" and can still have a forecast.
 
 ### The line
 
@@ -33,7 +33,7 @@ A provider with a good reading has at most one pace line.
 
 | State | Text | Color |
 | --- | --- | --- |
-| At least one window fills | "{0}: full {1} at this pace" for the window that is full first. `{0}` is the window's name as the row shows it, `{1}` the time until it is full, as the reset times are written ("in 1h 20m", "in under a minute") | Warning, as a bar from 75% |
+| At least one window fills | "{0}: full {1} at this pace" for the window that is full first, or of two that are full at the same moment the one shown first. `{0}` is the window's name as the row shows it, `{1}` the time until it is full, as the reset times are written ("in 1h 20m", "in under a minute") | Warning, as a bar from 75% |
 | No window fills, and every window shown has a forecast | "Lasts until the reset at this pace" | Muted, as the reset times |
 | No window fills, and only some windows have a forecast | "{0}: lasts until the reset at this pace". `{0}` is the names of the windows that have one, in the order shown, joined with ", " | Muted |
 | No window has a forecast | No line, and no room kept for it | |
