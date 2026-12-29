@@ -6,7 +6,7 @@ namespace QNotch.Modules.Agents;
 public sealed partial class AgentsModule
 {
     /// <summary>Merge by native session id so enabling provider hooks never doubles the working count.</summary>
-    void ApplyT3(List<T3Session> sessions, nint window)
+    internal void ApplyT3(List<T3Session> sessions, nint window)
     {
         var threads = sessions.Select(s => s.Thread).ToHashSet();
         var changed = _st.Sessions.RemoveAll(s => s.T3Thread is { } thread && !threads.Contains(thread)) > 0;
@@ -22,6 +22,9 @@ public sealed partial class AgentsModule
             var newRun = s.T3Run != t.Run;
             changed |= fresh || newRun || s.Status != t.Status || s.Title != t.Title || s.Cwd != t.Cwd
                 || s.Agent != t.Agent || s.Window != window || s.Message != t.Message || s.Link != t.Link || s.T3Thread is null;
+            // The status is T3's and comes up to a second after the hooks: forget the activity when the work ends, not whenever it is not working yet.
+            if (was == AgentStatus.Working && t.Status != AgentStatus.Working) s.Activity = "";
+            if (s.T3Session is { } session && session != t.Session) (s.Activity, s.Plan) = ("", null); // handed to another agent session
             if (fresh || newRun || s.Status != t.Status)
                 s.Since = t.Status == AgentStatus.NeedsYou ? DateTime.UtcNow : t.Since;
             (s.T3Thread, s.T3Run, s.T3Session) = (t.Thread, t.Run, t.Session);
@@ -29,7 +32,12 @@ public sealed partial class AgentsModule
             s.Link = t.Link;
             s.WaitingTool = null;
             // A handoff can leave a provider hook row behind. Keep its usage/process identity when it is the same session.
-            changed |= _st.Sessions.RemoveAll(other => other != s && other.Id == t.Session) > 0;
+            if (_st.Sessions.Find(other => other != s && other.Id == t.Session) is { } hooked)
+            {
+                (s.Activity, s.Plan, s.At) = (hooked.Activity, hooked.Plan, hooked.At);
+                _st.Sessions.RemoveAll(other => other != s && other.Id == t.Session);
+                changed = true;
+            }
             if ((fresh || was != s.Status) && s.Status == AgentStatus.NeedsYou)
                 Alert(s, L.Id("agents.peek-needs-you"), Icon, "WarningBrush", _cfg.SoundNeedsYou ? _needsYouSound : null);
             else if (!fresh && was == AgentStatus.Working && s.Status == AgentStatus.Done)

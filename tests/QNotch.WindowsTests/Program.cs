@@ -63,6 +63,7 @@ var tests = new List<(string Name, Action Run)>
     ("Terminal defaults, local opt-in, bounded VT screen and input encoding", TerminalChecks.Deterministic),
     ("Taildrop LocalAPI parsing, escaped paths, safe inbox names and set-if-changed state", TaildropChecks.Deterministic),
     ("Agent hooks: Claude Code exec form, the shell form still ours, another copy, the user's own hooks, and waiting or receiving text", AgentChecks.Run),
+    ("Agents: what a session is doing and the step of its plan, from hook input to the row (spec/agents.md)", AgentActivityChecks.Run),
     ("T3 Code sessions: live threads, those seen before and those a hook reported, not the finished rest", IdleChecks.T3),
     ("Collapsed network rates read the same interfaces as an open panel", IdleChecks.Network),
     ("Title bar location hook: own moves at once, other events pause it, a move in the pause still counts", IdleChecks.LocationHook),

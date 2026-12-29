@@ -62,6 +62,7 @@ internal static class CardRenderingChecks
                 SegmentViewChecks.Run();
                 IdleChecks.HiddenAgents();
                 ThemeChecks.InUse();
+                AgentActivityChecks.Tab();
                 SatelliteChecks.Run();
                 DropChecks.Scrolling();
                 ForeignColorChecks.Run();

@@ -1,6 +1,13 @@
 {
   "code": "en",
   "strings": {
+    "agents.activity.command": "Running a command",
+    "agents.activity.editing": "Editing {0}",
+    "agents.activity.reading": "Reading {0}",
+    "agents.activity.searching": "Searching the project",
+    "agents.activity.subagent": "Running a subagent",
+    "agents.activity.tool": "Using {0}",
+    "agents.activity.web": "Browsing the web",
     "agents.adds-hooks-to-and-keeps-a": "Adds hooks to {0} and keeps a backup next to it.",
     "agents.connected-to-another-copy-of-qnotch": "Connected to another copy of QNotch ({0}).",
     "agents.could-not-change": "Could not change {0}: {1}",
@@ -27,6 +34,7 @@
     "agents.show-t3-code": "Show T3 Code",
     "agents.sound-when-an-agent-needs-you.hint": "Never in Game mode or while an app uses the microphone. Choose the sound in Settings, Sounds.",
     "agents.started-by-agents-whose-shell-or": "Started by agents whose shell or session has ended. Nothing will stop these for you.",
+    "agents.step-of": "Step {0} of {1}",
     "agents.t3-code-sessions-appear-automatically-for": "T3 Code sessions appear automatically. For Claude Code and Codex outside T3, connect them in Settings, Agents, then start a session.",
     "agents.t3-code-sessions-appear-automatically-while": "T3 Code sessions appear automatically while the app is running. Claude Code and Codex outside T3 use hooks in their settings. Everything stays on this PC.",
     "agents.today": "Today",
