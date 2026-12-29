@@ -278,7 +278,7 @@ Text can stand anywhere, so the glass bounds the brightness of everything that c
 | State colors | Lifted toward white | Darkened toward black |
 
 - All text reaches 4.5:1 over anything behind, on the body, cards and controls, with either glass. That is also why a white area turns gray in dark glass, and a black one gray in light glass.
-- What has to be opaque stays so: the Terminal, whose programs choose their own text colors, keeps an opaque card, dark on dark glass and light on light glass, and so do drop-downs and notices.
+- What has to be opaque stays so: the Terminal, whose programs choose their own text colors, keeps an opaque card, dark on dark glass and light on light glass, and so do drop-downs and notices. On the light card their colors follow [Colors from elsewhere](ui-conventions.md#shared-patterns).
 
 #### Idle and changes
 

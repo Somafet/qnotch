@@ -2,7 +2,8 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:QNotch.Modules.Notifications"
-             xmlns:core="clr-namespace:QNotch.Core">
+             xmlns:core="clr-namespace:QNotch.Core"
+             xmlns:theme="clr-namespace:QNotch.Theme">
     <!-- DataContext: NotificationsState. Row = one Note, newest first; hover reveals dismiss. The list is virtualized (up to 500 rows). -->
     <UserControl.Resources>
         <Style x:Key="RowBorder" TargetType="Border">
@@ -66,7 +67,7 @@
                         <Border Style="{StaticResource GlyphTile}">
                             <TextBlock Text="{Binding Glyph}" Style="{StaticResource LevelGlyph}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
-                        <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <theme:AppIconImage Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Grid>
                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource TitleText}"/>

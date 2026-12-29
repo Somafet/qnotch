@@ -63,6 +63,7 @@ internal static class CardRenderingChecks
                 IdleChecks.HiddenAgents();
                 SatelliteChecks.Run();
                 DropChecks.Scrolling();
+                ForeignColorChecks.Run();
                 SettingsSliderChecks.Run();
                 ThemeChecks.Run();
                 NotchMotionChecks.Styles();

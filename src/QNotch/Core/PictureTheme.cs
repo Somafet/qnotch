@@ -512,6 +512,9 @@ internal static class Contrast
         return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
+    /// <summary>A color the app did not choose, on one that may not be the app's either: mixed toward black or white, whichever stands out more there.</summary>
+    public static Color Readable(Color c, Color behind) => Lifted(c, [behind], Ratio(Colors.Black, behind) >= Ratio(Colors.White, behind));
+
     /// <summary>Mix toward the high-contrast ink in steps of 0.05 until the color reaches 4.5:1 on every surface.</summary>
     public static Color Lifted(Color c, IReadOnlyList<Color> surfaces, bool light = false)
     {
