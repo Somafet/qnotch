@@ -66,6 +66,7 @@ var tests = new List<(string Name, Action Run)>
     ("Headphones: the AirPods broadcast parser against every shared fixture case", HeadphonesChecks.Parser),
     ("Headphones: which broadcast counts (signal, paired model, the strongest sender of a model in 10 s)", HeadphonesChecks.Gate),
     ("Headphones: peek and card text, unknown and stale levels, settings and catalog", HeadphonesChecks.Text),
+    ("AI usage pace: every example of the contract on both views, the limits of a forecast, and no line without a reading", PaceChecks.Run),
     ("Themes: every shared fixture, the built-in files, canonical text and round trips", ThemeChecks.Files),
     ("Themes: import, export and choosing apply, save and record once; a failure changes nothing; the next start", ThemeChecks.Selection),
     ("Themes: a collection installs and selects its first theme, leaves Custom, refuses as a whole, exports one theme, and the next start", ThemeChecks.Collections),

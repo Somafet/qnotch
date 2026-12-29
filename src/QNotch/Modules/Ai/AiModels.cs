@@ -133,6 +133,11 @@ public sealed partial class AiProviderItem : ObservableObject
     [ObservableProperty] private string _bankedText = "";
     [ObservableProperty] private string _bankedTip = "";
     BankedResets? _banked;
+    /// <summary>Whether the limits last at the current pace (<see cref="UsagePace"/>), empty without a forecast.</summary>
+    [ObservableProperty] private string _paceText = "";
+    /// <summary>A window is full before its reset: the pace shows in the warning color, also in <see cref="SubText"/>.</summary>
+    [ObservableProperty] private bool _paceFills;
+    IReadOnlyList<UsageWindow> _reading = [];
 
     public bool IsOk => Status == UsageStatus.Ok;
     public bool IsUnavailable => Status == UsageStatus.Unavailable;
@@ -149,6 +154,8 @@ public sealed partial class AiProviderItem : ObservableObject
     partial void OnUpdatedTextChanged(string value) => OnPropertyChanged(nameof(Tooltip));
     partial void OnBankedTextChanged(string value) => OnPropertyChanged(nameof(HasBanked));
     public bool HasBanked => BankedText.Length > 0;
+    partial void OnPaceTextChanged(string value) => OnPropertyChanged(nameof(HasPace));
+    public bool HasPace => PaceText.Length > 0;
 
     public void Apply(UsageResult r)
     {
@@ -164,6 +171,7 @@ public sealed partial class AiProviderItem : ObservableObject
             Reason = "";
             UpdatedText = L.T("ai.updated", AiFormat.When(r.AsOf));
             _banked = r.Banked;
+            _reading = r.Windows;
             Status = UsageStatus.Ok;
         }
         else
@@ -173,6 +181,7 @@ public sealed partial class AiProviderItem : ObservableObject
             Reason = r.ReasonFormat is { } format ? L.T(format, r.ReasonArgs) : r.Reason ?? L.T("ai.no-data");
             UpdatedText = "";
             _banked = null;
+            _reading = [];
             Status = UsageStatus.Unavailable;
         }
         RefreshCard();
@@ -187,6 +196,9 @@ public sealed partial class AiProviderItem : ObservableObject
     void RefreshCard()
     {
         RefreshBanked();
+        var pace = UsagePace.Of(_reading, DateTime.Now);
+        PaceText = pace.Text;
+        PaceFills = pace.Full is not null;
         if (Status == UsageStatus.Ok && Windows.Count > 0)
         {
             var w0 = Windows[0];
@@ -194,6 +206,7 @@ public sealed partial class AiProviderItem : ObservableObject
             HeadlinePercent = w0.UsedPercent;
             var reset = w0.ResetText.Length > 0 ? w0.ResetText.ToLowerInvariant() : w0.Label;
             SubText = Windows.Count > 1 ? $"{Windows[1].Label} {Windows[1].UsedText}  ·  {reset}" : reset;
+            if (PaceFills) SubText = pace.ShortText;
         }
         else
         {

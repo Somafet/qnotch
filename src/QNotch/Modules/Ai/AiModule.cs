@@ -90,8 +90,8 @@ public sealed partial class AiModule : INotchModule, ICadenceAware
     void DemoUsage()
     {
         var now = DateTime.Now;
-        OnProviderResult(new(_claudeId, UsageResult.Ok([new(L.Id("ai.5-hour"), 42, now.AddHours(2.4)), new(L.Id("ai.weekly"), 18, now.AddDays(3.2))], "Max", now)));
-        OnProviderResult(new("codex", UsageResult.Ok([new(L.Id("ai.5-hour"), 12, now.AddHours(4.1)), new(L.Id("ai.weekly"), 31, now.AddDays(5.5))], "Plus", now)));
+        OnProviderResult(new(_claudeId, UsageResult.Ok([new(L.Id("ai.5-hour"), 42, now.AddHours(2.4), DurationSeconds: 18000), new(L.Id("ai.weekly"), 18, now.AddDays(3.2), DurationSeconds: 604800)], "Max", now)));
+        OnProviderResult(new("codex", UsageResult.Ok([new(L.Id("ai.5-hour"), 12, now.AddHours(4.1), DurationSeconds: 18000), new(L.Id("ai.weekly"), 31, now.AddDays(5.5), DurationSeconds: 604800)], "Plus", now)));
         OnRefreshDone(new(now));
     }
 
