@@ -128,6 +128,8 @@ final class AgentsModule: NotchModule {
 
     /// What a picture theme's line can show (spec/picture-themes.md, States).
     private let waitingState = PillState("agent-waiting", symbol: "sparkles"), workingState = PillState("agent-working", symbol: "sparkles")
+    /// The in-use dot of the usage views (spec/ai-usage.md, In use).
+    private let inUse = ProvidersInUse("agents")
 
     func initialize(_ context: ModuleContext) {
         self.context = context
@@ -142,6 +144,7 @@ final class AgentsModule: NotchModule {
         }
         context.registries.states.register(waitingState)
         context.registries.states.register(workingState)
+        context.registries.providersInUse.register(inUse)
         context.sounds.add("agents.needsyou", title: L.t("agents.agent-needs-you"), hint: L.t("agents.an-agent-waits-for-your-answer"), defaultName: "Tink", order: 20)
         context.sounds.add("agents.done", title: L.t("agents.agent-finished"), hint: L.t("agents.an-agent-finished-its-turn"), defaultName: "Hero", order: 21)
         if !Runtime.diagnostics {
@@ -415,6 +418,7 @@ final class AgentsModule: NotchModule {
         waitingState.set(needsYou, text ?? "")
         waitingState.detailChanged?()
         workingState.set(!needsYou && text != nil, text ?? "")
+        inUse.set(board.providersInUse)
         context.shell?.segmentsChanged()
         refresh()
     }

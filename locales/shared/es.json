@@ -64,6 +64,7 @@
     "ai.in-h-m": "en {0} h {1} min",
     "ai.in-m": "en {0} min",
     "ai.in-under-a-minute": "en menos de un minuto",
+    "ai.in-use.tip": "En uso",
     "ai.left": "{0}% restante",
     "ai.limit": "Límite",
     "ai.module.title": "Apps de IA y uso",

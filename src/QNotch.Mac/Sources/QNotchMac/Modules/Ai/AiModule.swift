@@ -37,6 +37,8 @@ final class AiModule: NotchModule {
     private(set) var codex = Provider(id: "codex", name: "Codex")
     private(set) var checked: Date?
     private(set) var refreshing = false
+    /// Ids of the providers whose agent works now (spec/ai-usage.md, In use). Empty while the Agents feature is off.
+    private(set) var inUse: Set<String> = []
     var consumerIdentity: ConsumerIdentity?
     var quotaChecked: [String: Date] = [:]
     var bankedChecked: [String: Date] = [:]
@@ -82,6 +84,8 @@ final class AiModule: NotchModule {
             context.shortcuts.add("ai.slot\(slot)", title: L.t("ai.launch-ai-app", slot), hint: L.t("ai.opens-the-app-in-slot-of", slot),
                                   gesture: "ctrl+opt+\(slot)", order: 29 + slot, enabled: false) { [weak self] in self?.launch(slot: slot) }
         }
+        registry.providersInUse.changed = { [weak self] in self?.followAgents() }
+        followAgents()
         if Runtime.diagnostics { scan(); seedDemo(); return }
         // Apps are found on first need (the panel, search or a slot shortcut): each lookup copies part of
         // the LaunchServices database into the app. Until then a saved slot keeps its shortcut.
@@ -118,9 +122,29 @@ final class AiModule: NotchModule {
     }
 
     func systemDidWake() {}
-    func stop() { timer?.invalidate(); timer = nil; clock?.invalidate(); clock = nil; }
+    func stop() {
+        timer?.invalidate(); timer = nil; clock?.invalidate(); clock = nil
+        context.registries.providersInUse.changed = nil
+        for source in context.registries.providersInUse.items { source.changed = nil }
+    }
 
     func refreshViews() { for case let view as AiDisplay in views.allObjects { view.reload() } }
+
+    // MARK: In use
+
+    /// The Agents feature came or went.
+    private func followAgents() {
+        for source in context.registries.providersInUse.items { source.changed = { [weak self] in self?.readInUse() } }
+        readInUse()
+    }
+
+    private func readInUse() {
+        let now = context.registries.providersInUse.items.reduce(into: Set<String>()) { $0.formUnion($1.ids) }
+        guard now != inUse else { return }
+        inUse = now
+        // Nothing is drawn while the views are off screen: setVisibility refreshes them when they come back.
+        if clock != nil { refreshViews() }
+    }
 
     // MARK: Apps
 

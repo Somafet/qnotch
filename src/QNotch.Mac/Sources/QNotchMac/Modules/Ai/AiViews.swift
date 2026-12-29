@@ -112,6 +112,35 @@ private final class AccountPicker: NSButton, StyledFocus {
     }
 }
 
+/// Follows a provider's name while its agent works (spec/ai-usage.md, In use): the notch's working dot, a little smaller.
+final class InUseDot: NSView {
+    private let dot = FillView(fill: Palette.accent, radius: 3)
+
+    init() {
+        super.init(frame: .zero)
+        size(self, width: 6, height: 6)
+        size(dot, width: 6, height: 6)
+        addSubview(dot)
+        NSLayoutConstraint.activate([dot.centerXAnchor.constraint(equalTo: centerXAnchor), dot.centerYAnchor.constraint(equalTo: centerYAnchor)])
+        toolTip = L.t("ai.in-use.tip")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        setAccessibilityLabel(L.t("ai.in-use.tip"))
+        setAccessibilityIdentifier("ai-in-use")
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// A few points around the dot also show its tooltip; the layout sees only the dot.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets(top: 4, left: 4, bottom: 4, right: 4) }
+
+    /// Puts the dot after `name` in `row` while the provider is in use.
+    static func show(_ inUse: Bool, after name: NSView, in row: NSStackView) {
+        guard inUse, let index = row.arrangedSubviews.firstIndex(of: name) else { return }
+        row.insertArrangedSubview(InUseDot(), at: index + 1)
+        row.setCustomSpacing(5, after: name) // as between the notch's dot and its text
+    }
+}
+
 private extension AiModule {
     /// The account picker for the Claude row, or nil with fewer than two accounts.
     func accountPicker(for provider: Provider, prefix: String, size: CGFloat) -> NSView? {
@@ -173,6 +202,7 @@ final class AiUsageCardView: NSView, AiDisplay, NSGestureRecognizerDelegate {
         if ok { headline.font = .rounded(12, weight: .semibold, monospacedDigits: true) }
         headline.setContentCompressionResistancePriority(.required, for: .horizontal)
         let top = row([title, spacer(), headline], spacing: 8)
+        InUseDot.show(module.inUse.contains(provider.id), after: title, in: top)
         var views: [NSView] = [top]
         if let percent { views.append(UsageBar(percent: percent)) }
         if !subText.isEmpty {
@@ -373,6 +403,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
 
     private func card(_ provider: AiModule.Provider, module: AiModule) -> NSView {
         let name = line(provider.name, size: 14, weight: .semibold, color: Palette.textPrimary)
+        let inUse = module.inUse.contains(provider.id)
         var header: [NSView] = [name]
         if let picker = module.accountPicker(for: provider, prefix: "", size: 12) { header.append(picker) }
         var rows: [NSView] = []
@@ -380,7 +411,8 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
         case .ok(let windows, let plan, let asOf, let banked)?:
             let updated = line(L.t("ai.updated", Self.when(asOf)), size: 11, color: Palette.textTertiary)
             updated.lineBreakMode = .byTruncatingTail
-            updated.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            // The dot takes its room from this text, not from the account's name.
+            updated.setContentCompressionResistancePriority(inUse ? .init(249) : .defaultLow, for: .horizontal)
             header.append(updated)
             header.append(spacer())
             if let plan, !plan.isEmpty { header.append(Self.chip(plan)) }
@@ -410,6 +442,7 @@ final class AiTabView: NSView, AiDisplay, TabHeaderProviding {
             rows.append(line(L.t("ai.checking-progress"), size: 11, color: Palette.textTertiary))
         }
         let top = row(header, spacing: 8)
+        InUseDot.show(inUse, after: name, in: top)
         let stack = column([top] + rows, spacing: 10)
         stack.setCustomSpacing(12, after: top)
         ([top] + rows).forEach { $0.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }

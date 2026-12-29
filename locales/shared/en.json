@@ -63,6 +63,7 @@
     "ai.in-h-m": "in {0}h {1}m",
     "ai.in-m": "in {0}m",
     "ai.in-under-a-minute": "in under a minute",
+    "ai.in-use.tip": "In use",
     "ai.left": "{0}% left",
     "ai.limit": "Limit",
     "ai.module.title": "AI apps and usage",

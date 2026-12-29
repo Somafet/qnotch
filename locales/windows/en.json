@@ -48,7 +48,6 @@
     "ai.claude-code-credentials-could-not-be": "Claude Code credentials could not be read.",
     "ai.codex-sign-in-file-could-not": "Codex sign-in file could not be read.",
     "ai.could-not-launch": "Could not launch: {0}",
-    "ai.in-use.tip": "In use",
     "ai.launch-ai-app": "Launch AI app {0}",
     "ai.looking-for-ai-apps": "Looking for AI apps...",
     "ai.module.description": "Alt+1 to Alt+6 shortcuts and usage limits for Claude Code and Codex.",
