@@ -45,6 +45,23 @@ public sealed class TransferStatus
     }
 }
 
+/// <summary>The agents with a session that is working right now, by kind: "claude", "codex". The Agents module sets it where it already notices a
+/// change; with that module off it stays empty, so a reader needs no check for it. UI thread only.</summary>
+public sealed class WorkingAgents
+{
+    HashSet<string> _kinds = [];
+    /// <summary>An agent started to work, or the last session of one stopped.</summary>
+    public event Action? Changed;
+    public bool Contains(string kind) => _kinds.Contains(kind);
+    public void Set(IEnumerable<string> kinds)
+    {
+        var now = kinds.ToHashSet();
+        if (now.SetEquals(_kinds)) return;
+        _kinds = now;
+        Changed?.Invoke();
+    }
+}
+
 /// <summary>Text owned by a feature. Null Read means not loaded/available yet. Apply must throw
 /// if the text could not be applied, so sync cannot acknowledge a failed revision. Main thread only.</summary>
 public sealed class SharedTextSource(string id, int order, Func<string?> read, Action<string> apply) : IRegistryItem
@@ -347,6 +364,8 @@ public sealed class ModuleContext
     public Registry<FileInbox> FileInboxes { get; init; } = new();
     public Registry<TextInbox> TextInboxes { get; init; } = new();
     public TransferStatus Transfer { get; } = new();
+    /// <summary>Which agents work right now, for a module that shows it beside its own data (the AI usage views).</summary>
+    public WorkingAgents WorkingAgents { get; } = new();
     public Registry<ShareRoute> ShareRoutes { get; init; } = new();
     public Registry<SharedTextSource> SharedText { get; init; } = new();
 }

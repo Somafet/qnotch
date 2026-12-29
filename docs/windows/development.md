@@ -24,6 +24,8 @@ The Windows suite also checks the [consumer CLI](cli.md), synthetic quota/transc
 ./tests/QNotch.WindowsTests/Test-ConsumerCli.ps1 -Executable ./src/QNotch/bin/Release/net10.0-windows10.0.22621.0/win-x64/QNotch.exe
 ```
 
+The [in-use dot](../../spec/ai-usage.md#in-use) of the AI usage views is part of the default suite. To check it alone, in a few seconds: `dotnet run --project tests/QNotch.WindowsTests -c Release -- --in-use`.
+
 ### Notch motion
 
 Every style moves the notch through the same code and is drawn by the graphics card where there is one ([Performance rules](../../ARCHITECTURE.md#performance-rules-hard)). `--notch-motion` checks that alone (it is part of the default suite): the frame clock at 30 to 240 Hz, and a real notch window far outside every display in each bundled style, an imported one and Frost's fallbacks, opening, turning around, closing and tucking, with nothing left running and no capture. To measure it, see [`--liquid-motion --style`](#measure-motion).

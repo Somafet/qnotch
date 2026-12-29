@@ -123,6 +123,8 @@ public sealed partial class AiProviderItem : ObservableObject
     // A ComboBox writes null while its row unloads; that is not a choice.
     partial void OnAccountChanged(AiAccount? value) { if (value is not null) AccountChanged?.Invoke(value); }
 
+    /// <summary>A session of this provider's agent is working. Independent of the reading and of the account shown.</summary>
+    [ObservableProperty] private bool _inUse;
     [ObservableProperty] private UsageStatus _status = UsageStatus.Pending;
     [ObservableProperty] private string _reason = "";
     [ObservableProperty] private string _plan = "";
