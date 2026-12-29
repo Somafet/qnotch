@@ -21,6 +21,7 @@ A session row's second line is a list of parts joined with " · ": the app or ag
 - The collapsed `{surface}` ("3 working"), the peeks, the sounds, the command line and consumer output and analytics do not change, and never carry these texts.
 - A new activity or step redraws the Agents tab only while it shows. Nothing is added to what runs while the panel is closed beyond keeping the newest values.
 - T3 Code rows get both parts too, when the hooks of the agent they run reach QNotch.
+- Search results for sessions keep the line they had.
 
 ## Activity
 
@@ -38,10 +39,11 @@ The activity comes from the agent's `PreToolUse` hook: the tool's name (`tool_na
 | A name that starts with `mcp__` | "Using {0}", `{0}` the server: the text between the first and the second `__` |
 | Any other tool | "Using {0}", `{0}` the tool's name |
 
-- `AskUserQuestion` and `TodoWrite` set no activity: the first makes the session need you, the second is the plan.
-- A file tool whose path is missing or empty falls to "Using {0}" with the tool's name.
-- Text the agent wrote (a description, a file name, a step) is shown as it is, never translated, with line breaks turned into spaces and cut to 80 characters with "…" after them.
+- `AskUserQuestion` and `TodoWrite` set no activity: the first makes the session need you, the second is the plan. The activity from the tool before stays as it was.
+- A file tool whose path is missing, empty or ends in `/` or `\` falls to "Using {0}" with the tool's name. So does an `mcp__` name with no second `__`, with the whole name.
+- Text the agent wrote (a description, a file name, a step) is shown as it is, never translated, with each line break turned into one space and cut to 80 characters with "…" after them. The characters are counted as a reader sees them, so an emoji is one. Text that is only spaces counts as empty. Tool and server names are not cut.
 - A tool's activity stays until the next `PreToolUse` replaces it. It is forgotten when the session's turn starts (`UserPromptSubmit`), when the session leaves working, and when the session ends.
+- A tool that starts while the session needs you is not kept for later.
 - Subagents run in their session, so their tools set the session's activity too.
 
 ## Plan
@@ -50,8 +52,8 @@ A plan comes from Claude Code's `TodoWrite` tool, seen in the same `PreToolUse` 
 
 - The newest list replaces the one before. A list that is empty or not a list removes the plan.
 - **Step part.** With at least two items and not all of them completed, the row shows "Step {0} of {1}": `{1}` is the number of items, `{0}` the number completed plus one. With one item, or once all are completed, there is no step part.
-- **Activity from the plan.** While an item is `in_progress`, the activity is that item's text and tool activities do not replace it: the first such item's `activeForm`, or its `content` when `activeForm` is missing or empty. With no item in progress, the activity is the tool's as above.
-- The plan belongs to the session and stays across turns. It is forgotten when the session starts or resumes (`SessionStart`) and when it ends.
+- **Activity from the plan.** While an item is `in_progress`, the activity is that item's text and tool activities do not replace it: the first such item's `activeForm`, or its `content` when `activeForm` is missing or empty. With no item in progress, or when that item has no text at all, the activity is the tool's as above.
+- The plan belongs to the session and stays across turns. It is forgotten when the session starts or resumes (`SessionStart`), when it ends, when its row is cleared, and when a T3 Code thread moves to another agent session.
 
 ## Strings
 

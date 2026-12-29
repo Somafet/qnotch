@@ -38,6 +38,11 @@ internal sealed class AgentSession(string id)
     public int Pid { get; set; }
     /// <summary>The tool a permission prompt or question waits on, so other tools' events leave "needs you" alone.</summary>
     public string? WaitingTool { get; set; }
+    /// <summary>What the newest tool does ("Reading Parser.cs"), empty for none. Shown only while the session works, see <see cref="Doing"/>.</summary>
+    public string Activity { get; set; } = "";
+    public AgentPlan? Plan { get; set; }
+    /// <summary>What the row says it is doing: the step of its plan in progress, else its newest tool.</summary>
+    public string Doing => Plan is { Now.Length: > 0 } p ? p.Now : Activity;
     /// <summary>Its processes are listed under the row.</summary>
     public bool Expanded { get; set; }
     /// <summary>The transcript Claude Code writes, where the token usage comes from.</summary>
@@ -47,6 +52,22 @@ internal sealed class AgentSession(string id)
     public bool UsagePending { get; set; }
     /// <summary>An event came in while a read ran: read again when it is done.</summary>
     public bool UsageStale { get; set; }
+
+    /// <summary>Keeps what a hook says about the activity and the plan. True when one of them changed. A TodoWrite from a hook without the plan fields changes neither.</summary>
+    public bool Follow(AgentEvent e)
+    {
+        var before = (Activity, Plan);
+        switch (e.Event)
+        {
+            case "SessionStart" or "SessionEnd": (Activity, Plan) = ("", null); break;
+            case "UserPromptSubmit" or "Stop": Activity = ""; break;
+            case "PreToolUse" when e.Tool == "TodoWrite":
+                if (e.PlanSteps is { } steps) Plan = steps > 0 ? new(steps, e.PlanDone ?? 0, AgentActivity.Clean(e.PlanNow) ?? "") : null;
+                break;
+            case "PreToolUse" when e.Tool is { Length: > 0 } tool && tool != "AskUserQuestion": Activity = AgentActivity.Text(tool, e.Detail); break;
+        }
+        return before != (Activity, Plan);
+    }
 }
 
 /// <summary>A session's usage per local day. Kept after its row goes, so Today does not shrink when a terminal closes.</summary>
@@ -67,6 +88,9 @@ internal sealed partial class AgentsState : ObservableObject
     /// <summary>Usage by session id, for sessions shown now or earlier today.</summary>
     public Dictionary<string, SessionUsage> Usage { get; } = [];
     public event Action? Changed;
+    /// <summary>Only what this session is doing changed: nothing but its row shows that.</summary>
+    public event Action<AgentSession>? DoingChanged;
+    public void RaiseDoing(AgentSession s) => DoingChanged?.Invoke(s);
     /// <summary>What the agents started, from the last process walk.</summary>
     public List<ProcGroup> Groups { get; private set; } = [];
     public event Action? GroupsChanged;
@@ -130,7 +154,8 @@ public sealed class AgentsConfig
 }
 
 /// <summary>One line from the hook (see <see cref="AgentHook"/>).</summary>
-internal sealed record AgentEvent(string Agent, string Event, string Session, string Cwd, string? Message, string? Type, string? Tool, int Pid, long Hwnd, long At, string? Transcript = null, string? Link = null);
+internal sealed record AgentEvent(string Agent, string Event, string Session, string Cwd, string? Message, string? Type, string? Tool, int Pid, long Hwnd, long At, string? Transcript = null, string? Link = null,
+    string? Detail = null, int? PlanSteps = null, int? PlanDone = null, string? PlanNow = null);
 
 /// <summary>
 /// Live Claude Code and Codex sessions: working, needs you, done. The agent runs <c>QNotch.exe agent</c> on each event and the hook sends one
@@ -371,13 +396,15 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
                 using var cts = new CancellationTokenSource(2000);
                 using var reader = new StreamReader(s);
                 var line = await reader.ReadLineAsync(cts.Token);
-                var e = line is null ? null : JsonSerializer.Deserialize<AgentEvent>(line, Json);
+                var e = line is null ? null : Parse(line);
                 if (e is { Session.Length: > 0 }) { if (FirstHook(e.Session)) QNotch.Core.Analytics.Track("agents", "cli_hook", "cli", AgentsStatus.Target(e.Agent)); _ctx.Bus.Run(() => Apply(e)); }
             }
             catch (Exception ex) when (ex is JsonException or OperationCanceledException or IOException) { /* one bad or slow client */ }
             catch (Exception ex) { Log.Warn("Agents event failed", ex); }
         }
     }
+
+    internal static AgentEvent? Parse(string line) => JsonSerializer.Deserialize<AgentEvent>(line, Json);
 
     /// <summary>True for a session's first hook since start. Pipe clients run concurrently; the set is bounded.</summary>
     internal bool FirstHook(string session)
@@ -389,7 +416,7 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         }
     }
 
-    void Apply(AgentEvent e)
+    internal void Apply(AgentEvent e)
     {
         if (e.Agent is "claude" or "codex") EventReceived(e.Agent); // before the T3 branch: it is a hook either way
         var s = _st.Sessions.Find(x => x.Id == e.Session || x.T3Session == e.Session);
@@ -400,6 +427,9 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
             if (e.Pid > 0 && s.Pid != e.Pid) { s.Pid = e.Pid; Watch(e.Pid); }
             TrackTool(e);
             ReadUsage(s);
+            if (e.At < s.At || e.Session != s.T3Session) return; // late, or from the agent the thread was handed over from
+            s.At = e.At;
+            if (s.Follow(e) && s.Status == AgentStatus.Working) _st.RaiseDoing(s);
             return;
         }
         if (e.Event == "SessionEnd")
@@ -456,6 +486,8 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
                 : e.Event == "PreToolUse" ? e.Tool
                 : PermissionTool().Match(s.Message) is { Success: true } m ? m.Groups[1].Value : null;
         }
+        s.Follow(e);
+        if (s.Status != AgentStatus.Working) s.Activity = "";
         ReadUsage(s);
         ReadAppTitles();
         _st.Raise();
@@ -626,9 +658,9 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         _st.Sessions.AddRange(
         [
             new("1") { Cwd = @"C:\code\api", Title = "Rate limit the login endpoint", Status = AgentStatus.NeedsYou, Message = "Claude needs your permission to use Bash", Since = now.AddMinutes(-1), Window = 1 },
-            new("2") { Cwd = @"C:\code\web", Title = "Dark mode for the settings page", Status = AgentStatus.Working, Since = now.AddMinutes(-6), Window = 1 },
+            new("2") { Cwd = @"C:\code\web", Title = "Dark mode for the settings page", Status = AgentStatus.Working, Since = now.AddMinutes(-6), Window = 1, Plan = new(5, 1, "Updating the theme") },
             new("3") { Cwd = @"C:\code\ledge", Status = AgentStatus.Done, Since = now.AddMinutes(-12), Window = 1 },
-            new("4") { Cwd = @"C:\code\infra", Agent = "codex", T3Thread = "demo-t3", Title = "Upgrade the Terraform providers", Status = AgentStatus.Working, Since = now.AddMinutes(-3), Window = 1 },
+            new("4") { Cwd = @"C:\code\infra", Agent = "codex", T3Thread = "demo-t3", Title = "Upgrade the Terraform providers", Status = AgentStatus.Working, Since = now.AddMinutes(-3), Window = 1, Activity = AgentActivity.Text("Edit", "main.tf") },
         ]);
         var today = DateOnly.FromDateTime(DateTime.Now);
         _st.Usage["1"] = new(@"C:\code\api", new() { [today] = new(1_940_000, 2.14) });

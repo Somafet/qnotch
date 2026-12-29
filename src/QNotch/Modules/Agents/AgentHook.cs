@@ -56,7 +56,7 @@ internal static class AgentHook
 
     static readonly System.Buffers.SearchValues<char> UrlSafe = System.Buffers.SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-");
 
-    static byte[] Line(JsonElement e, bool codex)
+    internal static byte[] Line(JsonElement e, bool codex)
     {
         string? Str(JsonElement o, string name) => o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
@@ -87,6 +87,14 @@ internal static class AgentHook
             if (message is not null) w.WriteString("message", message);
             if (type is not null) w.WriteString("type", type);
             if (tool is not null) w.WriteString("tool", tool);
+            if (evt == "PreToolUse")
+            {
+                var doing = AgentActivity.Read(tool, e);
+                if (doing.Detail is not null) w.WriteString("detail", doing.Detail);
+                if (doing.PlanSteps is { } steps) w.WriteNumber("planSteps", steps);
+                if (doing.PlanDone is { } done) w.WriteNumber("planDone", done);
+                if (doing.PlanNow is not null) w.WriteString("planNow", doing.PlanNow);
+            }
             if (agent > 0) w.WriteNumber("pid", agent);
             // Only the first event of a session needs the window, but the hook cannot know which one that is. A few ms.
             w.WriteNumber("hwnd", (long)AgentNative.Window(agent > 0 ? agent : Environment.ProcessId));

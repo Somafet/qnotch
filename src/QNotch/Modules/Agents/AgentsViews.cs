@@ -24,13 +24,16 @@ internal static class AgentsViews
     /// <summary>The second line of a row: what it waits for, or how long it has been in its state.</summary>
     /// <summary>
     /// "Working for 6m", after the folder when the title took the name's place ("api · Working"). Codex rows say so
-    /// ("Codex · Working"); a permission prompt already names the agent.
+    /// ("Codex · Working"); a permission prompt already names the agent. With <paramref name="doing"/>, as in the tab, a working session also says
+    /// its plan's step and what it is doing.
     /// </summary>
-    public static string Meta(AgentSession s) => string.Join(" · ", new[]
+    public static string Meta(AgentSession s, bool doing = false) => string.Join(" · ", new[]
     {
         s.T3Thread is not null ? "T3 Code" : "",
         s.Agent == "codex" && s.Status != AgentStatus.NeedsYou ? "Codex" : "",
         s.Title.Length > 0 ? s.Name : "",
+        doing && s.Status == AgentStatus.Working ? s.Plan?.Step ?? "" : "",
+        doing && s.Status == AgentStatus.Working ? s.Doing : "",
         Status(s),
     }.Where(t => t.Length > 0));
 
@@ -113,7 +116,7 @@ internal static class AgentsViews
         return g;
     }
 
-    public static UIElement Row(AgentsModule module, AgentsState st, AgentSession s, UIElement? below = null)
+    public static UIElement Row(AgentsModule module, AgentsState st, AgentSession s, UIElement? below = null, Dictionary<AgentSession, TextBlock>? lines = null)
     {
         var icon = UiKit.Glyph(s.Status == AgentStatus.Done ? Glyphs.Accept : AgentsModule.Icon, 14, StatusBrush(s.Status));
         icon.HorizontalAlignment = HorizontalAlignment.Center;
@@ -122,7 +125,8 @@ internal static class AgentsViews
         tile.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
 
         var name = new TextBlock { Text = s.Title.Length > 0 ? s.Title : s.Name, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = s.Cwd.Length > 0 ? s.Cwd : null };
-        var meta = UiKit.Text(Meta(s), "Muted");
+        var meta = UiKit.Text(Meta(s, doing: true), "Muted");
+        if (lines is not null) lines[s] = meta;
         meta.TextWrapping = TextWrapping.NoWrap;
         meta.TextTrimming = TextTrimming.CharacterEllipsis;
         meta.Margin = new Thickness(0, 2, 0, 0);
@@ -171,6 +175,7 @@ internal sealed class AgentsTab : Grid
     // Process numbers change on every walk: update these texts in place while the layout stays the same, so hover and clicks survive.
     readonly Dictionary<int, TextBlock> _metas = [];
     readonly Dictionary<string, TextBlock> _summaries = [];
+    readonly Dictionary<AgentSession, TextBlock> _lines = [];
     string _shape = "";
     /// <summary>The group whose Stop is asking for confirmation.</summary>
     int _confirm;
@@ -207,6 +212,11 @@ internal sealed class AgentsTab : Grid
         Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = _rows });
         Children.Add(_empty);
         st.Changed += Update;
+        st.DoingChanged += s =>
+        {
+            if (_behind || !Shown || !_lines.TryGetValue(s, out var line)) Update();
+            else line.Text = AgentsViews.Meta(s, doing: true);
+        };
         st.GroupsChanged += () =>
         {
             if (Shape() != _shape) { Update(); return; }
@@ -225,9 +235,11 @@ internal sealed class AgentsTab : Grid
     void Update()
     {
         if (!_st.Groups.Exists(g => g.Root == _confirm)) _confirm = 0; // gone: never arm a stranger that gets its pid, also while the rows wait
-        _behind = !IsVisible && PresentationSource.FromVisual(this) is not null;
+        _behind = !Shown;
         if (!_behind) Render();
     }
+
+    bool Shown => IsVisible || PresentationSource.FromVisual(this) is null;
 
     void Render()
     {
@@ -235,11 +247,12 @@ internal sealed class AgentsTab : Grid
         _shape = Shape();
         _metas.Clear();
         _summaries.Clear();
+        _lines.Clear();
         var left = _st.Groups.Where(g => g.LeftRunning).ToList();
         _empty.Visibility = _st.Sessions.Count == 0 && left.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _rows.Children.Clear();
         if (_st.Sessions.Count > 0 && AgentsViews.TodayLine(_st) is { } today) _rows.Children.Add(today);
-        foreach (var s in _st.Sessions) _rows.Children.Add(AgentsViews.Row(_module, _st, s, Processes(s)));
+        foreach (var s in _st.Sessions) _rows.Children.Add(AgentsViews.Row(_module, _st, s, Processes(s), _lines));
         if (left.Count == 0) return;
         var header = new TextBlock { Text = L.T("agents.left-running"), FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 8, 0, 0) };
         _rows.Children.Add(header);
