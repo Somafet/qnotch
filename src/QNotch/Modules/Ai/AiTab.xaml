@@ -44,6 +44,7 @@
                                     </Border>
                                     <theme:BaselineRow>
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource Title}"/>
+                                    <ai:InUseDot Visibility="{Binding InUse, Converter={StaticResource BoolToVis}}"/>
                                     <ComboBox Style="{StaticResource AccountPicker}" ItemsSource="{Binding Accounts}" SelectedItem="{Binding Account}" DisplayMemberPath="Name"
                                               ToolTip="{core:T ai.account.tip}" FontSize="12" Margin="8,1,0,0" DropDownOpened="OnAccountsOpened" DropDownClosed="OnAccountsClosed"
                                               Visibility="{Binding HasAccounts, Converter={StaticResource BoolToVis}}"/>

@@ -55,6 +55,8 @@ public sealed partial class AiModule : INotchModule, ICadenceAware
         _claudeId = shown.Id;
         foreach (var p in _providers) _items.TryAdd(Group(p), new AiProviderItem(Group(p), p.Name));
         _items["claude"] = new AiProviderItem("claude", claude[0].Name) { Accounts = accounts, Account = shown, AccountChanged = ShowClaudeAccount };
+        ctx.WorkingAgents.Changed += ShowInUse;
+        ShowInUse();
         ApplyProviderSelection();
         UpdateAppFlags();
         St.AppsEmptyText = L.T("ai.looking-for-ai-apps");
@@ -289,6 +291,12 @@ public sealed partial class AiModule : INotchModule, ICadenceAware
     // ---------- usage ----------
 
     static string Group(IUsageProvider p) => p is ClaudeCodeProvider ? "claude" : p.Id;
+
+    /// <summary>The dot of each provider whose agent works now (spec/ai-usage.md, In use). A row's id is its agent's kind.</summary>
+    void ShowInUse()
+    {
+        foreach (var i in _items.Values) i.InUse = _ctx.WorkingAgents.Contains(i.Id);
+    }
 
     void ShowClaudeAccount(AiAccount a)
     { QNotch.Core.Analytics.Track("ai", "select_account");

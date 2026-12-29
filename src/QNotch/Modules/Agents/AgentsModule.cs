@@ -191,6 +191,7 @@ public sealed partial class AgentsModule : INotchModule, ICadenceAware
         ctx.States.Register(_st.Cells);
         void SetStates() { waiting.Set(_st.NeedsYou, _st.PillText); working.Set(_st.PillVisible && !_st.NeedsYou, _st.PillText); }
         _st.Changed += SetStates;
+        _st.Changed += () => ctx.WorkingAgents.Set(_st.Sessions.Where(s => s.Status == AgentStatus.Working).Select(s => s.Agent));
 
         if (ctx.Settings.ReadOnly)
         {

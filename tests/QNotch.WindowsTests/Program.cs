@@ -35,6 +35,12 @@ if (args is ["--foreign-colors"])
     Console.WriteLine("PASS colors from elsewhere: Terminal text and plain app icons can be read on light and dark");
     return 0;
 }
+if (args is ["--in-use"])
+{
+    LiquidEvidence.OnThread(ThemeChecks.InUse);
+    Console.WriteLine("PASS the in-use dot: which sessions light it, without the Agents module, and its place in both usage views");
+    return 0;
+}
 if (args is ["--notch-motion"])
 {
     NotchMotionChecks.Clock();
