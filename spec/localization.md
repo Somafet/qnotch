@@ -11,6 +11,7 @@ QNotch shows its interface in the language the user chooses. This file defines t
 | `en` | English | `one` (exactly 1), `other` |
 | `es` | Español | `one` (exactly 1), `other` |
 | `it` | Italiano | `one` (exactly 1), `other` |
+| `zh-Hans` | 简体中文 | `other` (all counts) |
 
 - English is the reference: every string has English text.
 - A language's name is always shown in that language, whatever the interface language is.
@@ -28,6 +29,7 @@ On Windows this is the first row of the General page. On macOS it is the first r
 Behavior:
 
 - System default takes the first supported language from the system's preferred interface languages, in order (Windows: the display language; macOS: the preferred languages list). A regional form matches its base language (`it-IT` → `it`). With no match the interface is English.
+- Simplified Chinese matches `zh-Hans` (including regional forms), `zh-CN` and `zh-SG`. Traditional Chinese (`zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`) does not select Simplified Chinese.
 - The choice is saved at once and applies after a restart. While the saved choice differs from the one the app started with, a "Restart now" link button (identifier `language-restart`) shows at the trailing end of the row, after the pop-up. Choosing the starting choice again hides it.
 - Storage: Windows saves `Language` in `general.json`, macOS saves `language` there. The value is `""` for System default, otherwise the code. A missing key or an unknown code counts as System default, and the rest of the file loads as before. It is a local preference and is never in setup codes.
 - Day and month names follow the interface language, including the panel header date. Number formats do not change with this setting.
@@ -164,5 +166,4 @@ The check finds identifiers by these forms:
 - The test notification sent from Settings keeps the language it was sent in when history shows it later. Both apps.
 - Wording: about ninety ids have different English on the two platforms beyond a platform term or capitalization (for example `shell.your-home-is-empty`: "Your Home is empty" on Windows, "No cards on Home" on macOS, and most module descriptions). Each app kept its text when the Mac strings moved into the catalogs. Aligning one lets that id move to `locales/shared/`.
 - Windows: the message of an error that the interface shows is also written to the log in the interface language.
-- The Calculator has nine languages and the rest of the interface has three. The Calculator's catalog stays separate.
-- A language whose plural rule is not `one` and `other` needs that rule added to both apps first.
+- The Calculator has nine languages and the rest of the interface has four. The Calculator's catalog stays separate.

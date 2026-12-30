@@ -140,7 +140,10 @@ public enum L {
         for identifier in preferred {
             var parts = identifier.replacingOccurrences(of: "_", with: "-").split(separator: "-").map(String.init)
             while !parts.isEmpty {
-                if let match = known(parts.joined(separator: "-"), codes: codes) { return match }
+                let tag = parts.joined(separator: "-")
+                if let match = known(tag, codes: codes) { return match }
+                // Some preferred languages specify the region without the Chinese script.
+                if ["zh-cn", "zh-sg"].contains(tag.lowercased()), let match = known("zh-Hans", codes: codes) { return match }
                 parts.removeLast()
             }
         }
@@ -152,15 +155,16 @@ public enum L {
         return codes.first { $0.caseInsensitiveCompare(code) == .orderedSame }
     }
 
-    /// CLDR plural category of `count`. Every language shipped so far has `one` (exactly 1) and `other`.
-    static func category(_ code: String, _ count: Int) -> String { count == 1 ? "one" : "other" }
+    /// Simplified Chinese uses the same form for all counts, including 1.
+    static func category(_ code: String, _ count: Int) -> String { code != "zh-Hans" && count == 1 ? "one" : "other" }
 
     /// The system locale when it already speaks the interface language, so the user's own date preferences stay.
     /// Otherwise the interface language with the system's region, which keeps the region's order and clock.
     static func dateLocale(for code: String, system: Locale) -> Locale {
         let systemLanguage = system.identifier.replacingOccurrences(of: "_", with: "-").split(separator: "-").first.map(String.init) ?? ""
         let base = code.split(separator: "-").first.map(String.init) ?? code
-        if systemLanguage.caseInsensitiveCompare(base) == .orderedSame { return system }
+        if systemLanguage.caseInsensitiveCompare(base) == .orderedSame,
+           code != "zh-Hans" || system.language.script?.identifier == "Hans" { return system }
         var components = Locale.Components(identifier: code)
         components.region = system.region
         return Locale(components: components)

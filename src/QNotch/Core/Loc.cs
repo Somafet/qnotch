@@ -110,8 +110,8 @@ public static class L
 
     static string? Known(string? code) => Codes.FirstOrDefault(c => string.Equals(c, code, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>CLDR plural category of <paramref name="count"/>. Every language shipped so far has one (exactly 1) and other.</summary>
-    static string Category(string code, long count) => count == 1 ? "one" : "other";
+    /// <summary>Simplified Chinese uses the same form for all counts, including 1.</summary>
+    static string Category(string code, long count) => code != "zh-Hans" && count == 1 ? "one" : "other";
 
     static string? Member(Dictionary<string, string> strings, string code, string id, long count) =>
         strings.TryGetValue(id + "." + Category(code, count), out var t) || strings.TryGetValue(id + ".other", out t) ? t : null;

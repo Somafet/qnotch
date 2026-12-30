@@ -89,3 +89,19 @@ test('the Mac app is checked against its own and the shared catalogs', () => {
     assert.deepEqual(problems, []);
     assert.deepEqual([...used.macos].sort(), ['area.hello', 'mac.items.other', 'mac.only', 'mac.stored', 'mac.table']);
 });
+
+test('Simplified Chinese only uses other, even for one item', () => {
+    const chinese = {
+        ...good,
+        'locales/shared/zh-Hans.json': { 'area.hello': '你好' },
+        'locales/windows/zh-Hans.json': { 'area.files.other': '{0} 个文件', 'area.sent': '已将 {0} 发送给 {1}' },
+    };
+    const { problems, missing } = problemsOf(chinese);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(missing.windows['zh-Hans'], []);
+    const invalid = problemsOf({
+        ...chinese,
+        'locales/windows/zh-Hans.json': { 'area.files.one': '一个文件', 'area.files.other': '{0} 个文件' },
+    });
+    assert.ok(invalid.problems.some(p => p.includes('area.files.one uses the category one')));
+});
