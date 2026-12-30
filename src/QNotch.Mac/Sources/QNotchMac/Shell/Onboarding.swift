@@ -756,6 +756,9 @@ final class OnboardingController: NSObject, NSWindowDelegate {
                 while cells.count < 3 { cells.append(NSView()) }
                 let tileRow = row(cells, spacing: 8)
                 tileRow.distribution = .fillEqually
+                for tile in made.dropFirst() {
+                    tile.heightAnchor.constraint(equalTo: made[0].heightAnchor).isActive = true
+                }
                 rows.append(tileRow)
             }
             let section = column([header] + rows, spacing: 8)
@@ -776,11 +779,9 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         let tile = FillView(fill: Palette.card, stroke: Palette.stroke, radius: 10)
         let title = line(info.title, size: 12, weight: .semibold, color: Palette.textPrimary)
         let detail = label(info.detail, size: 10, color: Palette.textTertiary)
-        // Two wrapped lines, the second truncated (a truncating line break would allow only one).
-        detail.maximumNumberOfLines = 2
-        detail.lineBreakMode = .byWordWrapping
-        detail.cell?.truncatesLastVisibleLine = true
-        detail.preferredMaxLayoutWidth = 128
+        // The feature list scrolls. Let each row grow to show its longest translated description.
+        detail.setContentCompressionResistancePriority(.required, for: .vertical)
+        detail.preferredMaxLayoutWidth = 120
         let toggle = ActionSwitch(info.title, value: shell.general.isEnabled(info.id)) { [weak self] value in
             self?.setFeature(info.id, value)
         }
@@ -791,7 +792,7 @@ final class OnboardingController: NSObject, NSWindowDelegate {
         var lines: [NSView] = [title, detail]
         if let note = info.tourNote {
             let noteLine = label(note, size: 10, color: Palette.textTertiary)
-            noteLine.preferredMaxLayoutWidth = 128
+            noteLine.preferredMaxLayoutWidth = 120
             lines.append(noteLine)
             toggle.setAccessibilityHelp(info.detail + " " + note)
         }

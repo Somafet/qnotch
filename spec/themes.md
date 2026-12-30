@@ -498,7 +498,7 @@ A collection can show only `read`, `too-large`, `newer-version`, `collection` an
 
 ## Texts
 
-English, Spanish and Italian strings are in `locales/shared/`. The `settings.appearance.style.liquid-glass` strings are in `locales/windows/` and `locales/macos/` so each platform can name its own settings.
+English, Spanish, Italian and Simplified Chinese strings are in `locales/shared/`. The `settings.appearance.style.liquid-glass` strings are in `locales/windows/` and `locales/macos/` so each platform can name its own settings.
 
 | Identifier | English |
 | --- | --- |

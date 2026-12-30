@@ -106,8 +106,28 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(code(["fr-FR", "it-CH", "en-US"]), "it")
         XCTAssertEqual(code(["en-GB", "it-IT"]), "en")
         XCTAssertEqual(code(["zh-Hans-CN"]), "zh-Hans")
+        XCTAssertEqual(code(["zh_CN", "en-US"]), "zh-Hans")
+        XCTAssertEqual(code(["fr-FR", "zh-sg"]), "zh-Hans")
+        XCTAssertEqual(code(["zh-Hant-CN", "zh-TW", "zh-HK", "zh-MO", "it-IT"]), "it")
         XCTAssertEqual(code(["fr-FR", "de-DE"]), "en")
         XCTAssertEqual(code([]), "en")
+    }
+
+    func testSimplifiedChineseCatalog() throws {
+        let directory = try XCTUnwrap(L.defaultDirectory())
+        L.start(saved: "zh-hans", preferred: ["en-US"], directory: directory)
+        XCTAssertEqual(L.explicit, "zh-Hans")
+        XCTAssertTrue(L.languages.contains(L.Language(code: "zh-Hans", name: "简体中文")))
+        XCTAssertEqual(L.t("settings.general.language"), "语言")
+        XCTAssertEqual(L.t("tour.drag-files-onto-the-notch"), "将文件拖到刘海上。")
+        XCTAssertEqual(L.t("filetray.drop-files-on-the-notch"), "将文件拖到刘海上")
+        for count in [0, 1, 2] {
+            XCTAssertEqual(L.category("zh-Hans", count), "other")
+            XCTAssertEqual(L.p("filetray.copied-files-to", count, "Demo"), "已将 \(count) 个文件复制到 Demo")
+        }
+        let locale = L.dateLocale(for: "zh-Hans", system: Locale(identifier: "zh-Hant-TW"))
+        XCTAssertEqual(locale.language.script?.identifier, "Hans")
+        XCTAssertEqual(locale.region?.identifier, "TW")
     }
 
     func testSavedChoiceForcedLanguageAndUnknownCodes() {
