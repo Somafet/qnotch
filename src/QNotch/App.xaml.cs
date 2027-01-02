@@ -307,8 +307,8 @@ public partial class App : Application
         gs.QuitQuestionAsked = true;
         _store!.Save("general", gs);
         _store.Flush();
-        if (Shell.Onboarding.QuitQuestionWindow.Ask(gs) is not ({ } target, var missing, var fix)) return false;
-        Analytics.TrackQuitReason(surface, target, missing, fix); // OnExit's Analytics.Dispose flushes the queue, this event included
+        if (Shell.Onboarding.QuitQuestionWindow.Ask(gs) is not ({ } target, var feedback, var fix)) return false;
+        Analytics.TrackQuitReason(surface, target, feedback, fix); // OnExit's Analytics.Dispose flushes the queue, this event included
         return QuitQuestion.ApplyFix(gs, fix);
     }
 
