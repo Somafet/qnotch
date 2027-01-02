@@ -11,13 +11,8 @@ using QNotch.Theme;
 namespace QNotch.Shell.Onboarding;
 
 /// <summary>
-/// The first-week quit question (spec/analytics.md, Quit question): a small standalone, centered, dark window without a title bar, in the
-/// welcome tour's look. One click on a reason picks it; Skip, Esc and closing the window pick <see cref="QuitQuestion.Skipped"/>. The
-/// missing-feature answer first switches the window to a second step with one text box (What's missing); Send keeps the text, and every
-/// other way out of that step keeps the answer without it. The in-the-way answer switches to a step with the settings that get the pill
-/// out of the way as cards to turn on (Fixes), while one is left to offer. Every way out closes the window and the caller quits, except
-/// Keep using QNotch, whose <see cref="Fix"/> the caller applies instead. No timer or hook; only the cards' pictures animate
-/// (<see cref="QuitFixArt"/>), until the window closes. UI thread only.
+/// The first-week quit question (spec/analytics.md). A second step can collect an optional note or offer fixes. Only a Send
+/// action keeps the note. All exits quit except keeping QNotch with a fix. The cards animate only while the window is open.
 /// App calls it from a method of its own, so a normal start never loads this type.
 /// </summary>
 internal sealed class QuitQuestionWindow : Window
@@ -40,8 +35,8 @@ internal sealed class QuitQuestionWindow : Window
     /// <summary>The chosen target (a <see cref="QuitQuestion.Answers"/> target or <see cref="QuitQuestion.Skipped"/>). Null only when the app was already shutting down.</summary>
     public string? Target { get; private set; }
 
-    /// <summary>What the user typed and sent in the second step, uncleaned (Analytics cleans it). Null unless Send was used.</summary>
-    public string? Missing { get; private set; }
+    /// <summary>The explicitly submitted note. Closing the window never reads a draft.</summary>
+    public string? Feedback { get; private set; }
 
     /// <summary>How the fixes step ended: a <see cref="QuitQuestion.FixValue"/> to apply, or <see cref="QuitQuestion.NoFix"/>. Null when it was not shown.</summary>
     public string? Fix { get; private set; }
@@ -89,15 +84,15 @@ internal sealed class QuitQuestionWindow : Window
             var chosen = target;
             b.Click += (_, _) =>
             {
-                if (chosen == QuitQuestion.MissingFeature) ShowMissingStep();
-                else if (chosen == QuitQuestion.InTheWay && QuitQuestion.Fixes(_gs).Count > 0) ShowFixesStep();
+                if (chosen == QuitQuestion.InTheWay && QuitQuestion.Fixes(_gs).Count > 0) ShowFixesStep();
+                else if (chosen is QuitQuestion.MissingFeature or QuitQuestion.NotWorking or QuitQuestion.InTheWay) ShowFeedbackStep(chosen);
                 else Pick(chosen);
             };
             _first ??= b;
             stack.Children.Add(b);
         }
 
-        Footer(L.T("shell.quit.sends-only-the-answer-you-pick"), L.T("shell.quit.skip"), "quit-reason-skip");
+        Footer(L.T("shell.quit.sends-answer-and-optional-note"), L.T("shell.quit.skip"), "quit-reason-skip");
         root.Children.Add(stack);
 
         var close = new Button { Style = (Style)FindResource("IconButton"), Content = Glyphs.Close, ToolTip = L.T("shell.quit.close.tip"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 10, 0), FocusVisualStyle = ring };
@@ -109,19 +104,19 @@ internal sealed class QuitQuestionWindow : Window
 
         root.MouseLeftButtonDown += (_, e) =>
         {
-            if (_done || !IsLoaded || e.OriginalSource is DependencyObject d && IsButton(d)) return;
+            if (_done || !IsLoaded || e.OriginalSource is DependencyObject d && IsInteractive(d)) return;
             try { DragMove(); } catch (InvalidOperationException) { }
         };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && !_done) { e.Handled = true; Leave(); } };
         Closing += OnClosing;
         Closed += (_, _) => { foreach (var art in _art) art.Stop(); };
-        Loaded += (_, _) => { Activate(); _first?.Focus(); };
+        Loaded += (_, _) => { if (ShowActivated) { Activate(); _first?.Focus(); } };
     }
 
-    static bool IsButton(DependencyObject d)
+    static bool IsInteractive(DependencyObject d)
     {
         for (; d is not null; d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-            if (d is ButtonBase) return true;
+            if (d is ButtonBase or TextBoxBase) return true;
         return false;
     }
 
@@ -135,8 +130,7 @@ internal sealed class QuitQuestionWindow : Window
         _stack.Children.Add(ask);
     }
 
-    /// <summary>The fine print with one link button, which does what Esc does, and <paramref name="primary"/> after it.</summary>
-    void Footer(string finePrint, string leave, string id, Button? primary = null)
+    Button Footer(string finePrint, string leave, string id, Button? primary = null, Action? onLink = null)
     {
         var footer = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         footer.ColumnDefinitions.Add(new ColumnDefinition());
@@ -145,7 +139,7 @@ internal sealed class QuitQuestionWindow : Window
         var fine = new TextBlock { Text = finePrint, FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         fine.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         var link = Button(leave, id, "LinkButton", new Thickness(2, 4, 2, 4));
-        link.Click += (_, _) => Leave();
+        link.Click += (_, _) => (onLink ?? Leave)();
         Grid.SetColumn(link, 1);
         footer.Children.Add(fine);
         footer.Children.Add(link);
@@ -156,6 +150,7 @@ internal sealed class QuitQuestionWindow : Window
             footer.Children.Add(primary);
         }
         _stack.Children.Add(footer);
+        return link;
     }
 
     /// <summary>The second step of the in-the-way answer (spec/analytics.md, Fixes): a card to turn on per setting that would help, Quit
@@ -164,6 +159,7 @@ internal sealed class QuitQuestionWindow : Window
     {
         if (_done || _answer is not null) return;
         _answer = QuitQuestion.InTheWay;
+        Fix = QuitQuestion.NoFix;
         _stack.Children.Clear();
         Heading(L.T("shell.quit.fix.heading"), L.T("shell.quit.fix.prompt"));
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Shell/Onboarding/QuitFixCard.xaml") });
@@ -201,16 +197,26 @@ internal sealed class QuitQuestionWindow : Window
             row.Children.Add(card);
             cards[id] = card;
         }
-        keep.Click += (_, _) => Pick(QuitQuestion.InTheWay, fix: QuitQuestion.FixValue(cards.Where(c => c.Value.IsChecked == true).Select(c => c.Key).ToList()));
         _stack.Children.Add(row);
 
         var tip = new TextBlock { Text = L.T("shell.quit.fix.tip"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
         tip.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         _stack.Children.Add(tip);
-        Footer(L.T("shell.quit.fix.sends-your-answer-and-the-changes"), L.T("shell.quit.fix.quit-anyway"), "quit-fix-quit", keep);
+        var question = L.T("shell.quit.fix.feedback");
+        _stack.Children.Add(new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 6) });
+        var box = FeedbackBox(question, "quit-reason-in-the-way-text");
+        var quit = Footer(L.T("shell.quit.fix.sends-answer-changes-note"), L.T("shell.quit.fix.quit-anyway"), "quit-fix-quit", keep,
+            () => Pick(QuitQuestion.InTheWay, box.Text));
+        keep.Click += (_, _) => Pick(QuitQuestion.InTheWay, box.Text, QuitQuestion.FixValue(cards.Where(c => c.Value.IsChecked == true).Select(c => c.Key).ToList()));
+        box.TextChanged += (_, _) =>
+        {
+            var send = QuitQuestion.CleanFeedback(box.Text) is not null;
+            SetLabel(quit, send ? L.T("shell.quit.fix.send-quit") : L.T("shell.quit.fix.quit-anyway"));
+            SetLabel(keep, send ? L.T("shell.quit.fix.send-stay") : L.T("shell.quit.fix.keep"));
+        };
         Widen(fixes.Count * width + (fixes.Count - 1) * gap + 2 * SideMargin);
         _first = cards.Values.First();
-        if (IsLoaded) _first.Focus();
+        if (IsLoaded && ShowActivated) _first.Focus();
         if (Motion.Enabled && !_still) foreach (var art in _art) art.Start();
     }
 
@@ -233,62 +239,59 @@ internal sealed class QuitQuestionWindow : Window
         return b;
     }
 
-    /// <summary>The second step (spec/analytics.md, What's missing): replaces the reasons with one text box, Skip and Send.</summary>
-    void ShowMissingStep()
+    static void SetLabel(Button button, string label)
     {
-        if (_done || _answer is not null) return;
-        _answer = QuitQuestion.MissingFeature;
-        _stack.Children.Clear();
-        Heading(L.T("shell.quit.whats-missing"), L.T("shell.quit.what-did-you-need-qnotch-to"));
-
-        var box = new TextBox { MaxLength = QuitQuestion.MissingMaxLength, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, AcceptsTab = false, VerticalContentAlignment = VerticalAlignment.Top };
-        // Three lines tall from the font's line height, so the box never grows as the user types.
-        box.Height = Math.Ceiling(FontSize * FontFamily.LineSpacing * 3) + 6 + 6 + 2;
-        AutomationProperties.SetName(box, L.T("shell.quit.what-did-you-need-qnotch-to"));
-        AutomationProperties.SetAutomationId(box, "quit-reason-missing-text");
-        _stack.Children.Add(box);
-
-        var footer = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        footer.ColumnDefinitions.Add(new ColumnDefinition());
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var fine = new TextBlock { Text = L.T("shell.quit.sends-what-you-type-with-your"), FontSize = 11, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-        fine.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
-        var skip = new Button { Content = L.T("shell.quit.skip"), Padding = new Thickness(2, 4, 2, 4), FocusVisualStyle = _ring, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
-        skip.Style = (Style)FindResource(_styled ? "TourLinkButton" : "LinkButton");
-        AutomationProperties.SetName(skip, L.T("shell.quit.skip"));
-        AutomationProperties.SetAutomationId(skip, "quit-reason-missing-skip");
-        skip.Click += (_, _) => Pick(QuitQuestion.MissingFeature);
-        var send = new Button { Content = L.T("shell.quit.send"), Padding = new Thickness(16, 7, 16, 7), FocusVisualStyle = _ring, VerticalAlignment = VerticalAlignment.Center, IsDefault = true, IsEnabled = false };
-        send.Style = (Style)FindResource(_styled ? "TourAccentButton" : "AccentButton");
-        AutomationProperties.SetName(send, L.T("shell.quit.send"));
-        AutomationProperties.SetAutomationId(send, "quit-reason-missing-send");
-        send.Click += (_, _) => { if (QuitQuestion.CleanMissing(box.Text) is not null) Pick(QuitQuestion.MissingFeature, box.Text); };
-        box.TextChanged += (_, _) => send.IsEnabled = QuitQuestion.CleanMissing(box.Text) is not null;
-        Grid.SetColumn(skip, 1);
-        Grid.SetColumn(send, 2);
-        footer.Children.Add(fine);
-        footer.Children.Add(skip);
-        footer.Children.Add(send);
-        _stack.Children.Add(footer);
-        _first = box;
-        if (IsLoaded) box.Focus();
+        button.Content = label;
+        AutomationProperties.SetName(button, label);
     }
 
-    /// <summary>Esc, the close button, Skip and Quit anyway: Skip on the first step; on a second step the answer stands, without text or fix.</summary>
+    TextBox FeedbackBox(string prompt, string id)
+    {
+        var box = new TextBox { MaxLength = QuitQuestion.FeedbackMaxLength, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Top };
+        // Three lines tall from the font's line height, so the box never grows as the user types.
+        box.Height = Math.Ceiling(FontSize * FontFamily.LineSpacing * 3) + 6 + 6 + 2;
+        AutomationProperties.SetName(box, prompt);
+        AutomationProperties.SetAutomationId(box, id);
+        _stack.Children.Add(box);
+        return box;
+    }
+
+    void ShowFeedbackStep(string target)
+    {
+        if (_done || _answer is not null) return;
+        _answer = target;
+        _stack.Children.Clear();
+        var (title, prompt, prefix) = target switch
+        {
+            QuitQuestion.MissingFeature => (L.T("shell.quit.whats-missing"), L.T("shell.quit.what-did-you-need-qnotch-to"), "quit-reason-missing"),
+            QuitQuestion.NotWorking => (L.T("shell.quit.what-went-wrong"), L.T("shell.quit.what-happened-instead"), "quit-reason-not-working"),
+            QuitQuestion.InTheWay => (L.T("shell.quit.when-in-the-way"), L.T("shell.quit.what-were-you-trying"), "quit-reason-in-the-way"),
+            _ => throw new ArgumentOutOfRangeException(nameof(target))
+        };
+        Heading(title, prompt);
+        var box = FeedbackBox(prompt, prefix + "-text");
+        var send = Button(L.T("shell.quit.send"), prefix + "-send", "AccentButton", new Thickness(16, 7, 16, 7));
+        send.IsDefault = true;
+        send.IsEnabled = false;
+        box.TextChanged += (_, _) => send.IsEnabled = QuitQuestion.CleanFeedback(box.Text) is not null;
+        send.Click += (_, _) => Pick(target, box.Text);
+        Footer(L.T("shell.quit.sends-what-you-type-with-your"), L.T("shell.quit.skip"), prefix + "-skip", send);
+        _first = box;
+        if (IsLoaded && ShowActivated) box.Focus();
+    }
+
+    /// <summary>On a second step Skip, Esc and close keep the answer without the note or any selected changes.</summary>
     void Leave() => Pick(_answer ?? QuitQuestion.Skipped);
 
-    void Pick(string target, string? missing = null, string? fix = null)
+    void Pick(string target, string? feedback = null, string? fix = null)
     {
         if (_done) return;
         _done = true;
         Target = target;
-        Missing = missing;
-        Fix = fix ?? Unfixed;
+        Feedback = QuitQuestion.CleanFeedback(feedback);
+        if (fix is not null) Fix = fix;
         Close();
     }
-
-    string? Unfixed => _answer == QuitQuestion.InTheWay ? QuitQuestion.NoFix : null;
 
     /// <summary>Any other close (Alt+F4, the taskbar) counts as Esc; when the app is already shutting down it records nothing.</summary>
     void OnClosing(object? sender, CancelEventArgs e)
@@ -296,22 +299,21 @@ internal sealed class QuitQuestionWindow : Window
         if (_done) return;
         _done = true;
         Target = Dispatcher.HasShutdownStarted ? null : _answer ?? QuitQuestion.Skipped;
-        Fix = Unfixed;
     }
 
     /// <summary>Smoke test: how many card pictures are looping.</summary>
     internal int Looping => _art.Count(a => a.Running);
 
     /// <summary>Shows the question modally and returns the chosen target (null when it could not be shown or the app was shutting down), the
-    /// sent what's-missing text and how the fixes step ended. Never throws: a failure is logged and the caller quits as usual.</summary>
-    internal static (string? Target, string? Missing, string? Fix) Ask(GeneralSettings gs)
+    /// optional note and how the fixes step ended. Never throws: a failure is logged and the caller quits as usual.</summary>
+    internal static (string? Target, string? Feedback, string? Fix) Ask(GeneralSettings gs)
     {
         QuitQuestionWindow? w = null;
         try
         {
             w = new QuitQuestionWindow(gs);
             w.ShowDialog();
-            return (w.Target, w.Missing, w.Fix);
+            return (w.Target, w.Feedback, w.Fix);
         }
         catch (Exception ex)
         {
@@ -321,13 +323,21 @@ internal sealed class QuitQuestionWindow : Window
         }
     }
 
-    /// <summary>Snapshot: renders the window (nothing activates, nothing is recorded) through <paramref name="save"/> as quit-question, then
-    /// its second steps as quit-question-missing and quit-question-fixes (with every fix on offer and the first one on).</summary>
+    /// <summary>Render the question and its follow-ups with still pictures and without recording anything.</summary>
     internal static void Snapshot(Action<FrameworkElement, string> save)
     {
         Shoot("quit-question", null, save);
-        Shoot("quit-question-missing", w => w.ShowMissingStep(), save);
+        Shoot("quit-question-missing", w => w.ShowFeedbackStep(QuitQuestion.MissingFeature), save);
+        Shoot("quit-question-not-working", w => w.ShowFeedbackStep(QuitQuestion.NotWorking), save);
+        Shoot("quit-question-in-the-way", w => w.ShowFeedbackStep(QuitQuestion.InTheWay), save);
         Shoot("quit-question-fixes", w => { w.ShowFixesStep(); if (w._first is ToggleButton card) card.IsChecked = true; }, save);
+        Shoot("quit-question-fixes-note", w =>
+        {
+            w._gs.ThinLine = true; // only Open on click remains, so the footer is at its narrowest
+            w.ShowFixesStep();
+            if (w._first is ToggleButton card) card.IsChecked = true;
+            w._stack.Children.OfType<TextBox>().Single().Text = L.T("shell.quit.fix.example");
+        }, save);
     }
 
     static void Shoot(string name, Action<QuitQuestionWindow>? step, Action<FrameworkElement, string> save)

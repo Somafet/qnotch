@@ -252,8 +252,9 @@ internal static partial class Snapshot
             catch (Exception ex) { Fail("onboarding", Reason(ex)); Log.Warn("Welcome tour snapshot failed", ex); }
         }
 
-        // The first-week quit question, rendered from a window that is never activated: quit-question.png and its second steps, quit-question-missing.png and quit-question-fixes.png.
-        if (Wants("quit-question") || Wants("quit-question-missing") || Wants("quit-question-fixes"))
+        // The first-week quit question and its follow-ups, in an off-screen window.
+        if (Wants("quit-question") || Wants("quit-question-missing") || Wants("quit-question-not-working") ||
+            Wants("quit-question-in-the-way") || Wants("quit-question-fixes") || Wants("quit-question-fixes-note"))
         {
             try { Onboarding.QuitQuestionWindow.Snapshot((el, name) => Shot(name, p => Render.Save(el, p))); }
             catch (Exception ex) { Fail("quit-question", Reason(ex)); Log.Warn("Quit question snapshot failed", ex); }

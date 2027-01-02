@@ -227,7 +227,7 @@ internal static class AnalyticsChecks
         if (failure is not null) throw new InvalidOperationException("Tour weather analytics failed", failure);
     }
 
-    /// <summary>The first-week quit question: shell/quit_reason with one of the seven fixed targets, free text only as the cleaned missing_feature of quit_missing_feature, and it leaves with the exit flush.</summary>
+    /// <summary>One event per answer, with only the allowed note and fix fields, including on the exit flush.</summary>
     static async Task QuitReasonAsync(HashSet<string> catalogTargets, IEnumerable<string> fixes)
     {
         Check(AnalyticsCatalog.Allows("shell", "quit") && AnalyticsCatalog.Allows("shell", "quit_reason"));
@@ -241,23 +241,31 @@ internal static class AnalyticsChecks
         analytics.Record("shell", "quit_reason", "ui", "quit_because I said so"); // free text is never accepted as a target
         analytics.RecordQuitReason("tray", "quit_missing_feature", "  calendar\r\nsync ");
         analytics.RecordQuitReason("ui", "quit_missing_feature", null);
-        analytics.RecordQuitReason("ui", "quit_not_working", "text on another answer is dropped");
+        analytics.RecordQuitReason("ui", "quit_not_working", "  play\r\nfailed ", "thin_line");
         analytics.RecordQuitReason("ui", "quit_missing_feature", "   ");
-        analytics.RecordQuitReason("tray", "quit_in_the_way", null, "thin_line+open_on_click");
-        analytics.RecordQuitReason("tray", "quit_in_the_way", "dropped", QuitQuestion.NoFix);
+        analytics.RecordQuitReason("tray", "quit_in_the_way", "  accidental\thover ", "thin_line+open_on_click");
+        analytics.RecordQuitReason("tray", "quit_in_the_way", "covers tabs", QuitQuestion.NoFix);
         analytics.RecordQuitReason("tray", "quit_in_the_way", null, "some other text");
-        analytics.RecordQuitReason("tray", "quit_not_useful", null, "thin_line");
-        Check(analytics.Buffered == 11);
+        analytics.RecordQuitReason("tray", "quit_not_useful", "dropped", "thin_line");
+        analytics.RecordQuitReason("tray", "quit_not_working", null);
+        analytics.RecordQuitReason("ui", "quit_in_the_way", " \r\n ");
+        analytics.RecordQuitReason("ui", "quit_in_the_way", new string('x', 199) + "😀");
+        analytics.RecordQuitReason("ui", "quit_skipped", "dropped");
+        Check(analytics.Buffered == 15);
         analytics.Dispose(); // exit: the best-effort flush includes an answer recorded a moment before
         var sent = transport.Bodies.SelectMany(b => JsonDocument.Parse(b).RootElement.GetProperty("batch").EnumerateArray()).Select(e => e.GetProperty("properties")).ToArray();
-        Check(sent.Length == 11);
+        Check(sent.Length == 15);
         Check(sent[7].GetProperty("fix").GetString() == "thin_line+open_on_click" && sent[8].GetProperty("fix").GetString() == "none" && !sent[8].TryGetProperty("missing_feature", out _));
         Check(sent.Where((_, i) => i is not (7 or 8)).All(p => !p.TryGetProperty("fix", out _))); // fixed values only, and only on this answer
         Check(QuitQuestion.FixIds.SequenceEqual(fixes));
         Check(sent[3].GetProperty("target").GetString() == "quit_missing_feature" && sent[3].GetProperty("missing_feature").GetString() == "calendar sync"
             && sent[3].GetProperty("surface").GetString() == "tray");
         Check(sent[4].GetProperty("target").GetString() == "quit_missing_feature" && !sent[4].TryGetProperty("missing_feature", out _));
-        Check(sent[5].GetProperty("target").GetString() == "quit_not_working" && !sent[5].TryGetProperty("missing_feature", out _));
+        Check(sent[5].GetProperty("target").GetString() == "quit_not_working" && sent[5].GetProperty("quit_feedback").GetString() == "play failed");
+        Check(sent[7].GetProperty("quit_feedback").GetString() == "accidental hover" && sent[8].GetProperty("quit_feedback").GetString() == "covers tabs");
+        Check(sent[13].GetProperty("quit_feedback").GetString() == new string('x', 199));
+        Check(sent.Where((_, i) => i is not (5 or 7 or 8 or 13)).All(p => !p.TryGetProperty("quit_feedback", out _)));
+        Check(sent.Where((_, i) => i != 3).All(p => !p.TryGetProperty("missing_feature", out _)));
         Check(!sent[6].TryGetProperty("missing_feature", out _));
         Check(sent.Take(3).All(p => !p.TryGetProperty("missing_feature", out _)));
         Check(!sent[0].TryGetProperty("target", out _) && sent[0].GetProperty("action").GetString() == "quit");

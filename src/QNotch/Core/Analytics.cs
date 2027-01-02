@@ -157,18 +157,17 @@ internal sealed class Analytics : IDisposable
 
     internal static string? Canonical(string? id) => id switch { "timer" => "pomodoro", "note" => "notes", "filetray" => "files", "colorpicker" => "color_picker", _ => id };
 
-    /// <summary>The quit question's answer. <paramref name="missing"/> is the only free text QNotch ever sends (spec/analytics.md, What's
-    /// missing): cleaned here and kept only on <see cref="QuitQuestion.MissingFeature"/>.</summary>
+    /// <summary>The quit question's explicitly submitted note is the only free text in usage events.</summary>
     /// <param name="fix">What the fixes step ended with, kept only on <see cref="QuitQuestion.InTheWay"/> and only as one of <see cref="QuitQuestion.FixIds"/>.</param>
-    internal static void TrackQuitReason(string surface, string target, string? missing, string? fix) => Current?.RecordQuitReason(surface, target, missing, fix);
+    internal static void TrackQuitReason(string surface, string target, string? feedback, string? fix) => Current?.RecordQuitReason(surface, target, feedback, fix);
 
-    internal void RecordQuitReason(string surface, string target, string? missing, string? fix = null) =>
-        Record("shell", "quit_reason", surface, target, null, target == QuitQuestion.MissingFeature ? QuitQuestion.CleanMissing(missing) : null,
+    internal void RecordQuitReason(string surface, string target, string? feedback, string? fix = null) =>
+        Record("shell", "quit_reason", surface, target, null, feedback,
             target == QuitQuestion.InTheWay && fix is not null && QuitQuestion.FixIds.Contains(fix) ? fix : null);
 
     internal void Record(string module, string action, string surface = "ui", string? target = null, bool? enabled = null) => Record(module, action, surface, target, enabled, null, null);
 
-    void Record(string module, string action, string surface, string? target, bool? enabled, string? missing, string? fix)
+    void Record(string module, string action, string surface, string? target, bool? enabled, string? feedback, string? fix)
     {
         lock (_gate)
         {
@@ -181,7 +180,11 @@ internal sealed class Analytics : IDisposable
             properties["module"] = module; properties["action"] = action; properties["surface"] = surface; properties["outcome"] = "requested";
             if (target is not null) properties["target"] = target;
             if (enabled is not null) properties["enabled"] = enabled.Value;
-            if (missing is not null) properties["missing_feature"] = missing;
+            if (module == "shell" && action == "quit_reason" && QuitQuestion.CleanFeedback(feedback) is { } note)
+            {
+                if (target == QuitQuestion.MissingFeature) properties["missing_feature"] = note;
+                else if (target is QuitQuestion.NotWorking or QuitQuestion.InTheWay) properties["quit_feedback"] = note;
+            }
             if (fix is not null) properties["fix"] = fix;
             Enqueue("qnotch_action", ids.Distinct, properties);
         }

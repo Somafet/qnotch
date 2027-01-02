@@ -102,17 +102,17 @@ await Test("quit question answers: six fixed ids plus skip", () =>
     Assert(QuitQuestion.Answers.Any(a => a.Target == QuitQuestion.MissingFeature));
     return Task.CompletedTask;
 });
-await Test("quit question what's missing text is cleaned", () =>
+await Test("quit question feedback is cleaned", () =>
 {
-    Assert(QuitQuestion.CleanMissing(null) is null && QuitQuestion.CleanMissing("") is null && QuitQuestion.CleanMissing(" \t\r\n\u0007 ") is null);
-    Assert(QuitQuestion.CleanMissing("  calendar\r\n\tsync  ") == "calendar sync");
-    Assert(QuitQuestion.CleanMissing("a\u0000\u001Fb") == "a b");
+    Assert(QuitQuestion.CleanFeedback(null) is null && QuitQuestion.CleanFeedback("") is null && QuitQuestion.CleanFeedback(" \t\r\n\u0007 ") is null);
+    Assert(QuitQuestion.CleanFeedback("  calendar\r\n\tsync  ") == "calendar sync");
+    Assert(QuitQuestion.CleanFeedback("a\u0000\u001Fb") == "a b");
     var longText = new string('x', 500);
-    Assert(QuitQuestion.CleanMissing(longText)!.Length == QuitQuestion.MissingMaxLength);
-    Assert(QuitQuestion.CleanMissing(new string('x', 199) + "😀")!.Length == 199);          // never half a surrogate pair
-    Assert(QuitQuestion.CleanMissing(new string('x', 198) + "😀") == new string('x', 198) + "😀");
-    Assert(QuitQuestion.CleanMissing(new string('x', 200) + "   y")!.Length == 200);        // a trailing gap is never sent
-    Assert(QuitQuestion.CleanMissing(new string('x', 199) + " y") == new string('x', 199));
+    Assert(QuitQuestion.CleanFeedback(longText)!.Length == QuitQuestion.FeedbackMaxLength);
+    Assert(QuitQuestion.CleanFeedback(new string('x', 199) + "😀")!.Length == 199);          // never half a surrogate pair
+    Assert(QuitQuestion.CleanFeedback(new string('x', 198) + "😀") == new string('x', 198) + "😀");
+    Assert(QuitQuestion.CleanFeedback(new string('x', 200) + "   y")!.Length == 200);        // a trailing gap is never sent
+    Assert(QuitQuestion.CleanFeedback(new string('x', 199) + " y") == new string('x', 199));
     return Task.CompletedTask;
 });
 
@@ -122,7 +122,7 @@ await Test("quit question fixes: only what is not in effect yet, and applying on
     Assert(Offered(new()) == "thin_line,open_on_click", Offered(new()));
     Assert(Offered(new() { MakeRoomForTabs = false }) == "thin_line,make_room_for_tabs,open_on_click");
     Assert(Offered(new() { ThinLine = true, MakeRoomForTabs = false }) == "open_on_click");                    // the thin line leaves it nothing to do
-    Assert(Offered(new() { ThinLine = true, OpenOn = PanelOpenTrigger.Click }) == "");                         // nothing left: the app quits
+    Assert(Offered(new() { ThinLine = true, OpenOn = PanelOpenTrigger.Click }) == "");                         // no cards left: ask for feedback alone
     Assert(QuitQuestion.Fixes(new() { MakeRoomForTabs = false }).All(f => f.Label.Length is > 0 and <= 40 && f.Hint.Length > 0));
     var gs = new GeneralSettings();
     Assert(QuitQuestion.ApplyFix(gs, "thin_line") && gs is { ThinLine: true, MakeRoomForTabs: true, OpenOn: PanelOpenTrigger.Hover });

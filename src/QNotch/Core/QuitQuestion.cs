@@ -14,8 +14,8 @@ public static class QuitQuestion
     [
         (InTheWay, L.T("shell.quit.it-gets-in-my-way")),
         ("quit_not_useful", L.T("shell.quit.nothing-in-it-id-use")),
-        ("quit_missing_feature", L.T("shell.quit.its-missing-something-i-need")),
-        ("quit_not_working", L.T("shell.quit.something-didnt-work")),
+        (MissingFeature, L.T("shell.quit.its-missing-something-i-need")),
+        (NotWorking, L.T("shell.quit.something-didnt-work")),
         ("quit_just_trying", L.T("shell.quit.just-having-a-look")),
         ("quit_back_later", L.T("shell.quit.closing-it-for-now-ill-be")),
     ];
@@ -60,27 +60,25 @@ public static class QuitQuestion
     public static readonly IReadOnlyList<string> FixIds =
         ["thin_line", "make_room_for_tabs", "open_on_click", "thin_line+open_on_click", "make_room_for_tabs+open_on_click", NoFix];
 
-    /// <summary>The answer that opens the second step, which asks what was missing.</summary>
     public const string MissingFeature = "quit_missing_feature";
+    public const string NotWorking = "quit_not_working";
 
-    /// <summary>The most characters of what-was-missing text that are sent.</summary>
-    public const int MissingMaxLength = 200;
+    public const int FeedbackMaxLength = 200;
 
-    /// <summary>The text the second step sends as <c>missing_feature</c>: trimmed, every run of whitespace or control characters made one
-    /// space, cut to <see cref="MissingMaxLength"/> without splitting a surrogate pair. Null when nothing is left.</summary>
-    public static string? CleanMissing(string? text)
+    /// <summary>Trim the optional note, collapse whitespace and control characters, then cap it without splitting a surrogate pair.</summary>
+    public static string? CleanFeedback(string? text)
     {
         if (string.IsNullOrEmpty(text)) return null;
-        var sb = new System.Text.StringBuilder(Math.Min(text.Length, MissingMaxLength));
+        var sb = new System.Text.StringBuilder(Math.Min(text.Length, FeedbackMaxLength));
         var gap = false;
         foreach (var c in text)
         {
             if (char.IsWhiteSpace(c) || char.IsControl(c)) { gap = sb.Length > 0; continue; }
             if (gap) { sb.Append(' '); gap = false; }
             sb.Append(c);
-            if (sb.Length >= MissingMaxLength) break;
+            if (sb.Length >= FeedbackMaxLength) break;
         }
-        if (sb.Length > MissingMaxLength) sb.Length = MissingMaxLength;
+        if (sb.Length > FeedbackMaxLength) sb.Length = FeedbackMaxLength;
         if (sb.Length > 0 && char.IsHighSurrogate(sb[^1])) sb.Length--;
         if (sb.Length > 0 && sb[^1] == ' ') sb.Length--; // the cut fell just after a gap
         return sb.Length == 0 ? null : sb.ToString();

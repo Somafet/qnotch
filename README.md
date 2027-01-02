@@ -131,7 +131,7 @@ Apple silicon (M1 or newer), macOS 13 or newer. There is no Intel build.
 
 Settings, notes, and logs stay on your computer, and secrets go in Windows Credential Manager or the macOS Keychain. Clipboard history stays in memory unless you choose to save it. Optional integrations and update checks make network requests.
 
-Both apps send usage events (which features you use, never your content) unless you turn off Share usage data in Settings, General. Read the [privacy policy](https://qnot.ch/privacy) or the data details for [Windows](docs/windows/README.md#privacy-and-data) and [Mac](docs/macos/README.md#data-permissions-and-diagnostics).
+Both apps send usage events about the features you use unless you turn off Share usage data in Settings, General. The only text you type that these events can include is an optional note you choose to send when quitting on Windows. Read the [privacy policy](https://qnot.ch/privacy) or the data details for [Windows](docs/windows/README.md#privacy-and-data) and [Mac](docs/macos/README.md#data-permissions-and-diagnostics).
 
 ## Contributing
 

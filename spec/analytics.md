@@ -30,23 +30,29 @@ A new Windows install is asked once, when the user quits, for the main reason. T
 
 Choosing an answer, Skip, Esc or closing the dialog records `shell`/`quit_reason` with the same surface as the `quit` that triggered it (`tray` for the tray menu, `ui` for Settings), then quits. The one exception is a fix picked in [Fixes](#fixes-second-step), which keeps QNotch running. `quit` is unchanged: it counts the command, also when a fix then keeps QNotch running. The `target` is one of seven fixed ids and nothing else: `quit_in_the_way` (It gets in my way), `quit_not_useful` (Nothing in it I'd use), `quit_missing_feature` (It's missing something I need), `quit_not_working` (Something didn't work), `quit_just_trying` (Just having a look), `quit_back_later` (Closing it for now, I'll be back) and `quit_skipped`. The first step has no text field. Every way out of the dialog quits, except a picked fix. The first-run date and the asked flag are local `GeneralSettings` values, excluded from setup codes. The Mac has no such question.
 
-### What's missing (second step)
+### Optional feedback (second step)
 
-Choosing **It's missing something I need** does not quit at once. The same window switches to a second step that asks what was missing:
+Three answers allow an optional note. The same window shows the following heading and prompt. When there are settings to offer for **It gets in my way**, the box appears with the [fixes](#fixes-second-step) instead.
+
+| Answer | Heading | Prompt | Control prefix | Event property |
+| --- | --- | --- | --- | --- |
+| It's missing something I need | What's missing? | What did you need QNotch to do? | `quit-reason-missing` | `missing_feature` |
+| Something didn't work | What went wrong? | What were you trying to do, and what happened instead? | `quit-reason-not-working` | `quit_feedback` |
+| It gets in my way | When did QNotch get in your way? | What were you trying to do? | `quit-reason-in-the-way` | `quit_feedback` |
+
+For the standalone question, append the following suffixes to the control prefix:
 
 | Part | Wording or behaviour | Automation id |
 | --- | --- | --- |
-| Heading | What's missing? | |
-| Prompt | What did you need QNotch to do? | |
-| Text box | One box, wraps to three lines, at most 200 characters. Enter sends; it takes no line breaks. Focused when the step opens | `quit-reason-missing-text` |
+| Text box | One box, wraps to three lines, at most 200 characters. Enter sends. Focused when the step opens | `-text` |
 | Fine print | Sends what you type with your answer. Leave out anything personal. | |
-| Skip | Link button, left of Send | `quit-reason-missing-skip` |
-| Send | Accent button, last in the footer. Disabled while the box is empty or only spaces | `quit-reason-missing-send` |
+| Skip | Link button, left of Send | `-skip` |
+| Send | Accent button, last in the footer. Disabled while the cleaned note is empty | `-send` |
 | Close | The same top-right close button as the first step | `quit-reason-close` |
 
-The step has no Back button. The first step's fine print stays as it is ("Sends only the answer you pick, or that you skipped. No text."), because that step sends no text.
+The step has no Back button. The first step says "Sends your answer or that you skipped. Notes are optional."
 
-Send records `quit_reason` with `target` `quit_missing_feature` and one more property, `missing_feature`: the text, trimmed, with every run of whitespace or control characters turned into one space, and cut to 200 characters without splitting a character. Skip, Esc, the close button and any other close record the same event without `missing_feature`: the answer was already chosen. Every way out still quits. `missing_feature` is the only free text in any QNotch event, it is allowed only on this event with this target, and it is never logged locally.
+Send records the chosen `quit_reason` once with its original target and the one property in the table. Trim the note, collapse each run of whitespace or control characters to one space and cut to 200 UTF-16 units without splitting a surrogate pair. Skip, Esc and all other ways of closing keep the chosen reason and discard any draft. Every way out of the standalone step quits. No other events or targets accept free text. Never log the note locally.
 
 ### Fixes (second step)
 
@@ -60,16 +66,17 @@ Choosing **It gets in my way** does not quit at once. The same window widens and
 | Stay out of the way | "The pill moves aside for tabs and buttons under it." Turns on [Stay out of the way](notch-position.md#setting-stay-out-of-the-way-windows). Shown while that and the thin line are off | `quit-fix-make-room` |
 | Open only on click | "Moving the pointer over the pill no longer opens the panel." Sets [Open on](settings.md#general-opening-and-closing-the-panel) to Click. Shown while it is Hover | `quit-fix-open-on-click` |
 | Tip | You can also drag the pill sideways, out of the way. | |
-| Fine print | Sends your answer and the changes you turn on. No text. | |
+| Optional note | When did QNotch get in your way? (optional) | `quit-reason-in-the-way-text` |
+| Fine print | Sends your answer, changes you apply and any note you send. Leave out personal details. | |
 | Quit anyway | Link button in the footer, before the accent button | `quit-fix-quit` |
 | Keep using QNotch | Accent button, last in the footer. Disabled until a card is on | `quit-fix-keep` |
 | Close | The same top-right close button as the first step | `quit-reason-close` |
 
-- The cards sit side by side in the order above, equally wide and tall: the picture on top, then the name with a check mark circle, then the description. A card that is on has an accent outline and a filled check mark. A setting that is already in effect has no card. When none is left to offer, the answer quits at once, as the other answers do.
+- The cards sit side by side in the order above, equally wide and tall: the picture on top, then the name with a check mark circle, then the description. A card that is on has an accent outline and a filled check mark. A setting that is already in effect has no card. With no cards left, show the standalone question and omit `fix`.
 - All cards start off. Any number can be on, except that **Shrink to a thin line** and **Stay out of the way** turn each other off: the line already stays clear of what is under it.
 - Turning a card on changes nothing yet. Keep using QNotch changes the settings, as their Settings rows do, and they apply at once. It records no `settings`/`change`.
 - Quit anyway, Esc, the close button and any other close quit and apply nothing, whatever is on.
-- The step has no Back button, like What's missing.
+- The optional note uses the same limit and cleaning as the standalone question. With a nonempty note the two actions read **Send and quit** and **Send and stay**. They also include the note as `quit_feedback` on the same event. Clearing the box restores the usual actions. Esc and all other ways of closing discard the note and apply nothing. The step has no Back button.
 
 Each picture is the top of a screen with browser tabs and the pill, without words. It loops while the step is open:
 
@@ -81,11 +88,11 @@ Each picture is the top of a screen with browser tabs and the pill, without word
 
 With [reduced motion](ui-conventions.md#motion) the still pictures show instead. Only opacity and transforms animate, and everything stops when the window closes.
 
-The answer is recorded once, when the step closes: `quit_reason` with `target` `quit_in_the_way` and one more property, `fix`. It is `none` (quit anyway) or the cards that were on, in the order above and joined by `+`: `thin_line`, `make_room_for_tabs`, `open_on_click`, `thin_line+open_on_click` or `make_room_for_tabs+open_on_click`. `fix` is allowed only on this event with this target, and it is left out when the step was not shown. The question is still asked once only: a later quit does not ask again.
+Closing this step records one `quit_reason` event with `target` `quit_in_the_way`, `fix` and, when the user sends a note, `quit_feedback`. The value of `fix` is `none` (quit anyway) or the cards that were on, in the order above and joined by `+`: `thin_line`, `make_room_for_tabs`, `open_on_click`, `thin_line+open_on_click` or `make_room_for_tabs+open_on_click`. Only this target allows `fix`. Omit it when no cards were offered. A later quit does not ask again.
 
 ## Privacy and identity
 
-Apart from the text a user types into the quit question's second step and chooses to send (`missing_feature`, see [What's missing](#whats-missing-second-step)), no paths, names, titles, clipboard, notes, searches, terminal input/output, file metadata, account names, raw account ids, credentials, JWTs, notification text, token material or arbitrary errors enter payloads. Token reveal/copy events contain only the fixed action. No identify/person updates, autocapture, pageviews, exception capture, session recording or replay are enabled.
+Apart from the [optional feedback](#optional-feedback-second-step) a user chooses to send when quitting (`missing_feature` or `quit_feedback`), no paths, names, titles, clipboard, notes, searches, terminal input/output, file metadata, account names, raw account ids, credentials, JWTs, notification text, token material or arbitrary errors enter payloads. Token reveal/copy events contain only the fixed action. No identify/person updates, autocapture, pageviews, exception capture, session recording or replay are enabled.
 
 Identity adapts T3 Code commit `32ecd71726fee16f335484c1f95cbce126d461f6`: SHA-256 of Codex `tokens.account_id`, otherwise Claude `userID`, otherwise the persistent random install UUID. `install_id` is always SHA-256 of that UUID. Codex Team accounts can share a distinct id; the install hash distinguishes installations. Missing, malformed or API-key-only provider files fall through. Only the selected identifiers are read locally and hashed; tokens are never sent. [Synthetic hash vectors](../tests/fixtures/analytics/identity-v1.json) are consumed by platform tests. These are pseudonymous identifiers, not a claim of anonymous people.
 

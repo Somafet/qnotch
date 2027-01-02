@@ -334,8 +334,8 @@ const jsonLd = {
       <div class="wrap">
         <div class="section-head center">
           <span class="eyebrow">Privacy</span>
-          <h2>Your content stays on your device.</h2>
-          <p class="lead">Your content stays local. QNotch shares usage actions with PostHog by default, without your content. Turn off Share usage data in Settings, General or set QNOTCH_TELEMETRY_ENABLED=false. The <a class="inline" href="/privacy">privacy policy</a> has the details.</p>
+          <h2>You control what you share.</h2>
+          <p class="lead">QNotch shares usage actions with PostHog by default. {shows('win') && <span class="os-win">On Windows, you can also choose to send a note when you quit. </span>}Turn off Share usage data in Settings, General or set QNOTCH_TELEMETRY_ENABLED=false. The <a class="inline" href="/privacy">privacy policy</a> has the details.</p>
         </div>
         {(['win', 'mac'] as const).filter(shows).map(os => (
           <ul class={`priv os-${os}`}>
